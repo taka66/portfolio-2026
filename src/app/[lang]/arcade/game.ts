@@ -208,6 +208,7 @@ type Bottle = Point & {
   life: number;
 };
 type Fx = Point & {
+  accent?: "bell" | "tea" | "kick";
   from?: Point;
   age: number;
   life: number;
@@ -278,6 +279,13 @@ export class Shift {
   bell = 0;
   spawn = 0;
   boss = 0;
+  finale?: Guest;
+  intro = 0;
+  get headliner() {
+    return this.street
+      ? ["終電を止める女王", "Midnight Queen"]
+      : ["帰らない幹事", "The Holdout"];
+  }
   nextMic = 10;
   hazards: (Point & { from: Point; age: number; r: number })[] = [];
 
@@ -363,9 +371,25 @@ export class Shift {
       seed: Math.random() * 6.28,
     });
   }
-  fx(p: Point, r: number, color: string, text = "", life = 0.32) {
+  fx(
+    p: Point,
+    r: number,
+    color: string,
+    text = "",
+    life = 0.32,
+    accent?: Fx["accent"],
+  ) {
     if (this.effects.length < 170 || life > 0.5)
-      this.effects.push({ x: p.x, y: p.y, age: 0, life, color, r, text });
+      this.effects.push({
+        x: p.x,
+        y: p.y,
+        age: 0,
+        life,
+        color,
+        r,
+        text,
+        accent,
+      });
   }
   damage(g: Guest, power: number) {
     if (g.hp <= 0) return;
@@ -420,7 +444,11 @@ export class Shift {
     if (elite) {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.shake = 0.24;
-      this.vault.drop(g, this.time);
+      this.vault.drop(g, this.time, g === this.finale ? 1 : undefined);
+      if (g === this.finale) {
+        this.night.announce(this, ["大トリ撃破！", "BOSS DOWN!"]);
+        this.sound("level");
+      }
       this.redraws++;
       this.fx(g, 70, "#64fff6", "REDRAW +1", 1);
     }
@@ -542,6 +570,10 @@ export class Shift {
   }
   tick(dt: number, x: number, y: number, reduce = false) {
     if (this.mode !== "play") return;
+    if (this.intro > 0) {
+      this.intro = Math.max(0, this.intro - dt);
+      return;
+    }
     const clockStep = dt;
     this.time += clockStep;
     if (this.time >= duration) {
@@ -601,18 +633,31 @@ export class Shift {
       this.boss++;
       this.add(4);
       this.sound("boss");
+      if (this.boss === 5) {
+        const boss = this.guests[this.guests.length - 1];
+        this.finale = boss;
+        boss.skin = this.street ? 15 : 13;
+        boss.hp = boss.max = 9200;
+        boss.r = 29;
+        this.intro = reduce ? 1.2 : 2.1;
+        this.nextMic = this.time + 0.65;
+        return;
+      }
       this.night.announce(this, regulars[this.boss - 1]);
       this.nextMic = this.time;
     }
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
     if (this.time >= this.nextMic) {
       const singer =
+        (this.finale && this.finale.hp > 0 ? this.finale : undefined) ??
         this.guests.find((g) => g.hp > 0 && g.kind === 4) ??
         this.guests.find((g) => g.hp > 0 && g.skin === 14);
       if (singer) {
         const vip = singer.kind === 4;
         this.nextMic =
           this.time + (vip ? 2.6 : Math.max(3, 6 - this.time / 140));
+        const enraged = singer === this.finale && singer.hp <= singer.max / 2;
+        if (enraged) this.nextMic = this.time + 1.85;
         const pattern = [
           [
             [0, 0],
@@ -642,6 +687,15 @@ export class Shift {
             [0, 110],
           ],
         ];
+        if (singer === this.finale && this.street !== enraged) {
+          pattern[4] = [
+            [0, 0],
+            [-78, -78],
+            [-78, 78],
+            [78, -78],
+            [78, 78],
+          ];
+        }
         for (const [dx, dy] of pattern[singer.regular ?? -1] ?? [[0, 0]])
           this.hazards.push({
             x: p.x + dx,
@@ -730,7 +784,7 @@ export class Shift {
     }
     if (u[5] && this.bell <= 0) {
       const radius = 95 + u[5] * 23;
-      this.fx(p, radius, "#ffc255");
+      this.fx(p, radius, "#ffc255", "", 0.48, "bell");
       this.sound("bell");
       for (const g of this.guests)
         if (dist(p, g) < radius) this.damage(g, this.power * (1 + u[5] * 0.45));

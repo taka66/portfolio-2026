@@ -43,7 +43,7 @@ export class Specials {
     const { p, guests, upgrades: u } = s;
     for (let i = 0; i < 3; i++) this.timers[i] -= dt;
     if (this.arcs.length)
-      this.arcs = this.arcs.filter((a) => (a.age += dt) < 0.34);
+      this.arcs = this.arcs.filter((a) => (a.age += dt) < 0.48);
     if (this.jets.length)
       this.jets = this.jets.filter((a) => (a.age += dt) < 0.42);
     if (u[lemon] && this.timers[0] <= 0) {
@@ -54,7 +54,13 @@ export class Specials {
         if (!g) break;
         seen.add(g);
         const b = point(g);
-        this.arcs.push({ a, b, age: -0.043 * i, width: 9, charged: !!u[shot] });
+        this.arcs.push({
+          a,
+          b,
+          age: -0.068 * i,
+          width: 17,
+          charged: !!u[shot],
+        });
         if (u[shot]) g.dazed = Math.max(g.dazed, 0.65);
         s.damage(g, s.power * 0.95);
         a = b;
@@ -242,6 +248,20 @@ export function drawSpecials(c: CanvasRenderingContext2D, m: Specials) {
       c.lineTo(0, 4);
       c.fill();
     }
+    // A cork leads the stream and a collar of foam breaks at its tip.
+    c.fillStyle = "#663629";
+    c.fillRect(len - 4, -6, 14, 12);
+    c.fillStyle = "#db9950";
+    c.fillRect(len - 2, -4, 10, 8);
+    for (let j = 0; j < 9; j++) {
+      c.fillStyle = j % 2 ? "#fffadc" : "#ffc649";
+      c.fillRect(
+        len - 12 - (j % 3) * 6,
+        Math.sin(j * 4 + age * 14) * r * 1.25,
+        6,
+        6,
+      );
+    }
     for (let i = 0; i < 55; i++) {
       c.beginPath();
       c.arc(
@@ -258,8 +278,8 @@ export function drawSpecials(c: CanvasRenderingContext2D, m: Specials) {
   }
   for (const { a, b, age, width: r, charged } of m.arcs) {
     if (age < 0) continue;
-    c.globalAlpha = Math.min(1, (0.34 - age) * 4);
-    const t = Math.min(1, age * 18),
+    c.globalAlpha = Math.min(1, (0.48 - age) * 5);
+    const t = Math.min(1, age * 8),
       x = a.x + (b.x - a.x) * t,
       y = a.y + (b.y - a.y) * t;
     c.beginPath();
@@ -279,22 +299,39 @@ export function drawSpecials(c: CanvasRenderingContext2D, m: Specials) {
     c.stroke();
     c.save();
     c.translate(x, y);
-    c.rotate(age * 15);
+    c.rotate(-0.46 + age * 2);
+    c.fillStyle = "#573017";
+    c.beginPath();
+    c.ellipse(0, 0, r + 3, r + 1, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#ff9d08";
+    c.beginPath();
+    c.arc(0, 1, r + 1, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#265921";
+    c.fillRect(4, -r - 5, 15, 7);
+    c.fillRect(10, -r - 9, 12, 8);
+    c.fillStyle = "#92e634";
+    c.fillRect(10, -r - 6, 9, 4);
     c.beginPath();
     c.arc(0, 0, r, 0, Math.PI * 2);
     c.fillStyle = "#ffdc16";
     c.fill();
-    c.strokeStyle = "#698814";
+    c.strokeStyle = "#ffbb00";
     c.stroke();
     c.strokeStyle = "#fffed6";
-    c.lineWidth = 1;
+    c.lineWidth = 3;
     c.beginPath();
-    c.arc(0, 0, r - 2, 0, Math.PI * 2);
+    c.arc(0, 0, r - 3, 0, Math.PI * 2);
     c.stroke();
     for (let i = 0; i < 8; i++) {
       c.rotate(Math.PI / 4);
       c.fillStyle = "white";
-      c.fillRect(0, 0, r - 2, 1);
+      c.fillRect(0, -1, r - 3, 2);
+      c.fillStyle = i % 2 ? "#fff692" : "#ffae04";
+      c.fillRect(7, 3, 4, 2);
+      c.fillStyle = "#ffea33";
+      c.fillRect(r + age * 36, 0, 3, 3);
     }
     c.restore();
   }

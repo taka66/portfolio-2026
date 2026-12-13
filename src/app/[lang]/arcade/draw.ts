@@ -241,7 +241,7 @@ export function draw(
   const p = s.p;
   for (const g of s.guests) {
     const big = g.kind === 4;
-    const size = big ? 94 : g.kind === 2 ? 65 : 50;
+    const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 65 : 50;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
     person(
@@ -264,7 +264,7 @@ export function draw(
         3,
         big ? gold : pink,
       );
-      if (big)
+      if (big && g !== s.finale)
         text(
           regulars[g.regular ?? -1]?.[+en] ?? "VIP",
           g.x,
@@ -297,6 +297,9 @@ export function draw(
     rect(-7, -7, 14, 14, "white");
     rect(-5, -5, 12, 12, "#55ddff");
     rect(-2, -2, 6, 6, "#c6fbff");
+    rect(-6, -6, 9, 2, "#fff");
+    rect(-6, -4, 2, 5, "#e6ffff");
+    rect(3, 3, 4, 4, "#178ace");
     c.restore();
   }
   drawSpecials(c, s.specials);
@@ -356,6 +359,45 @@ export function draw(
   for (const f of s.effects) {
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;
+    if (f.accent === "bell") {
+      c.save();
+      c.translate(f.x, f.y - 60);
+      if (!reduce) c.rotate(0.32 * Math.sin(t * 18));
+      rect(-3, -13, 6, 5, ink);
+      rect(-9, -9, 18, 16, ink);
+      rect(-13, 4, 26, 6, ink);
+      rect(-7, -7, 14, 14, gold);
+      rect(-11, 5, 22, 3, gold);
+      rect(-4, -5, 3, 8, "#fffdda");
+      rect(-3, 10, 6, 3, gold);
+      c.restore();
+      circle(f.x, f.y, f.r * t * 0.78, "#fff1a8", 2);
+    }
+    if (f.accent === "tea" || f.accent === "kick") {
+      const tea = f.accent === "tea";
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        c.save();
+        const r = tea ? 36 : f.r * Math.sqrt(t);
+        c.translate(
+          f.x + r * Math.cos(a),
+          f.y + r * Math.sin(a) - (tea ? 65 * t : 0),
+        );
+        if (tea) {
+          rect(-2, -6, 4, 12, "#51cd7e");
+          rect(-6, -2, 12, 4, "#51cd7e");
+          rect(-1, -4, 2, 8, "#eaffce");
+          rect(-4, -1, 8, 2, "#eaffce");
+        } else {
+          c.rotate(a);
+          rect(-22, -3, 26, 6, "#fb5322");
+          rect(-11, -2, 18, 4, "#ffef83");
+          rect(2, -7, 4, 14, "#ffe697");
+          rect(6, -4, 4, 8, "white");
+        }
+        c.restore();
+      }
+    }
     if (f.from) {
       const dx = f.x - f.from.x,
         dy = f.y - f.from.y;
@@ -402,7 +444,48 @@ export function draw(
   c.restore();
   c.save();
   c.scale(zoom, zoom);
-  if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  const boss = s.finale;
+  if (boss && boss.hp > 0) {
+    const title = s.headliner[+en];
+    if (s.intro > 0) {
+      const slide = reduce ? 0 : Math.max(0, (s.intro - 1.8) / 0.3);
+      const mid = vh / 2;
+      rect(0, 0, vw, vh, "#110921bc");
+      rect(0, mid - 95, vw, 190, "#350d31");
+      for (let i = 0; i < 12; i++) {
+        rect(0, mid - 90 + i * 15, vw, 3, "#601337");
+        rect(
+          (i * 71 + (reduce ? 0 : s.intro * 320)) % vw,
+          mid - 90 + i * 15,
+          55,
+          3,
+          "#ff385f",
+        );
+      }
+      for (const y of [mid - 98, mid + 95]) rect(0, y, vw, 4, gold);
+      const margin = Math.min(105, vw * 0.22);
+      c.save();
+      c.translate(-left, -top);
+      person(boss.skin, left + margin, top + mid + 24, 1, 164, 0, false);
+      c.restore();
+      const center = vw * 0.675 + slide * vw;
+      text("FINAL BOSS", center, mid - 26, gold, Math.min(vw * 0.086, 42));
+      text(title, center, mid + 13, "white", Math.min(vw * 0.062, 28));
+      text(s.street ? "LAST TRAIN" : "LAST CALL", center, mid + 50, pink, 20);
+      c.restore();
+      return;
+    }
+    const width = Math.min(340, vw * 0.66);
+    rect((vw - width) / 2 - 3, 28, width + 6, 12, ink);
+    rect(
+      (vw - width) / 2,
+      31,
+      (width * boss.hp) / boss.max,
+      6,
+      boss.hp > boss.max / 2 ? gold : pink,
+    );
+    text(title, vw / 2, 24, "white", 17);
+  } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
   if (s.volley >= 12 && s.time < s.windowEnd + 0.68) {
     const count = s.volley;
     text(

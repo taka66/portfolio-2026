@@ -1,9 +1,34 @@
-import type { Sound } from "./game";
+import type { Shift, Sound } from "./game";
+const tracks = {
+  lounge: {
+    bpm: 112,
+    roots: [45, 38, 43, 40],
+    lead: [12, 0, 15, 19, 0, 22, 19, 0, 14, 0, 12, 0, 19, 15, 0, 10],
+  },
+  alley: {
+    bpm: 128,
+    roots: [38, 41, 43, 36],
+    lead: [19, 12, 0, 15, 17, 0, 15, 12, 0, 22, 19, 0, 17, 15, 12, 0],
+  },
+  rush: {
+    bpm: 144,
+    roots: [40, 43, 45, 38],
+    lead: [12, 19, 24, 0, 22, 19, 15, 0, 12, 15, 19, 22, 24, 19, 0, 15],
+  },
+  boss: {
+    bpm: 156,
+    roots: [38, 39, 38, 33],
+    lead: [12, 12, 0, 13, 19, 0, 18, 13, 12, 0, 24, 19, 18, 13, 0, 7],
+  },
+} as const;
+const hz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12);
 export class Mixer {
   ctx?: AudioContext;
   enabled = false;
   last = new Map<string, number>();
   beat = -1;
+  track = "";
+  started = 0;
   streak = 0;
   reward(index: number, last: boolean) {
     const f = [523, 659, 784, 1046, 1318][index];
@@ -86,18 +111,61 @@ export class Mixer {
         this.note(f, 0.34, 0.06, "sine", i * 0.06),
       );
   };
-  music(time: number, fever: boolean) {
-    const n = Math.floor(time * 8);
-    if (n === this.beat || !this.enabled) return;
+  music(s: Shift) {
+    if (!this.enabled || s.mode !== "play") return;
+    const key =
+      s.finale && s.finale.hp > 0
+        ? "boss"
+        : s.lastRound || s.fever || s.night.beats
+          ? "rush"
+          : s.street
+            ? "alley"
+            : "lounge";
+    if (this.track !== key || s.time < this.started) {
+      this.track = key;
+      this.started = s.time;
+      this.beat = -1;
+    }
+    if (s.intro > 0) {
+      if (this.beat !== -2) {
+        this.beat = -2;
+        [38, 45, 50, 51, 50].forEach((pitch, i) =>
+          this.note(hz(pitch), 0.48, 0.085, "triangle", i * 0.16),
+        );
+      }
+      return;
+    }
+    const song = tracks[key];
+    const n = Math.floor(((s.time - this.started) * song.bpm) / 15);
+    if (n === this.beat) return;
     this.beat = n;
-    const root = [55, 73.42, 65.41, 82.41][Math.floor(n / 16) % 4];
-    if ([0, 3, 6, 10, 12, 15].includes(n % 16))
-      this.note(root * (n % 4 ? 2 : 1), 0.32, 0.11, "triangle");
-    if (n % 4 === 0) this.note(132, 0.19, 0.12, "sine", 0, 40);
-    if (n % 4 === 2) this.note(5500, 0.04, 0.012, "square", 0, 2400);
-    if ([2, 7, 10].includes(n % 16))
-      for (const f of [4, 4.75, 6, 7]) this.note(root * f, 0.38, 0.027);
-    if (fever && n % 2 === 0)
-      this.note(root * [8, 12, 16, 14][(n / 2) % 4], 0.14, 0.023, "square");
+    const step = n % 16,
+      bar = Math.floor(n / 16),
+      root = song.roots[bar % 4];
+    const intense = key === "boss" || key === "rush";
+    if (step % 4 === 0 || (intense && step === 14))
+      this.note(145, 0.2, 0.115, "sine", 0, 42);
+    if (step % 4 === 2) this.note(6200, 0.055, 0.009, "square", 0, 2300);
+    if (step % 8 === 4) this.note(290, 0.11, 0.035, "triangle", 0, 95);
+    if (intense ? step % 2 === 0 : [0, 3, 6, 10, 12, 15].includes(step))
+      this.note(hz(root - 12 + (step % 4 ? 12 : 0)), 0.32, 0.115, "triangle");
+    if ([2, 7, 10].includes(step))
+      for (const interval of [12, 15, 19, 22])
+        this.note(hz(root + interval), 0.38, 0.022);
+    if (n % 2 === 0) {
+      const melody = song.lead[Math.floor(n / 2) % 16];
+      if (melody) {
+        const f = hz(root + melody + (bar % 8 >= 4 ? 12 : 0));
+        this.note(
+          f,
+          0.24,
+          intense ? 0.027 : 0.043,
+          key === "lounge" ? "triangle" : "square",
+        );
+        if (key === "alley" || key === "rush")
+          this.note(f, 0.19, 0.014, "sine", 15 / song.bpm);
+        if (key === "boss") this.note(f / 2, 0.26, 0.042, "sawtooth");
+      }
+    }
   }
 }

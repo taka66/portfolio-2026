@@ -77,7 +77,7 @@ it("makes standing still risky and allows a moving build to finish", () => {
   try {
     for (const moving of [false, true]) {
       const g = new Shift();
-      for (let i = 0; i < 36002; i++) {
+      for (let i = 0; i < 36200; i++) {
         if (g.mode === "loot") g.vault.resume(g);
         if (g.mode === "pick")
           g.pick(
@@ -406,4 +406,24 @@ it("launches the closing volley independently of fever or an evolved weapon", ()
   run(g, 1);
   expect(g.shots).toHaveLength(9);
   expect(g.shots.filter((b) => b.cascade)).toHaveLength(8);
+});
+
+it("holds combat for the final entrance and awards a jackpot on defeat", () => {
+  const g = new Shift();
+  g.time = 559.99;
+  g.boss = 4;
+  g.night.nextWave = 5;
+  g.debuted = true;
+  g.spawn = 50;
+  run(g, 1);
+  const now = g.time;
+  const boss = g.finale!;
+  expect(boss.regular).toBe(4);
+  run(g, 60, 1);
+  expect(g.time).toBe(now);
+  expect(g.hazards).toHaveLength(0);
+  run(g, 75);
+  expect(g.time).toBeGreaterThan(now);
+  g.damage(boss, 100000);
+  expect(g.vault.drops[0].count).toBe(5);
 });

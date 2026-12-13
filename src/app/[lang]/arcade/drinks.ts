@@ -61,7 +61,7 @@ export class Drinks {
       const gain = Math.min(4 + u[tea] * 3, s.maxHp - s.hp);
       s.hp += gain;
       this.nextTea = time + 13;
-      s.fx(p, 48, "#91ff8d", "+" + gain + " HP", 0.9);
+      s.fx(p, 48, "#91ff8d", "+" + gain + " HP", 0.9, "tea");
       s.sound("xp");
     }
     if (u[shot] && time >= this.nextShot) {
@@ -96,7 +96,7 @@ export class Drinks {
       }
       if (hit) {
         this.nextKick = time + 5 - u[mule] * 0.55;
-        s.fx(p, r, "#ff7131", "KICK!", 0.46);
+        s.fx(p, r, "#ff7131", "KICK!", 0.46, "kick");
         s.sound("pop");
       }
     }
@@ -119,6 +119,13 @@ export function pour(c: CanvasRenderingContext2D, s: Shift) {
     c.fillStyle = "#f16b26";
     c.fillRect(-4, -3, 8, 5);
     c.fillRect(-3, -14, 6, 3);
+    c.fillStyle = "#ffec87";
+    c.fillRect(-1, -4, 2, 6);
+    c.fillRect(-3, -2, 6, 2);
+    c.fillStyle = "#a7ffc7";
+    c.fillRect(-5, -7, 2, 6);
+    c.fillRect(5, -15, 4, 2);
+    c.fillRect(6, -16, 2, 4);
     c.restore();
   }
   if (d.sip > 0.2) {

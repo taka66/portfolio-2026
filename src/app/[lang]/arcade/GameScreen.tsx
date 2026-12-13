@@ -21,7 +21,11 @@ function preview() {
 }
 function demo() {
   return (
-    preview() === "showtime" || preview() === "vault" || preview() === "rush"
+    preview() === "showtime" ||
+    preview() === "vault" ||
+    preview() === "rush" ||
+    preview() === "boss" ||
+    preview() === "lemon"
   );
 }
 function read() {
@@ -116,12 +120,29 @@ export default function Game({ en }: { en: boolean }) {
       g.spawn = 3;
       g.add(4, 0);
       Object.assign(g.guests[0], { x: g.p.x + 115, y: g.p.y, hp: 1 });
-    } else if (preview() === "rush") {
+    } else if (preview() === "lemon") {
       const g = game.current;
-      g.time = 509.5;
+      g.upgrades[9] = 3;
+      g.need = 50;
+      g.cool = 2;
+      for (let i = 0; i < 6; i++) {
+        g.add(2);
+        Object.assign(g.guests[i], {
+          x: g.p.x + 125 * Math.cos(i),
+          y: g.p.y + 125 * Math.sin(i),
+        });
+      }
+    } else if (preview() === "rush" || preview() === "boss") {
+      const g = game.current;
+      g.time = preview() === "boss" ? 559.5 : 509.5;
+      if (preview() === "boss") {
+        g.night.nextWave = 5;
+        g.need = 120;
+        g.upgrades[9] = 3;
+      }
       g.debuted = true;
       g.boss = 4;
-      g.night.nextWave = 4;
+      if (preview() === "rush") g.night.nextWave = 4;
       g.upgrades[0] = 3;
       g.upgrades[1] = 3;
       g.upgrades[2] = 3;
@@ -266,7 +287,7 @@ export default function Game({ en }: { en: boolean }) {
               g.tick(1 / 60, x, y, reduced);
               acc -= 1 / 60;
             }
-            audio.current?.music(g.time, !!g.fever);
+            audio.current?.music(g);
             if (g.mode !== "play") {
               clear();
               show(summary(g));
