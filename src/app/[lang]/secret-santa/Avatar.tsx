@@ -54,7 +54,10 @@ function Face({ id }: { id: AvatarId }) {
         <>
           <ellipse cx="32" cy="41" rx="21" ry="19" fill={cream} />
           <rect x="15" y="21" width="34" height="24" rx="12" fill="#ffc18c" />
-          <Hat />
+          <g data-part="hat">
+            {" "}
+            <Hat />
+          </g>
           <Eyes y={35} x={8} />
           <circle cx="32" cy="46" r="4" />
           <path
@@ -80,8 +83,11 @@ function Face({ id }: { id: AvatarId }) {
           <ellipse cx="32" cy="37" rx="18" ry="20" fill="#d68b49" />
           <Eyes y={35} />
           <ellipse cx="32" cy="47" rx="12" ry="9" fill="#ffe2ae" />
-          <ellipse cx="32" cy="43" rx="6.7" ry="5.8" fill="#cf2a23" />
-          <circle cx="30" cy="41" r="1.6" fill="white" />
+          <g data-part="nose">
+            {" "}
+            <ellipse cx="32" cy="43" rx="6.7" ry="5.8" fill="#cf2a23" />
+            <circle cx="30" cy="41" r="1.6" fill="white" />
+          </g>
         </>
       );
     case "snow":
@@ -90,9 +96,12 @@ function Face({ id }: { id: AvatarId }) {
           <ellipse cx="32" cy="57" rx="23" ry="11" fill={cream} />
           <rect x="12" y="48" width="40" height="8" rx="4" fill={red} />
           <circle cx="32" cy="34" r="20" fill="#fffaf1" />
-          <path d="M19 22L21 6H43L45 22Z" />
-          <path stroke={red} strokeWidth="5" d="M20 17H44" />
-          <path stroke={ink} strokeWidth="5" d="M13 22H51" />
+          <g data-part="topHat">
+            {" "}
+            <path d="M19 22L21 6H43L45 22Z" />
+            <path stroke={red} strokeWidth="5" d="M20 17H44" />
+            <path stroke={ink} strokeWidth="5" d="M13 22H51" />
+          </g>
           <Eyes y={33} />
           <path d="M29 36L44 39L29 42" fill="#ff8831" />
           <path
@@ -110,7 +119,10 @@ function Face({ id }: { id: AvatarId }) {
           <rect x="10" y="9" width="44" height="56" rx="22" fill="#19263c" />
           <path fill={cream} d="M32 27C10 8 7 60 32 61C57 60 54 8 32 27" />
           <Eyes y={33} x={8} />
-          <path fill={yellow} d="M24 39L32 35L40 39L32 44Z" />
+          <g data-part="beak">
+            {" "}
+            <path fill={yellow} d="M24 39L32 35L40 39L32 44Z" />
+          </g>
           <path
             stroke="#40ae9e"
             strokeWidth="7"
@@ -135,10 +147,13 @@ function Face({ id }: { id: AvatarId }) {
     case "bear":
       return (
         <>
-          <circle cx="16" cy="20" r="8" fill={cream} />
-          <circle cx="48" cy="20" r="8" fill={cream} />
-          <circle cx="16" cy="20" r="4" fill={pink} />
-          <circle cx="48" cy="20" r="4" fill={pink} />
+          <g data-part="ears">
+            {" "}
+            <circle cx="16" cy="20" r="8" fill={cream} />
+            <circle cx="48" cy="20" r="8" fill={cream} />
+            <circle cx="16" cy="20" r="4" fill={pink} />
+            <circle cx="48" cy="20" r="4" fill={pink} />
+          </g>
           <rect x="10" y="15" width="44" height="41" rx="20" fill={cream} />
           <Eyes y={34} />
           <ellipse cx="32" cy="43" rx="10" ry="8" fill="white" />
@@ -158,12 +173,15 @@ function Face({ id }: { id: AvatarId }) {
             fill="#20202c"
             d="M10 36L12 10L25 20Q32 18 39 20L52 10L54 36C58 63 6 63 10 36"
           />
-          {[22, 42].map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="35" r="6" fill="#ffe680" />
-              <ellipse cx={x} cy="35" rx="2" ry="5" />
-            </g>
-          ))}
+          <g data-part="blink">
+            {" "}
+            {[22, 42].map((x) => (
+              <g key={x}>
+                <circle cx={x} cy="35" r="6" fill="#ffe680" />
+                <ellipse cx={x} cy="35" rx="2" ry="5" />
+              </g>
+            ))}
+          </g>
           <path d="M29 41H35L32 44Z" fill={pink} />
           <path
             stroke={cream}
@@ -236,12 +254,15 @@ function Face({ id }: { id: AvatarId }) {
               />
             ))}
             <ellipse cx="32" cy="46" rx="4" ry="5" />
-            <path
-              stroke="#fff"
-              strokeWidth="2"
-              fill="none"
-              d="M26 12Q22 8 27 5M36 10Q31 6 37 3"
-            />
+            <g data-part="steam">
+              {" "}
+              <path
+                stroke="#fff"
+                strokeWidth="2"
+                fill="none"
+                d="M26 12Q22 8 27 5M36 10Q31 6 37 3"
+              />
+            </g>
           </g>
         </>
       );
@@ -254,8 +275,11 @@ function Face({ id }: { id: AvatarId }) {
           <Eyes y={32} closed />
           <ellipse cx="32" cy="42" rx="9" ry="8" fill="#89543b" />
           <path d="M29 38V40M35 38V40M32 42V46" stroke={ink} strokeWidth="2" />
-          <ellipse cx="32" cy="12" rx="8" ry="6" fill="#ffa120" />
-          <path d="M32 8Q31 1 40 6Z" fill="#8fc650" />
+          <g data-part="orange">
+            {" "}
+            <ellipse cx="32" cy="12" rx="8" ry="6" fill="#ffa120" />
+            <path d="M32 8Q31 1 40 6Z" fill="#8fc650" />
+          </g>
           <path d="M4 47Q13 43 22 47T41 47T60 47V65H4" fill="#6cbac6" />
           <path d="M12 52H21M33 55H45M46 50H52" stroke="#fff" strokeWidth="2" />
         </>
@@ -272,15 +296,18 @@ function Face({ id }: { id: AvatarId }) {
             stroke="#ffb6a0"
             strokeWidth="2.4"
           />
-          <ellipse
-            cx="32"
-            cy="8"
-            rx="11"
-            ry="3"
-            fill="none"
-            stroke="#ffe483"
-            strokeWidth="2"
-          />
+          <g data-part="halo">
+            {" "}
+            <ellipse
+              cx="32"
+              cy="8"
+              rx="11"
+              ry="3"
+              fill="none"
+              stroke="#ffe483"
+              strokeWidth="2"
+            />
+          </g>
         </>
       );
     case "alien":
@@ -317,12 +344,10 @@ function Face({ id }: { id: AvatarId }) {
             strokeWidth="6"
             d="M32 21L20 10M32 21L34 6M32 21L45 12"
           />
-          <path
-            d="M27 37L22 51L11 47M37 37L43 46L36 57H43"
-            fill="none"
-            stroke={cream}
-            strokeWidth="5"
-          />
+          <g fill="none" stroke={cream} strokeWidth="5">
+            <path data-part="leftLeg" d="M27 37L22 51L11 47" />
+            <path data-part="rightLeg" d="M37 37L43 46L36 57H43" />
+          </g>
           <path d="M19 24C19 13 45 13 45 24L39 41H25Z" fill={cream} />
           <Eyes x={6} y={26} />
           <path d="M30 33L35 32" stroke={ink} strokeWidth="2" />
@@ -367,11 +392,14 @@ function Face({ id }: { id: AvatarId }) {
           <path d="M10 54L18 44L32 49L46 44L54 54V64H10" fill="#20273c" />
           <path fill={cream} d="M21 45L32 49L43 45L32 62Z" />
           <path fill={red} d="M28 49H36L34 53L36 59L32 63L28 59L30 53Z" />
-          <path
-            d="M14 30H50M17 30Q22 47 30 30M34 30Q42 47 47 30"
-            stroke={ink}
-            strokeWidth="3"
-          />
+          <g data-part="shades">
+            {" "}
+            <path
+              d="M14 30H50M17 30Q22 47 30 30M34 30Q42 47 47 30"
+              stroke={ink}
+              strokeWidth="3"
+            />
+          </g>
           <path d="M24 43Q32 37 40 43L36 44L32 42L28 44Z" />
         </>
       );
@@ -393,7 +421,24 @@ export function Avatar({ id }: { id: AvatarId }) {
         d="M7 29l1 2 2 1-2 1-1 2-1-2-2-1 2-1ZM54 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"
         fill="#ffe3a5"
       />
-      <Face id={id} />
+      <g data-character={id}>
+        <Face id={id} />
+        {id === "capy" && (
+          <path
+            data-part="steam"
+            fill="none"
+            stroke="#fff9"
+            strokeWidth="2"
+            d="M9 27q4-4 0-8t0-8M54 29q-4-4 0-8t0-8"
+          />
+        )}
+        {id === "shrimp" && (
+          <g data-part="eyes">
+            <circle cx="23" cy="30" r="2" />
+            <circle cx="41" cy="30" r="2" />
+          </g>
+        )}
+      </g>
     </svg>
   );
 }

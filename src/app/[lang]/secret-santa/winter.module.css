@@ -1,0 +1,329 @@
+.scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+.scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 4% 96%, transparent);
+}
+.frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 101.32cqh);
+  aspect-ratio: 610/602;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  container-type: inline-size;
+}
+.ornaments {
+  position: absolute;
+  inset: 0;
+}
+.bauble {
+  pointer-events: auto;
+  cursor: pointer;
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  transform-origin: center -35%;
+  color: #fff1cf;
+}
+.glass {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffdc86;
+  background: #6e492d;
+  padding: 5%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 12px #ffa6426b,
+    0 5px 9px #040716db,
+    inset 0 0 4px #ffd383;
+  transition: scale 0.28s;
+}
+.glass:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 28% 14%, #fff8debb, transparent 20%),
+    radial-gradient(ellipse at 68% 88%, #ffe59f88, transparent 17%),
+    linear-gradient(130deg, #fff5, transparent 47%);
+  box-shadow:
+    inset 0 -4px 6px #2c0b006e,
+    inset 1px 2px 3px #fff8;
+}
+.bauble:before,
+.bauble:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 99%;
+}
+.bauble:before {
+  height: 46%;
+  width: 1px;
+  background: linear-gradient(transparent, #ffcf7f);
+}
+.bauble:after {
+  width: 23%;
+  height: 12%;
+  background: linear-gradient(90deg, #ad621b, #fff1ab, #c07829);
+  border-radius: 3px 3px 0 0;
+}
+.tag {
+  position: absolute;
+  right: 114%;
+  top: 50%;
+  transform: translateY(-50%);
+  font: clamp(11px, 3cqw, 16px) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 18cqw;
+  text-shadow:
+    0 0 3px #000,
+    0 2px 3px #000;
+  background: #091120a8;
+  padding: 2px 4px;
+  border-bottom: 1px solid #ffc46365;
+  border-radius: 4px;
+}
+.bauble[data-right="true"] .tag {
+  right: auto;
+  left: 114%;
+}
+.ornaments[data-dense="true"] .tag {
+  opacity: 0;
+}
+.bauble:is(:hover, :focus-visible, [data-play="true"]) {
+  z-index: 2;
+}
+.bauble:is(:hover, :focus-visible, [data-play="true"]) .glass {
+  scale: 1.22;
+}
+.ornaments[data-dense="true"]
+  .bauble:is(:hover, :focus-visible, [data-play="true"])
+  .tag {
+  opacity: 1;
+  background: #0b1125;
+  left: 50%;
+  right: auto;
+  top: -65%;
+  transform: translateX(-50%);
+  max-width: 26cqw;
+}
+.bauble:focus-visible,
+.surprise:focus-visible {
+  outline: 2px solid #ffcd72;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bauble[data-play="true"] {
+    animation: swing 1.5s ease;
+  }
+  @keyframes swing {
+    20% {
+      rotate: 13deg;
+    }
+    45% {
+      rotate: -10deg;
+    }
+    68% {
+      rotate: 6deg;
+    }
+    87% {
+      rotate: -3deg;
+    }
+  }
+}
+.ornaments[data-show="true"] .bauble {
+  pointer-events: none;
+  animation: fly 2.8s var(--lag) cubic-bezier(0.45, 0.01, 0.42, 1) both;
+}
+.ornaments[data-show="true"] .tag {
+  display: none;
+}
+@keyframes fly {
+  0%,
+  12% {
+    transform: none;
+  }
+  42% {
+    transform: translate(var(--dx), var(--dy)) translateY(36cqw)
+      rotate(var(--angle)) translateY(-30cqw) rotate(calc(-1 * var(--angle)));
+  }
+  70% {
+    transform: translate(var(--dx), var(--dy)) translateY(20cqw)
+      rotate(calc(300deg + var(--angle))) translateY(-16cqw) scale(0.75);
+    filter: brightness(1.5);
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.02);
+    opacity: 0;
+    filter: brightness(4);
+  }
+}
+.surprise {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.north {
+  top: 12%;
+  width: 16%;
+  height: 17%;
+}
+.presents {
+  top: 89%;
+  width: 40%;
+  height: 15%;
+}
+.peek {
+  position: absolute;
+  left: 50%;
+  width: 11%;
+  bottom: 11%;
+  transform: translateX(-50%);
+  animation: peek 2.4s ease both;
+}
+@keyframes peek {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 15%) scale(0.2);
+  }
+  22%,
+  76% {
+    opacity: 1;
+    transform: translate(-50%, -62%) rotate(12deg);
+  }
+  44% {
+    transform: translate(-50%, -90%) rotate(-15deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass {
+    transition: none;
+  }
+  .peek {
+    animation: none;
+  }
+}
+.scene:has(.ornaments[data-show="true"]) canvas {
+  animation: dim 5.4s both;
+}
+@keyframes dim {
+  0%,
+  17%,
+  54% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.43;
+  }
+  73%,
+  100% {
+    opacity: 0.24;
+  }
+}
+.lights {
+  mix-blend-mode: screen;
+}
+.skyline {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.skyline i {
+  position: absolute;
+  width: 19%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffda87);
+  opacity: 0;
+  filter: drop-shadow(0 0 4px #f8d795);
+}
+.skyline svg {
+  position: absolute;
+  width: 22%;
+  color: #ffdea1;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px #ffba5c99);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skyline i {
+    animation: shoot 14s 4s linear infinite;
+  }
+  .skyline svg {
+    animation: sleigh 39s 9s linear infinite;
+  }
+}
+@keyframes shoot {
+  0% {
+    left: -16%;
+    top: 9%;
+    rotate: 23deg;
+  }
+  2% {
+    opacity: 0.95;
+  }
+  7%,
+  100% {
+    left: 56%;
+    top: 42%;
+    opacity: 0;
+    rotate: 23deg;
+  }
+}
+@keyframes sleigh {
+  0% {
+    left: -25%;
+    top: 24%;
+    rotate: -13deg;
+  }
+  3%,
+  14% {
+    opacity: 0.85;
+  }
+  8% {
+    top: 10%;
+    rotate: 0deg;
+  }
+  18%,
+  100% {
+    left: 103%;
+    top: 6%;
+    opacity: 0;
+    rotate: -11deg;
+  }
+}
+
+@container (max-width:400px) {
+  .tag {
+    font-size: 12px;
+    padding: 2px;
+  }
+  .bauble:focus-visible .tag,
+  .bauble[data-play="true"] .tag {
+    white-space: normal;
+    word-break: break-all;
+    line-height: 1.15;
+    background: #071023e6;
+  }
+}

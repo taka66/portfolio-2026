@@ -4,6 +4,7 @@ import type { View, Person } from "@/lib/santa/game";
 import { Ceremony, Letter } from "./Delivery";
 import { Avatar, Picker } from "./Avatar";
 import { avatars, fallback, type AvatarId } from "@/lib/santa/avatars";
+import { play, quiet, toggleSound } from "./sound";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -96,12 +97,15 @@ export default function Santa({ en }: { en: boolean }) {
     [copied, setCopied] = useState(""),
     [invite, setInvite] = useState("");
   const [pair, setPair] = useState(["", ""]);
+  const [sound, setSound] = useState(false);
+  useEffect(() => quiet, []);
   const [showDraw, setShowDraw] = useState(false);
   const finish = useCallback(() => {
     setShowDraw(false);
   }, []);
   const [backup, setBackup] = useState("");
 
+  const [preview, setPreview] = useState("");
   const [choice, setChoice] = useState<AvatarId>();
   const selected =
     choice ??
@@ -109,6 +113,15 @@ export default function Santa({ en }: { en: boolean }) {
     fallback(view?.people.length ?? 0);
   const host = !!view?.me && view.me === view.people[0].id;
   const mine = view?.people.find((p) => p.id === view.me);
+  const existing = view?.people ?? empty;
+  const previewing =
+    !mine && !view?.drawn && existing.length < 30 && (preview || choice);
+  const branches = previewing
+    ? [
+        ...existing,
+        { id: "draft", name: preview || t("あなた", "You"), avatar: selected },
+      ]
+    : existing;
   const other = en ? "/secret-santa" : "/en/secret-santa";
   const home = en ? "/en/secret-santa" : "/secret-santa";
   const name = (id: string) => view?.people.find((p) => p.id === id)?.name;
@@ -180,6 +193,9 @@ export default function Santa({ en }: { en: boolean }) {
       ) {
         window.scrollTo({ top: 0, behavior: "instant" });
       }
+      if (op === "create" || op === "join") play("join");
+      if (op === "draw") play("draw");
+      if (op === "reveal") play("open");
       setView(next);
       setPair(["", ""]);
       setBackup("");
@@ -253,6 +269,7 @@ export default function Santa({ en }: { en: boolean }) {
           required
           maxLength={24}
           name="name"
+          onChange={(e) => setPreview(e.currentTarget.value.trim())}
           autoComplete="off"
           placeholder={t("みんなが分かる名前", "A name everyone knows")}
         />
@@ -266,15 +283,42 @@ export default function Santa({ en }: { en: boolean }) {
       )}
       <header>
         <a href={en ? "/en" : "/"}>✦　takahirofujii.dev</a>
-        <a
-          href={other + (room ? "#" + room : "")}
-          hrefLang={en ? "ja" : "en"}
-          onClick={() => {
-            document.cookie = `NEXT_LOCALE=${en ? "ja" : "en"}; path=/; max-age=31536000; SameSite=Lax`;
-          }}
-        >
-          {en ? "日本語" : "EN"} ↗
-        </a>
+        <div className={s.controls}>
+          <button
+            aria-label={t("効果音", "Sound")}
+            aria-pressed={sound}
+            onClick={() => setSound(toggleSound())}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="1.6"
+              aria-hidden
+            >
+              <path d="M3 9H7L12 5V19L7 15H3Z" />
+              <path
+                d={
+                  sound
+                    ? "M15 8Q19 12 15 16M18 5Q25 12 18 19"
+                    : "M15 9L21 15M21 9L15 15"
+                }
+              />
+            </svg>
+            {sound ? "ON" : "OFF"}
+          </button>
+          <a
+            href={other + (room ? "#" + room : "")}
+            hrefLang={en ? "ja" : "en"}
+            onClick={() => {
+              document.cookie = `NEXT_LOCALE=${en ? "ja" : "en"}; path=/; max-age=31536000; SameSite=Lax`;
+            }}
+          >
+            {en ? "日本語" : "EN"} ↗
+          </a>
+        </div>
       </header>
       <div className={s.stage}>
         <section className={s.sky}>
@@ -282,7 +326,7 @@ export default function Santa({ en }: { en: boolean }) {
             Secret <i>Santa</i>
           </h1>
           <p>{t("今年は、誰のサンタになる？", "Whose Santa will you be?")}</p>
-          <Tree people={view?.people ?? empty} />
+          {!showDraw && <Tree en={en} people={branches} />}
         </section>
         <section className={s.panel} aria-busy={busy}>
           {error && (

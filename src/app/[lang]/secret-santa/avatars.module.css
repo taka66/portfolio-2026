@@ -147,3 +147,230 @@ dialog.picker {
     transform: none;
   }
 }
+.icon [data-character],
+.icon [data-part] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.icon [data-part="hat"] {
+  --move: slip;
+}
+.icon [data-part="nose"] {
+  --move: blinkRed;
+}
+.icon [data-character="snow"] {
+  --move: melt;
+  transform-origin: center bottom;
+}
+.icon [data-part="topHat"] {
+  --move: bounce;
+}
+.icon [data-part="beak"] {
+  --move: chirp;
+}
+.icon [data-character="fox"] {
+  --move: nod;
+}
+.icon [data-part="ears"] {
+  --move: bounce;
+}
+.icon [data-part="blink"] {
+  --move: blink;
+}
+.icon [data-character="rabbit"] {
+  --move: hop;
+}
+.icon [data-character="pigeon"] {
+  --move: tipsy;
+  transform-origin: 50% 85%;
+}
+.icon [data-part="steam"] {
+  --move: rise;
+}
+.icon [data-part="orange"] {
+  --move: roll;
+}
+.icon [data-part="halo"] {
+  --move: enlighten;
+}
+.icon [data-character="alien"] {
+  --move: beam;
+}
+.icon [data-part="leftLeg"],
+.icon [data-part="rightLeg"] {
+  --move: strut;
+  transform-origin: center top;
+}
+.icon [data-part="rightLeg"] {
+  animation-direction: reverse;
+}
+.icon [data-character="pudding"] {
+  --move: jelly;
+  transform-origin: 50% 96%;
+}
+.icon [data-part="shades"] {
+  --move: inspect;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.icon:hover, button:focus-visible .icon, [data-play="true"] .icon)
+    :is([data-character], [data-part]) {
+    animation-name: var(--move, none);
+    animation-duration: 1.45s;
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes slip {
+  35%,
+  57% {
+    transform: translate(-2px, 8px) rotate(-13deg);
+  }
+  75% {
+    transform: translateY(-4px) rotate(6deg);
+  }
+}
+@keyframes blinkRed {
+  25%,
+  72% {
+    filter: drop-shadow(0 0 5px #ff4721) brightness(2);
+    transform: scale(1.25);
+  }
+  50% {
+    filter: none;
+  }
+}
+@keyframes melt {
+  50% {
+    transform: scale(1.13, 0.67);
+  }
+  80% {
+    transform: scale(0.97, 1.06);
+  }
+}
+@keyframes bounce {
+  30%,
+  70% {
+    transform: translateY(-4px) rotate(8deg);
+  }
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes chirp {
+  25%,
+  65% {
+    transform: scale(0.8, 1.8);
+  }
+  45%,
+  85% {
+    transform: scale(1.05, 0.5);
+  }
+}
+@keyframes nod {
+  40%,
+  63% {
+    transform: translateY(3px) rotate(16deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes blink {
+  25%,
+  70% {
+    transform: scaleY(0.1);
+  }
+  85% {
+    transform: scaleY(1.12);
+  }
+}
+@keyframes hop {
+  20%,
+  65% {
+    transform: translateY(3px) scaleY(0.83);
+  }
+  40%,
+  80% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes tipsy {
+  25% {
+    transform: rotate(-18deg);
+  }
+  55% {
+    transform: rotate(21deg);
+  }
+  82% {
+    transform: rotate(-10deg);
+  }
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  45% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0;
+    transform: translate(3px, -8px);
+  }
+}
+@keyframes roll {
+  25% {
+    transform: translateX(-7px) rotate(-30deg);
+  }
+  65% {
+    transform: translateX(8px) rotate(36deg);
+  }
+}
+@keyframes enlighten {
+  40%,
+  65% {
+    transform: scale(1.5);
+    filter: drop-shadow(0 0 4px #ffdd57) brightness(1.7);
+  }
+}
+@keyframes beam {
+  30% {
+    transform: translateY(5px);
+  }
+  55% {
+    transform: translateY(-58px) scale(0.4);
+  }
+  56% {
+    transform: translateY(55px) scale(0.4);
+  }
+  85% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes strut {
+  20%,
+  65% {
+    transform: rotate(24deg);
+  }
+  40%,
+  84% {
+    transform: rotate(-25deg);
+  }
+}
+@keyframes jelly {
+  15%,
+  45%,
+  75% {
+    transform: skewX(-12deg) scaleY(0.88);
+  }
+  30%,
+  60%,
+  90% {
+    transform: skewX(10deg) scaleY(1.06);
+  }
+}
+@keyframes inspect {
+  34%,
+  72% {
+    transform: translateY(5px) rotate(-6deg);
+  }
+}

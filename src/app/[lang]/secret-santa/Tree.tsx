@@ -1,14 +1,30 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Person } from "@/lib/santa/game";
 
+import { lights } from "./lights";
+import Ornaments from "./Ornaments";
+import { Avatar } from "./Avatar";
+import { fallback } from "@/lib/santa/avatars";
+import { play } from "./sound";
+import s from "./winter.module.css";
 export default function Tree({
+  en,
   people,
   celebrate = false,
 }: {
+  en: boolean;
   people: Person[];
   celebrate?: boolean;
 }) {
+  const snowUntil = useRef(0);
+  const [gift, setGift] = useState(0);
+  useEffect(() => {
+    if (!gift) return;
+    const timer = setTimeout(() => setGift(0), 2450);
+    return () => clearTimeout(timer);
+  }, [gift]);
+  const particles = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current!,
@@ -44,7 +60,14 @@ export default function Tree({
         hot: i < 1350,
       };
     });
+    const layer = particles.current!;
+    const gpu = lights(layer, dots);
+    layer.hidden = !gpu;
+    const today = new Date();
+    const christmas =
+      today.getMonth() === 11 && [24, 25].includes(today.getDate());
     const snow = Array.from({ length: 205 }, () => [rand(), rand(), rand()]);
+    const flurry = Array.from({ length: 360 }, () => [rand(), rand(), rand()]);
     const floor = Array.from({ length: 880 }, () => [
       rand() * 2 - 1,
       rand() + rand() - 1,
@@ -160,13 +183,30 @@ export default function Tree({
         c.fillStyle = "rgba(212,229,255," + (0.16 + z * 0.57) + ")";
         c.beginPath();
         c.arc(
-          x * 780 - 390 + Math.sin(t * 0.5 + x * 50) * 12,
+          x * 780 - 390 + Math.sin(t * 0.5 + x * 50) * 12 + offset * z * 32,
           (y * 620 + t * (8 + z * 19)) % 620,
           z ** 4 * 1.9 + 0.55,
           0,
           tau,
         );
         c.fill();
+      }
+      const snowFade = Math.max(
+        christmas ? 0.38 : 0,
+        Math.min(1, (snowUntil.current - now) / 900),
+      );
+      if (snowFade > 0 && !reduce.matches) {
+        c.fillStyle = "#fff4da";
+        for (const [x, y, z] of flurry) {
+          c.globalAlpha = snowFade * (0.28 + z * 0.64);
+          c.fillRect(
+            x * 850 - 425 + Math.sin(t * 2 + x * 9) * 60,
+            (y * 660 + t * (96 + z * 120)) % 660,
+            1 + z * 2,
+            1 + z * 3,
+          );
+        }
+        c.globalAlpha = 1;
       }
       for (let j = 0; j < 3; j++) {
         c.beginPath();
@@ -182,28 +222,29 @@ export default function Tree({
       }
       const blinkX = Math.cos(t * 2),
         blinkY = Math.sin(t * 2);
-      for (const d of dots) {
-        const xx = d.cos * cos - d.sin * sin,
-          z = d.sin * cos + d.cos * sin;
-        const radius = d.r + burst * 118 * d.dx;
-        const perspective = 1 / (1 - (radius * z) / 2000);
-        const x = radius * xx * perspective;
-        const y =
-          65 + 439 * d.h + z * radius * 0.18 + burst * (145 * d.dy - 84);
-        const flicker = 0.78 + 0.22 * (d.dx * blinkX + d.dy * blinkY);
-        c.globalAlpha = (0.72 + 0.27 * z) * flicker;
-        const size = d.size * perspective * (d.hot ? 1.11 : 1);
-        c.fillStyle = d.hot
-          ? "#ffe9a7"
-          : d.phase < 0.42
-            ? "#ff6f39"
-            : d.size > 1.4
-              ? "#fff1ce"
-              : "#ffaa42";
-        c.fillRect(x, y, size, size);
-        if (d.size > 1.68) glow(x, y, d.hot ? 12 : 8);
-        if (d.size > 2.21 && z > 0.15) star(x, y, 6 + 3 * d.dx);
-      }
+      if (!gpu?.paint(t, turn, burst, k))
+        for (const d of dots) {
+          const xx = d.cos * cos - d.sin * sin,
+            z = d.sin * cos + d.cos * sin;
+          const radius = d.r + burst * 118 * d.dx;
+          const perspective = 1 / (1 - (radius * z) / 2000);
+          const x = radius * xx * perspective;
+          const y =
+            65 + 439 * d.h + z * radius * 0.18 + burst * (145 * d.dy - 84);
+          const flicker = 0.78 + 0.22 * (d.dx * blinkX + d.dy * blinkY);
+          c.globalAlpha = (0.72 + 0.27 * z) * flicker;
+          const size = d.size * perspective * (d.hot ? 1.11 : 1);
+          c.fillStyle = d.hot
+            ? "#ffe9a7"
+            : d.phase < 0.42
+              ? "#ff6f39"
+              : d.size > 1.4
+                ? "#fff1ce"
+                : "#ffaa42";
+          c.fillRect(x, y, size, size);
+          if (d.size > 1.68) glow(x, y, d.hot ? 12 : 8);
+          if (d.size > 2.21 && z > 0.15) star(x, y, 6 + 3 * d.dx);
+        }
       c.globalAlpha = 1;
       // Glass ornaments follow the same rotation as the lights.
       c.globalCompositeOperation = "source-over";
@@ -278,36 +319,13 @@ export default function Tree({
         c.restore();
       }
       crown();
-      for (let i = 0; i < Math.max(7, people.length); i++) {
-        const h = 0.21 + (0.74 * (i + 0.25)) / Math.max(7, people.length),
-          side = i % 2 ? 1 : -1;
-        const x = side * (h * 173 + 9),
-          y = 65 + h * 465 + Math.sin(t + i) * 3;
-        star(x, y, people[i] ? 27 : 17);
-        if (!people[i] || people.length > (width < 480 ? 8 : 12)) continue;
-        const glyphs = Array.from(people[i].name);
-        const label =
-          glyphs.length > 7
-            ? glyphs.slice(0, 6).join("") + "…"
-            : people[i].name;
-        c.save();
-        c.globalCompositeOperation = "source-over";
-        c.shadowColor = "#050813";
-        c.shadowBlur = 5;
-        c.strokeStyle = "#ffd99694";
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + side * 26, y - 26);
-        c.lineTo(x + side * 99, y - 26);
-        c.stroke();
-        c.font = width < 480 ? "24px monospace" : "18px monospace";
-        c.textAlign = side > 0 ? "left" : "right";
-        c.fillStyle = "#ffe6bd";
-        c.lineWidth = 3;
-        c.strokeStyle = "#0a0e19cc";
-        c.strokeText(label, x + side * 30, y - 33, 94);
-        c.fillText(label, x + side * 30, y - 33, 94);
-        c.restore();
+      for (let i = 0; i < 7; i++) {
+        const h = 0.2 + 0.1 * i;
+        star(
+          (i % 2 ? 1 : -1) * (h * 155 + 11),
+          62 + h * 458 + Math.sin(t + i) * 3,
+          14,
+        );
       }
       c.globalCompositeOperation = "source-over";
     }
@@ -317,14 +335,34 @@ export default function Tree({
       const scale = Math.min(devicePixelRatio, 2);
       el.width = width * scale;
       el.height = height * scale;
+      layer.width = el.width;
+      layer.height = el.height;
       cancelAnimationFrame(frame);
       prev = -100;
       paint(performance.now());
     }
     function point(e: PointerEvent) {
+      if (e.pointerType !== "mouse") return;
       target =
         (e.clientX / el.ownerDocument.documentElement.clientWidth - 0.35) * 2;
     }
+    let lastX: number | null = null;
+    const container = el.parentElement!;
+    const begin = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") lastX = e.clientX;
+    };
+    const drag = (e: PointerEvent) => {
+      if (lastX === null) return;
+      target += (e.clientX - lastX) * 0.018;
+      lastX = e.clientX;
+    };
+    const end = () => {
+      lastX = null;
+    };
+    container.addEventListener("pointerdown", begin);
+    container.addEventListener("pointermove", drag);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
     let visible = true;
     const inView = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -337,12 +375,83 @@ export default function Tree({
     reduce.addEventListener("change", resize);
     window.addEventListener("pointermove", point);
     return () => {
+      container.removeEventListener("pointerdown", begin);
+      container.removeEventListener("pointermove", drag);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      gpu?.release();
       observer.disconnect();
       inView.disconnect();
       cancelAnimationFrame(frame);
       reduce.removeEventListener("change", resize);
       window.removeEventListener("pointermove", point);
     };
-  }, [people, celebrate]);
-  return <canvas aria-hidden ref={canvas} />;
+  }, [celebrate]);
+  return (
+    <div className={s.scene}>
+      <canvas className={s.lights} aria-hidden ref={particles} />
+      <canvas aria-hidden ref={canvas} />
+      {!celebrate && (
+        <div aria-hidden className={s.skyline}>
+          <i />
+          <svg viewBox="0 0 160 45" fill="currentColor">
+            <path
+              d="M6 25Q24 29 46 21L41 34H15ZM10 37H46Q55 37 53 31M18 32V37M38 32V37"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="2"
+            />
+            <circle cx="21" cy="22" r="8" />
+            <circle cx="34" cy="13" r="5" />
+            <path d="M29 10L25 3L37 9M27 25Q30 9 38 18L44 24Z" />
+            {[60, 96, 132].map((x) => (
+              <g transform={`translate(${x},16)`} key={x}>
+                <ellipse rx="10" ry="5" />
+                <path
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  d="M6 0L11 -8H16M11 -8L7 -15M11 -8L12 -16M-5 2L-15 10M-1 3L-5 13M6 2L16 7M-8 0L-13 -4"
+                />
+                <circle cx="16" cy="-8" r="2" fill="#ff7955" />
+              </g>
+            ))}
+            <path d="M39 20Q62 28 142 11" fill="none" stroke="currentColor" />
+          </svg>
+        </div>
+      )}
+      <div className={s.frame}>
+        <Ornaments people={people} en={en} celebrate={celebrate} />
+        {!celebrate && (
+          <>
+            <button
+              type="button"
+              className={s.surprise + " " + s.north}
+              aria-label={en ? "Let it snow" : "雪を降らせる"}
+              onClick={() => {
+                snowUntil.current = performance.now() + 4200;
+                play("join");
+              }}
+            />
+            <button
+              type="button"
+              className={s.surprise + " " + s.presents}
+              aria-label={
+                en ? "Peek inside the presents" : "プレゼントをのぞく"
+              }
+              onClick={() => {
+                setGift((x) => x + 1 + Math.floor(Math.random() * 8));
+                play("glass", 2);
+              }}
+            />
+            {gift > 0 && (
+              <span key={gift} className={s.peek} data-play="true">
+                <Avatar id={fallback(8 + (gift % 8))} />
+              </span>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

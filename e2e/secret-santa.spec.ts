@@ -66,3 +66,30 @@ test("three independent browsers join and open their own letters", async ({
     await Promise.all(pages.map((page) => page.close()));
   }
 });
+
+test("ornament preview works with reduced motion and no WebGL", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+      apply(fn, target, args) {
+        return args[0] === "webgl2" ? null : Reflect.apply(fn, target, args);
+      },
+    });
+  });
+  await page.goto("/en/secret-santa");
+  await page.getByLabel("Your name").fill("Holly");
+  await expect(page.getByRole("button", { name: "Sound" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.getByRole("button", { name: "Holly · Santa" }).click();
+  await expect(
+    page.getByRole("button", { name: "Holly · Santa" }),
+  ).toHaveAttribute("data-play", "true");
+  await expect(page.locator("canvas:visible")).toHaveCount(1);
+  await page.getByRole("button", { name: "Peek inside the presents" }).click();
+  await expect(page.getByLabel("Your name")).toHaveValue("Holly");
+});
