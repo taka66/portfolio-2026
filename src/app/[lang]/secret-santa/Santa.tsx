@@ -21,6 +21,10 @@ import dynamic from "next/dynamic";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
+const PixelLab =
+  process.env.NODE_ENV === "development"
+    ? dynamic(() => import("./PixelLab"), { ssr: false })
+    : null;
 const Snowball = dynamic(() => import("./Snowball"), { ssr: false });
 const empty: Person[] = [];
 const messages: Record<string, [string, string]> = {
@@ -128,15 +132,15 @@ export default function Santa({ en }: { en: boolean }) {
     fallback(view?.people.length ?? 0);
   const storm = useRef(0),
     taps = useRef(0);
+  const [lab, setLab] = useState(false);
   const [arena, setArena] = useState(false);
   useEffect(() => {
-    if (
-      process.env.NODE_ENV === "development" &&
-      ["bartender", "arcade"].includes(
-        new URLSearchParams(location.search).get("preview") ?? "",
-      )
-    ) {
-      const frame = requestAnimationFrame(() => setArena(true));
+    if (process.env.NODE_ENV !== "development") return;
+    const mode = new URLSearchParams(location.search).get("preview");
+    if (mode === "pixels" || mode === "bartender" || mode === "arcade") {
+      const frame = requestAnimationFrame(() =>
+        mode === "pixels" ? setLab(true) : setArena(true),
+      );
       return () => cancelAnimationFrame(frame);
     }
   }, []);
@@ -314,6 +318,7 @@ export default function Santa({ en }: { en: boolean }) {
       </label>
     </div>
   );
+  if (lab && PixelLab) return <PixelLab close={() => setLab(false)} />;
   return (
     <main className={s.page}>
       <Snowfall storm={storm} />
