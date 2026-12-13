@@ -1,8 +1,16 @@
 import { scenery } from "./scenery";
-import { runner } from "./skaters";
+import { frostKing, runner } from "./skaters";
 import type { Character } from "@/lib/santa/avatars";
-import { blocked, fields, shelter } from "./field";
-import { refillSeconds, capacity, radius, over, type Fight } from "./fight";
+import { theme, blocked, fields, shelter } from "./field";
+import {
+  duration,
+  dashRest,
+  refillSeconds,
+  capacity,
+  radius,
+  over,
+  type Fight,
+} from "./fight";
 const ink = "#172451",
   snow = "#f5fcff",
   gold = "#ffce59",
@@ -12,7 +20,7 @@ export function rink(
   canvas: HTMLCanvasElement,
   sheet: HTMLImageElement,
   cast: Character[],
-  map: number,
+  layout: number,
   en: boolean,
 ) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -31,7 +39,8 @@ export function rink(
   }
   let seed = 173;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const bg = scenery(c, map);
+  const map = theme(layout);
+  const bg = scenery(c, layout);
   const motion = cast.map(() => ({
     x: 0,
     y: 0,
@@ -133,19 +142,38 @@ export function rink(
         c.fill();
         c.restore();
       }
-      if (p.hit > 0 && Math.floor(t * 14) % 2) return;
+      const boss = s.boss && i === 1;
+      const hurt = p.hit > (cast[i] === "snow" && !boss ? 1.02 : 0.43);
+      if (p.dash && !reduce.matches) {
+        for (let j = 1; j < 5; j++)
+          box(
+            x - Math.cos(p.direction) * j * 6 - 3,
+            y - Math.sin(p.direction) * j * 6 - j * 2,
+            7,
+            2,
+            j % 2 ? snow : "#5af8ea",
+          );
+      }
+      if (boss && p.volleys % 3 === 0 && p.ammo && p.cool < 0.55 && s.time > 0)
+        box(x - 8, y - 37, 16, 3, gold);
       c.save();
       c.translate(x, y);
       c.scale(dir, 1);
-      runner(
-        c,
-        sheet,
-        cast[i],
-        m.phase,
-        m.until > t,
-        m.thrown > t,
-        !p.cool && p.ammo > 0,
-      );
+      if (hurt && !reduce.matches)
+        c.translate(Math.round(Math.sin(t * 56) * 2), -2);
+      if (p.hit > 0 && !hurt && !reduce.matches) c.globalAlpha = 0.72;
+      if (boss) frostKing(c, m.phase, m.thrown > t, hurt);
+      else
+        runner(
+          c,
+          sheet,
+          cast[i],
+          m.phase,
+          m.until > t,
+          m.thrown > t,
+          !p.cool && p.ammo > 0,
+          hurt,
+        );
       c.restore();
     });
     for (const b of s.balls) {
@@ -166,9 +194,11 @@ export function rink(
       }
     }
     s.players.forEach((p, i) => {
-      if ((i === local || !hidden) && p.hit > 0.4)
+      const elapsed =
+        (cast[i] === "snow" && !(s.boss && i === 1) ? 1.37 : 0.78) - p.hit;
+      if ((i === local || !hidden) && elapsed < 0.38)
         for (let j = 0; j < 18; j++) {
-          const r = (0.78 - p.hit) * 78;
+          const r = elapsed * 78;
           box(
             p.x + Math.sin(j * 4) * r,
             p.y - 5 + Math.cos(j * 4) * r,
@@ -229,7 +259,14 @@ export function rink(
       17,
     );
     box(178, 4, 44, 19, ink);
-    label(String(Math.ceil(45 - Math.max(s.time, 0))), 18);
+    label(String(Math.max(0, Math.ceil(duration - Math.max(s.time, 0)))), 18);
+    box(8, 23, 65, 12, ink);
+    box(37, 27, 32, 4, "#51618b");
+    box(37, 27, 32 * (1 - own.rest / dashRest), 4, own.rest ? gold : "#63ffe7");
+    c.textAlign = "left";
+    c.font = "bold 9px monospace";
+    c.fillStyle = snow;
+    c.fillText("DASH", 11, 32);
     if (
       s.time >= 0 &&
       !over(s) &&
@@ -258,13 +295,15 @@ export function rink(
       c.fillText(text, 200, 41);
       c.restore();
     }
-    if (!preview && (s.time < 0 || over(s))) {
+    if (!preview && (s.time < 0.42 || over(s))) {
       box(143, 118, 114, 25, ink);
       const diff = s.players[local].score - s.players[1 - local].score;
       label(
-        s.time < 0
-          ? s.time < -1
-            ? "READY?"
+        s.time < 0.42
+          ? s.time < 0
+            ? s.boss
+              ? "KING FROST"
+              : "READY?"
             : "GO!"
           : diff === 0
             ? "DRAW"

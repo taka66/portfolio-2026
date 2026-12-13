@@ -43,11 +43,31 @@ export function quiet() {
   audio = undefined;
 }
 export function play(
-  kind: "glass" | "join" | "draw" | "open" | "paper",
+  kind: "throw" | "glass" | "join" | "draw" | "open" | "paper",
   index = 0,
 ) {
   const ctx = audio;
   if (!enabled || !ctx) return;
+  if (kind === "throw") {
+    const n = Math.ceil(ctx.sampleRate * 0.145);
+    const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      low += (Math.random() * 2 - 1 - low) * (0.65 - 0.58 * t);
+      data[i] =
+        (0.21 * low + 0.09 * Math.sin(2 * Math.PI * (48 * t - 20 * t * t))) *
+        Math.min(1, t * 30) *
+        (1 - t) ** 2;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = index ? 0.86 : 1.08;
+    src.connect(ctx.destination);
+    src.start();
+    return;
+  }
   if (kind === "paper") {
     const count = Math.floor(ctx.sampleRate * 0.44),
       buf = ctx.createBuffer(1, count, ctx.sampleRate),

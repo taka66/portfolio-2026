@@ -18,7 +18,7 @@
   background: #03081ad9;
   backdrop-filter: blur(7px);
 }
-.game canvas {
+.game .preview > canvas {
   width: 100%;
   display: block;
   image-rendering: pixelated;
@@ -285,7 +285,7 @@
   .game[data-wide="true"] .pad [data-throw] {
     width: clamp(64px, 9vw, 84px);
   }
-  .game[data-wide="true"] .pad > button:not([data-throw]) {
+  .game[data-wide="true"] .pad > button:not([data-throw], [data-dash]) {
     position: absolute;
     left: 0;
     bottom: 120%;
@@ -301,13 +301,13 @@
     position: relative;
     padding: 5px;
   }
-  .game:not([data-wide="true"]) .stage[data-playing="true"] canvas {
+  .game:not([data-wide="true"]) .stage[data-playing="true"] .preview > canvas {
     width: min(calc(96vw - 195px), calc((98dvh - 60px) * 1.65));
     margin: auto;
   }
   .game:has(.pad) .lineup,
   .game:has(.pad) p,
-  .pad > button:not([data-throw]) {
+  .pad > button:not([data-throw], [data-dash]) {
     display: none;
   }
   .pad {
@@ -364,7 +364,7 @@
     );
   }
 }
-.stage[data-playing="true"] canvas {
+.stage[data-playing="true"] .preview > canvas {
   touch-action: none;
   cursor: crosshair;
 }
@@ -416,4 +416,88 @@
 }
 .stage[data-playing="true"] .options {
   touch-action: none;
+}
+.lineup canvas {
+  width: 100%;
+  image-rendering: pixelated;
+}
+.pad > div span {
+  display: block;
+  pointer-events: none;
+  transform: translate(var(--x, 0), var(--y, 0));
+  line-height: 1;
+}
+.pad [data-dash] {
+  touch-action: none;
+  border-radius: 50%;
+  width: 68px;
+  height: 68px;
+  background: #125761;
+  border: 2px solid #70ffe2;
+  box-shadow: 0 4px #08283a;
+  padding: 0;
+  font-size: 12px;
+}
+.pad [data-dash]:disabled {
+  background: #25335a;
+  color: #aec0e7;
+  border-color: #607497;
+}
+.game .effects[aria-pressed="true"] {
+  color: #ffdc7a;
+  border-color: #ffdc7a;
+}
+.game .bottom b,
+.game .bottom button {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .stage .top button {
+    padding: 3px 5px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .stage .top b {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  .stage .pad {
+    gap: 4px;
+  }
+  .pad [data-dash] {
+    width: 58px;
+    height: 58px;
+  }
+  .pad [data-throw] {
+    width: 65px;
+  }
+  .pad > button:not([data-dash], [data-throw]) {
+    padding: 3px;
+    font-size: 11px;
+  }
+  .stage .settings button {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  .game[data-wide="true"] .stage[data-playing="true"] .top .effects {
+    position: absolute;
+    top: 42px;
+    right: 0;
+  }
+  .game[data-wide="true"] .pad [data-dash] {
+    position: absolute;
+    right: 0;
+    bottom: 115%;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .game .pad [data-dash] {
+    position: absolute;
+    right: 0;
+    bottom: 115%;
+    height: 58px;
+    width: 58px;
+  }
 }

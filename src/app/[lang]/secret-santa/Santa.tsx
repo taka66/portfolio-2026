@@ -307,6 +307,8 @@ export default function Santa({ en }: { en: boolean }) {
       <Snowfall storm={storm} />
       {arena && (
         <Snowball
+          sound={sound}
+          toggleEffects={() => setSound(toggleSound())}
           player={player}
           en={en}
           view={mine ? view : null}

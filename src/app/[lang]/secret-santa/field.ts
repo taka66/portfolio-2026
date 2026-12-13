@@ -12,7 +12,7 @@ function mirror(...pieces: number[][]): Wall[] {
     { x: 400 - x - w, y: 294 - y - h, w, h },
   ]);
 }
-export const fields = [
+const layouts = [
   mirror([84, 114, 17, 60], [146, 94, 47, 15], [151, 174, 23, 18]),
   mirror([75, 94, 60, 15], [91, 153, 18, 44], [181, 125, 15, 40]),
   mirror(
@@ -22,6 +22,33 @@ export const fields = [
     [253, 93, 15, 26],
   ),
 ];
+// Stable layout ids let both peers reconstruct the exact same banks.
+export const fields = [...layouts];
+export const theme = (map: number) => map % maps.length;
+for (let variant = 1; variant <= 8; variant++) {
+  for (const layout of layouts) {
+    const pieces = layout
+      .filter((_, i) => i % 2 === 0)
+      .map(({ x, y, w, h }, i) => {
+        const flip = (variant & 1) !== 0;
+        const shift = ((variant >> 1) + i) % 4;
+        return [
+          x + [-8, 6, -4, 8][shift],
+          (flip ? 294 - y - h : y) + [4, -5, 5, -4][shift],
+          w,
+          h,
+        ];
+      });
+    fields.push(mirror(...pieces));
+  }
+}
+export function shuffleBanks(map: number) {
+  const n = fields.length / maps.length;
+  return (
+    (map + maps.length * (1 + Math.floor(Math.random() * (n - 1)))) %
+    fields.length
+  );
+}
 // Segment/rectangle clipping. Cover and visibility use the same wall footprint.
 function crosses(a: Point, b: Point, w: Wall, pad = 0) {
   const dx = b.x - a.x,

@@ -5,7 +5,7 @@ it("all 16 fighters can play to a score or timeout on all fields", () => {
   for (const [i, id] of avatars.entries()) {
     const s = initial(i % 3, i % 2 === 0),
       cpu = createCpu();
-    for (let n = 0; n < 2900 && !over(s); n++) {
+    for (let n = 0; n < 3800 && !over(s); n++) {
       step(s, [16 | 2 | (n % 100 < 50 ? 4 : 8), cpu(s)], 1 / 60, [
         id,
         avatars[15 - i],
@@ -103,7 +103,7 @@ it("refills from empty even when throw is held, then allows a fresh throw", () =
   const a = s.players[0];
   a.x = 68;
   a.ammo = 0;
-  for (let i = 0; i < 210; i++) step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
+  for (let i = 0; i < 270; i++) step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
   expect(a.ammo).toBe(6);
   step(s, [4, 0], 1 / 60, ["shrimp", "deer"]);
   step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
@@ -157,4 +157,75 @@ it("does not double fire when a tap and held button overlap", () => {
   expect(s.balls[0].dy).toBeLessThan(0);
   for (let n = 0; n < 50; n++) step(s, [4, 0], 1 / 60, ["pigeon", "cat"], taps);
   expect(s.players[0].ammo).toBe(5);
+});
+
+it("ends after 60 seconds without a winner", () => {
+  const s = initial();
+  s.time = 59.99;
+  expect(over(s)).toBe(false);
+  step(s, [0, 0], 1 / 60, ["snow", "cat"]);
+  expect(over(s)).toBe(true);
+  expect(snapshot(s)).toBe(true);
+});
+it("locks a dash to its initial direction and never crosses a bank", () => {
+  const s = initial();
+  s.time = 0;
+  step(s, [34, 0], 1 / 60, ["pigeon", "snow"]);
+  for (let i = 0; i < 9; i++) step(s, [4, 0], 1 / 60, ["pigeon", "snow"]);
+  expect(s.players[0].y).toBe(147);
+  expect(s.players[0].x).toBeGreaterThan(70);
+  expect(s.players[0].x).toBeLessThan(75);
+  step(s, [32, 0], 1 / 60, ["pigeon", "snow"]);
+  expect(s.players[0].dash).toBe(0);
+  for (let i = 0; i < 180; i++) step(s, [0, 0], 1 / 60, ["pigeon", "snow"]);
+  step(s, [36, 0], 1 / 60, ["pigeon", "snow"]);
+  expect(s.players[0].dash).toBeGreaterThan(0);
+});
+it("rotates boss spreads and singles without accepting boss snapshots from peers", () => {
+  const s = initial(0, false, true);
+  s.time = 0;
+  for (const n of [5, 1, 1, 5]) {
+    s.balls = [];
+    s.players[1].cool = 0;
+    step(s, [0, 16], 1 / 60, ["snow", "snow"]);
+    expect(s.balls).toHaveLength(n);
+  }
+  expect(snapshot(s)).toBe(false);
+});
+it("large snowballs get the same lane clearance as normal ones", () => {
+  for (const hero of ["bear", "capy", "snow"] as const) {
+    const s = initial();
+    s.time = 0;
+    s.balls.push({ x: 80, y: 109, dx: 190, dy: 0, age: 0, side: 0 });
+    for (let i = 0; i < 10; i++) step(s, [0, 0], 1 / 60, [hero, "cat"]);
+    expect(s.balls).toHaveLength(1);
+  }
+});
+it("every bank layout is distinct and leaves both spawns free", () => {
+  expect(new Set(fields.map((f) => JSON.stringify(f))).size).toBe(
+    fields.length,
+  );
+  for (const i of fields.keys()) {
+    expect(initial(i).players.every((p) => walkable(i, p))).toBe(true);
+  }
+});
+
+it("gives the shrimp a slower refill and the capybara a faster one", () => {
+  const ammo = (hero: "shrimp" | "capy" | "cat") => {
+    const s = initial();
+    s.time = 0;
+    Object.assign(s.players[0], { x: 68, ammo: 0 });
+    for (let i = 0; i < 100; i++) step(s, [0, 0], 1 / 60, [hero, "cat"]);
+    return s.players[0].ammo;
+  };
+  expect([ammo("shrimp"), ammo("cat"), ammo("capy")]).toEqual([2, 3, 4]);
+});
+it("can reach the player on every boss layout", () => {
+  for (const map of fields.keys()) {
+    const s = initial(map, false, true),
+      cpu = createCpu();
+    while (!over(s) && !s.players[1].score)
+      step(s, [0, cpu(s)], 1 / 60, ["deer", "snow"]);
+    expect(s.players[1].score).toBeGreaterThan(0);
+  }
 });

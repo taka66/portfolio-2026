@@ -20,7 +20,8 @@ function navigation(map: number) {
   );
   return { nodes, edges };
 }
-const graphs = fields.map((_, i) => navigation(i));
+const graphs: ReturnType<typeof navigation>[] = [];
+const graph = (map: number) => (graphs[map] ??= navigation(map));
 function waypoint(
   map: number,
   start: Point,
@@ -28,7 +29,7 @@ function waypoint(
   reload: boolean,
   search: boolean,
 ) {
-  const { nodes, edges } = graphs[map];
+  const { nodes, edges } = graph(map);
   const costs = nodes.map((p) =>
     blocked(map, start, p, 9) ? Infinity : dist(p, start),
   );
@@ -61,7 +62,8 @@ function waypoint(
   }
   return target;
 }
-export function createCpu() {
+export function createCpu(beginner = false) {
+  let waypointTarget: Point | undefined;
   let next = 0,
     move = 0,
     refill = false,
@@ -69,7 +71,7 @@ export function createCpu() {
     seenAt = -1;
   return (s: Fight) => {
     if (s.time < next) return move;
-    next = s.time + 0.16;
+    next = s.time + (s.boss ? 0.08 : 0.1);
     const [other, p] = s.players,
       map = s.map;
     const hidden = blocked(map, p, other);
@@ -80,16 +82,26 @@ export function createCpu() {
     const searching = s.real && hidden;
     if (p.ammo === 0 || (p.ammo <= 2 && shelter(map, p, other))) refill = true;
     if (p.ammo >= 5) refill = false;
-    if (refill && shelter(map, p, other)) return (move = 0);
+    if (refill && shelter(map, p, other)) {
+      waypointTarget = undefined;
+      return (move = 0);
+    }
     const d = dist(p, lastSeen);
     let goal = lastSeen;
-    if (searching && s.time - seenAt > 2) {
-      const nodes = graphs[map].nodes;
+    if (!refill && searching && s.time - seenAt > 2) {
+      const nodes = graph(map).nodes;
       goal = nodes[Math.floor(s.time / 2) % nodes.length];
     }
     if (refill || hidden || blocked(map, p, other, 5) || d > 175) {
-      goal = waypoint(map, p, goal, refill, searching);
+      if (
+        !waypointTarget ||
+        dist(p, waypointTarget) < 8 ||
+        blocked(map, p, waypointTarget, 9)
+      )
+        waypointTarget = waypoint(map, p, goal, refill, searching && !refill);
+      goal = waypointTarget;
     } else {
+      waypointTarget = undefined;
       const sign = Math.sin(s.time * 3) > 0 ? 1 : -1;
       const dx = (other.x - p.x) / d,
         dy = (other.y - p.y) / d;
@@ -100,7 +112,7 @@ export function createCpu() {
       };
     }
     // React only to approaching snowballs that are visible from here.
-    if (!refill)
+    if (!refill && !beginner)
       for (const b of s.balls) {
         if (b.side || blocked(map, p, b)) continue;
         const t =
@@ -124,15 +136,25 @@ export function createCpu() {
         }
       }
     move =
-      (Math.abs(goal.x - p.x) > 5 ? (goal.x < p.x ? 1 : 2) : 0) |
-      (Math.abs(goal.y - p.y) > 5 ? (goal.y < p.y ? 4 : 8) : 0);
+      (Math.abs(goal.x - p.x) > Math.max(3, Math.abs(goal.y - p.y) * 0.42)
+        ? goal.x < p.x
+          ? 1
+          : 2
+        : 0) |
+      (Math.abs(goal.y - p.y) > Math.max(3, Math.abs(goal.x - p.x) * 0.42)
+        ? goal.y < p.y
+          ? 4
+          : 8
+        : 0);
     if (
       !hidden &&
       !blocked(map, p, other, 4) &&
+      (!beginner || Math.sin(s.time * 4) > -0.2) &&
       other.hit < 0.35 &&
       (!refill || d < 80)
     )
       move |= 16;
+    if (s.boss && !p.rest && move & 15 && (refill || d > 160)) move |= 32;
     return move;
   };
 }

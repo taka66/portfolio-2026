@@ -1,5 +1,6 @@
-import { fields } from "./field";
-export function scenery(c: CanvasRenderingContext2D, map: number) {
+import { theme, fields } from "./field";
+export function scenery(c: CanvasRenderingContext2D, layout: number) {
+  const map = theme(layout);
   const town = map === 0,
     ice = map === 1;
   let seed = 331 + map;
@@ -263,7 +264,7 @@ export function scenery(c: CanvasRenderingContext2D, map: number) {
       if (ice) crystal(x, y, 6, 24);
       if (map === 2) pine(x, y, 31, true);
     }
-  for (const { x, y, w, h } of fields[map]) {
+  for (const { x, y, w, h } of fields[layout]) {
     r(x + 3, y + 2, w, h + 4, town ? "#8b8bb9" : ice ? "#2f78b4" : "#c296a4");
     r(x, y - 6, w, h + 7, town ? "#754263" : ice ? "#1d4a9a" : "#184452");
     r(
