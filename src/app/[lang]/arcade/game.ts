@@ -1,3 +1,5 @@
+import { W, H, clamp } from "./field";
+export { W, H, clamp } from "./field";
 import { Drinks, shot, tea, shirt, diva, mule, spice, round } from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
 export const crew = {
@@ -126,6 +128,32 @@ export const menu = [
     "🍺",
   ],
 ] as const;
+export const recipes = [
+  {
+    base: lemon,
+    partner: shot,
+    name: ["電撃イエガー", "Live Wire"],
+    effect: [
+      "レモンがさらに2人に跳ね、全員を足止め",
+      "Two extra bounces that stun every target",
+    ],
+  },
+  {
+    base: fizz,
+    partner: diva,
+    name: ["シャンパンタワー", "Champagne Tower"],
+    effect: ["泡が扇状に3方向へ噴射", "Spray three piercing jets in a fan"],
+  },
+  {
+    base: wine,
+    partner: spice,
+    name: ["ホットサングリア", "Hot Sangria"],
+    effect: [
+      "ワインが広がり、踏んだ客を足止め",
+      "Wider pools that trap guests",
+    ],
+  },
+] as const;
 export const caps = [
   4,
   5,
@@ -147,11 +175,7 @@ export const caps = [
   3,
   4,
 ];
-export const duration = 600,
-  W = 860,
-  H = 550;
-export const clamp = (v: number, l: number, h: number) =>
-  Math.max(l, Math.min(h, v));
+export const duration = 600;
 export type Point = { x: number; y: number };
 export type Guest = Point & {
   skin: number;
@@ -223,6 +247,7 @@ export class Shift {
   drops: (Point & { value: number })[] = [];
   effects: Fx[] = [];
   upgrades = caps.map(() => 0);
+  redraws = 2;
   choices: number[] = [];
   constructor(
     public rank = 0,
@@ -325,19 +350,38 @@ export class Shift {
     if (elite) {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.shake = 0.24;
-      this.fx(g, 70, "#64fff6", "+25 HP", 1);
+      this.redraws++;
+      this.fx(g, 70, "#64fff6", "REDRAW +1", 1);
     }
     const value = elite ? 22 : g.kind === 2 ? 3 : 1;
     if (this.drops.length >= 300) this.drops[0].value += value;
     else this.drops.push({ x: g.x, y: g.y, value });
   }
-  offer() {
-    const pool = caps
+  redraw() {
+    if (this.mode !== "pick" || !this.redraws) return;
+    if (this.offer(this.choices)) this.redraws--;
+  }
+  available(exclude: number[]) {
+    return caps
       .map((_, i) => i)
       .filter(
-        (i) => this.upgrades[i] < caps[i] && (i !== 8 || this.hp < this.maxHp),
+        (i) =>
+          !exclude.includes(i) &&
+          this.upgrades[i] < caps[i] &&
+          (i !== 8 || this.hp < this.maxHp),
       );
-    if (!pool.length) return;
+  }
+  get canRedraw() {
+    return (
+      this.mode === "pick" &&
+      this.redraws > 0 &&
+      this.available(this.choices).length >= this.choices.length
+    );
+  }
+  offer(exclude: number[] = []) {
+    const pool = this.available(exclude);
+    if (!pool.length || (exclude.length && pool.length < exclude.length))
+      return false;
     this.mode = "pick";
     this.sound("level");
     const featured: Record<number, number[]> = {
@@ -347,7 +391,7 @@ export class Shift {
       5: [round, shirt, 0],
     };
     this.choices = [];
-    for (const id of featured[this.level] ?? []) {
+    for (const id of exclude.length ? [] : (featured[this.level] ?? [])) {
       const at = pool.indexOf(id);
       if (at >= 0) this.choices.push(...pool.splice(at, 1));
     }
@@ -363,11 +407,24 @@ export class Shift {
       this.choices.push(
         ...pool.splice(Math.floor(Math.random() * pool.length), 1),
       );
+    return true;
   }
   pick(i: number) {
     if (this.mode !== "pick" || !this.choices.includes(i)) return;
     if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
     else this.upgrades[i]++;
+    for (const { base, partner, name } of recipes) {
+      if (
+        (i === base || i === partner) &&
+        this.upgrades[i] === 1 &&
+        this.upgrades[base] &&
+        this.upgrades[partner]
+      ) {
+        this.specials.reset(base);
+        this.fx(this.p, 115, "#ffcf49", name[1], 1.25);
+        this.sound("fever");
+      }
+    }
     this.specials.reset(i);
     this.drinks.reset(this, i);
     this.mode = "play";

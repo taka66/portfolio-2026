@@ -392,3 +392,71 @@
     height: 55px;
   }
 }
+.recipe {
+  grid-column: 1/-1;
+  color: #ffda77;
+  font-size: 12px;
+  align-self: end;
+  line-height: 1.4;
+}
+.redraw {
+  margin-top: 18px;
+  border-radius: 24px;
+  border: 1px solid #ffffff60;
+  padding: 10px 20px;
+  color: white;
+  background: #19142b;
+  font: bold 14px var(--hum);
+}
+.redraw:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.book {
+  max-width: 480px;
+  margin: 18px auto 0;
+  font: 13px var(--hum);
+  padding: 12px;
+  background: #160d27ed;
+  border-radius: 12px;
+}
+.book div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 9px 0;
+  padding-top: 8px;
+  text-align: left;
+  border-top: 1px solid #ffffff20;
+}
+.book small {
+  width: 100%;
+  color: #ccc4db;
+}
+.book .ready {
+  color: #ffda77;
+}
+@media (max-height: 450px) {
+  .overlay h2 {
+    margin: 4px auto 10px;
+    font-size: 26px;
+  }
+  .choices button {
+    gap: 3px;
+  }
+  .choices strong {
+    font-size: 14px;
+  }
+  .redraw {
+    margin-top: 12px;
+    padding: 8px 18px;
+  }
+  .book {
+    margin-top: 0;
+  }
+  .book div {
+    margin: 4px 0;
+    padding-top: 4px;
+  }
+}

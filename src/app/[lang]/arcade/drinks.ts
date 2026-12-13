@@ -1,4 +1,5 @@
-import { clamp, H, W, type Shift, type Point } from "./game";
+import { W, H, clamp } from "./field";
+import type { Shift, Point } from "./game";
 export const shot = 12,
   tea = 13,
   shirt = 14,

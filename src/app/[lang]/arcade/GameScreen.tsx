@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { shirt, diva, round } from "./drinks";
-import { Shift, menu, duration } from "./game";
+import { Shift, menu, duration, recipes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
 import css from "./game.module.css";
@@ -21,6 +21,8 @@ function read() {
 function summary(g: Shift) {
   return {
     choices: [...g.choices],
+    redraws: g.redraws,
+    canRedraw: g.canRedraw,
     upgrades: [...g.upgrades],
     level: g.level,
     time: g.time,
@@ -79,6 +81,12 @@ export default function Game({ en }: { en: boolean }) {
     setMode(g.mode);
     stick.current = null;
   };
+  const redraw = () => {
+    const g = game.current;
+    if (!g?.canRedraw) return;
+    g.redraw();
+    show(summary(g));
+  };
   const pick = (id: number) => {
     game.current?.pick(id);
     setMode(game.current!.mode);
@@ -122,6 +130,7 @@ export default function Game({ en }: { en: boolean }) {
         return;
       }
       const g = game.current;
+      if (k === "r" && g?.mode === "pick") return redraw();
       if (g?.mode === "pick" && g.choices[+k - 1] !== undefined) {
         pick(g.choices[+k - 1]);
         return;
@@ -372,43 +381,75 @@ export default function Game({ en }: { en: boolean }) {
                         : "GAME OVER"}
                 </h2>
                 {mode === "pick" ? (
-                  <div className={css.choices}>
-                    {s.choices.map((id, i) => (
-                      <button key={id} onClick={() => pick(id)}>
-                        {id === diva || id === shirt ? (
-                          <span
-                            className={css.preview}
-                            style={{
-                              backgroundImage:
-                                id === diva
-                                  ? "url(/arcade/diva.webp)"
-                                  : "url(/arcade/manager.webp)",
-                              backgroundPosition:
-                                id === diva
-                                  ? "0 0"
-                                  : s.upgrades[shirt]
-                                    ? "0 100%"
-                                    : "0 50%",
-                              backgroundSize:
-                                id === diva ? "400% 100%" : "400% 300%",
-                            }}
-                          />
-                        ) : (
-                          <span>{menu[id][4]}</span>
-                        )}
-                        <strong>
-                          {i + 1}.{" "}
-                          {id === shirt
-                            ? s.upgrades[shirt]
-                              ? t("上裸になる", "Shirt off")
-                              : t("タンクトップ", "Tank top")
-                            : menu[id][en ? 1 : 0]}{" "}
-                          {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
-                        </strong>
-                        <small>{menu[id][en ? 3 : 2]}</small>
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div className={css.choices}>
+                      {s.choices.map((id, i) => (
+                        <button key={id} onClick={() => pick(id)}>
+                          {id === diva || id === shirt ? (
+                            <span
+                              className={css.preview}
+                              style={{
+                                backgroundImage:
+                                  id === diva
+                                    ? "url(/arcade/diva.webp)"
+                                    : "url(/arcade/manager.webp)",
+                                backgroundPosition:
+                                  id === diva
+                                    ? "0 0"
+                                    : s.upgrades[shirt]
+                                      ? "0 100%"
+                                      : "0 50%",
+                                backgroundSize:
+                                  id === diva ? "400% 100%" : "400% 300%",
+                              }}
+                            />
+                          ) : (
+                            <span>{menu[id][4]}</span>
+                          )}
+                          <strong>
+                            {i + 1}.{" "}
+                            {id === shirt
+                              ? s.upgrades[shirt]
+                                ? t("上裸になる", "Shirt off")
+                                : t("タンクトップ", "Tank top")
+                              : menu[id][en ? 1 : 0]}{" "}
+                            {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
+                          </strong>
+                          <small>{menu[id][en ? 3 : 2]}</small>
+                          {recipes.map(({ base, partner, name, effect }) => {
+                            if (
+                              s.upgrades[id] ||
+                              (id !== base && id !== partner)
+                            )
+                              return null;
+                            const other = id === base ? partner : base;
+                            return (
+                              <b className={css.recipe} key={base}>
+                                {s.upgrades[other] ? (
+                                  <>
+                                    ✦ {name[+en]}
+                                    <br />
+                                    {effect[+en]}
+                                  </>
+                                ) : (
+                                  <>
+                                    ＋{menu[other][+en]} → {name[+en]}
+                                  </>
+                                )}
+                              </b>
+                            );
+                          })}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      className={css.redraw}
+                      disabled={!s.canRedraw}
+                      onClick={redraw}
+                    >
+                      ↻ {t("引き直す", "Redraw")}　× {s.redraws}　[R]
+                    </button>
+                  </>
                 ) : (
                   <>
                     <p>
@@ -422,6 +463,40 @@ export default function Game({ en }: { en: boolean }) {
                             "Collect gems to level up. Chain KOs for Fever!",
                           )}
                         </p>
+                        <section className={css.book}>
+                          <label>
+                            {t(
+                              "裏メニュー　／　2つ揃うと自動発動",
+                              "SECRET MENU　/　PAIR TO ACTIVATE",
+                            )}
+                          </label>
+                          {recipes.map(({ base, partner, name, effect }) => (
+                            <div key={base}>
+                              <span>
+                                {s.upgrades[base] ? "✓ " : ""}
+                                {menu[base][+en]} ＋{" "}
+                                {s.upgrades[partner] ? "✓ " : ""}
+                                {menu[partner][+en]}
+                              </span>
+                              <strong
+                                className={
+                                  s.upgrades[base] && s.upgrades[partner]
+                                    ? css.ready
+                                    : undefined
+                                }
+                              >
+                                {name[+en]}
+                              </strong>
+                              <small>{effect[+en]}</small>
+                            </div>
+                          ))}
+                          <small>
+                            {t(
+                              "VIPを倒すと引き直しが1回増えます",
+                              "Each VIP KO earns one redraw",
+                            )}
+                          </small>
+                        </section>
                         <button className={css.start} onClick={pause}>
                           {t("再開", "RESUME")}
                         </button>

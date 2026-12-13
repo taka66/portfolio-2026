@@ -152,3 +152,60 @@ it("chains lemon, pierces with champagne and leaves wine on the floor", () => {
   expect(g.specials.pools).toHaveLength(1);
   expect(g.guests.every((a) => a.hp < 460)).toBe(true);
 });
+it("redraws distinct offers only during picks, and earns a redraw per VIP", () => {
+  const g = new Shift();
+  g.redraw();
+  expect(g.redraws).toBe(2);
+  g.level = 2;
+  g.offer();
+  for (let i = 0; i < 2; i++) {
+    const old = g.choices;
+    g.redraw();
+    expect(g.choices).toHaveLength(3);
+    expect(g.choices.some((id) => old.includes(id))).toBe(false);
+  }
+  const last = g.choices;
+  g.redraw();
+  expect(g.choices).toBe(last);
+  g.pick(last[0]);
+  g.boss = 1;
+  g.add(4);
+  g.damage(g.guests[0], 999);
+  expect(g.redraws).toBe(1);
+  g.upgrades = [...caps];
+  g.upgrades[0] = 0;
+  g.offer();
+  g.redraw();
+  expect(g.redraws).toBe(1);
+  expect(g.canRedraw).toBe(false);
+});
+it("mixes three distinct recipes, even when the partner is picked first", () => {
+  const g = new Shift();
+  for (const id of [12, 9, 10, 15, 17, 11]) {
+    g.mode = "pick";
+    g.choices = [id];
+    g.pick(id);
+  }
+  for (let i = 0; i < 5; i++) {
+    g.add(0);
+    Object.assign(g.guests[i], { x: g.p.x + 20 + i * 50, y: g.p.y, hp: 500 });
+  }
+  g.specials.tick(g, 1 / 60);
+  expect(g.specials.arcs).toHaveLength(5);
+  expect(g.guests.every((a) => a.dazed > 0)).toBe(true);
+  expect(g.specials.jets).toHaveLength(3);
+  expect(g.specials.pools[0].r).toBe(36);
+});
+it("does not triple hit at the base of a fan and traps guests in spiced wine", () => {
+  const g = new Shift();
+  g.upgrades[10] = g.upgrades[15] = 1;
+  g.add(0);
+  const a = g.guests[0];
+  Object.assign(a, { ...g.p, hp: 500 });
+  const hit = vi.spyOn(g, "damage");
+  g.specials.tick(g, 1 / 60);
+  expect(hit).toHaveBeenCalledTimes(1);
+  g.upgrades[11] = g.upgrades[17] = 1;
+  g.specials.tick(g, 1 / 60);
+  expect(a.dazed).toBeGreaterThan(0);
+});
