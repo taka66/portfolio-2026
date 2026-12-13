@@ -287,7 +287,7 @@
   }
   .game[data-wide="true"]
     .pad
-    > button:not([data-throw], [data-dash], [data-lob]) {
+    > button:not([data-throw], [data-dash], [data-lob], [data-sp]) {
     position: absolute;
     left: 0;
     bottom: 120%;
@@ -309,7 +309,7 @@
   }
   .game:has(.pad) .lineup,
   .game:has(.pad) p,
-  .pad > button:not([data-throw], [data-dash], [data-lob]) {
+  .pad > button:not([data-throw], [data-dash], [data-lob], [data-sp]) {
     display: none;
   }
   .pad {
@@ -473,7 +473,7 @@
   .pad [data-throw] {
     width: 65px;
   }
-  .pad > button:not([data-dash], [data-throw], [data-lob]) {
+  .pad > button:not([data-dash], [data-throw], [data-lob], [data-sp]) {
     padding: 3px;
     font-size: 11px;
   }
@@ -523,7 +523,7 @@
   touch-action: none;
 }
 @media (max-width: 480px) {
-  .pad > button:not([data-throw], [data-dash], [data-lob]) {
+  .pad > button:not([data-throw], [data-dash], [data-lob], [data-sp]) {
     display: none;
   }
   .stage .pad {
@@ -543,5 +543,68 @@
     position: absolute;
     right: 90px;
     bottom: 0;
+  }
+}
+.game .skill {
+  color: #ffda6b;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.bottom:has(.unlocked) {
+  flex-wrap: wrap;
+}
+.unlocked {
+  flex-basis: 100%;
+  color: #ffe878;
+}
+.pad [data-sp] {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: linear-gradient(#fff2a0, #ffad39);
+  color: #5f270a;
+  box-shadow:
+    0 4px #a34117,
+    0 0 16px #ffb83788;
+  font: bold 12px monospace;
+  touch-action: none;
+}
+.pad [data-sp]:disabled {
+  color: #ffe391;
+  border-color: #cda95f;
+  background: #332548;
+  box-shadow: 0 3px #160f2a;
+  opacity: 1;
+}
+@media (max-width: 400px) {
+  .game .pad [data-sp],
+  .game .pad [data-lob],
+  .game .pad [data-dash] {
+    height: clamp(42px, 13vw, 52px);
+    width: clamp(42px, 13vw, 52px);
+    font-size: 10px;
+  }
+  .game .pad > div {
+    width: 22vw;
+  }
+  .game .pad [data-throw] {
+    width: 17vw;
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  .game[data-wide="true"] .pad [data-sp] {
+    position: absolute;
+    bottom: 115%;
+    right: clamp(78px, 11vw, 102px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .game .pad [data-sp] {
+    position: absolute;
+    bottom: 115%;
+    right: 90px;
   }
 }

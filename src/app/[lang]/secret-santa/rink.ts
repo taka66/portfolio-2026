@@ -1,14 +1,15 @@
 import { scenery } from "./scenery";
 import { bartender, jaeger } from "./bartender";
 import { runner } from "./skaters";
-import { portraits, type Character } from "@/lib/santa/avatars";
+import { moves, award, type Fighter } from "./skills";
+import { portraits } from "@/lib/santa/avatars";
 import { wind, theme, blocked, fields, shelter } from "./field";
 import {
   duration,
   dashRest,
   refillSeconds,
   capacity,
-  radius,
+  ballRadius,
   over,
   type Fight,
 } from "./fight";
@@ -20,7 +21,7 @@ const ink = "#172451",
 export function rink(
   canvas: HTMLCanvasElement,
   sheet: HTMLImageElement,
-  cast: Character[],
+  cast: Fighter[],
   layout: number,
   en: boolean,
 ) {
@@ -62,7 +63,14 @@ export function rink(
     rnd() * 240,
     rnd(),
   ]);
-  return (s: Fight, local: number, t: number, preview = false, charge = 0) => {
+  return (
+    s: Fight,
+    local: number,
+    t: number,
+    preview = false,
+    charge = 0,
+    replay = false,
+  ) => {
     c.putImageData(bg, 0, 0);
     const clock = reduce.matches ? 0 : t;
     if (map === 2) {
@@ -226,7 +234,27 @@ export function rink(
         c.fill();
         c.restore();
       }
+      const id = cast[i];
       const boss = s.boss && i === 1;
+      if (p.guard || p.flash || p.rapid || (id === "bar" && p.boost)) {
+        c.save();
+        c.strokeStyle = p.guard ? "#53ffeb" : gold;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(x, y - 7, 22, 0, Math.PI * 2);
+        c.stroke();
+        for (let n = 0; n < 8; n++) {
+          const theta = clock * 5 + (n * Math.PI) / 4;
+          box(
+            x + Math.cos(theta) * 25,
+            y - 7 + Math.sin(theta) * 25,
+            3,
+            3,
+            n % 2 ? gold : snow,
+          );
+        }
+        c.restore();
+      }
       const hurt = p.hit > (cast[i] === "snow" && !boss ? 1.02 : 0.43);
       if (p.dash && !reduce.matches) {
         for (let j = 1; j < 5; j++)
@@ -253,21 +281,21 @@ export function rink(
       if (hurt && !reduce.matches)
         c.translate(Math.round(Math.sin(t * 56) * 2), -2);
       if (p.hit > 0 && !hurt && !reduce.matches) c.globalAlpha = 0.72;
-      if (boss)
+      if (boss || id === "bar")
         bartender(
           c,
           m.phase,
-          m.thrown > t && !s.drink,
+          m.thrown > t && !(boss && s.drink),
           hurt,
-          s.drink / 1.6,
-          s.raging,
+          boss ? s.drink / 1.6 : 0,
+          boss ? s.raging : !!p.boost,
           s.time < 0,
         );
       else
         runner(
           c,
           sheet,
-          cast[i],
+          id,
           m.phase,
           m.until > t,
           m.thrown > t,
@@ -280,14 +308,7 @@ export function rink(
       if (!b.flight && hidden && b.side !== local && blocked(s.map, own, b))
         continue;
       box(b.x - 4, b.y + 6, 9, 3, "#7caddb");
-      if (s.boss && b.side === 1) {
-        c.save();
-        c.translate(Math.round(b.x), Math.round(b.y) - 3);
-        if (!reduce.matches) c.rotate(b.age * 10);
-        jaeger(c);
-        c.restore();
-        continue;
-      }
+
       let height = 0;
       if (b.flight) {
         const f = b.age / b.flight,
@@ -312,6 +333,24 @@ export function rink(
         box(x - 3, y, 7, 1, ink);
         box(x, y - 3, 1, 7, ink);
       }
+      if (b.special) {
+        for (let j = 1; j <= 4; j++)
+          box(
+            b.x - b.dx * 0.02 * j - 2,
+            b.y - b.dy * 0.02 * j - height - 4,
+            4,
+            4,
+            j % 2 ? gold : snow,
+          );
+      }
+      if ((s.boss && b.side === 1) || cast[b.side] === "bar") {
+        c.save();
+        c.translate(Math.round(b.x), Math.round(b.y - height) - 3);
+        if (!reduce.matches) c.rotate(b.age * 10);
+        jaeger(c);
+        c.restore();
+        continue;
+      }
       if (b.fast)
         for (let j = 1; j <= 5; j++)
           box(
@@ -321,7 +360,7 @@ export function rink(
             5,
             j > 2 ? gold : "#ff6840",
           );
-      const r = radius(cast[b.side]);
+      const r = ballRadius(cast[b.side], b);
       for (let k = -r; k <= r; k++) {
         const w = Math.round(Math.sqrt(r * r - k * k));
         box(
@@ -329,7 +368,7 @@ export function rink(
           b.y - 3 - height + k,
           2 * w + 3,
           1,
-          b.side ? blue : red,
+          b.special ? "#ef9120" : b.side ? blue : red,
         );
         if (Math.abs(k) !== r)
           box(
@@ -419,6 +458,7 @@ export function rink(
       s.time >= 0 &&
       !over(s) &&
       !s.drink &&
+      !own.flash &&
       (empty || (covered && own.ammo < capacity))
     ) {
       const text = empty
@@ -480,10 +520,58 @@ export function rink(
       label(s.drink > 0.45 ? "JÄGER TIME!" : "LAST ORDER!", 41, gold);
     }
     if (preview) return;
+    if (replay) {
+      box(-20, -12, 440, 14, ink);
+      box(-20, 238, 440, 14, ink);
+      box(155, 26, 90, 16, ink);
+      label("FINAL HIT", 38, gold);
+      return;
+    }
+    if (own.flash && !over(s)) {
+      box(104, 42, 192, 19, ink);
+      label("★ " + moves[cast[local]].name[Number(en)], 56, gold);
+    }
     if (over(s)) {
       const diff = own.score - enemy.score;
-      box(143, 118, 114, 25, ink);
-      label(!diff ? "DRAW" : diff > 0 ? "YOU WIN!" : "YOU LOSE", 135, gold);
+      c.save();
+      box(-20, -12, 440, 264, "#080e3477");
+      box(68, 69, 264, 126, ink);
+      box(68, 69, 264, 3, gold);
+      box(68, 192, 264, 3, gold);
+      for (let j = 0; j < 24; j++) {
+        const a = j * 2.4;
+        box(
+          198 + Math.cos(a) * 148,
+          130 + Math.sin(a) * 77,
+          3,
+          4,
+          [red, gold, snow][j % 3],
+        );
+      }
+      c.textAlign = "center";
+      c.font = "italic 900 35px monospace";
+      const title = Math.max(own.score, enemy.score) >= 5 ? "K.O.!" : "TIME!";
+      c.fillStyle = "#cf3450";
+      c.fillText(title, 202, 110);
+      c.fillStyle = gold;
+      c.fillText(title, 200, 107);
+      label(!diff ? "DRAW" : diff > 0 ? "YOU WIN!" : "YOU LOSE", 128);
+      box(84, 137, 232, 1, "#526288");
+      for (const i of [local, 1 - local]) {
+        const mine = i === local;
+        c.fillStyle = mine ? "#8dfff1" : snow;
+        c.textAlign = "left";
+        c.font = "bold 11px sans-serif";
+        c.fillText(
+          (mine ? (en ? "YOU" : "あなた") : en ? "RIVAL" : "相手") +
+            "   ★ " +
+            award(s, i, en),
+          88,
+          mine ? 158 : 180,
+          225,
+        );
+      }
+      c.restore();
     } else if (s.time < -0.72) {
       const slide = reduce.matches
         ? 0
@@ -498,18 +586,20 @@ export function rink(
         c.save();
         c.translate(x, 133);
         c.scale(i ? -2 : 2, 2);
-        if (i && s.boss) bartender(c, 0, false, false, 0, false, true);
-        else runner(c, sheet, cast[i], 0, false, false, true, false);
+        const id = cast[i];
+        if ((i && s.boss) || id === "bar")
+          bartender(c, 0, false, false, 0, false, true);
+        else runner(c, sheet, id, 0, false, false, true, false);
         c.restore();
         c.fillStyle = snow;
         c.font = "bold 11px sans-serif";
         c.textAlign = "center";
         c.fillText(
-          i && s.boss
+          (i && s.boss) || id === "bar"
             ? en
               ? "Bar Master"
               : "とあるbarの店長"
-            : portraits[cast[i]][Number(en)],
+            : portraits[id][Number(en)],
           x,
           169,
           146,

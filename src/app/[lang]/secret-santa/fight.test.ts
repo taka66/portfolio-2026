@@ -331,3 +331,62 @@ it("places reachable gifts across all layouts and consumes them once", () => {
     expect(s.gift).toBeNull();
   }
 });
+
+import { unlocksBar, award, moves, type Fighter } from "./skills";
+it.each(Object.keys(moves) as Fighter[])(
+  "only consumes a full meter, including with empty hands: %s",
+  (id) => {
+    const s = initial();
+    s.time = 1;
+    const p = s.players[0];
+    p.ammo = 0;
+    const trigger = () => step(s, [0, 0], 1 / 60, [id, "cat"], ["special"]);
+    trigger();
+    expect(p.used).toBe(0);
+    p.meter = 100;
+    trigger();
+    expect(p.used).toBe(1);
+    expect(p.meter).toBe(0);
+    expect(!!(s.balls.length || p.guard || p.rapid || p.boost)).toBe(true);
+    expect(snapshot(JSON.parse(JSON.stringify(s)))).toBe(true);
+    trigger();
+    expect(p.used).toBe(1);
+  },
+);
+it("awards dodges and charges the meter on close calls and hits", () => {
+  const s = initial();
+  s.time = 1;
+  const p = s.players[0];
+  for (const y of [161, 161, 147]) {
+    s.balls.push({ side: 1, x: 45, y, dx: -180, dy: 0, age: 0 });
+    for (let n = 0; n < 35; n++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  }
+  expect(p.meter).toBe(100);
+  expect(p.closes).toBe(2);
+  expect(award(s, 0, false)).toContain("神回避");
+  expect(s.players[1].meter).toBe(40);
+  p.meter = 110;
+  expect(snapshot(s)).toBe(false);
+});
+it("blocks an incoming volley with snow armor and expires", () => {
+  const s = initial();
+  s.time = 0;
+  s.players[1].meter = 100;
+  s.balls.push({ x: 361, y: 147, side: 0, age: 0, dx: 120, dy: 0 });
+  step(s, [0, 0], 1 / 60, ["bar", "snow"], [undefined, "special"]);
+  expect(s.players[0].score).toBe(0);
+  expect(s.balls).toHaveLength(0);
+  for (let i = 0; i < 160; i++) step(s, [0, 0], 1 / 60, ["bar", "snow"]);
+  expect(s.players[1].guard).toBe(0);
+});
+it("only unlocks the playable bartender for a real solo clear", () => {
+  const s = initial(0, false, true);
+  s.time = 60;
+  expect(unlocksBar(s, false)).toBe(false);
+  s.players[0].score = 2;
+  expect(award(s, 0, false)).not.toContain("名手");
+  expect(unlocksBar(s, true)).toBe(false);
+  expect(unlocksBar(s, false)).toBe(true);
+  s.boss = false;
+  expect(unlocksBar(s, false)).toBe(false);
+});

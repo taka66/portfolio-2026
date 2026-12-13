@@ -1,5 +1,6 @@
-import type { Character } from "@/lib/santa/avatars";
-export const traits: Record<Character, [string, string]> = {
+import type { Fighter } from "./skills";
+export const traits: Record<Fighter, [string, string]> = {
+  bar: ["とあるbarの店長・イエガーを投げる", "Bartender · Jäger toss"],
   santa: ["プレゼント便・2球ずつ投げる", "Special delivery · twin shots"],
   deer: ["そりダッシュ・横移動が速い", "Sleigh sprint · fast sideways"],
   snow: [

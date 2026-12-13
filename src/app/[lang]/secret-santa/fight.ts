@@ -1,4 +1,4 @@
-import type { Character } from "@/lib/santa/avatars";
+import { moves, type Fighter } from "./skills";
 import { theme, wind, blocked, walkable, shelter, fields } from "./field";
 export const capacity = 6;
 export const refillSeconds = 0.55;
@@ -35,6 +35,15 @@ export function initial(map = 0, real = false, boss = false) {
       dash: 0,
       direction: 0,
       volleys: 0,
+      meter: 25,
+      guard: 0,
+      rapid: 0,
+      flash: 0,
+      used: 0,
+      closes: 0,
+      shots: 0,
+      hits: 0,
+      cover: 0,
       near: -10,
       ammo: capacity,
       refill: 0,
@@ -52,6 +61,7 @@ export function initial(map = 0, real = false, boss = false) {
       skimmed?: boolean;
       flight?: number;
       fast?: boolean;
+      special?: boolean;
     }[],
   };
 }
@@ -60,12 +70,12 @@ export const over = (s: Fight) =>
   s.time >= duration || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
-export type ThrowTap = number | "auto" | "lob" | "fast" | undefined;
+export type ThrowTap = number | "auto" | "lob" | "fast" | "special" | undefined;
 export function step(
   s: Fight,
   keys: number[],
   dt: number,
-  cast: Character[],
+  cast: Fighter[],
   taps: ThrowTap[] = [],
 ) {
   if (over(s)) return;
@@ -109,6 +119,9 @@ export function step(
     }
   }
   s.players.forEach((p, i) => {
+    p.guard = Math.max(0, p.guard - dt);
+    p.rapid = Math.max(0, p.rapid - dt);
+    p.flash = Math.max(0, p.flash - dt);
     p.twin = Math.max(0, p.twin - dt);
     p.boost = Math.max(0, p.boost - dt);
     const wild = i === 1 && s.raging;
@@ -185,6 +198,7 @@ export function step(
     const other = s.players[1 - i];
     if (i === 1 && s.drink) return;
     const covered = shelter(s.map, p, other);
+    if (covered) p.cover += dt;
     // Holding throw on empty shouldn't spend the first refill immediately.
     if (!(keys[i] & 16) || !covered) p.waitForRelease = false;
     else if (!p.ammo) p.waitForRelease = true;
@@ -205,6 +219,51 @@ export function step(
       }
     } else p.refill = 0;
     const tap = taps[i];
+    if (tap === "special") {
+      taps[i] = undefined;
+      if (p.meter < 100 || (s.boss && i === 1)) return;
+      const m = moves[cast[i]];
+      p.meter = 0;
+      p.used++;
+      p.flash = 1;
+      if (m.guard) p.guard = m.guard;
+      if (m.boost) {
+        p.boost = Math.max(p.boost, m.boost);
+        p.rest = 0;
+      }
+      if (m.refill) p.ammo = capacity;
+      if (m.reload) {
+        p.rapid = m.reload;
+        p.cool = 0;
+      }
+      if (m.speed || m.angles || m.lob) {
+        const hidden = s.real && blocked(s.map, p, other);
+        const aim = hidden
+          ? p.facing
+          : Math.atan2(other.y - p.y, other.x - p.x);
+        const distance = hidden
+          ? 150
+          : Math.hypot(other.y - p.y, other.x - p.x);
+        const flight = Math.max(0.55, distance / (stage === 3 ? 120 : 158));
+        const speed = m.lob ? distance / flight : (m.speed ?? 202);
+        p.volleys++;
+        p.shots++;
+        p.throwAngle = aim;
+        p.cool = 0.62;
+        for (const angle of m.angles ?? [0])
+          s.balls.push({
+            x: p.x,
+            y: p.y,
+            dx: Math.cos(aim + angle) * speed,
+            dy: Math.sin(aim + angle) * speed,
+            side: i,
+            age: 0,
+            special: true,
+            ...(m.lob ? { flight } : {}),
+          });
+      }
+      return;
+    }
     if (!p.ammo) {
       taps[i] = undefined;
       return;
@@ -226,6 +285,7 @@ export function step(
             : Math.atan2(other.y - p.y, other.x - p.x);
       const king = s.boss && i === 1;
       p.volleys++;
+      p.shots++;
       p.throwAngle = aim;
       taps[i] = undefined;
       const normalSpeed = king
@@ -296,21 +356,23 @@ export function step(
         });
       }
       p.ammo -= cost;
-      p.cool = lob
-        ? 1.05
-        : king
-          ? s.raging
-            ? 0.65
-            : angles.length > 1
-              ? 1.35
-              : 0.72
-          : who === "cat"
-            ? 0.45
-            : who === "shrimp"
-              ? 1.24
+      p.cool = p.rapid
+        ? 0.16
+        : lob
+          ? 1.05
+          : king
+            ? s.raging
+              ? 0.65
               : angles.length > 1
-                ? 0.8
-                : 0.64;
+                ? 1.35
+                : 0.72
+            : who === "cat"
+              ? 0.45
+              : who === "shrimp"
+                ? 1.24
+                : angles.length > 1
+                  ? 0.8
+                  : 0.64;
     }
   });
   s.balls = s.balls.filter((b) => {
@@ -360,7 +422,8 @@ export function step(
     )
       b.dy *= -1;
     const distance = Math.hypot(b.x - target.x, b.y - target.y);
-    const contact = (b.flight ? 15 : 8) + radius(who);
+    const contact = (b.flight ? 15 : 8) + ballRadius(who, b);
+    if (target.guard && distance < contact) return false;
     if (s.drink && b.side === 0 && distance < contact) return false;
     if (distance < contact) {
       if (!target.hit) {
@@ -369,6 +432,10 @@ export function step(
             ? 1.37
             : 0.78;
         s.players[b.side].score++;
+        target.meter = Math.min(100, target.meter + 30);
+        const shooter = s.players[b.side];
+        shooter.hits++;
+        shooter.meter = Math.min(100, shooter.meter + 15);
       }
       return false;
     }
@@ -381,6 +448,8 @@ export function step(
     ) {
       b.skimmed = true;
       if (s.time - target.near > 0.45) {
+        target.closes++;
+        target.meter = Math.min(100, target.meter + 35);
         target.near = s.time;
         target.rest = 0;
       }
@@ -414,6 +483,14 @@ export function snapshot(v: Fight) {
         p &&
         [
           p.x,
+          p.guard,
+          p.flash,
+          p.rapid,
+          p.used,
+          p.closes,
+          p.shots,
+          p.hits,
+          p.cover,
           p.vx,
           p.vy,
           p.boost,
@@ -431,6 +508,9 @@ export function snapshot(v: Fight) {
           p.near,
         ].every(Number.isFinite) &&
         (p.throwAngle === undefined || Number.isFinite(p.throwAngle)) &&
+        Number.isFinite(p.meter) &&
+        p.meter >= 0 &&
+        p.meter <= 100 &&
         Number.isInteger(p.ammo) &&
         p.ammo >= 0 &&
         p.ammo <= capacity &&
@@ -446,10 +526,15 @@ export function snapshot(v: Fight) {
         [b.x, b.y, b.dx, b.dy, b.age].every(Number.isFinite) &&
         (b.flight === undefined ||
           (Number.isFinite(b.flight) && b.flight >= 0.6 && b.flight < 6)) &&
+        (b.special === undefined || typeof b.special === "boolean") &&
         (b.side === 0 || b.side === 1),
     )
   );
 }
 
-export const radius = (who: Character) =>
+export const radius = (who: Fighter) =>
   who === "bear" ? 8 : who === "capy" ? 9 : 4;
+
+export function ballRadius(id: Fighter, b: Fight["balls"][number]) {
+  return b.special ? (moves[id].size ?? radius(id)) : radius(id);
+}
