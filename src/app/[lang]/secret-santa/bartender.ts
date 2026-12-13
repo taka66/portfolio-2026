@@ -61,12 +61,15 @@ export function bartender(
   }
   const stride = Math.sin(phase);
   for (const d of [-1, 1]) {
-    const x = Math.round(d * (4 + stride * 3));
+    const x = Math.round(d * (3.5 + stride * 3));
     oval(x, 7 - Math.max(0, d * stride * 3), 4, 2.5, shirt, true);
   }
   c.translate(0, -Math.round(Math.abs(stride)));
   const body = raging ? skin : shirt;
-  path("M-8 5 Q-11 -7 -6 -9 L6 -9 Q11 -6 8 5 L5 7 H-5Z", body);
+  path(
+    "M-6.5 5 Q-7 1 -8 -4 Q-9 -8 -5 -9 H5 Q9 -8 8 -4 Q7 1 6.5 5 L4 7 H-4Z",
+    body,
+  );
   if (raging) {
     path("M-7 -2 Q-4 1 0 -1 Q4 1 7 -2 L6 1 Q2 3 0 1 Q-3 3 -6 1Z", shade, false);
     oval(0, 4, 1, 0.8, shade);
@@ -81,12 +84,13 @@ export function bartender(
     c.rotate(-0.12 * Math.sin(drink * Math.PI));
   }
   if (raging) c.rotate(stride * 0.09);
+  c.scale(0.94, 1);
   path(
     "M-11 -7 Q-16 -7 -13 -13 Q-17 -16 -13 -21 Q-15 -26 -8 -27 Q-6 -32 0 -29 Q5 -32 9 -28 Q16 -27 13 -22 Q17 -20 14 -15 Q16 -10 11 -9 L12 -6 L6 -7 L-8 -6Z",
     hair,
   );
   path(
-    "M-10 -18 C-10 -30 10 -28 11 -16 L10 -10 Q9 -4 1 -4 Q-9 -4 -10 -11Z",
+    "M-10 -18 C-10 -30 10 -28 11 -16 L9.5 -11 Q7 -4 1 -4 Q-6 -4 -9.5 -11Z",
     raging ? "#ffa177" : skin,
   );
   for (const d of [-1, 1]) {
@@ -126,19 +130,19 @@ export function bartender(
   );
   c.restore();
   if (changing) {
-    for (const d of [-1, 1]) oval(d * 10, -3, 3, 3, skin, true);
+    for (const d of [-1, 1]) oval(d * 9, -3, 3, 3, skin, true);
   } else if (greeting) {
     for (const d of [-1, 1]) {
       oval(d * 5, 2, 4, 4, shirt, true);
       oval(d * 1.7, -2, 1.8, 6, skin, true);
     }
   } else {
-    oval(-10, 0, 3.5, 4, body, true);
-    oval(-11, 2, 2.8, 2.6, skin, true);
+    oval(-9, 0, 3.5, 4, body, true);
+    oval(-10, 2, 2.8, 2.6, skin, true);
     const sip = drink > 0 ? Math.sin(Math.PI * drink) : 0;
     const x = throwing ? 15 : 11 - 6.8 * sip,
       y = throwing ? -6 : -2 - 9 * sip;
-    oval(9, -2, 4, 4, body, true);
+    oval(8, -2, 4, 4, body, true);
     if (!throwing) {
       c.save();
       c.translate(x + 1, y - 2);
@@ -366,13 +370,13 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
   text(
     (en
       ? [
-          "Hey! That's the counter!",
+          "Boss, you're taking your shirt off HERE?",
           "We'll take your shirt.",
           "JÄGER TIME!",
           "LAST ORDER!",
         ]
       : [
-          "店長、そこはカウンターです。",
+          "店長、まさかここで脱ぐ気ですか？",
           "シャツ、お預かりします。",
           "JÄGER TIME!",
           "ラストオーダー！",
