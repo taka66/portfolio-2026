@@ -18,7 +18,7 @@ import { connect, type Sync } from "./link";
 import { traits } from "./traits";
 import { maps } from "./field";
 import { createCpu } from "./snowCpu";
-import { initial, step, snapshot, over } from "./fight";
+import { initial, step, snapshot, over, type ThrowTap } from "./fight";
 import { rink } from "./rink";
 import { play } from "./sound";
 import s from "./snowball.module.css";
@@ -98,6 +98,9 @@ export default function Snowball({
     finished = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     touch = useRef(0);
+  const fire = useRef<((tap: Exclude<ThrowTap, undefined>) => void) | null>(
+    null,
+  );
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -184,16 +187,33 @@ export default function Snowball({
     const el = canvas.current;
     if (!el) return;
     const cast = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
-    const draw = rink(el, cast, match?.map ?? map, en);
+    const sheet = new Image();
+    sheet.src = "/secret-santa/runners.png";
+    const draw = rink(el, sheet, cast, match?.map ?? map, en);
     const cpu = createCpu();
     let state = initial(match?.map ?? map, match?.real ?? real);
     const side = match?.side ?? 0,
       channel = match?.channel;
     draw(state, side, 0, !match);
-    if (!match) return;
-    const taps: (number | undefined)[] = [];
+    if (!match) {
+      sheet.onload = () => draw(state, side, 0, true);
+      return () => {
+        sheet.onload = null;
+      };
+    }
+    // Preserve a press even when pointerup arrives before the next game tick
+    // or the next 32 ms network sample. Keep at most one pending throw.
+    const taps: ThrowTap[] = [];
+    fire.current = (tap) => {
+      if (state.time < 0 || over(state) || !state.players[side].ammo) return;
+      if (side === 1) {
+        if (channel?.readyState === "open")
+          channel.send(JSON.stringify({ tap }));
+      } else taps[0] = tap;
+    };
     function throwAt(e: PointerEvent) {
       if (e.button !== 0 || state.time < 0 || over(state)) return;
+      e.preventDefault();
       const p = state.players[side];
       if (!p.ammo) return;
       const rect = el!.getBoundingClientRect();
@@ -203,11 +223,7 @@ export default function Snowball({
       const dy =
         ((e.clientY - rect.top - el!.clientTop) * 240) / el!.clientHeight - p.y;
       if (Math.hypot(dx, dy) < 4) return;
-      const angle = Math.atan2(dy, dx);
-      if (side === 1) {
-        if (channel?.readyState === "open")
-          channel.send(JSON.stringify({ tap: angle }));
-      } else taps[0] = angle;
+      fire.current?.(Math.atan2(dy, dx));
     }
     el.addEventListener("pointerdown", throwAt);
     let keys = 0,
@@ -262,8 +278,8 @@ export default function Snowball({
           state = v;
         } else if (
           side === 0 &&
-          Number.isFinite(v?.tap) &&
-          Math.abs(v.tap) <= Math.PI &&
+          (v?.tap === "auto" ||
+            (Number.isFinite(v?.tap) && Math.abs(v.tap) <= Math.PI)) &&
           state.time >= 0 &&
           state.players[1].ammo
         ) {
@@ -325,6 +341,7 @@ export default function Snowball({
     }
     frame = requestAnimationFrame(run);
     return () => {
+      fire.current = null;
       el.removeEventListener("pointerdown", throwAt);
       cancelAnimationFrame(frame);
       window.removeEventListener("blur", clear);
@@ -353,7 +370,14 @@ export default function Snowball({
       className={s.game}
       onCancel={close}
     >
-      <div ref={stage} className={s.stage} data-playing={!!match && !done}>
+      <div
+        ref={stage}
+        className={s.stage}
+        data-playing={inGame}
+        onContextMenu={(e) => {
+          if (inGame) e.preventDefault();
+        }}
+      >
         <div className={s.top}>
           <b>
             {match
@@ -420,6 +444,7 @@ export default function Snowball({
                     role="group"
                     aria-label={t("移動", "Move")}
                     onPointerDown={(e) => {
+                      e.preventDefault();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       move(e);
                     }}
@@ -435,8 +460,10 @@ export default function Snowball({
                   <button
                     data-throw=""
                     onPointerDown={(e) => {
+                      e.preventDefault();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       touch.current |= 16;
+                      fire.current?.("auto");
                     }}
                     onLostPointerCapture={() => (touch.current &= 15)}
                   >

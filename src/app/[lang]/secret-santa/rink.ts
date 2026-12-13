@@ -10,6 +10,7 @@ const ink = "#172451",
   blue = "#3966d9";
 export function rink(
   canvas: HTMLCanvasElement,
+  sheet: HTMLImageElement,
   cast: Character[],
   map: number,
   en: boolean,
@@ -115,7 +116,7 @@ export function rink(
       box(x - 5, y + 11, 11, 2, i ? blue : red);
       if (i === local)
         for (let j = 0; j < 4; j++)
-          box(x - 4 + j, y - 29 + j, 9 - j * 2, 1, gold);
+          box(x - 4 + j, y - 36 + j, 9 - j * 2, 1, gold);
       if (hidden && i === local && p.ammo) {
         c.save();
         c.translate(x, y - 5);
@@ -138,6 +139,7 @@ export function rink(
       c.scale(dir, 1);
       runner(
         c,
+        sheet,
         cast[i],
         m.phase,
         m.until > t,

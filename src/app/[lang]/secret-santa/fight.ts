@@ -34,12 +34,13 @@ export const over = (s: Fight) =>
   s.time >= 45 || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
+export type ThrowTap = number | "auto" | undefined;
 export function step(
   s: Fight,
   keys: number[],
   dt: number,
   cast: Character[],
-  taps: (number | undefined)[] = [],
+  taps: ThrowTap[] = [],
 ) {
   if (over(s)) return;
   s.time += dt;
@@ -95,9 +96,14 @@ export function step(
       p.hit < (cast[i] === "snow" ? 1.07 : 0.48)
     ) {
       const who = cast[i];
-      const freeAim = tap !== undefined || (s.real && blocked(s.map, p, other));
+      const freeAim =
+        typeof tap === "number" || (s.real && blocked(s.map, p, other));
       const aim =
-        tap ?? (freeAim ? p.facing : Math.atan2(other.y - p.y, other.x - p.x));
+        typeof tap === "number"
+          ? tap
+          : freeAim
+            ? p.facing
+            : Math.atan2(other.y - p.y, other.x - p.x);
       p.throwAngle = aim;
       taps[i] = undefined;
       const speed =

@@ -406,3 +406,14 @@
     grid-column: 1/-1;
   }
 }
+
+.stage[data-playing="true"],
+.stage[data-playing="true"] * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.stage[data-playing="true"] .options {
+  touch-action: none;
+}

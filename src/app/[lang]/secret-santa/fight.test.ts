@@ -137,3 +137,24 @@ it("both players can tap to override aim once, even at zero radians", () => {
     expect(s.players.map((p) => p.ammo)).toEqual([5, 5]);
   }
 });
+
+it("keeps a short fire press while moving even if released between frames", () => {
+  const s = initial();
+  s.time = 0;
+  const taps: import("./fight").ThrowTap[] = ["auto", "auto"];
+  s.players[1].cool = 0.08;
+  for (let n = 0; n < 48; n++) step(s, [4, 8], 1 / 60, ["pigeon", "cat"], taps);
+  expect(s.players.map((p) => p.ammo)).toEqual([5, 5]);
+  expect(s.players[0].y).toBeLessThan(147);
+  expect(s.players[1].y).toBeGreaterThan(147);
+  expect(taps).toEqual([undefined, undefined]);
+});
+it("does not double fire when a tap and held button overlap", () => {
+  const s = initial(0, true);
+  s.time = 0;
+  const taps: import("./fight").ThrowTap[] = ["auto"];
+  step(s, [20, 0], 1 / 60, ["pigeon", "cat"], taps);
+  expect(s.balls[0].dy).toBeLessThan(0);
+  for (let n = 0; n < 50; n++) step(s, [4, 0], 1 / 60, ["pigeon", "cat"], taps);
+  expect(s.players[0].ammo).toBe(5);
+});
