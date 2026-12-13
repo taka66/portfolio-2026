@@ -10,26 +10,7 @@ import { rink } from "./rink";
 import Arcade from "./Arcade";
 import s from "./snowball.module.css";
 
-const lines: Record<Fighter, [string, string]> = {
-  santa: ["配達は二個口です。", "Two parcels for you!"],
-  deer: ["そりは置いてきた。", "Left my sleigh at home."],
-  snow: ["当たるたびに育つぞ。", "Snow makes me stronger."],
-  penguin: ["腹ですべる派です。", "Belly slides only."],
-  fox: ["後ろの壁、見た？", "Checked the wall behind you?"],
-  bear: ["ちょっと丸めすぎた。", "I packed it a bit big."],
-  cat: ["その雪、動かして。", "Make it move. I dare you."],
-  rabbit: ["月まで投げてみる？", "Race you to the moon!"],
-  pigeon: ["終電まで、あと一戦。", "One more before the last train."],
-  toast: ["冷める前に決める！", "While I'm still hot!"],
-  capy: ["肩までつかってからね。", "Just one more minute in the tub."],
-  sushi: ["次は雪玉が流れます。", "Snowballs coming down the belt."],
-  alien: ["地球、白くしといたよ。", "I painted Earth white."],
-  radish: ["足元、見といて。", "Watch the footwork."],
-  pudding: ["震えてるのは仕様です。", "I wobble by design."],
-  shrimp: ["今日は社長のおごりだ。", "This round is on me."],
-  bar: ["一杯だけ、のつもり。", "Just one. Probably."],
-  royal: ["王冠は狙うなよ。", "Mind the crown."],
-};
+import { lines } from "./traits";
 export function Portrait({
   id,
   large = false,
@@ -228,7 +209,6 @@ function Demo({
             bots.map((cpu) => cpu(game)),
             1 / 60,
             cast,
-            game.players.map((p) => (p.meter >= 100 ? "special" : undefined)),
           );
           acc -= 1 / 60;
         }

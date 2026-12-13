@@ -354,13 +354,13 @@ it("places reachable gifts across all layouts and consumes them once", () => {
 
 import { unlocksBar, award, moves, type Fighter } from "./skills";
 it.each(Object.keys(moves) as Fighter[])(
-  "only consumes a full meter, including with empty hands: %s",
+  "automatically spends a full meter once, even with empty hands: %s",
   (id) => {
     const s = initial();
     s.time = 1;
     const p = s.players[0];
     p.ammo = 0;
-    const trigger = () => step(s, [0, 0], 1 / 60, [id, "cat"], ["special"]);
+    const trigger = () => step(s, [0, 0], 1 / 60, [id, "cat"]);
     trigger();
     expect(p.used).toBe(0);
     p.meter = 100;
@@ -381,7 +381,8 @@ it("awards dodges and charges the meter on close calls and hits", () => {
     s.balls.push({ side: 1, x: 45, y, dx: -180, dy: 0, age: 0 });
     for (let n = 0; n < 35; n++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
   }
-  expect(p.meter).toBe(100);
+  expect(p.used).toBe(1);
+  expect(p.meter).toBe(0);
   expect(p.closes).toBe(2);
   expect(award(s, 0, false)).toContain("神回避");
   expect(s.players[1].meter).toBe(40);
@@ -393,7 +394,7 @@ it("blocks an incoming volley with snow armor and expires", () => {
   s.time = 0;
   s.players[1].meter = 100;
   s.balls.push({ x: 361, y: 147, side: 0, age: 0, dx: 120, dy: 0 });
-  step(s, [0, 0], 1 / 60, ["bar", "snow"], [undefined, "special"]);
+  step(s, [0, 0], 1 / 60, ["bar", "snow"]);
   expect(s.players[0].score).toBe(0);
   expect(s.balls).toHaveLength(0);
   for (let i = 0; i < 160; i++) step(s, [0, 0], 1 / 60, ["bar", "snow"]);
@@ -500,4 +501,39 @@ it("runs both demo players on separate controllers", () => {
     step(s, [left(s), right(s)], 1 / 60, ["royal", "toast"]);
   for (const p of s.players) expect(p.shots).toBeGreaterThan(0);
   expect(snapshot(s)).toBe(true);
+});
+it("auto triggers both sides without spending snowballs, but never during pause or intro", () => {
+  const s = initial();
+  for (const p of s.players) p.meter = 100;
+  const tick = () => step(s, [0, 0], 1 / 60, ["santa", "snow"]);
+  tick();
+  expect(s.players.map((p) => p.used)).toEqual([0, 0]);
+  s.time = 0;
+  s.pausedBy = 1;
+  tick();
+  expect(s.players.map((p) => p.used)).toEqual([0, 0]);
+  s.pausedBy = -1;
+  tick();
+  tick();
+  expect(s.players.map((p) => [p.used, p.ammo, p.meter])).toEqual([
+    [1, 6, 0],
+    [1, 6, 0],
+  ]);
+  expect(s.players[1].guard).toBeGreaterThan(0);
+  expect(s.balls).toHaveLength(3);
+  expect(snapshot(s)).toBe(true);
+});
+it("keeps boss attacks independent and permits automatic close range lobs on the wire", () => {
+  const s = initial(0, false, true);
+  s.time = 0;
+  s.players[1].meter = 100;
+  step(s, [0, 0], 1 / 60, ["cat", "snow"]);
+  expect(s.players[1].used).toBe(0);
+  const close = initial();
+  close.time = 0;
+  close.players[1].x = 62;
+  close.players[0].meter = 100;
+  step(close, [0, 0], 1 / 60, ["rabbit", "cat"]);
+  expect(close.balls[0].special).toBe(true);
+  expect(snapshot(close)).toBe(true);
 });

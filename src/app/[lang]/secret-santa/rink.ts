@@ -2,6 +2,7 @@ import { scenery } from "./scenery";
 import { lastOrders, bartender, jaeger } from "./bartender";
 import { runner } from "./skaters";
 import { moves, award, type Fighter } from "./skills";
+import { lines } from "./traits";
 import { portraits } from "@/lib/santa/avatars";
 import { wind, theme, blocked, fields, shelter } from "./field";
 import {
@@ -489,6 +490,11 @@ export function rink(
     c.font = "bold 9px monospace";
     c.fillStyle = snow;
     c.fillText("DASH", 11, 32);
+    box(325, 23, 68, 12, ink);
+    box(355, 27, 34, 4, "#514577");
+    box(355, 27, (34 * own.meter) / 100, 4, own.meter >= 75 ? gold : "#e4adff");
+    c.fillStyle = own.flash ? gold : snow;
+    c.fillText(own.flash ? "★ GO!" : "★" + own.meter + "%", 328, 32);
     if (
       s.time >= 0 &&
       !over(s) &&
@@ -682,6 +688,11 @@ export function rink(
           169,
           146,
         );
+        box(x - 79, 177, 158, 22, ink);
+        box(x - 76, 177, 152, 19, "#fff2d2");
+        c.fillStyle = ink;
+        c.font = "bold 11px sans-serif";
+        c.fillText(lines[i && s.boss ? "bar" : id][Number(en)], x, 190, 146);
       }
       box(180, 108, 40, 29, ink);
       label("VS", 127, gold);

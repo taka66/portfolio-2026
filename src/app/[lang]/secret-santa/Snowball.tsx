@@ -20,7 +20,7 @@ import { sit, type Seat } from "./stands";
 import { connect, type Sync } from "./link";
 import { rewardForWin, moves, descriptions, type Fighter } from "./skills";
 import type { Fight } from "./fight";
-import { traits } from "./traits";
+import { traits, lines } from "./traits";
 import { features, maps, blocked, theme, fields, shuffleBanks } from "./field";
 import { createCpu } from "./snowCpu";
 import {
@@ -161,7 +161,6 @@ export default function Snowball({
   const [gallery, showGallery] = useState(false);
   const [earned, setEarned] = useState<"royal" | "bar" | null>(null);
   const [encore, setEncore] = useState(false);
-  const special = useRef<HTMLButtonElement>(null);
   const fighters: Fighter[] = [...avatars];
   if (unlocked) fighters.push("bar");
   if (royal) fighters.push("royal");
@@ -316,7 +315,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick9", hero, map, Number(real)].join(":"));
+            channel.send(["pick10", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -330,7 +329,7 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick9" ||
+            tag !== "pick10" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
@@ -405,9 +404,7 @@ export default function Snowball({
         state.drink ||
         state.time < 0 ||
         over(state) ||
-        (tap === "special"
-          ? state.players[side].meter < 100
-          : !state.players[side].ammo)
+        !state.players[side].ammo
       )
         return;
       if (side === 1) {
@@ -497,7 +494,7 @@ export default function Snowball({
         if (e.type === "keydown" && !e.repeat) dash.current?.();
         return;
       }
-      if (["Space", "KeyV", "KeyQ", "KeyB"].includes(e.code)) {
+      if (["Space", "KeyV", "KeyQ"].includes(e.code)) {
         if (e.type === "keyup") {
           if (e.code === "Space") release();
           return;
@@ -513,8 +510,7 @@ export default function Snowball({
           return;
         e.preventDefault();
         if (e.repeat) return;
-        if (e.code === "KeyB") fire.current?.("special");
-        else if (e.code !== "Space") fire.current?.("lob");
+        if (e.code !== "Space") fire.current?.("lob");
         else held.current = performance.now();
         return;
       }
@@ -561,7 +557,7 @@ export default function Snowball({
         return;
       }
       mine = true;
-      channel.send("again9");
+      channel.send("again10");
       reply("sent");
       restart();
     };
@@ -570,7 +566,7 @@ export default function Snowball({
     };
     channel?.addEventListener("close", gone);
     const listen = ({ data }: MessageEvent) => {
-      if (data === "again9" && finished.current) {
+      if (data === "again10" && finished.current) {
         theirs = true;
         reply("asked");
         restart();
@@ -578,7 +574,7 @@ export default function Snowball({
       }
       if (finished.current) return;
       if (typeof data !== "string" || data.length > 10000) return;
-      if (data.startsWith("pick9:")) return;
+      if (data.startsWith("pick10:")) return;
       try {
         const v = JSON.parse(data);
         if (side === 0 && typeof v?.pause === "boolean") {
@@ -607,12 +603,9 @@ export default function Snowball({
           (v?.tap === "auto" ||
             v?.tap === "fast" ||
             v?.tap === "lob" ||
-            v?.tap === "special" ||
             (Number.isFinite(v?.tap) && Math.abs(v.tap) <= Math.PI)) &&
           state.time >= 0 &&
-          (v.tap === "special"
-            ? state.players[1].meter >= 100
-            : state.players[1].ammo)
+          state.players[1].ammo
         ) {
           taps[1] = v.tap;
         } else if (
@@ -688,15 +681,6 @@ export default function Snowball({
       last = now;
       if (!channel || side === 0) {
         while (acc >= 1 / 60) {
-          if (
-            !channel &&
-            !state.boss &&
-            level === "hard" &&
-            state.players[1].meter === 100 &&
-            !blocked(state, state.players[0], state.players[1]) &&
-            !state.players[0].hit
-          )
-            taps[1] = "special";
           step(
             state,
             [
@@ -738,13 +722,6 @@ export default function Snowball({
         play("glass");
         secondPhase = true;
         setEncore(true);
-      }
-      if (special.current) {
-        const ready = own.meter >= 100;
-        special.current.disabled = !ready;
-        const caption = ready ? (en ? "★ SP" : "★ 必殺") : own.meter + "%";
-        if (special.current.textContent !== caption)
-          special.current.textContent = caption;
       }
       if (own.used > uses) {
         uses = own.used;
@@ -1112,8 +1089,8 @@ export default function Snowball({
                   [
                     t("必殺技", "SPECIAL"),
                     t(
-                      "100%で必殺ボタンかBキー。",
-                      "At 100% press Special or B.",
+                      "右上の★ゲージが100%になると自動発動。",
+                      "Your special fires automatically at 100%.",
                     ),
                   ],
                 ].map(([key, value]) => (
@@ -1196,6 +1173,13 @@ export default function Snowball({
                     </small>
                   )}
                 </>
+              )}
+              {!selecting && !help && !gallery && (
+                <div className={s.quote} aria-live="polite">
+                  {en ? "“" : "「"}
+                  {lines[hero][Number(en)]}
+                  {en ? "”" : "」"}
+                </div>
               )}
               <div className={s.skill}>{traits[hero][Number(en)]}</div>
               {!previewBoss && (
@@ -1385,21 +1369,6 @@ export default function Snowball({
                   <button onClick={back}>{t("やめる", "Quit")}</button>
                   <section>
                     <button
-                      ref={special}
-                      data-sp=""
-                      title={moves[hero].name[Number(en)]}
-                      aria-label={t("必殺技", "Special")}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        fire.current?.("special");
-                      }}
-                      onClick={(e) => {
-                        if (!e.detail) fire.current?.("special");
-                      }}
-                    >
-                      SP
-                    </button>
-                    <button
                       data-lob=""
                       onPointerDown={(e) => {
                         e.preventDefault();
@@ -1493,8 +1462,8 @@ export default function Snowball({
                 </p>
                 <p>
                   {t(
-                    "60秒で5点先取。同点なら延長戦。雪棚は5球で壊れます。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 被弾や回避で100%になると必殺技（B）が使えます。",
-                    "First to 5 in 60s. Ties go to overtime. Five regular hits break a bank. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! At 100% press B for your special.",
+                    "60秒で5点先取。同点なら延長戦。雪棚は5球で壊れます。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 命中・被弾・CLOSEで★ゲージがたまり、100%で必殺技が自動発動します。",
+                    "First to 5 in 60s. Ties go to overtime. Five regular hits break a bank. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! Specials trigger automatically at 100%.",
                   )}
                 </p>
               </details>{" "}
@@ -1668,7 +1637,6 @@ export default function Snowball({
                         "repeat(2," + pads.action * 0.8 + "px)",
                     }}
                   >
-                    <span>★</span>
                     <span>↗</span>
                     <span>{pads.swap ? "●" : "»"}</span>
                     <span>{pads.swap ? "»" : "●"}</span>

@@ -84,7 +84,7 @@ export const over = (s: Fight) =>
     : s.time >= duration) || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
-export type ThrowTap = number | "auto" | "lob" | "fast" | "special" | undefined;
+export type ThrowTap = number | "auto" | "lob" | "fast" | undefined;
 export function step(
   s: Fight,
   keys: number[],
@@ -248,9 +248,10 @@ export function step(
       }
     } else p.refill = 0;
     const tap = taps[i];
-    if (tap === "special") {
+    // Resolve on the host after meter gains from the previous simulation tick.
+    // The boss has a separate transformation and attack cycle.
+    if (p.meter >= 100 && !(s.boss && i === 1)) {
       taps[i] = undefined;
-      if (p.meter < 100 || (s.boss && i === 1)) return;
       const m = moves[cast[i]];
       p.meter = 0;
       p.used++;
@@ -273,7 +274,7 @@ export function step(
         const distance = hidden
           ? 150
           : Math.hypot(other.y - p.y, other.x - p.x);
-        const flight = Math.max(0.55, distance / (stage === 3 ? 120 : 158));
+        const flight = Math.max(0.6, distance / (stage === 3 ? 120 : 158));
         const speed = m.lob ? distance / flight : (m.speed ?? 202);
         p.volleys++;
         p.shots++;
