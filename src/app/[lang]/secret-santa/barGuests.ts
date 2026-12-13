@@ -116,7 +116,7 @@ function regular(
   c.rotate(dance ? 0.22 * sway : aim ? 0.15 : 0.06 * beat);
   if (!dance)
     path(
-      "M-13 -19 Q-16 -12 -18 -5 Q-22 1 -16 3 L-17 5 Q-11 6 -6 1 H8 Q18 6 18 0 L16 -2 Q20 -3 16 -9 L12 -22Z",
+      "M-13 -19 Q-14 -12 -17 -8 Q-18 -5 -15 -5 L-16 -3 Q-11 -1 -7 -5 H7 Q12 -1 16 -4 L14 -6 Q18 -6 15 -11 L12 -22Z",
       hair,
     );
   path("M-8 6 L-9 -3 Q-8 -8 0 -7 Q9 -8 9 -3 L8 6 Q0 8 -8 6Z", shirt);
@@ -176,8 +176,8 @@ function regular(
     path("M-13 -13 Q-15 -27 -4 -27 Q-12 -24 -13 -13", "#544051", false);
   }
   for (const d of [-1, 1]) {
-    oval(7 * d, -11, 2.9, 1.6, dance ? "#f45a64" : "#ef7459");
     if (dance) {
+      oval(7 * d, -11, 2.9, 1.6, "#f45a64");
       path("M" + (d * 5 - 2) + " -14 q2 -3 4 0");
     } else {
       oval(5 * d, -14, 1.4, 1.6, ink);
