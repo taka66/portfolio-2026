@@ -229,3 +229,48 @@ it("can reach the player on every boss layout", () => {
     expect(s.players[1].score).toBeGreaterThan(0);
   }
 });
+
+it("pauses the bartender at three hits, then enters last orders just once", () => {
+  const s = initial(0, false, true);
+  s.time = 1;
+  const [player, boss] = s.players;
+  player.score = 2;
+  const tick = (key = 0) => step(s, [0, key], 1 / 60, ["cat", "snow"]);
+  tick();
+  expect(s.drink).toBe(0);
+  player.score = 3;
+  tick(17);
+  expect(s.drink).toBeGreaterThan(1.5);
+  s.balls.push({ side: 0, x: boss.x - 10, y: boss.y, age: 0, dx: 180, dy: 0 });
+  tick(17);
+  expect(player.score).toBe(3);
+  expect(boss.x).toBe(364);
+  expect(boss.volleys).toBe(0);
+  for (let n = 0; n < 120; n++) tick();
+  expect(s.raging).toBe(true);
+  expect(s.drink).toBe(0);
+  tick(16);
+  expect(s.balls).toHaveLength(5);
+  player.score = 4;
+  s.balls = [];
+  boss.cool = 0;
+  tick(16);
+  expect(s.balls).toHaveLength(3);
+  expect(s.drink).toBe(0);
+});
+it("keeps keyboard speed and scales stick movement on both sides", () => {
+  const s = initial();
+  s.time = 0;
+  step(s, [2 | (10 << 6), 1], 1 / 60, ["cat", "cat"]);
+  expect(s.players[0].x - 36).toBeCloseTo(((364 - s.players[1].x) * 10) / 31);
+  expect(snapshot(s)).toBe(true);
+});
+it("signals a passing snowball once without counting a hit", () => {
+  const s = initial();
+  s.time = 0;
+  s.balls.push({ side: 1, x: 45, y: 161, dx: -180, dy: 0, age: 0 });
+  for (let n = 0; n < 8; n++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  expect(s.players[0].near).toBeGreaterThan(0);
+  expect(s.players[1].score).toBe(0);
+  expect(s.balls[0].skimmed).toBe(true);
+});

@@ -1,5 +1,6 @@
 import { scenery } from "./scenery";
-import { frostKing, runner } from "./skaters";
+import { bartender, jaeger } from "./bartender";
+import { runner } from "./skaters";
 import type { Character } from "@/lib/santa/avatars";
 import { theme, blocked, fields, shelter } from "./field";
 import {
@@ -50,6 +51,12 @@ export function rink(
     cool: 0,
     dir: 0,
   }));
+  const tracks = cast.map(() => ({
+    x: 0,
+    y: 0,
+    foot: 1,
+    prints: [] as { x: number; y: number; at: number }[],
+  }));
   const flakes = Array.from({ length: 85 }, () => [
     rnd() * 400,
     rnd() * 240,
@@ -61,6 +68,34 @@ export function rink(
       enemy = s.players[1 - local];
     const hidden =
       s.real && s.time >= 0 && !over(s) && blocked(s.map, own, enemy);
+    if (s.real && !preview && s.time >= 0) {
+      s.players.forEach((p, i) => {
+        const trail = tracks[i],
+          dx = p.x - trail.x,
+          dy = p.y - trail.y,
+          d = Math.hypot(dx, dy);
+        if (d >= 11) {
+          if (d < 40)
+            trail.prints.push({
+              x: p.x - (2 * trail.foot * dy) / d,
+              y: p.y + 7 + (2 * trail.foot * dx) / d,
+              at: s.time,
+            });
+          trail.foot *= -1;
+          trail.x = p.x;
+          trail.y = p.y;
+        }
+        trail.prints = trail.prints.filter((f) => s.time - f.at < 2.4);
+        for (const f of trail.prints) {
+          const age = s.time - f.at;
+          if (i !== local && age < 0.45) continue;
+          c.globalAlpha = (1 - age / 2.4) * (i === local ? 0.42 : 0.8);
+          box(f.x - 1, f.y, 3, 4, i === local ? "#55709b" : "#543e82");
+          box(f.x - 1, f.y + 3, 3, 1, snow);
+        }
+      });
+      c.globalAlpha = 1;
+    }
     const covered = shelter(s.map, own, enemy);
     const empty = !own.ammo && !covered;
     const glow = reduce.matches ? 0.8 : 0.65 + 0.35 * Math.sin(t * 5);
@@ -154,7 +189,14 @@ export function rink(
             j % 2 ? snow : "#5af8ea",
           );
       }
-      if (boss && p.volleys % 3 === 0 && p.ammo && p.cool < 0.55 && s.time > 0)
+      if (
+        boss &&
+        !s.drink &&
+        (s.raging ? p.volleys % 2 === 0 : p.volleys % 3 === 0) &&
+        p.ammo &&
+        p.cool < 0.55 &&
+        s.time > 0
+      )
         box(x - 8, y - 37, 16, 3, gold);
       c.save();
       c.translate(x, y);
@@ -162,7 +204,16 @@ export function rink(
       if (hurt && !reduce.matches)
         c.translate(Math.round(Math.sin(t * 56) * 2), -2);
       if (p.hit > 0 && !hurt && !reduce.matches) c.globalAlpha = 0.72;
-      if (boss) frostKing(c, m.phase, m.thrown > t, hurt);
+      if (boss)
+        bartender(
+          c,
+          m.phase,
+          m.thrown > t && !s.drink,
+          hurt,
+          s.drink / 1.6,
+          s.raging,
+          s.time < 0,
+        );
       else
         runner(
           c,
@@ -179,6 +230,14 @@ export function rink(
     for (const b of s.balls) {
       if (hidden && b.side !== local && blocked(s.map, own, b)) continue;
       box(b.x - 4, b.y + 6, 9, 3, "#7caddb");
+      if (s.boss && b.side === 1) {
+        c.save();
+        c.translate(Math.round(b.x), Math.round(b.y) - 3);
+        if (!reduce.matches) c.rotate(b.age * 10);
+        jaeger(c);
+        c.restore();
+        continue;
+      }
       const r = radius(cast[b.side]);
       for (let k = -r; k <= r; k++) {
         const w = Math.round(Math.sqrt(r * r - k * k));
@@ -270,6 +329,7 @@ export function rink(
     if (
       s.time >= 0 &&
       !over(s) &&
+      !s.drink &&
       (empty || (covered && own.ammo < capacity))
     ) {
       const text = empty
@@ -295,6 +355,21 @@ export function rink(
       c.fillText(text, 200, 41);
       c.restore();
     }
+    if (!over(s) && s.time - own.near < 0.36 && !own.hit) {
+      c.save();
+      c.textAlign = "center";
+      c.font = "bold 10px monospace";
+      const x = Math.max(21, Math.min(379, own.x)),
+        y = own.y - 40;
+      box(x - 19, y - 10, 38, 12, ink);
+      c.fillStyle = "#76ffdf";
+      c.fillText("CLOSE!", x, y);
+      c.restore();
+    }
+    if (s.drink && !over(s)) {
+      box(134, 26, 132, 20, ink);
+      label(s.drink > 0.45 ? "JÄGER TIME!" : "LAST ORDER!", 41, gold);
+    }
     if (!preview && (s.time < 0.42 || over(s))) {
       box(143, 118, 114, 25, ink);
       const diff = s.players[local].score - s.players[1 - local].score;
@@ -302,7 +377,7 @@ export function rink(
         s.time < 0.42
           ? s.time < 0
             ? s.boss
-              ? "KING FROST"
+              ? "BAR MASTER"
               : "READY?"
             : "GO!"
           : diff === 0

@@ -61,64 +61,6 @@ function wince(c: CanvasRenderingContext2D, x: number, y: number) {
     }
   }
 }
-export function frostKing(
-  c: CanvasRenderingContext2D,
-  phase: number,
-  throwing: boolean,
-  hurt: boolean,
-) {
-  const ice = "#93ddff",
-    white = "#f4fcff",
-    navy = "#264180",
-    gold = "#ffbe40";
-  function block(x: number, y: number, w: number, h: number, color: string) {
-    c.fillStyle = ink;
-    c.fillRect(x - 1, y - 1, w + 2, h + 2);
-    c.fillStyle = color;
-    c.fillRect(x, y, w, h);
-  }
-  for (const side of [-1, 1]) {
-    block(side * 6 - 4, 4 + Math.round(2 * Math.sin(phase) * side), 9, 5, navy);
-    block(side * 13 - 4, throwing ? -12 : -7, 9, 11, ice);
-    block(side * 15 - 4, throwing ? -16 : 0, 8, 6, white);
-    block(side * 11 - 4, -21, 8, 6, gold);
-    block(side * 14 - 2, -26, 4, 8, "#ffe7a7");
-  }
-  block(-10, -12, 21, 18, navy);
-  block(-11, -8, 23, 6, "#cb385b");
-  block(-3, -6, 6, 6, gold);
-  block(-12, -21, 25, 14, ice);
-  block(-10, -24, 21, 19, white);
-  block(-9, -19, 19, 10, navy);
-  for (const side of [-1, 1]) {
-    block(side * 5 - 2, -14, 4, 3, "#66f4ff");
-    block(side * 6 - 2, -10, 4, 5, white);
-    block(side * 8 - 2, -30, 4, 7, gold);
-  }
-  block(-9, -26, 19, 4, gold);
-  block(-2, -32, 5, 9, gold);
-  block(-1, -28, 3, 4, "#ec3659");
-  c.fillStyle = "#fff4ba";
-  c.fillRect(-8, -26, 16, 1);
-  c.fillRect(-1, -28, 1, 1);
-  for (const side of [-1, 1]) {
-    c.fillStyle = ice;
-    c.fillRect(side * 7 - 2, -7, 4, 2);
-    c.fillStyle = "#618dcc";
-    c.fillRect(side * 6 - 2, 0, 4, 4);
-    c.fillStyle = "#a1dfff";
-    c.fillRect(side * 15 - 3, throwing ? -12 : 4, 6, 2);
-    c.fillStyle = white;
-    c.fillRect(side * 5 - 1, -14, 1, 2);
-  }
-  if (hurt) wince(c, 5, -14);
-  else {
-    c.fillStyle = white;
-    c.fillRect(-9, -18, 6, 2);
-    c.fillRect(4, -18, 6, 2);
-    c.fillRect(-5, -17, 10, 2);
-  }
-}
 export function runner(
   c: CanvasRenderingContext2D,
   sheet: HTMLImageElement,

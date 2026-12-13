@@ -128,6 +128,15 @@ export default function Santa({ en }: { en: boolean }) {
   const storm = useRef(0),
     taps = useRef(0);
   const [arena, setArena] = useState(false);
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV === "development" &&
+      new URLSearchParams(location.search).get("preview") === "bartender"
+    ) {
+      const frame = requestAnimationFrame(() => setArena(true));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
   function snow() {
     const now = performance.now();
     taps.current = now < storm.current ? taps.current + 1 : 1;

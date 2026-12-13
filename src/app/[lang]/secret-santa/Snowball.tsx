@@ -19,7 +19,7 @@ import { traits } from "./traits";
 import { maps, blocked, theme, fields, shuffleBanks } from "./field";
 import { createCpu } from "./snowCpu";
 import { initial, step, snapshot, over, type ThrowTap } from "./fight";
-import { frostKing } from "./skaters";
+import { badge } from "./bartender";
 import { rink } from "./rink";
 import { play } from "./sound";
 import s from "./snowball.module.css";
@@ -104,6 +104,14 @@ export default function Snowball({
     finished = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     touch = useRef(0);
+  const [previewBoss] = useState(
+    () =>
+      process.env.NODE_ENV === "development" &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("preview") ===
+        "bartender",
+  );
+  const lastTap = useRef({ direction: 0, time: 0 });
   const dash = useRef<(() => void) | null>(null),
     dashButton = useRef<HTMLButtonElement>(null);
   const [won, setWon] = useState(false);
@@ -159,7 +167,7 @@ export default function Snowball({
   }
   function battle() {
     if (!opponent || !me) {
-      solo(1);
+      solo(previewBoss ? 3 : 1);
       return;
     }
     const host = me.id < opponent.id;
@@ -172,7 +180,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick3", hero, map, Number(real)].join(":"));
+            channel.send(["pick4", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -186,7 +194,7 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick3" ||
+            tag !== "pick4" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
@@ -224,6 +232,7 @@ export default function Snowball({
       match?.real ?? real,
       match?.round === 3,
     );
+    if (previewBoss && state.boss) state.players[0].score = 2;
     const side = match?.side ?? 0,
       channel = match?.channel;
     draw(state, side, 0, !match);
@@ -260,12 +269,14 @@ export default function Snowball({
     el.addEventListener("pointerdown", throwAt);
     let burst = 0,
       otherBurst = 0;
+    let near = -10,
+      drank = false;
     const volleys = [0, 0];
     dash.current = () => {
       if (state.time < 0 || over(state) || state.players[side].rest) return;
-      if (side === 0) burst = 32;
+      if (side === 0) burst = 32 | ((keys | touch.current) & 15);
       else if (channel?.readyState === "open")
-        channel.send(JSON.stringify({ dash: keys | touch.current }));
+        channel.send(JSON.stringify({ dash: (keys | touch.current) & 15 }));
     };
     let keys = 0,
       remote = 0,
@@ -274,10 +285,11 @@ export default function Snowball({
       sent = 0,
       frame = 0,
       acc = 0,
-      total = 0,
+      total = state.players[0].score,
       received = -3;
     const clear = () => {
       burst = 0;
+      lastTap.current.direction = 0;
       taps[0] = undefined;
       keys = 0;
       touch.current = 0;
@@ -300,7 +312,8 @@ export default function Snowball({
       )
         return;
       e.preventDefault();
-      keys = e.type === "keydown" ? keys | bit : keys & ~bit;
+      keys |= bit;
+      if (bit < 16 && !e.repeat) doubleTap(keys & 15);
     };
     dialog.current
       ?.querySelector<HTMLButtonElement>("[data-throw]")
@@ -310,7 +323,7 @@ export default function Snowball({
     window.addEventListener("keyup", key);
     const listen = ({ data }: MessageEvent) => {
       if (typeof data !== "string" || data.length > 5000) return;
-      if (data.startsWith("pick3:")) return;
+      if (data.startsWith("pick4:")) return;
       try {
         const v = JSON.parse(data);
         if (
@@ -337,7 +350,13 @@ export default function Snowball({
           v.dash <= 31
         ) {
           otherBurst = 32 | (v.dash & 15);
-        } else if (side === 0 && Number.isInteger(v) && v >= 0 && v <= 31)
+        } else if (
+          side === 0 &&
+          Number.isInteger(v) &&
+          v >= 0 &&
+          v <= 2015 &&
+          !(v & 32)
+        )
           remote = v;
         else return;
         heard = performance.now();
@@ -359,7 +378,7 @@ export default function Snowball({
           step(
             state,
             [
-              input | burst,
+              burst ? burst | (input & 16) : input,
               channel
                 ? otherBurst
                   ? otherBurst | (remote & 16)
@@ -399,6 +418,14 @@ export default function Snowball({
           play("throw", Number(i !== side));
         volleys[i] = p.volleys;
       });
+      if (state.players[side].near > near) {
+        near = state.players[side].near;
+        if (!state.players[side].hit) play("near");
+      }
+      if (state.raging && !drank) {
+        drank = true;
+        play("join");
+      }
       const score = state.players[0].score + state.players[1].score;
       if (score !== total) {
         play("glass", score);
@@ -430,7 +457,7 @@ export default function Snowball({
       channel?.removeEventListener("message", listen);
       clear();
     };
-  }, [match, hero, opponent, lost, bot, map, real, en]);
+  }, [match, hero, opponent, lost, bot, map, real, en, previewBoss]);
   const inGame = !!match && !done;
   const switchMusic = useEffectEvent((enabled: boolean) =>
     player.game(enabled),
@@ -522,15 +549,9 @@ export default function Snowball({
                   {king && i === 1 ? (
                     <canvas
                       aria-hidden="true"
-                      width={48}
-                      height={48}
-                      ref={(el) => {
-                        const c = el?.getContext("2d");
-                        if (c) {
-                          c.setTransform(1, 0, 0, 1, 24, 35);
-                          frostKing(c, 0, false, false);
-                        }
-                      }}
+                      width={96}
+                      height={96}
+                      ref={badge}
                     />
                   ) : (
                     <Avatar id={id} />
@@ -540,7 +561,7 @@ export default function Snowball({
                   {i === side ? t("あなた", "YOU") : (opponent?.name ?? "CPU")}
                   <small>
                     {king && i === 1
-                      ? t("霜の大王", "King Frost")
+                      ? t("とあるbarの店長", "the Bartender")
                       : portraits[id][Number(en)]}
                   </small>
                 </span>
@@ -570,7 +591,7 @@ export default function Snowball({
                     >
                       {won
                         ? match.round === 2
-                          ? t("ボス戦へ", "Face King Frost")
+                          ? t("ボス戦へ", "Face the Bartender")
                           : t("第2戦へ", "Round 2")
                         : t("再挑戦", "Retry")}
                     </button>
@@ -586,6 +607,7 @@ export default function Snowball({
                       e.preventDefault();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       move(e);
+                      doubleTap(touch.current & 15);
                     }}
                     onPointerMove={(e) => {
                       if (e.currentTarget.hasPointerCapture(e.pointerId))
@@ -622,7 +644,7 @@ export default function Snowball({
                       touch.current |= 16;
                       fire.current?.("auto");
                     }}
-                    onLostPointerCapture={() => (touch.current &= 15)}
+                    onLostPointerCapture={() => (touch.current &= ~16)}
                   >
                     {t("投げる", "Fire")}
                   </button>
@@ -632,8 +654,8 @@ export default function Snowball({
                 {traits[lineup[0]][Number(en)]}　/　
                 {king
                   ? t(
-                      "霜の大王・金色に光ったら5方向に投げる",
-                      "King Frost · gold signals a five-way spread",
+                      "店長は3点取られると一杯飲んで大暴れ！",
+                      "The bartender goes wild after three hits!",
                     )
                   : traits[lineup[1]][Number(en)]}
               </p>
@@ -652,8 +674,8 @@ export default function Snowball({
             <>
               <p>
                 {t(
-                  "60秒で5点先取。左パッドか矢印で移動、ダッシュはShiftでも使えます。「投げる」かスペースで相手を狙い、相手が隠れたら進行方向へ。タップした方向にも投げられます。",
-                  "First to 5 in 60s. Pad or arrows to move, Shift to dash. Fire or Space aims at visible rivals, otherwise straight ahead. Tap the field to aim manually.",
+                  "60秒で5点先取。左パッドは倒すほど速く移動。同じ方向を2回かShiftでダッシュ。「投げる」かスペースで相手を狙い、相手が隠れたら進行方向へ。タップした方向にも投げられます。",
+                  "First to 5 in 60s. Tilt the pad for speed. Double-tap a direction or press Shift to dash. Fire or Space aims at visible rivals, otherwise straight ahead. Tap the field to aim manually.",
                 )}
               </p>
               {controlsMap ? (
@@ -687,8 +709,8 @@ export default function Snowball({
               {controlsMap && real && (
                 <small>
                   {t(
-                    "雪壁の向こうにいる相手は見えません。",
-                    "Snowbanks hide your opponent.",
+                    "雪壁の向こうにいる相手は見えません。足跡を探そう。",
+                    "Snowbanks hide rivals. Follow their tracks.",
                   )}
                 </small>
               )}
@@ -794,8 +816,12 @@ export default function Snowball({
                 {opponent
                   ? t("対戦スタート", "Start match")
                   : t(
-                      "1P スタート ・ 第3戦はボス！",
-                      "1P Start · Boss in round 3",
+                      previewBoss
+                        ? "店長戦を試す（2点から）"
+                        : "1P スタート ・ 第3戦はボス！",
+                      previewBoss
+                        ? "Preview boss · start with 2 points"
+                        : "1P Start · Boss in round 3",
                     )}
               </button>
             </>
@@ -804,6 +830,17 @@ export default function Snowball({
       </div>
     </dialog>
   );
+  function doubleTap(direction: number) {
+    if (!direction) return;
+    const now = performance.now();
+    if (
+      lastTap.current.direction === direction &&
+      now - lastTap.current.time < 280
+    ) {
+      dash.current?.();
+      lastTap.current.direction = 0;
+    } else lastTap.current = { direction, time: now };
+  }
   function move(e: React.PointerEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect(),
       x = e.clientX - r.left - r.width / 2,
@@ -814,6 +851,11 @@ export default function Snowball({
     e.currentTarget.style.setProperty("--y", y * scale + "px");
     touch.current =
       (touch.current & 16) |
+      (Math.min(
+        31,
+        Math.max(7, Math.round((31 * length) / (r.width * 0.36))),
+      ) <<
+        6) |
       (Math.abs(x) > Math.max(5, Math.abs(y) * 0.41) ? (x < 0 ? 1 : 2) : 0) |
       (Math.abs(y) > Math.max(5, Math.abs(x) * 0.41) ? (y < 0 ? 4 : 8) : 0);
   }

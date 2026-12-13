@@ -8,6 +8,8 @@ export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
     boss,
+    drink: 0,
+    raging: false,
     map,
     real,
     players: [36, 364].map((x, i) => ({
@@ -20,6 +22,7 @@ export function initial(map = 0, real = false, boss = false) {
       dash: 0,
       direction: 0,
       volleys: 0,
+      near: -10,
       ammo: capacity,
       refill: 0,
       hit: 0,
@@ -33,6 +36,7 @@ export function initial(map = 0, real = false, boss = false) {
       dy: number;
       side: number;
       age: number;
+      skimmed?: boolean;
     }[],
   };
 }
@@ -52,14 +56,32 @@ export function step(
   if (over(s)) return;
   s.time += dt;
   if (s.time < 0) return;
+  if (s.boss && s.players[0].score >= 3 && !s.raging) {
+    if (!s.drink) {
+      s.drink = 1.6;
+      s.players[1].dash = 0;
+      s.balls = [];
+    }
+    s.drink = Math.max(0, s.drink - dt);
+    if (!s.drink) {
+      s.raging = true;
+      Object.assign(s.players[1], {
+        rest: 0,
+        ammo: capacity,
+        cool: 0.35,
+        volleys: 0,
+      });
+    }
+  }
   s.players.forEach((p, i) => {
-    const k = keys[i],
+    const wild = i === 1 && s.raging;
+    const k = i === 1 && s.drink ? 0 : keys[i],
       moveX = Number(!!(k & 2)) - Number(!!(k & 1)),
       moveY = Number(!!(k & 8)) - Number(!!(k & 4));
     if (moveX || moveY) p.facing = Math.atan2(moveY, moveX);
     p.rest = Math.max(0, p.rest - dt);
     if (k & 32 && !p.rest) {
-      p.rest = dashRest;
+      p.rest = wild ? 1.25 : dashRest;
       p.dash = 0.16;
       p.direction = p.facing;
     }
@@ -71,7 +93,7 @@ export function step(
     const speed =
       dt *
       (dx && dy ? Math.SQRT1_2 : 1) *
-      (fast ? 238 : 76) *
+      (fast ? 238 : wild ? 96 : (76 * ((k >> 6) & 31 || 31)) / 31) *
       (fast
         ? 1
         : who === "pigeon"
@@ -110,6 +132,7 @@ export function step(
   });
   s.players.forEach((p, i) => {
     const other = s.players[1 - i];
+    if (i === 1 && s.drink) return;
     const covered = shelter(s.map, p, other);
     // Holding throw on empty shouldn't spend the first refill immediately.
     if (!(keys[i] & 16) || !covered) p.waitForRelease = false;
@@ -154,7 +177,9 @@ export function step(
       p.throwAngle = aim;
       taps[i] = undefined;
       const speed = king
-        ? 202
+        ? s.raging
+          ? 225
+          : 190
         : who === "shrimp"
           ? 158
           : who === "radish"
@@ -165,9 +190,13 @@ export function step(
                 ? 180
                 : 186;
       const angles = king
-        ? p.volleys % 3 === 1
-          ? [-0.34, -0.17, 0, 0.17, 0.34]
-          : [0]
+        ? s.raging
+          ? p.volleys % 2
+            ? [0, -0.16, 0.16, -0.32, 0.32]
+            : [0, -0.1, 0.1]
+          : p.volleys % 3 === 1
+            ? [-0.34, -0.17, 0, 0.17, 0.34]
+            : [0]
         : who === "shrimp"
           ? p.ammo >= 3
             ? [-0.155, 0, 0.155]
@@ -204,9 +233,11 @@ export function step(
       }
       p.ammo -= who === "shrimp" ? angles.length : 1;
       p.cool = king
-        ? angles.length > 1
-          ? 1.35
-          : 0.72
+        ? s.raging
+          ? 0.65
+          : angles.length > 1
+            ? 1.35
+            : 0.72
         : who === "cat"
           ? 0.45
           : who === "shrimp"
@@ -251,7 +282,10 @@ export function step(
     }
     if (who === "fox" && ((b.y < 68 && b.dy < 0) || (b.y > 225 && b.dy > 0)))
       b.dy *= -1;
-    if (Math.hypot(b.x - target.x, b.y - target.y) < 8 + radius(who)) {
+    const distance = Math.hypot(b.x - target.x, b.y - target.y);
+    const contact = 8 + radius(who);
+    if (s.drink && b.side === 0 && distance < contact) return false;
+    if (distance < contact) {
       if (!target.hit) {
         target.hit =
           cast[1 - b.side] === "snow" && !(s.boss && b.side === 0)
@@ -260,6 +294,16 @@ export function step(
         s.players[b.side].score++;
       }
       return false;
+    }
+    if (
+      !b.skimmed &&
+      !target.hit &&
+      distance < contact + 5 &&
+      distance > Math.hypot(from.x - target.x, from.y - target.y) &&
+      !blocked(s.map, b, target)
+    ) {
+      b.skimmed = true;
+      if (s.time - target.near > 0.45) target.near = s.time;
     }
     return b.age < 3 && b.x > 0 && b.x < 400 && b.y > 60 && b.y < 234;
   });
@@ -275,6 +319,8 @@ export function snapshot(v: Fight) {
     v.time >= -2 &&
     v.time <= duration + 0.1 &&
     v.boss === false &&
+    v.drink === 0 &&
+    v.raging === false &&
     Array.isArray(v.players) &&
     v.players.length === 2 &&
     v.players.every(
@@ -292,6 +338,7 @@ export function snapshot(v: Fight) {
           p.direction,
           p.dash,
           p.volleys,
+          p.near,
         ].every(Number.isFinite) &&
         (p.throwAngle === undefined || Number.isFinite(p.throwAngle)) &&
         Number.isInteger(p.ammo) &&

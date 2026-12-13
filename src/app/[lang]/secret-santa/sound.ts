@@ -43,11 +43,25 @@ export function quiet() {
   audio = undefined;
 }
 export function play(
-  kind: "throw" | "glass" | "join" | "draw" | "open" | "paper",
+  kind: "near" | "throw" | "glass" | "join" | "draw" | "open" | "paper",
   index = 0,
 ) {
   const ctx = audio;
   if (!enabled || !ctx) return;
+  if (kind === "near") {
+    const tone = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      at = ctx.currentTime;
+    tone.frequency.setValueAtTime(1280, at);
+    tone.frequency.exponentialRampToValueAtTime(410, at + 0.13);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.025, at + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+    tone.connect(gain).connect(ctx.destination);
+    tone.start(at);
+    tone.stop(at + 0.15);
+    return;
+  }
   if (kind === "throw") {
     const n = Math.ceil(ctx.sampleRate * 0.145);
     const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
