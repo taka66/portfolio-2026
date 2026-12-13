@@ -166,6 +166,12 @@ export function paint(
         : ["royal", "penguin", "pigeon"].includes(id)
           ? yolk
           : cloth;
+  const capy = id === "capy",
+    fox = id === "fox",
+    bear = id === "bear",
+    radish = id === "radish",
+    sushi = id === "sushi";
+  const compact = capy || sushi;
   const shirtless = bar && raging;
   const footY = alien ? 42 + beat : 43;
   for (const side of [-1, 1]) {
@@ -177,7 +183,16 @@ export function paint(
       Math.min(0, win ? bob : 0) -
       (dash && side === -1 ? 3 : 0);
     const hip = 23 + lean + side * (shirtless ? 3 : 4);
-    const length = id === "radish" ? 17 : 8;
+    const length = radish ? 19 : compact ? 9 : 8;
+    if (compact) {
+      const toe = 23 + lean + side * 7 + side * Math.round(step * 0.55);
+      const lift = run && side * (f - 4) > 0 ? 3 : 0;
+      band(toe, 38 + bob - lift, [2, 3, 4, 4, 4, 3, 2], capy ? brown : cream);
+      if (capy)
+        for (const offset of [-2, 0, 2])
+          dot(toe + offset, 42 + bob - lift, ink);
+      continue;
+    }
     for (let j = 0; j < length; j++) {
       const lx = Math.round(hip + ((px - hip) * j) / (length - 1));
       r(lx - 2, py - length + 1 + j, 5, 1, ink);
@@ -204,20 +219,22 @@ export function paint(
             ? 10
             : lose
               ? 34
-              : (pud ? 40 : 38) - Math.round(step / 2);
-  const armY = toss
-    ? [29, 24, 15, 25, 31, 34][f]
-    : win
-      ? 19 + beat
-      : wind
-        ? 25 + beat
-        : dash
-          ? 34
-          : hit
-            ? 27
-            : lose
-              ? 37
-              : 32 + beat;
+              : (compact ? 41 : pud ? 40 : radish ? 36 : 38) -
+                Math.round(step / 2);
+  const armY =
+    (toss
+      ? [29, 24, 15, 25, 31, 34][f]
+      : win
+        ? 19 + beat
+        : wind
+          ? 25 + beat
+          : dash
+            ? 34
+            : hit
+              ? 27
+              : lose
+                ? 37
+                : 32 + beat) - (radish ? (toss || win ? 3 : 7) : 0);
   const hand = bar
     ? skin
     : alien
@@ -229,17 +246,19 @@ export function paint(
           : cloth;
   function arm(x: number, y: number, left: boolean) {
     const sx =
-      23 + (left ? -1 : 1) * (pud ? 14 : alien ? 9 : shirtless ? 6 : 7);
-    const sy = pud ? 34 : 33;
+      23 +
+      (left ? -1 : 1) *
+        (compact ? 14 : radish ? 8 : pud ? 14 : alien ? 9 : shirtless ? 6 : 7);
+    const sy = radish ? 21 : compact ? 30 : pud ? 34 : 33;
     const length = Math.max(Math.abs(x - sx), Math.abs(y - sy), 1);
-    const outer = shirtless ? 2 : 3;
+    const outer = shirtless || radish || compact ? 2 : 3;
     for (let radius = outer; radius >= outer - 2; radius--) {
       for (let j = 0; j <= length; j++) {
         const px = Math.round(sx + ((x - sx) * j) / length),
           py = Math.round(sy + ((y - sy) * j) / length);
         r(
           px - radius,
-          py - radius - (radius === 1 && !shirtless ? 1 : 0),
+          py - radius - (radius === 1 && outer === 3 ? 1 : 0),
           radius * 2 + 1,
           radius * 2 + 1,
           radius === outer
@@ -252,20 +271,53 @@ export function paint(
         );
       }
     }
-    ball(x, y, hand);
+    if (bear) {
+      band(x, y - 4, [2, 3, 4, 4, 4, 4, 4, 3, 2], cream);
+      for (const dx of [-2, 0, 2]) dot(x + dx, y + 2, "#826d79");
+    } else ball(x, y, fox ? brown : hand);
     r(x - 1, y - 2, 2, 1, white);
+  }
+  if (fox) {
+    // Curl the white brush up behind the shoulder.
+    const tip = run ? beat * 2 : beat;
+    band(9, 26, [2, 4, 5, 6, 7, 7, 7, 7, 7, 7, 6, 6, 5, 4, 3], cloth);
+    band(5, 19 + tip, [0, 1, 2, 3, 4, 5, 5, 5, 5, 4, 3], cream);
+    for (let j = 0; j < 5; j++)
+      r(2 + j * 2, 27 + tip - (j % 2), 2, 4, cloth[2]);
   }
   const backswing = armX < 23;
   arm(
     backswing
       ? 39
-      : win || hit || pud || id === "sushi"
+      : win || hit || pud || compact
         ? 7
         : 11 + Math.round(step / 2),
-    win ? 21 - beat : hit ? 24 : dash ? 29 : 36 - beat,
+    (win ? 21 - beat : hit ? 24 : dash ? 29 : 36 - beat) -
+      (radish ? 8 : compact ? 4 : 0),
     !backswing,
   );
-  if (!pud && !["sushi", "toast", "radish"].includes(id)) {
+  if (fox) {
+    band(23, 26, [4, 5, 6, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 4], cloth);
+    band(23, 28, [3, 5, 5, 4, 4, 3, 3, 2, 1], cream);
+    r(17, 30, 13, 2, "#317c71");
+    ball(24, 32, yolk);
+  } else if (bear) {
+    band(
+      23,
+      24,
+      [6, 8, 10, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 11, 11, 9, 7],
+      cream,
+    );
+    band(
+      23,
+      28,
+      [10, 13, 13, 13, 12, 10],
+      ["#263c72", "#146fa5", "#30b9cb", "#a1ffff"],
+    );
+    r(15, 32, 5, 7, ink);
+    r(16, 32, 3, 6, "#22aabc");
+    r(16, 36, 3, 1, white);
+  } else if (!pud && !compact && !radish && id !== "toast") {
     if (shirtless) {
       band(23, 27, [4, 5, 6, 7, 7, 7, 7, 6, 6, 5, 5, 5, 5, 4], skin);
       r(19, 32, 3, 1, skin[1]);
@@ -335,22 +387,11 @@ export function paint(
     } else if (id === "santa") {
       r(15, 36, 17, 3, ink);
       r(21, 36, 5, 3, gold);
-    } else if (id === "capy") {
-      band(
-        23,
-        32,
-        [9, 11, 12, 12, 11, 9, 6],
-        ["#28649e", "#348bb4", "#67daca", white],
-      );
-      r(15, 34, 4, 1, white);
-      r(23, 35, 5, 1, white);
     } else if (!bar && id !== "pigeon") {
       band(23, 30, [4, 5, 6, 6, 6, 6, 5, 4, 3], cream);
       if (id !== "penguin") {
         const scarf =
-          id === "bear" || id === "snow"
-            ? ["#254883", "#275ba5", "#4ab6e3", white]
-            : berry;
+          id === "snow" ? ["#254883", "#275ba5", "#4ab6e3", white] : berry;
         band(23, 28, [8, 10, 10, 10, 9, 7], scarf);
         r(16, 32, 4, 5, scarf[1]);
         r(16, 35, 4, 1, gold);
@@ -519,8 +560,6 @@ export function paint(
     const bird = id === "penguin" || id === "royal",
       pigeon = id === "pigeon",
       cat = id === "cat",
-      capy = id === "capy",
-      fox = id === "fox",
       deer = id === "deer",
       rabbit = id === "rabbit",
       santa = id === "santa",
@@ -579,23 +618,152 @@ export function paint(
       r(-4, 7, 8, 4, "#e89731");
       r(-4, 6, 7, 3, "#ffed77");
       r(-3, 6, 4, 1, white);
-    } else if (id === "sushi") {
-      band(0, 17, [10, 13, ...Array(13).fill(14), 13, 12, 9, 6], cream);
-      for (let j = 0; j < 5; j++) {
-        r(-10 + j * 5, 30 + (j % 2), 2, 1, "#eac697");
+    } else if (fox) {
+      for (const d of [-1, 1]) {
+        for (let j = 0; j < 14; j++) {
+          const x = d * (14 - Math.floor(j * 0.38)),
+            w = 1 + Math.floor(j * 0.44);
+          r(x - w, 2 + j, w * 2 + 1, 1, ink);
+          if (j > 1) r(x - w + 1, 2 + j, w * 2 - 1, 1, cloth[2]);
+          if (j >= 5) r(x - w + 3, 2 + j, w * 2 - 5, 1, "#80332e");
+        }
       }
+      band(
+        0,
+        10,
+        [
+          5, 9, 11, 13, 13, 14, 14, 14, 15, 16, 17, 18, 17, 15, 13, 11, 9, 7, 5,
+          3,
+        ],
+        cloth,
+      );
+      for (const d of [-1, 1]) {
+        for (let j = 0; j < 7; j++) {
+          const width = 15 - j * 2;
+          r(
+            d < 0 ? -width : Math.max(0, 5 - j * 2),
+            22 + j,
+            width + 1 - Math.max(0, 5 - j * 2),
+            1,
+            cream[2],
+          );
+        }
+        r(d * 10 - 2, 21, 6, 1, cream[2]);
+        if (!hit && !lose) {
+          r(d * 6 - 2, 18, 5, 2, ink);
+          r(d * 9 - 1, 17, 2, 2, ink);
+          if (!win && !blink) dot(d * 6, 19, gold);
+        }
+      }
+      if (hit || lose) eyes(6, 18);
+      r(-3, 23, 7, 2, ink);
+      r(-2, 25, 5, 1, ink);
+      dot(-1, 23, white);
+      dot(0, 26, ink);
+    } else if (bear) {
+      for (const d of [-1, 1]) {
+        band(d * 11, 4, [2, 4, 5, 5, 6, 6, 6, 5, 5, 4, 2], cream);
+        band(
+          d * 11,
+          7,
+          [1, 2, 3, 3, 3, 2, 1],
+          ["#9f7379", "#da858d", "#ffa59e", "#ffccc0"],
+        );
+      }
+      band(
+        0,
+        8,
+        [
+          6, 9, 11, 13, 14, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 15, 15,
+          14, 13, 11, 8, 5,
+        ],
+        cream,
+      );
+      eyes(7, 17);
+      blush(21);
+      band(
+        0,
+        19,
+        [3, 5, 6, 7, 7, 7, 7, 6, 5, 3],
+        ["#b0b7cd", "#dae4ed", "#ffffff", white],
+      );
+      r(-3, 20, 7, 3, ink);
+      r(-2, 23, 5, 1, ink);
+      r(-2, 20, 2, 1, "#81869a");
+      r(0, 24, 1, 2, ink);
+      for (const d of [-1, 1]) r(d * 2 - 1, 26, 3, 1, ink);
+    } else if (capy) {
+      const tawny = ["#743c34", "#ad6037", "#d88c4e", "#f8bc72"];
+      for (const d of [-1, 1]) {
+        band(d * 11, 10, [1, 3, 4, 4, 4, 3, 2], brown);
+        r(d * 11 - 1, 12, 3, 3, "#563237");
+      }
+      band(
+        0,
+        11,
+        [
+          6,
+          9,
+          11,
+          12,
+          13,
+          13,
+          14,
+          14,
+          ...Array(14).fill(15),
+          15,
+          14,
+          14,
+          13,
+          12,
+          10,
+          7,
+          4,
+        ],
+        tawny,
+      );
+      const y = 4 - (run ? Math.abs(beat) * 2 : 0);
+      band(
+        0,
+        y,
+        [2, 4, 5, 6, 6, 6, 5, 4, 2],
+        ["#b3421b", "#e5631a", "#ff9c20", "#ffe36a"],
+      );
+      r(0, y - 1, 5, 2, "#40994e");
+      r(3, y - 2, 3, 1, "#95dc51");
+      eyes(9, 21, true);
+      band(
+        1,
+        23,
+        [4, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8, 7, 6, 4],
+        ["#542c2b", "#773d2e", "#995533", "#b97042"],
+      );
+      for (const d of [-1, 1]) {
+        r(1 + d * 3 - 1, 26, 2, 3, ink);
+        for (const j of [0, 3]) r(d * 11 - 2, 28 + j, 5, 1, "#80402c");
+      }
+      r(1, 29, 1, 5, ink);
+      r(-2, 33, 7, 1, ink);
+    } else if (sushi) {
+      band(0, 22, [10, 13, ...Array(12).fill(15), 14, 13, 12, 10, 7], cream);
+      for (let j = 0; j < 5; j++) r(-10 + j * 5, 36 + (j % 2), 2, 1, "#eac697");
       c.save();
       c.translate(run ? -beat * 2 : dash ? -3 : toss ? beat : 0, 0);
-      band(0, 9, [9, 12, 14, 15, 16, 17, 17, 17, 17, 17, 16, 15], berry);
-      for (let x = -12; x <= 12; x += 6)
-        for (let j = 0; j < 7; j++)
-          r(x - Math.floor(j * 0.7) + 2, 12 + j, 2, 1, "#ffafa0");
+      band(
+        0,
+        13,
+        [10, 14, 16, 17, 18, 18, 19, 19, 19, 19, 19, 19, 18, 17],
+        berry,
+      );
+      for (let x = -15; x <= 15; x += 6)
+        for (let j = 0; j < 8; j++)
+          r(x - Math.floor(j * 0.65) + 2, 16 + j, 2, 1, "#ffafa0");
       c.restore();
-      eyes(6, 25, true);
-      r(-2, 28, 4, 1, ink);
-      for (const y of [3, 6]) r(-6, y + beat, 13, 1, gold);
-      for (const d of [-1, 1]) r(d * 7, 4 + beat, 2, 2, gold);
-      star(-6, 4 + beat, white);
+      eyes(6, 30, true);
+      r(-2, 33, 4, 1, ink);
+      for (const y of [6, 9]) r(-6, y + beat, 13, 1, gold);
+      for (const d of [-1, 1]) r(d * 7, 7 + beat, 2, 2, gold);
+      star(-6, 7 + beat, white);
     } else if (id === "radish") {
       for (const d of [-1, 0, 1]) {
         for (let j = 0; j < 10; j++) {
@@ -714,7 +882,7 @@ export function paint(
             cream,
           );
           r(d * (8 + beat) - 1, 3, 3, 9, "#fc8a91");
-        } else if (cat || fox) {
+        } else if (cat) {
           for (let j = 0; j < 11; j++) {
             const w = Math.floor(j / 2);
             const x = d * (12 - w);
@@ -740,27 +908,12 @@ export function paint(
         [5, 9, 11, 12, 13, 13, ...Array(10).fill(14), 13, 12, 10, 8, 5],
         fur,
       );
-      if (capy) {
-        const y = 5 - (run ? Math.abs(beat) * 2 : 0);
-        band(0, y - 2, [2, 4, 5, 5, 5, 4, 3], yolk);
-        r(0, y - 3, 5, 2, "#61b344");
-        r(3, y - 4, 3, 1, "#8add55");
-      }
-      if (fox)
-        for (const d of [-1, 1])
-          for (let j = 0; j < 7; j++)
-            r(d < 0 ? -13 + j : 8 - j, 21 + j, 6, 1, cream[2]);
       if (cat)
         for (const d of [-1, 1])
           for (const y of [22, 25]) r(d * 13 - 3, y, 7, 1, "#aea1ce");
-      eyes(6, 19, capy);
-      if (!cat && !capy) blush(22);
-      if (capy) {
-        band(0, 21, [3, 5, 6, 6, 6, 6, 6, 5, 3], brown);
-        r(-2, 23, 2, 2, ink);
-        r(2, 23, 2, 2, ink);
-        r(0, 25, 1, 3, ink);
-      } else if (deer) ball(0, 23, berry);
+      eyes(6, 19);
+      if (!cat) blush(22);
+      if (deer) ball(0, 23, berry);
       else {
         r(-2, 22, 5, 2, rabbit || cat ? "#ff8192" : ink);
         dot(0, 24, ink);
