@@ -366,25 +366,23 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
     }
   rect(0, 223, 440, 41, ink);
   rect(0, 223, 440, 2, "#f6bd68");
-  const part = t < 1.12 ? 0 : t < 2.05 ? 1 : t < 3.53 ? 2 : 3;
+  const part = t < 2.05 ? 0 : t < 3.53 ? 1 : 2;
   text(
     (en
       ? [
           "Boss, you're taking your shirt off HERE?",
-          "We'll take your shirt.",
           "JÄGER TIME!",
           "LAST ORDER!",
         ]
       : [
           "店長、まさかここで脱ぐ気ですか？",
-          "シャツ、お預かりします。",
           "JÄGER TIME!",
           "ラストオーダー！",
         ])[part],
     220,
     250,
-    part === 2 ? 20 : 15,
-    part < 2 ? cream : "#ffcc6c",
+    part === 1 ? 20 : 15,
+    part === 0 ? cream : "#ffcc6c",
   );
   c.restore();
 }
