@@ -1,6 +1,12 @@
 "use client";
-import { useRef } from "react";
-import { avatars, portraits, type AvatarId } from "@/lib/santa/avatars";
+import { useRef, useState, useEffect } from "react";
+import {
+  character,
+  type Character,
+  avatars,
+  portraits,
+  type AvatarId,
+} from "@/lib/santa/avatars";
 import s from "./avatars.module.css";
 const cream = "#fff4da",
   red = "#ed4b3f",
@@ -47,7 +53,7 @@ function Hat() {
     </g>
   );
 }
-function Face({ id }: { id: AvatarId }) {
+function Face({ id }: { id: Character }) {
   switch (id) {
     case "santa":
       return (
@@ -413,7 +419,28 @@ export function Avatar({ id }: { id: AvatarId }) {
     </svg>
   );
 }
-export function Artwork({ id }: { id: AvatarId }) {
+export const sheet = "/secret-santa/portraits.webp";
+export function Artwork({
+  id,
+  shared = false,
+}: {
+  id: AvatarId;
+  shared?: boolean;
+}) {
+  const base = character(id);
+  if (base !== id) {
+    const index = avatars.indexOf(base);
+    const x = -(index % 4) * 64,
+      y = -Math.floor(index / 4) * 64;
+    return shared ? (
+      <use href="#cast-sheet" x={x} y={y} />
+    ) : (
+      <image href={sheet} x={x} y={y} width={256} height={256} />
+    );
+  }
+  return <Illustration id={base} />;
+}
+function Illustration({ id }: { id: Character }) {
   return (
     <g fill={ink} strokeLinecap="round" strokeLinejoin="round">
       <circle cx="32" cy="32" r="32" fill={portraits[id][2]} />
@@ -457,6 +484,26 @@ export function Picker({
   busy?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [real, setReal] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const origin = useRef([0, 0]);
+  const suppress = useRef(false);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+  };
+  useEffect(() => cancel, []);
+  function reveal() {
+    cancel();
+    suppress.current = true;
+    setUnlocked(true);
+    setReal((x) => !x);
+  }
+  const selectedReal = character(id) !== id;
+  const caption =
+    portraits[character(id)][Number(en)] +
+    (selectedReal ? (en ? " · Real" : "・リアル版") : "");
   const label = en ? "Choose your avatar" : "アイコンを選ぶ";
   return (
     <>
@@ -465,9 +512,14 @@ export function Picker({
         type="button"
         aria-haspopup="dialog"
         disabled={busy}
-        aria-label={label + " · " + portraits[id][Number(en)]}
-        title={label + " · " + portraits[id][Number(en)]}
-        onClick={() => dialog.current?.showModal()}
+        aria-label={label + " · " + caption}
+        title={label + " · " + caption}
+        onClick={() => {
+          setReal(selectedReal);
+          if (selectedReal) setUnlocked(true);
+          suppress.current = false;
+          dialog.current?.showModal();
+        }}
       >
         <Avatar id={id} />
         <span aria-hidden="true">
@@ -481,13 +533,32 @@ export function Picker({
         ref={dialog}
         aria-label={label}
         className={s.picker}
+        onClose={cancel}
+        data-real={real}
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
       >
         <section>
           <header>
-            <h3>{label}</h3>
+            <h3 aria-live="polite">
+              {real ? (en ? "Real portraits" : "リアル版") : label}
+            </h3>
+            {unlocked && (
+              <button
+                className={s.switcher}
+                type="button"
+                onClick={() => setReal((x) => !x)}
+              >
+                {real
+                  ? en
+                    ? "Illustrations"
+                    : "イラストに戻る"
+                  : en
+                    ? "Real portraits"
+                    : "リアル版へ"}
+              </button>
+            )}
             <button
               type="button"
               aria-label={en ? "Close" : "閉じる"}
@@ -497,20 +568,59 @@ export function Picker({
             </button>
           </header>
           <div className={s.options}>
-            {avatars.map((key) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={id === key}
-                onClick={() => {
-                  dialog.current?.close();
-                  if (id !== key) choose(key);
-                }}
-              >
-                <Avatar id={key} />
-                <span>{portraits[key][Number(en)]}</span>
-              </button>
-            ))}
+            {avatars.map((key) => {
+              const value: AvatarId = real ? `real-${key}` : key;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={id === value}
+                  aria-keyshortcuts="Shift+Enter"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary || e.button !== 0) return;
+                    cancel();
+                    suppress.current = false;
+                    origin.current = [e.clientX, e.clientY];
+                    timer.current = window.setTimeout(reveal, 680);
+                  }}
+                  onPointerMove={(e) => {
+                    if (
+                      timer.current !== undefined &&
+                      Math.hypot(
+                        e.clientX - origin.current[0],
+                        e.clientY - origin.current[1],
+                      ) > 12
+                    ) {
+                      cancel();
+                      suppress.current = true;
+                    }
+                  }}
+                  onPointerLeave={cancel}
+                  onPointerUp={cancel}
+                  onPointerCancel={cancel}
+                  onBlur={cancel}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.shiftKey) {
+                      e.preventDefault();
+                      if (!e.repeat) reveal();
+                    }
+                  }}
+                  onClick={(e) => {
+                    cancel();
+                    if (e.detail && suppress.current) {
+                      suppress.current = false;
+                      return;
+                    }
+                    dialog.current?.close();
+                    if (id !== value) choose(value);
+                  }}
+                >
+                  <Avatar id={value} />
+                  <span>{portraits[key][Number(en)]}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
       </dialog>

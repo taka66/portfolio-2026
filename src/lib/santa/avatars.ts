@@ -17,11 +17,18 @@ export const portraits = {
   pudding: ["震えるプリン", "Nervous pudding", "#695381"],
   shrimp: ["エビフライ社長", "CEO of fried shrimp", "#265868"],
 } as const;
-export type AvatarId = keyof typeof portraits;
-export const avatars = Object.keys(portraits) as AvatarId[];
-export function isAvatar(value: unknown): value is AvatarId {
-  return typeof value === "string" && Object.hasOwn(portraits, value);
+export type Character = keyof typeof portraits;
+export type AvatarId = Character | `real-${Character}`;
+export const avatars = Object.keys(portraits) as Character[];
+export function character(id: AvatarId): Character {
+  return (id.startsWith("real-") ? id.slice(5) : id) as Character;
 }
-export function fallback(index: number): AvatarId {
+export function isAvatar(value: unknown): value is AvatarId {
+  return (
+    typeof value === "string" &&
+    Object.hasOwn(portraits, value.startsWith("real-") ? value.slice(5) : value)
+  );
+}
+export function fallback(index: number): Character {
   return avatars[index % avatars.length];
 }

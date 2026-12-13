@@ -983,3 +983,16 @@
   -webkit-touch-callout: none;
   touch-action: manipulation;
 }
+
+/* showModal() makes the page inert but doesn't lock the root scroller. */
+html:has(.page dialog[open]),
+body:has(.page dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html:has(.page) {
+  scrollbar-gutter: stable;
+}
+.page dialog[open] {
+  overscroll-behavior: contain;
+}

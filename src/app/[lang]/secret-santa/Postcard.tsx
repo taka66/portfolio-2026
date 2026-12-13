@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Artwork } from "./Avatar";
+import { Artwork, sheet } from "./Avatar";
 import type { AvatarId } from "@/lib/santa/avatars";
 import s from "./festival.module.css";
 
@@ -24,10 +24,28 @@ export function Postcard({
   async function save() {
     setFailed(false);
     const image = new Image();
-    const blob = new Blob(
-      [new XMLSerializer().serializeToString(art.current!)],
-      { type: "image/svg+xml;charset=utf-8" },
-    );
+    const snapshot = art.current!.cloneNode(true) as SVGSVGElement;
+    const atlas = snapshot.querySelector("image");
+    if (atlas) {
+      try {
+        const response = await fetch(sheet);
+        if (!response.ok) throw Error();
+        const bytes = await response.blob();
+        const inline = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(bytes);
+        });
+        atlas.setAttribute("href", inline);
+      } catch {
+        setFailed(true);
+        return;
+      }
+    }
+    const blob = new Blob([new XMLSerializer().serializeToString(snapshot)], {
+      type: "image/svg+xml;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     try {
       image.src = url;
@@ -72,6 +90,9 @@ export function Postcard({
             fill="#ffedc9"
           >
             <defs>
+              {cast.some((id) => id.startsWith("real-")) && (
+                <image id="cast-sheet" href={sheet} width="256" height="256" />
+              )}
               <clipPath id="crop">
                 <circle cx="32" cy="32" r="32" />
               </clipPath>
@@ -173,7 +194,7 @@ export function Postcard({
                   <circle r={r + 6} fill="#ebbd74" />
                   <g transform={`translate(${-r} ${-r}) scale(${r / 32})`}>
                     <g clipPath="url(#crop)">
-                      <Artwork id={id} />
+                      <Artwork id={id} shared />
                     </g>
                   </g>
                 </g>

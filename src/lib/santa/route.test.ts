@@ -53,6 +53,7 @@ it("encrypts records and handles conflicting joins through an emulated Redis RES
   });
   await post("create", 1, {
     name: "SantaClaus",
+    avatar: "real-pigeon",
     title: "",
     budget: "",
     note: "",
@@ -62,6 +63,10 @@ it("encrypts records and handles conflicting joins through an emulated Redis RES
     post("join", 2, { name: "B" }),
     post("join", 3, { name: "C" }),
   ]);
+  expect((await post("view", 2, { realAvatars: true })).people[0].avatar).toBe(
+    "real-pigeon",
+  );
+  expect((await post("view", 2)).people[0].avatar).toBe("pigeon");
   expect(conflicts).toBeGreaterThan(0);
   expect(record).not.toContain("SantaClaus");
   expect((await post("view", 1)).people).toHaveLength(3);

@@ -138,3 +138,35 @@ test("workshop is optional and keeps the host draft", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("あなたの呼び名")).toHaveValue("ユキ");
 });
+
+test("long press reveals real portraits without selecting or scrolling the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 500 });
+  await page.goto("/en/secret-santa");
+  const trigger = page.getByRole("button", { name: /Choose your avatar/ });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Choose your avatar" });
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(3, 200);
+  await page.mouse.wheel(0, 450);
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  const santa = picker.getByRole("button", { name: "Santa", exact: true });
+  await santa.hover();
+  await page.mouse.down();
+  await expect(
+    picker.getByRole("heading", { name: "Real portraits" }),
+  ).toBeVisible();
+  await page.mouse.up();
+  await expect(picker).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await picker.getByRole("button", { name: "Office party pigeon" }).click();
+  await expect(trigger).toHaveAccessibleName(/Office party pigeon · Real/);
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await trigger.click();
+  await picker.getByRole("button", { name: "Illustrations" }).click();
+  await picker.getByRole("button", { name: "Santa", exact: true }).click();
+  await expect(trigger).toHaveAccessibleName("Choose your avatar · Santa");
+});

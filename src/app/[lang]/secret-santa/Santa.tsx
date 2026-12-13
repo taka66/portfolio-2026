@@ -84,7 +84,7 @@ async function request(
   const response = await fetch("/api/secret-santa", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, room, token, op }),
+    body: JSON.stringify({ ...data, room, token, op, realAvatars: true }),
     cache: "no-store",
   });
   const result = await response.json();

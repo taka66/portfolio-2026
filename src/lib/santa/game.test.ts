@@ -86,6 +86,9 @@ it("lets a participant choose and edit only their own avatar before the draw", (
 it("rejects unlisted avatars and handles legacy draws without rewriting them", () => {
   const g = start(3);
   for (const avatar of [
+    "real-constructor",
+    "real-real-pigeon",
+    "real-https://example.test",
     "constructor",
     "__proto__",
     "https://example.test/photo",

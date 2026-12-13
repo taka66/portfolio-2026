@@ -7,117 +7,142 @@
   letter-spacing: 0.06em;
 }
 .room {
+  position: fixed;
+  inset: 0;
   margin: auto;
   padding: 0;
-  inset: 0;
-  position: fixed;
-  max-width: 96vw;
-  width: min(800px, 112dvh);
-  color: #ffe5b3;
-  background: #10182b;
-  border: 1px solid #ffc26466;
+  width: min(1140px, 96vw, calc(147dvh - 155px));
+  max-width: 100vw;
+  max-height: 98dvh;
+  border: 1px solid #dfb16e66;
   border-radius: 18px;
+  color: #ffe8c1;
+  background: #070d17;
+  box-shadow: 0 32px 124px #000b;
+  overscroll-behavior: contain;
 }
 .room::backdrop {
-  background: #010612e8;
+  background: #020611e6;
+  backdrop-filter: blur(10px);
 }
 .stage {
   position: relative;
-  container-type: inline-size;
-}
-.paint {
-  display: block;
-  width: 100%;
 }
 .top {
-  position: absolute;
-  top: 0;
-  width: 100%;
-  padding: 0 4%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font: clamp(11px, 3cqw, 16px) var(--mono);
+  justify-content: space-between;
+  padding: 0 20px;
+  font: 11px var(--mono);
+  letter-spacing: 0.2em;
+  color: #ffce86;
+  min-height: 48px;
 }
 .stage button {
   cursor: pointer;
-  min-height: 42px;
+  min-height: 44px;
+}
+.top button {
+  font: 13px var(--hum);
+  letter-spacing: 0.05em;
 }
 .stage p {
-  position: absolute;
-  bottom: 4%;
-  margin: 0;
-  width: 100%;
+  padding: 13px 12px;
   text-align: center;
-  font: clamp(10px, 2.6cqw, 17px) var(--hum);
-  letter-spacing: 0;
-  color: #fff4da;
+  font: clamp(11px, 1.25vw, 14px)/1.6 var(--hum);
+  color: #e8d6ba;
 }
-.globe,
-.music,
-.hearth,
-.box {
+.scene {
+  isolation: isolate;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3/2;
+  background: #090e18 url("/secret-santa/atelier.webp") center/cover no-repeat;
+}
+.scene canvas,
+.pigeon,
+.scene button {
   position: absolute;
+}
+.scene canvas {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.pigeon {
+  left: 40%;
+  bottom: 39.8%;
+  width: 22%;
+  aspect-ratio: 1;
+  background: url("/secret-santa/pigeon.webp") center/contain no-repeat;
+  filter: drop-shadow(0 4px 8px #34140684);
+}
+.scene button {
   border-radius: 50%;
+  transition: box-shadow 0.3s;
+}
+.scene button:hover,
+.scene button:focus-visible {
+  box-shadow:
+    inset 0 0 38px #ffd77b3b,
+    0 0 24px #ffbd5a21;
+}
+.stage button:focus-visible {
+  outline: 2px solid #ffd78f;
 }
 .globe {
-  width: 48%;
-  aspect-ratio: 1;
-  left: 26%;
-  top: 22%;
+  left: 27%;
+  top: 2%;
+  width: 46%;
+  height: 64%;
   touch-action: none;
 }
 .music {
   left: 2%;
-  width: 23%;
-  top: 64%;
-  height: 23%;
+  width: 24%;
+  top: 25%;
+  height: 59%;
 }
 .box {
-  right: 4%;
-  width: 18%;
-  top: 63%;
-  height: 23%;
+  left: 74%;
+  width: 19%;
+  top: 61%;
+  height: 25%;
 }
 .hearth {
-  right: 1%;
-  width: 20%;
-  top: 32%;
-  height: 30%;
-}
-.stage button:focus-visible {
-  outline: 2px solid #ffcc6b;
+  left: 79%;
+  width: 19%;
+  top: 35%;
+  height: 25%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .fire {
-    transform-origin: 715px 382px;
-    animation: flicker 0.65s ease-in-out infinite alternate;
+  .room[open] {
+    animation: enter 0.45s ease-out both;
   }
-  .flake {
-    animation: flurry 2s both;
-  }
-  .spin {
-    animation: turn 2s linear infinite;
+  .pigeon {
+    animation: appear 0.55s ease-out both;
   }
 }
-@keyframes flicker {
-  35% {
-    transform: scale(0.95, 1.1) skew(-3deg);
-  }
-  100% {
-    transform: scale(1.04, 0.84);
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
   }
 }
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
+@keyframes appear {
+  from {
+    opacity: 0;
+    filter: brightness(3) blur(12px);
   }
 }
-@keyframes flurry {
-  23% {
-    transform: translate(var(--x), var(--y));
+@media (max-width: 540px) {
+  .room {
+    width: 98vw;
+    border-radius: 12px;
   }
-  60% {
-    transform: translate(calc(-0.3 * var(--x)), calc(0.35 * var(--y)));
+  .stage p {
+    padding-inline: 8vw;
   }
 }

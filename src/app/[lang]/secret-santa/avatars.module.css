@@ -374,3 +374,47 @@ dialog.picker {
     transform: translateY(5px) rotate(-6deg);
   }
 }
+.options button {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.picker header button.switcher {
+  font: 12px var(--hum);
+  width: auto;
+  padding: 6px 10px;
+  border: 1px solid #fec57366;
+  border-radius: 24px;
+  min-height: 34px;
+}
+.picker[data-real="true"] {
+  background: radial-gradient(ellipse at top, #38291f, #0b1221 65%);
+  border-color: #ffc375a8;
+}
+.picker[data-real="true"] .options .icon {
+  box-shadow:
+    0 0 0 1px #ffd594cc,
+    0 0 16px #ffa33233;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .options button:active .icon {
+    animation: charge 0.68s ease-in both;
+  }
+  .picker[data-real="true"] .options .icon {
+    animation: reveal 0.54s ease-out both;
+  }
+  @keyframes charge {
+    to {
+      scale: 0.89;
+      filter: brightness(1.6) drop-shadow(0 0 8px #ffd365);
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.4;
+      rotate: -10deg;
+      scale: 0.8;
+      filter: brightness(2.4);
+    }
+  }
+}

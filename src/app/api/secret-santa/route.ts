@@ -1,3 +1,4 @@
+import { character } from "@/lib/santa/avatars";
 import { check, Fault } from "@/lib/santa/game";
 import { execute } from "@/lib/santa/store";
 export const runtime = "nodejs";
@@ -41,6 +42,19 @@ export async function POST(request: Request) {
       input,
       request.headers.get("x-vercel-forwarded-for") ?? "local",
     );
+    // Older open tabs index the illustration palette by ID directly.
+    if (input.realAvatars !== true) {
+      return Response.json(
+        {
+          ...view,
+          people: view.people.map((person) => ({
+            ...person,
+            avatar: person.avatar && character(person.avatar),
+          })),
+        },
+        { headers },
+      );
+    }
     return Response.json(view, { headers });
   } catch (e) {
     const error = e instanceof Fault ? e.message : "unavailable";

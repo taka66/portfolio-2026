@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Person } from "@/lib/santa/game";
-import { fallback, portraits } from "@/lib/santa/avatars";
+import { character, fallback, portraits } from "@/lib/santa/avatars";
 import { Avatar } from "./Avatar";
 import s from "./winter.module.css";
 import { play } from "./sound";
@@ -77,7 +77,8 @@ export default function Ornaments({
       )}
       {people.map((person, i) => {
         const { x, y, size } = placement(i, people.length),
-          id = person.avatar ?? fallback(i);
+          avatar = person.avatar ?? fallback(i),
+          id = character(avatar);
         const react = () => {
           setActive(person.id);
           if (performance.now() - last.current > 240) {
@@ -128,7 +129,7 @@ export default function Ornaments({
             }}
           >
             <span className={s.glass}>
-              <Avatar id={id} />
+              <Avatar id={avatar} />
             </span>
             {hit && i === toss.to && (
               <span key={toss.key} className={s.splat} aria-hidden>
