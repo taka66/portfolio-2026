@@ -7,6 +7,7 @@ import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
 import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
+import { arcadeClasses } from "./arcadeFonts";
 import css from "./game.module.css";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
@@ -319,7 +320,10 @@ export default function Game({ en }: { en: boolean }) {
   }, [active, en, pick, save, resumeLoot]);
   const title = !active;
   return (
-    <main className={css.shell} onContextMenu={(e) => e.preventDefault()}>
+    <main
+      className={[css.shell, arcadeClasses].join(" ")}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <div className={css.tools}>
         <button
           onClick={() => {

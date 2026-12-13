@@ -1,5 +1,14 @@
+import { arcadeFace } from "./arcadeFonts";
 // Paint once at half resolution so the lit signs and paving cost one blit per frame.
 let cached: HTMLCanvasElement | undefined;
+export function loadSigns() {
+  void document.fonts
+    .load("12px " + arcadeFace, "立呑みやきとり夜市中華そばDJ45LAST CALL TRAIN")
+    .then(() => {
+      cached = undefined;
+    })
+    .catch(() => {});
+}
 export function street() {
   if (cached) return cached;
   const tile = document.createElement("canvas");
@@ -41,7 +50,7 @@ export function street() {
     }
     box(x + 2, 21, 91, 18, color);
     box(x + 3, 22, 89, 16, "#23122b");
-    c.font = "bold 11px sans-serif";
+    c.font = "12px " + arcadeFace;
     c.fillStyle = color;
     c.textAlign = "center";
     c.shadowColor = color;
@@ -88,7 +97,7 @@ export function street() {
   c.save();
   c.translate(290, 236);
   c.rotate(-0.12);
-  c.font = "italic 900 26px sans-serif";
+  c.font = "32px " + arcadeFace;
   c.fillStyle = "#dfccff21";
   c.fillText("LAST  TRAIN", 0, 0);
   c.restore();

@@ -14,9 +14,14 @@
   --mint: #54ffdc;
   --rose: #ff3879;
   --edge: max(18px, env(safe-area-inset-left));
-  font-weight: 600;
+  --hum: var(--arcade-text), monospace;
+  --score: var(--arcade-display), var(--hum);
+  font-family: var(--hum);
+  font-weight: 400;
+  font-synthesis: none;
 }
 .shell button {
+  font-family: var(--hum);
   cursor: pointer;
   transition:
     filter 0.15s,
@@ -94,12 +99,12 @@
 }
 .copy h1,
 .overlay h2 {
-  font-family: var(--hum);
-  font-size: min(12vw, 19vh);
+  font-family: var(--score);
+  font-size: min(15vw, 22vh);
   font-weight: 1000;
-  line-height: 0.81;
-  letter-spacing: -0.075em;
-  transform: skew(-11deg) rotate(-4deg);
+  line-height: 0.72;
+  letter-spacing: 0.01em;
+  transform: skew(-6deg) rotate(-3deg);
   width: fit-content;
   margin: 0.13em 0 0.21em;
   text-shadow:
@@ -748,4 +753,44 @@
 
 .shell .choices button.rare .recipe {
   color: #ffdf79;
+}
+
+.shell .brand,
+.shell .tag,
+.shell .hud,
+.shell .xp,
+.shell .title footer,
+.shell .overlay label {
+  font-family: var(--score);
+  font-variant-numeric: tabular-nums;
+}
+.shell .hud,
+.shell .xp {
+  font-size: clamp(16px, 1.65vw, 22px);
+}
+.shell .hud strong {
+  font-size: clamp(24px, 4vw, 40px);
+  white-space: nowrap;
+}
+.shell .tag,
+.shell .brand,
+.shell .title footer {
+  font-size: clamp(14px, 1.5vw, 20px);
+}
+.shell .overlay label {
+  font-size: 18px;
+}
+.shell .choices strong,
+.shell .copy button {
+  -webkit-text-stroke: 0.35px;
+}
+@media (max-width: 480px) {
+  .shell .title footer {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+  .shell .hud,
+  .shell .xp {
+    font-size: 15px;
+  }
 }

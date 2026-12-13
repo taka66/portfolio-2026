@@ -46,7 +46,7 @@
 }
 .kicker {
   letter-spacing: 0.24em;
-  font-size: 12px;
+  font-size: 17px;
   color: #ffe792;
 }
 .panel h2 {
@@ -55,7 +55,7 @@
   line-height: 1;
   margin: 8px 0;
   font-weight: 1000;
-  letter-spacing: -0.06em;
+  letter-spacing: 0.02em;
   text-shadow:
     0 4px #c64a30,
     0 7px #611535;
@@ -125,7 +125,7 @@
 }
 .list em {
   color: #5dffdf;
-  font-size: 18px;
+  font-size: 23px;
   font-weight: 900;
 }
 .panel p {
@@ -220,4 +220,11 @@
       transform: translate(-2vw, 110dvh) rotate(720deg);
     }
   }
+}
+
+.panel h2,
+.kicker,
+.list em {
+  font-family: var(--score);
+  font-style: normal;
 }

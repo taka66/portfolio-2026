@@ -1,11 +1,13 @@
+import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
 import { walkCell, jersey } from "./walk";
-import { street } from "./street";
+import { street, loadSigns } from "./street";
 import { booth, regulars } from "./night";
 import { pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
 export async function art() {
+  loadSigns();
   return Promise.all(
     ["room", "cast", "customers", "manager", "diva", "steps"].map(
       async (name) => {
@@ -71,7 +73,8 @@ export function draw(
   };
   const text = (t: string, x: number, y: number, col: string, size = 14) => {
     c.textAlign = "center";
-    c.font = "italic 1000 " + size + "px Arial,sans-serif";
+    c.font =
+      Math.round(size * (/[ぁ-鿿]/.test(t) ? 1 : 1.28)) + "px " + arcadeFace;
     c.strokeStyle = ink;
     c.lineWidth = 3;
     c.strokeText(t, x, y);
