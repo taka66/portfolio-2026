@@ -9,7 +9,9 @@ import {
 import { Avatar } from "./Avatar";
 import { connect, type Sync } from "./link";
 import { traits } from "./traits";
-import { cpu, initial, step, snapshot, over } from "./fight";
+import { maps } from "./field";
+import { createCpu } from "./snowCpu";
+import { initial, step, snapshot, over } from "./fight";
 import { rink } from "./rink";
 import { play } from "./sound";
 import s from "./snowball.module.css";
@@ -25,7 +27,13 @@ const codes: Record<string, number> = {
   KeyS: 8,
   Space: 16,
 };
-type Battle = { side: number; cast: Character[]; channel?: RTCDataChannel };
+type Battle = {
+  map: number;
+  real: boolean;
+  side: number;
+  cast: Character[];
+  channel?: RTCDataChannel;
+};
 export default function Snowball({
   en,
   view,
@@ -39,6 +47,35 @@ export default function Snowball({
 }) {
   const t = (ja: string, enText: string) => (en ? enText : ja);
   const dialog = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [wide, expand] = useState(false),
+    [map, selectMap] = useState(0),
+    [real, setReal] = useState(false);
+  useEffect(() => {
+    const change = () => {
+      expand(document.fullscreenElement === stage.current);
+    };
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
+  async function toggleWide() {
+    if (wide) {
+      expand(false);
+      if (document.fullscreenElement === stage.current)
+        await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    expand(true);
+    try {
+      await stage.current!.requestFullscreen({ navigationUI: "hide" });
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (mode: string) => Promise<void>;
+      };
+      await orientation?.lock?.("landscape");
+    } catch {
+      /* The viewport layout also works without native fullscreen. */
+    }
+  }
   const [roster, setRoster] = useState(view?.people ?? []);
   const me = roster.find((p) => p.id === view?.me);
   const [bot, setBot] = useState<Character>("shrimp");
@@ -77,9 +114,12 @@ export default function Snowball({
       setError(true);
     }
   }, [back]);
+  const controlsMap =
+    !opponent ||
+    roster.find((p) => p.id === me?.id || p.id === opponent.id)?.id === me?.id;
   function battle() {
     if (!opponent || !me) {
-      start({ side: 0, cast: [hero, bot] });
+      start({ map, real, side: 0, cast: [hero, bot] });
       return;
     }
     const host = me.id < opponent.id;
@@ -91,7 +131,8 @@ export default function Snowball({
       (channel) => {
         // Repeat the character selection until both views have entered play.
         const announce = () => {
-          if (channel.readyState === "open") channel.send("pick:" + hero);
+          if (channel.readyState === "open")
+            channel.send(["pick2", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -102,7 +143,15 @@ export default function Snowball({
           stop();
         };
         channel.onmessage = (event) => {
-          const other = avatars.find((id) => event.data === "pick:" + id);
+          if (typeof event.data !== "string" || event.data.length > 40) return;
+          const [tag, id, field, mode] = event.data.split(":");
+          if (
+            tag !== "pick2" ||
+            !maps.some((_, i) => String(i) === field) ||
+            !["0", "1"].includes(mode)
+          )
+            return;
+          const other = avatars.find((name) => name === id);
           if (!other) return;
           clearInterval(timer);
           clearTimeout(expiry);
@@ -110,6 +159,8 @@ export default function Snowball({
           channel.onmessage = null;
           wait(false);
           start({
+            map: controlsMap ? map : Number(field),
+            real: controlsMap ? real : mode === "1",
             side: host ? 0 : 1,
             cast: host ? [hero, other] : [other, hero],
             channel,
@@ -138,7 +189,8 @@ export default function Snowball({
       },
     );
     const draw = rink(el, cast, faces);
-    let state = initial();
+    const cpu = createCpu();
+    let state = initial(match?.map ?? map, match?.real ?? real);
     const side = match?.side ?? 0,
       channel = match?.channel;
     draw(state, side, 0);
@@ -166,6 +218,10 @@ export default function Snowball({
     };
     const key = (e: KeyboardEvent) => {
       const bit = codes[e.code];
+      if (e.type === "keyup") {
+        keys &= ~bit;
+        return;
+      }
       if (!bit || e.altKey || e.metaKey || e.ctrlKey) return;
       if (
         e.code === "Space" &&
@@ -184,10 +240,16 @@ export default function Snowball({
     window.addEventListener("keyup", key);
     const listen = ({ data }: MessageEvent) => {
       if (typeof data !== "string" || data.length > 5000) return;
-      if (data.startsWith("pick:")) return;
+      if (data.startsWith("pick2:")) return;
       try {
         const v = JSON.parse(data);
-        if (side === 1 && snapshot(v) && v.time >= received) {
+        if (
+          side === 1 &&
+          snapshot(v) &&
+          v.map === match?.map &&
+          v.real === match.real &&
+          v.time >= received
+        ) {
           received = v.time;
           state = v;
         } else if (side === 0 && Number.isInteger(v) && v >= 0 && v <= 31)
@@ -248,191 +310,259 @@ export default function Snowball({
       channel?.removeEventListener("message", listen);
       clear();
     };
-  }, [match, hero, opponent, lost, bot]);
+  }, [match, hero, opponent, lost, bot, map, real]);
   const lineup = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
   const side = match?.side ?? 0;
   return (
     <dialog
       ref={dialog}
       aria-label={t("雪合戦", "Snowball fight")}
+      data-wide={wide}
       className={s.game}
       onCancel={close}
     >
-      <div className={s.top}>
-        <b>❄　SNOWBALL CLUB</b>
-        <button onClick={close}>{t("閉じる", "Close")} ×</button>
-      </div>
-      <div className={s.lineup}>
-        {lineup.map((id, i) => (
-          <div key={i}>
-            <div data-face="">
-              <Avatar id={id} />
-            </div>
-            <span>
-              {i === side ? t("あなた", "YOU") : (opponent?.name ?? "CPU")}
-              <small>{portraits[id][Number(en)]}</small>
-            </span>
+      <div ref={stage} className={s.stage} data-playing={!!match && !done}>
+        <div className={s.top}>
+          <b>
+            {match
+              ? maps[match.map][Number(en)] + (match.real ? " · REAL" : "")
+              : "❄ SNOWBALL CLUB"}
+          </b>
+          <button
+            aria-pressed={wide}
+            onClick={(e) => {
+              void toggleWide();
+              e.currentTarget.blur();
+            }}
+          >
+            {wide ? t("縮小", "Exit full") : t("⛶ 全画面", "⛶ Fullscreen")}
+          </button>
+          <button onClick={close}>{t("閉じる", "Close")} ×</button>
+        </div>
+        <div className={s.preview}>
+          <div className={s.lineup}>
+            {lineup.map((id, i) => (
+              <div key={i}>
+                <div data-face="">
+                  <Avatar id={id} />
+                </div>
+                <span>
+                  {i === side ? t("あなた", "YOU") : (opponent?.name ?? "CPU")}
+                  <small>{portraits[id][Number(en)]}</small>
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <canvas
-        width={320}
-        height={208}
-        ref={canvas}
-        aria-label={t("雪合戦のフィールド", "Snowball arena")}
-      />
-      {match ? (
-        <>
-          {done ? (
+          <canvas
+            width={400}
+            height={240}
+            ref={canvas}
+            aria-label={t("雪合戦のフィールド", "Snowball arena")}
+          />
+        </div>
+        <div className={s.options}>
+          {match ? (
+            <>
+              {done ? (
+                <div className={s.bottom}>
+                  <b>{done}</b>
+                  <button className={s.go} onClick={back}>
+                    {t("もう一度", "Play again")}
+                  </button>
+                </div>
+              ) : (
+                <div className={s.pad}>
+                  <div
+                    role="group"
+                    aria-label={t("移動", "Move")}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      move(e);
+                    }}
+                    onPointerMove={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId))
+                        move(e);
+                    }}
+                    onLostPointerCapture={() => (touch.current &= 16)}
+                  >
+                    ✥
+                  </div>
+                  <button onClick={back}>{t("やめる", "Quit")}</button>
+                  <button
+                    data-throw=""
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      touch.current |= 16;
+                    }}
+                    onLostPointerCapture={() => (touch.current &= 15)}
+                  >
+                    {t("投げる", "Fire")}
+                  </button>
+                </div>
+              )}
+              <p>
+                {traits[lineup[0]][Number(en)]}　/　
+                {traits[lineup[1]][Number(en)]}
+              </p>
+            </>
+          ) : waiting ? (
             <div className={s.bottom}>
-              <b>{done}</b>
-              <button className={s.go} onClick={back}>
-                {t("もう一度", "Play again")}
-              </button>
+              <p role="status">
+                {t(
+                  "対戦相手を待っています。相手にもあなたを選んでもらってください。",
+                  "Waiting for your opponent to select you…",
+                )}
+              </p>
+              <button onClick={back}>{t("戻る", "Back")}</button>
             </div>
           ) : (
-            <div className={s.pad}>
-              <div
-                role="group"
-                aria-label={t("移動", "Move")}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  move(e);
-                }}
-                onPointerMove={(e) => {
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e);
-                }}
-                onLostPointerCapture={() => (touch.current &= 16)}
-              >
-                ✥
+            <>
+              <p>
+                {t(
+                  "45秒で5点先取。左パッドか矢印で移動、右ボタンかスペースで投げる。雪玉は6回分。相手との間に雪壁を挟み、壁に寄ると補充。",
+                  "Five points or 45s. Pad or arrows to move, Fire or Space to throw. Six throws. Refill behind a snowbank.",
+                )}
+              </p>
+              {controlsMap ? (
+                <div className={s.settings}>
+                  <select
+                    aria-label={t("フィールド", "Field")}
+                    value={map}
+                    onChange={(e) => selectMap(Number(e.target.value))}
+                  >
+                    {maps.map((m, i) => (
+                      <option value={i} key={i}>
+                        {m[Number(en)]}
+                      </option>
+                    ))}
+                  </select>
+                  <button aria-pressed={real} onClick={() => setReal(!real)}>
+                    {t("リアル", "Real")} {real ? "ON" : "OFF"}
+                  </button>
+                </div>
+              ) : (
+                <p>
+                  {t(
+                    "フィールドとモードは相手が選びます。",
+                    "Your opponent chooses the field and mode.",
+                  )}
+                </p>
+              )}
+              {controlsMap && real && (
+                <small>
+                  {t(
+                    "雪壁の向こうにいる相手は見えません。",
+                    "Snowbanks hide your opponent.",
+                  )}
+                </small>
+              )}
+              <div className={s.choose}>
+                <button
+                  aria-label={t("前のキャラ", "Previous fighter")}
+                  onClick={() =>
+                    choose(avatars[(avatars.indexOf(hero) + 15) % 16])
+                  }
+                >
+                  ◀
+                </button>
+                <span>{traits[hero][Number(en)]}</span>
+                <button
+                  aria-label={t("次のキャラ", "Next fighter")}
+                  onClick={() =>
+                    choose(avatars[(avatars.indexOf(hero) + 1) % 16])
+                  }
+                >
+                  ▶
+                </button>
               </div>
-              <button onClick={back}>{t("やめる", "Quit")}</button>
-              <button
-                data-throw=""
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  touch.current |= 16;
-                }}
-                onLostPointerCapture={() => (touch.current &= 15)}
-              >
-                {t("投げる", "Fire")}
+              {!opponent && (
+                <div className={s.choose}>
+                  <button
+                    aria-label={t("前のCPU", "Previous CPU")}
+                    onClick={() =>
+                      setBot(avatars[(avatars.indexOf(bot) + 15) % 16])
+                    }
+                  >
+                    ◀
+                  </button>
+                  <span>CPU　{traits[bot][Number(en)]}</span>
+                  <button
+                    aria-label={t("次のCPU", "Next CPU")}
+                    onClick={() =>
+                      setBot(avatars[(avatars.indexOf(bot) + 1) % 16])
+                    }
+                  >
+                    ▶
+                  </button>
+                </div>
+              )}
+              {me && (
+                <div className={s.bottom}>
+                  <select
+                    aria-label={t("対戦相手", "Opponent")}
+                    value={opponent?.id ?? ""}
+                    onChange={(e) =>
+                      pick(roster.find((p) => p.id === e.target.value))
+                    }
+                  >
+                    <option value="">{t("CPUと練習", "CPU practice")}</option>
+                    {roster
+                      .filter((p) => p.id !== me.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    onClick={() => {
+                      setError(false);
+                      sync()
+                        .then((v) => {
+                          setRoster(v.people);
+                          pick(undefined);
+                        })
+                        .catch(() => setError(true));
+                    }}
+                  >
+                    {t("更新", "Refresh")}
+                  </button>
+                </div>
+              )}
+              {!me && (
+                <small>
+                  {t(
+                    "対人戦は同じ招待リンクから参加した2人で遊べます。",
+                    "Join the same invitation to play a friend.",
+                  )}
+                </small>
+              )}
+              {opponent && (
+                <p>
+                  {t(
+                    "お互いに相手を選んでスタート。直接通信のため相手にIPアドレスが伝わる場合があります。",
+                    "Select each other and start. Direct play may expose your IP address to your opponent.",
+                  )}
+                </p>
+              )}
+              {error && (
+                <p role="alert">
+                  {t(
+                    "接続できませんでした。両方の画面を開いたまま再試行するか、CPUと遊んでください。",
+                    "Connection failed. Keep both windows open and retry, or try CPU practice.",
+                  )}
+                </p>
+              )}
+              <button className={s.go} onClick={battle}>
+                ▶　
+                {opponent
+                  ? t("対戦スタート", "Start match")
+                  : t("練習スタート", "Start practice")}
               </button>
-            </div>
+            </>
           )}
-          <p>
-            {traits[lineup[0]][Number(en)]}　/　
-            {traits[lineup[1]][Number(en)]}
-          </p>
-        </>
-      ) : waiting ? (
-        <div className={s.bottom}>
-          <p role="status">
-            {t(
-              "対戦相手を待っています。相手にもあなたを選んでもらってください。",
-              "Waiting for your opponent to select you…",
-            )}
-          </p>
-          <button onClick={back}>{t("戻る", "Back")}</button>
         </div>
-      ) : (
-        <>
-          <p>
-            {t(
-              "45秒で5点先取。移動は左のパッドか矢印キー。投げるボタンかスペースを長押しで自動照準・連投。",
-              "First to five in 45s. Move with the pad or arrows. Hold Fire or Space to throw. Auto aim.",
-            )}
-          </p>
-          <div className={s.choose}>
-            <button
-              aria-label={t("前のキャラ", "Previous fighter")}
-              onClick={() => choose(avatars[(avatars.indexOf(hero) + 15) % 16])}
-            >
-              ◀
-            </button>
-            <span>{traits[hero][Number(en)]}</span>
-            <button
-              aria-label={t("次のキャラ", "Next fighter")}
-              onClick={() => choose(avatars[(avatars.indexOf(hero) + 1) % 16])}
-            >
-              ▶
-            </button>
-          </div>
-          {!opponent && (
-            <div className={s.choose}>
-              <button
-                aria-label={t("前のCPU", "Previous CPU")}
-                onClick={() =>
-                  setBot(avatars[(avatars.indexOf(bot) + 15) % 16])
-                }
-              >
-                ◀
-              </button>
-              <span>CPU　{traits[bot][Number(en)]}</span>
-              <button
-                aria-label={t("次のCPU", "Next CPU")}
-                onClick={() => setBot(avatars[(avatars.indexOf(bot) + 1) % 16])}
-              >
-                ▶
-              </button>
-            </div>
-          )}
-          {me && (
-            <div className={s.bottom}>
-              <select
-                aria-label={t("対戦相手", "Opponent")}
-                value={opponent?.id ?? ""}
-                onChange={(e) =>
-                  pick(roster.find((p) => p.id === e.target.value))
-                }
-              >
-                <option value="">{t("CPUと練習", "CPU practice")}</option>
-                {roster
-                  .filter((p) => p.id !== me.id)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-              <button
-                onClick={() => {
-                  setError(false);
-                  sync()
-                    .then((v) => {
-                      setRoster(v.people);
-                      pick(undefined);
-                    })
-                    .catch(() => setError(true));
-                }}
-              >
-                {t("更新", "Refresh")}
-              </button>
-            </div>
-          )}
-          {opponent && (
-            <p>
-              {t(
-                "お互いに相手を選んでスタート。直接通信のため相手にIPアドレスが伝わる場合があります。",
-                "Select each other and start. Direct play may expose your IP address to your opponent.",
-              )}
-            </p>
-          )}
-          {error && (
-            <p role="alert">
-              {t(
-                "接続できませんでした。両方の画面を開いたまま再試行するか、CPUと遊んでください。",
-                "Connection failed. Keep both windows open and retry, or try CPU practice.",
-              )}
-            </p>
-          )}
-          <button className={s.go} onClick={battle}>
-            ▶　
-            {opponent
-              ? t("対戦スタート", "Start match")
-              : t("練習スタート", "Start practice")}
-          </button>
-        </>
-      )}
+      </div>
     </dialog>
   );
   function move(e: React.PointerEvent<HTMLDivElement>) {

@@ -1,0 +1,69 @@
+export type Point = { x: number; y: number };
+type Wall = Point & { w: number; h: number };
+export const maps = [
+  ["月夜の広場", "Moonlit plaza"],
+  ["氷の回廊", "Ice arcade"],
+  ["もみの木峠", "Fir pass"],
+] as const;
+export const bounds = { left: 14, right: 386, top: 71, bottom: 222 };
+function mirror(...pieces: number[][]): Wall[] {
+  return pieces.flatMap(([x, y, w, h]) => [
+    { x, y, w, h },
+    { x: 400 - x - w, y: 294 - y - h, w, h },
+  ]);
+}
+export const fields = [
+  mirror([84, 114, 17, 60], [146, 94, 47, 15], [151, 174, 23, 18]),
+  mirror([75, 94, 60, 15], [91, 153, 18, 44], [181, 125, 15, 40]),
+  mirror(
+    [66, 113, 19, 47],
+    [132, 151, 43, 16],
+    [170, 91, 18, 31],
+    [253, 93, 15, 26],
+  ),
+];
+// Segment/rectangle clipping. Cover and visibility use the same wall footprint.
+function crosses(a: Point, b: Point, w: Wall, pad = 0) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  let lo = 0,
+    hi = 1;
+  if (dx === 0) {
+    if (a.x < w.x - pad || a.x > w.x + w.w + pad) return false;
+  } else {
+    const l = (w.x - pad - a.x) / dx,
+      r = (w.x + w.w + pad - a.x) / dx;
+    lo = Math.max(lo, Math.min(l, r));
+    hi = Math.min(hi, Math.max(l, r));
+  }
+  if (dy === 0) {
+    if (a.y < w.y - pad || a.y > w.y + w.h + pad) return false;
+  } else {
+    const l = (w.y - pad - a.y) / dy,
+      r = (w.y + w.h + pad - a.y) / dy;
+    lo = Math.max(lo, Math.min(l, r));
+    hi = Math.min(hi, Math.max(l, r));
+  }
+  return lo <= hi;
+}
+export function blocked(map: number, a: Point, b: Point, pad = 0) {
+  return fields[map].some((w) => crosses(a, b, w, pad));
+}
+export function shelter(map: number, a: Point, b: Point) {
+  return fields[map].some(
+    (w) =>
+      Math.hypot(
+        Math.max(w.x - a.x, 0, a.x - w.x - w.w),
+        Math.max(w.y - a.y, 0, a.y - w.y - w.h),
+      ) <= 25 && crosses(a, b, w),
+  );
+}
+export function walkable(map: number, p: Point) {
+  return (
+    p.x >= bounds.left &&
+    p.x <= bounds.right &&
+    p.y >= bounds.top &&
+    p.y <= bounds.bottom &&
+    !blocked(map, p, p, 9)
+  );
+}

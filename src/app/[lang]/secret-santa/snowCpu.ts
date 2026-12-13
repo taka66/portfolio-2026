@@ -1,0 +1,138 @@
+import { blocked, fields, shelter, walkable, type Point } from "./field";
+import type { Fight } from "./fight";
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+// Connect walkable corners and sheltered positions once per field.
+function navigation(map: number) {
+  const nodes = fields[map]
+    .flatMap(({ x, y, w, h }) =>
+      [x - 16, x + w / 2, x + w + 16].flatMap((u) =>
+        [y - 16, y + h / 2, y + h + 16].map((v) => ({ x: u, y: v })),
+      ),
+    )
+    .filter((p) => walkable(map, p));
+  const edges = nodes.map((a) =>
+    nodes
+      .map((b, j) => ({
+        j,
+        cost: blocked(map, a, b, 11) ? Infinity : dist(a, b),
+      }))
+      .filter((e) => Number.isFinite(e.cost)),
+  );
+  return { nodes, edges };
+}
+const graphs = fields.map((_, i) => navigation(i));
+function waypoint(
+  map: number,
+  start: Point,
+  goal: Point,
+  reload: boolean,
+  search: boolean,
+) {
+  const { nodes, edges } = graphs[map];
+  const costs = nodes.map((p) =>
+    blocked(map, start, p, 9) ? Infinity : dist(p, start),
+  );
+  const first = nodes.map((_, i) => i),
+    done = new Set<number>();
+  let best = Infinity,
+    target = goal;
+  while (done.size < nodes.length) {
+    let k = -1;
+    for (let i = 0; i < nodes.length; i++)
+      if (!done.has(i) && costs[i] < (k < 0 ? Infinity : costs[k])) k = i;
+    if (k < 0) break;
+    done.add(k);
+    const p = nodes[k],
+      d = dist(p, goal);
+    const benefit = reload ? shelter(map, p, goal) : !blocked(map, p, goal, 5);
+    const cost =
+      costs[k] +
+      (benefit ? 0 : 600) +
+      (search ? d * 1.8 : reload ? 0 : Math.abs(d - 105) * 0.9);
+    if (cost < best && dist(start, p) > 6) {
+      best = cost;
+      target = nodes[first[k]];
+    }
+    for (const { j, cost } of edges[k])
+      if (costs[k] + cost < costs[j]) {
+        costs[j] = costs[k] + cost;
+        first[j] = first[k];
+      }
+  }
+  return target;
+}
+export function createCpu() {
+  let next = 0,
+    move = 0,
+    refill = false,
+    lastSeen: Point = { x: 36, y: 147 },
+    seenAt = -1;
+  return (s: Fight) => {
+    if (s.time < next) return move;
+    next = s.time + 0.16;
+    const [other, p] = s.players,
+      map = s.map;
+    const hidden = blocked(map, p, other);
+    if (!hidden || !s.real) {
+      lastSeen = { x: other.x, y: other.y };
+      seenAt = s.time;
+    }
+    const searching = s.real && hidden;
+    if (p.ammo === 0 || (p.ammo <= 2 && shelter(map, p, other))) refill = true;
+    if (p.ammo >= 5) refill = false;
+    if (refill && shelter(map, p, other)) return (move = 0);
+    const d = dist(p, lastSeen);
+    let goal = lastSeen;
+    if (searching && s.time - seenAt > 2) {
+      const nodes = graphs[map].nodes;
+      goal = nodes[Math.floor(s.time / 2) % nodes.length];
+    }
+    if (refill || hidden || blocked(map, p, other, 5) || d > 175) {
+      goal = waypoint(map, p, goal, refill, searching);
+    } else {
+      const sign = Math.sin(s.time * 3) > 0 ? 1 : -1;
+      const dx = (other.x - p.x) / d,
+        dy = (other.y - p.y) / d;
+      const forward = d < 70 ? -1 : d > 135 ? 1 : 0;
+      goal = {
+        x: p.x + 32 * (forward * dx - sign * dy),
+        y: p.y + 32 * (forward * dy + sign * dx),
+      };
+    }
+    // React only to approaching snowballs that are visible from here.
+    if (!refill)
+      for (const b of s.balls) {
+        if (b.side || blocked(map, p, b)) continue;
+        const t =
+          ((p.x - b.x) * b.dx + (p.y - b.y) * b.dy) /
+          (b.dx * b.dx + b.dy * b.dy);
+        if (
+          t < 0.08 ||
+          t > 0.4 ||
+          Math.hypot(p.x - b.x - t * b.dx, p.y - b.y - t * b.dy) > 18
+        )
+          continue;
+        const dodge = [1, -1]
+          .map((sign) => ({
+            x: p.x - sign * b.dy * 0.14,
+            y: p.y + sign * b.dx * 0.14,
+          }))
+          .find((q) => walkable(map, q) && !blocked(map, p, q, 9));
+        if (dodge) {
+          goal = dodge;
+          break;
+        }
+      }
+    move =
+      (Math.abs(goal.x - p.x) > 5 ? (goal.x < p.x ? 1 : 2) : 0) |
+      (Math.abs(goal.y - p.y) > 5 ? (goal.y < p.y ? 4 : 8) : 0);
+    if (
+      !hidden &&
+      !blocked(map, p, other, 4) &&
+      other.hit < 0.35 &&
+      (!refill || d < 80)
+    )
+      move |= 16;
+    return move;
+  };
+}

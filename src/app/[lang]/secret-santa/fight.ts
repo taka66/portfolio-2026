@@ -1,8 +1,20 @@
 import type { Character } from "@/lib/santa/avatars";
-export function initial() {
+import { blocked, walkable, shelter, fields } from "./field";
+export const capacity = 6;
+export function initial(map = 0, real = false) {
   return {
     time: -2,
-    players: [70, 250].map((x) => ({ x, y: 137, hit: 0, cool: 0, score: 0 })),
+    map,
+    real,
+    players: [36, 364].map((x) => ({
+      x,
+      y: 147,
+      ammo: capacity,
+      refill: 0,
+      hit: 0,
+      cool: 0,
+      score: 0,
+    })),
     balls: [] as {
       x: number;
       y: number;
@@ -39,15 +51,26 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
             : who === "penguin" && dy
               ? 1.27
               : 1);
-    p.x = clamp(p.x + dx * speed, i ? 176 : 16, i ? 304 : 144);
-    p.y = clamp(p.y + dy * speed, 94, 191);
+    const other = s.players[1 - i];
+    const can = (x: number, y: number) =>
+      walkable(s.map, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
+    if (can(p.x + dx * speed, p.y)) p.x += dx * speed;
+    if (can(p.x, p.y + dy * speed)) p.y += dy * speed;
     p.hit = Math.max(0, p.hit - dt);
     p.cool = Math.max(0, p.cool - dt);
   });
   s.players.forEach((p, i) => {
+    const other = s.players[1 - i];
+    if (p.ammo < capacity && shelter(s.map, p, other)) {
+      p.refill += dt;
+      if (p.refill >= 0.55) {
+        p.ammo++;
+        p.refill = 0;
+      }
+    } else p.refill = 0;
+    if (blocked(s.map, p, other) || !p.ammo) return;
     if (keys[i] & 16 && !p.cool && p.hit < (cast[i] === "snow" ? 1.07 : 0.48)) {
       const who = cast[i],
-        other = s.players[1 - i],
         dx = other.x - p.x,
         dy = other.y - p.y;
       const speed =
@@ -68,7 +91,7 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
               : who === "fox"
                 ? [
                     0,
-                    Math.atan2(2 * (p.y > 140 ? 195 : 90) - other.y - p.y, dx) -
+                    Math.atan2(2 * (p.y > 147 ? 225 : 68) - other.y - p.y, dx) -
                       Math.atan2(dy, dx),
                   ]
                 : [0];
@@ -83,6 +106,7 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
           age: 0,
         });
       }
+      p.ammo--;
       p.cool =
         who === "cat"
           ? 0.45
@@ -96,15 +120,17 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
   s.balls = s.balls.filter((b) => {
     const who = cast[b.side];
     b.age += dt;
-    if (who === "alien")
+    if (who === "alien" && !blocked(s.map, b, s.players[1 - b.side]))
       b.dy += clamp((s.players[1 - b.side].y - b.y) * 4 - b.dy, -90, 90) * dt;
     if (who === "toast") {
       b.dx *= 1 + 0.68 * dt;
       b.dy *= 1 + 0.68 * dt;
     }
+    const from = { x: b.x, y: b.y };
     b.x += b.dx * dt;
     b.y += (b.dy + (who === "pudding" ? 138 * Math.cos(b.age * 14) : 0)) * dt;
-    if (who === "fox" && ((b.y < 90 && b.dy < 0) || (b.y > 195 && b.dy > 0)))
+    if (blocked(s.map, from, b, Math.min(6, radius(who)))) return false;
+    if (who === "fox" && ((b.y < 68 && b.dy < 0) || (b.y > 225 && b.dy > 0)))
       b.dy *= -1;
     const target = s.players[1 - b.side];
     if (Math.hypot(b.x - target.x, b.y - target.y) < 8 + radius(who)) {
@@ -114,24 +140,16 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
       }
       return false;
     }
-    return b.age < 2.1 && b.x > 0 && b.x < 320 && b.y > 70 && b.y < 208;
+    return b.age < 3 && b.x > 0 && b.x < 400 && b.y > 60 && b.y < 234;
   });
-}
-export function cpu(s: Fight) {
-  const p = s.players[1],
-    enemy = s.players[0];
-  const aim = 138 + 38 * Math.sin(s.time * 2.35);
-  const x = 232 + 41 * Math.cos(s.time * 1.45);
-  return (
-    (p.y < aim ? 8 : 4) |
-    (p.x < x ? 2 : 1) |
-    (Math.abs(enemy.y - p.y) < 40 || Math.cos(s.time * 4) > 0.75 ? 16 : 0)
-  );
 }
 // Only a bounded snapshot of the arena is accepted from the other tab.
 export function snapshot(v: Fight) {
   return (
     v &&
+    Number.isInteger(v.map) &&
+    !!fields[v.map] &&
+    typeof v.real === "boolean" &&
     Number.isFinite(v.time) &&
     v.time >= -2 &&
     v.time <= 46 &&
@@ -140,7 +158,10 @@ export function snapshot(v: Fight) {
     v.players.every(
       (p) =>
         p &&
-        [p.x, p.y, p.hit, p.cool, p.score].every(Number.isFinite) &&
+        [p.x, p.y, p.hit, p.cool, p.score, p.refill].every(Number.isFinite) &&
+        Number.isInteger(p.ammo) &&
+        p.ammo >= 0 &&
+        p.ammo <= capacity &&
         Number.isInteger(p.score) &&
         p.score >= 0 &&
         p.score <= 5,

@@ -1,5 +1,6 @@
 import type { Character } from "@/lib/santa/avatars";
-import { radius, over, type Fight } from "./fight";
+import { blocked, fields, shelter } from "./field";
+import { capacity, radius, over, type Fight } from "./fight";
 const ink = "#172451",
   snow = "#f5fcff",
   gold = "#ffce59",
@@ -19,31 +20,33 @@ export function rink(
     c.font = "bold 13px monospace";
     c.textAlign = "center";
     c.fillStyle = ink;
-    c.fillText(text, 160, y + 2);
+    c.fillText(text, 200, y + 2);
     c.fillStyle = color;
-    c.fillText(text, 160, y);
+    c.fillText(text, 200, y);
   }
   let seed = 173;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.save();
+  c.scale(1, 0.73);
   for (let y = 0; y < 83; y++)
     box(
       0,
       y,
-      320,
+      400,
       1,
       "hsl(" + (238 - y * 0.48) + " 55% " + (17 + y * 0.62) + "%)",
     );
-  for (let x = 0; x < 320; x += 2) {
+  for (let x = 0; x < 400; x += 2) {
     const y = 32 + 12 * Math.sin(x / 42) + 3 * Math.cos(x / 13);
     for (let i = 0; i < 24; i++)
       box(x, y - i, 2, 1, "rgba(90,255,205," + (0.52 - i / 48) + ")");
   }
-  for (let i = 0; i < 99; i++) box(rnd() * 320, rnd() * 56, 1, 1, snow);
+  for (let i = 0; i < 99; i++) box(rnd() * 400, rnd() * 56, 1, 1, snow);
   for (let i = -12; i <= 12; i++) {
     const w = Math.round(Math.sqrt(144 - i * i));
-    box(250 - w, 23 + i, w * 2, 1, "#fff2ba");
+    box(305 - w, 23 + i, w * 2, 1, "#fff2ba");
   }
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 14; i++) {
     const h = 18 + Math.floor(rnd() * 33);
     for (let j = 0; j < h; j++) {
       const x = i * 34 - j;
@@ -66,7 +69,7 @@ export function rink(
       }
     }
   }
-  for (let i = 0; i < 52; i++) pine(i * 7, 82, 14 + rnd() * 26);
+  for (let i = 0; i < 63; i++) pine(i * 7, 82, 14 + rnd() * 26);
   function cabin(x: number, y: number) {
     box(x - 16, y - 18, 32, 19, "#612f55");
     box(x + 7, y - 31, 5, 17, ink);
@@ -84,37 +87,56 @@ export function rink(
   cabin(73, 80);
   cabin(216, 79);
   for (const x of [8, 33, 117, 187, 275, 309]) pine(x, 85, 44 + rnd() * 25);
-  box(0, 81, 320, 127, "#bee4ff");
-  for (let y = 83; y < 208; y += 6) box(0, y, 320, 3, "#b7dcfa");
+  cabin(350, 80);
+  c.restore();
+  box(0, 59, 400, 181, "#bee4ff");
+  for (let y = 60; y < 240; y += 6) box(0, y, 400, 3, "#b7dcfa");
   for (let i = 0; i < 410; i++)
     box(
-      rnd() * 320,
-      84 + rnd() * 124,
+      rnd() * 400,
+      60 + rnd() * 179,
       1 + Math.floor(rnd() * 5),
       1,
       rnd() > 0.5 ? snow : "#94c6ed",
     );
-  for (let y = 88; y < 200; y += 8) box(159, y, 2, 4, "#6ca6d9");
-  for (const y of [81, 202]) {
-    box(0, y, 320, 3, "#62416a");
-    for (let x = 2; x < 320; x += 16) {
+
+  for (const y of [59, 235]) {
+    box(0, y, 400, 3, "#62416a");
+    for (let x = 2; x < 400; x += 16) {
       box(x, y - 5, 4, 12, ink);
       box(x - 1, y - 6, 6, 3, snow);
       box(x + 1, y - 3, 2, 3, gold);
     }
   }
-  const bg = c.getImageData(0, 0, 320, 208);
+  const bg = c.getImageData(0, 0, 400, 240);
   const flakes = Array.from({ length: 85 }, () => [
-    rnd() * 320,
-    rnd() * 208,
+    rnd() * 400,
+    rnd() * 240,
     rnd(),
   ]);
   return (s: Fight, local: number, t: number) => {
     c.putImageData(bg, 0, 0);
+    const own = s.players[local],
+      enemy = s.players[1 - local];
+    const hidden =
+      s.real && s.time >= 0 && !over(s) && blocked(s.map, own, enemy);
+    for (const { x, y, w, h } of fields[s.map]) {
+      box(x + 3, y + 3, w, h + 2, "#84addb");
+      box(x, y - 5, w, h + 6, "#40629c");
+      box(x + 1, y - 4, w - 2, h + 3, "#80bcea");
+      for (let j = 3; j < w - 3; j += 9) box(x + j, y + h - 7, 2, 6, "#5899d2");
+      box(x, y - 7, w, h, "#e5f9ff");
+      box(x + 2, y - 9, w - 4, h, snow);
+      box(x + 2, y + h - 10, w - 4, 3, "#b2e3ff");
+      for (let j = 3; j < w - 4; j += 14) box(x + j, y - 6, 4, 2, "#cbebff");
+      box(x + 4, y - 5, 7, 2, "#63bcd6");
+      box(x + 6, y - 7, 3, 6, "#63bcd6");
+    }
     s.players.forEach((p, i) => {
+      if (i !== local && hidden) return;
       const x = Math.round(p.x),
         y = Math.round(p.y),
-        dir = i ? -1 : 1;
+        dir = (hidden ? i === 1 : p.x > s.players[1 - i].x) ? -1 : 1;
       const coat = i ? blue : red,
         light = i ? "#7adfff" : "#ff9970";
       const stride = Math.floor(t * 9) % 2;
@@ -158,10 +180,11 @@ export function rink(
       box(-9, -2, 4, 4, coat);
       box(6, -3, 6, 6, ink);
       box(7, -2, 4, 4, coat);
-      if (!p.cool) box(9, -7, 6, 6, snow);
+      if (!p.cool && p.ammo) box(9, -7, 6, 6, snow);
       c.restore();
     });
     for (const b of s.balls) {
+      if (hidden && b.side !== local && blocked(s.map, own, b)) continue;
       box(b.x - 4, b.y + 6, 9, 3, "#7caddb");
       const r = radius(cast[b.side]);
       for (let k = -r; k <= r; k++) {
@@ -178,7 +201,7 @@ export function rink(
       }
     }
     s.players.forEach((p, i) => {
-      if (p.hit > 0.4)
+      if ((i === local || !hidden) && p.hit > 0.4)
         for (let j = 0; j < 18; j++) {
           const r = (0.78 - p.hit) * 78;
           box(
@@ -190,7 +213,7 @@ export function rink(
           );
         }
       for (let j = 0; j < 5; j++) {
-        const x = i ? 302 - j * 13 : 9 + j * 13;
+        const x = i ? 382 - j * 13 : 9 + j * 13;
         box(x - 1, 8, 11, 11, ink);
         box(x, 9, 9, 9, p.score > j ? gold : i ? blue : red);
         box(x + 1, 10, 6, 2, snow);
@@ -198,16 +221,50 @@ export function rink(
     });
     for (const [x, y, z] of flakes)
       box(
-        (x + t * 7) % 320,
-        (y + t * (18 + 18 * z)) % 208,
+        (x + t * 7) % 400,
+        (y + t * (18 + 18 * z)) % 240,
         z > 0.8 ? 2 : 1,
         1,
         snow,
       );
-    box(138, 4, 44, 19, ink);
+    const covered = shelter(s.map, own, enemy);
+    box(94, 5, 72, 17, ink);
+    for (let i = 0; i < capacity; i++) {
+      box(100 + 10 * i, 9, 7, 7, i < own.ammo ? snow : "#455a85");
+      box(101 + 10 * i, 15, 5, 2, i < own.ammo ? "#99dcff" : "#374675");
+    }
+    if (covered)
+      box(
+        98,
+        19,
+        own.ammo === capacity ? 62 : Math.round((62 * own.refill) / 0.55),
+        2,
+        "#72ffdc",
+      );
+    c.font = "bold 10px monospace";
+    c.textAlign = "left";
+    c.fillStyle = ink;
+    c.fillRect(235, 5, 72, 17);
+    c.fillStyle = covered ? "#72ffdc" : own.ammo ? snow : gold;
+    c.fillText(
+      covered
+        ? own.ammo === capacity
+          ? "FULL"
+          : "+ REFILL"
+        : !own.ammo
+          ? "EMPTY"
+          : hidden
+            ? "HIDDEN"
+            : s.real
+              ? "REAL"
+              : "CLASSIC",
+      244,
+      17,
+    );
+    box(178, 4, 44, 19, ink);
     label(String(Math.ceil(45 - Math.max(s.time, 0))), 18);
     if (s.time < 0 || over(s)) {
-      box(103, 118, 114, 25, ink);
+      box(143, 118, 114, 25, ink);
       const diff = s.players[local].score - s.players[1 - local].score;
       label(
         s.time < 0

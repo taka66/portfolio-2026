@@ -1,9 +1,10 @@
 import { it, expect } from "vitest";
 import { avatars } from "@/lib/santa/avatars";
-import { initial, step, over, cpu, snapshot } from "./fight";
-it("all 16 fighters can play to a score or timeout within their half", () => {
+import { initial, step, over, snapshot } from "./fight";
+it("all 16 fighters can play to a score or timeout on all fields", () => {
   for (const [i, id] of avatars.entries()) {
-    const s = initial();
+    const s = initial(i % 3, i % 2 === 0),
+      cpu = createCpu();
     for (let n = 0; n < 2900 && !over(s); n++) {
       step(s, [16 | 2 | (n % 100 < 50 ? 4 : 8), cpu(s)], 1 / 60, [
         id,
@@ -12,8 +13,7 @@ it("all 16 fighters can play to a score or timeout within their half", () => {
       if (n % 60 === 0) expect(snapshot(s)).toBe(true);
     }
     expect(over(s)).toBe(true);
-    expect(s.players[0].x).toBeLessThanOrEqual(144);
-    expect(s.players[1].x).toBeGreaterThanOrEqual(176);
+    expect(s.players.every((p) => walkable(s.map, p))).toBe(true);
     expect(snapshot(s)).toBe(true);
   }
 });
@@ -29,3 +29,44 @@ it("handles spread, single hits, protection and invalid snapshots", () => {
   expect(s.players[1].hit).toBeGreaterThan(1);
   expect(snapshot({ ...s, time: Infinity })).toBe(false);
 });
+import { createCpu } from "./snowCpu";
+import { blocked, shelter, walkable, fields } from "./field";
+it("crosses midfield and uses the full open lane", () => {
+  const s = initial();
+  s.time = 0;
+  s.players[0].y = 74;
+  for (let n = 0; n < 195; n++) step(s, [2, 0], 1 / 60, ["pigeon", "cat"]);
+  expect(s.players[0].x).toBeGreaterThan(280);
+});
+it("blocks snowballs and movement and refills only by a blocking bank", () => {
+  const s = initial(0, true);
+  s.time = 0;
+  const [a, b] = s.players;
+  expect(blocked(0, a, b)).toBe(true);
+  expect(shelter(0, a, b)).toBe(false);
+  a.ammo = 0;
+  for (let i = 0; i < 60; i++) step(s, [16, 0], 1 / 60, ["fox", "deer"]);
+  expect(a.ammo).toBe(0);
+  for (let i = 0; i < 120; i++) step(s, [18, 0], 1 / 60, ["fox", "deer"]);
+  expect(a.x).toBeLessThan(75);
+  expect(a.ammo).toBeGreaterThan(1);
+  expect(s.balls).toHaveLength(0);
+  s.balls.push({ x: 77, y: 147, dx: 200, dy: 0, age: 0, side: 0 });
+  step(s, [0, 0], 1 / 60, ["fox", "deer"]);
+  expect(s.balls).toHaveLength(0);
+});
+for (const map of fields.keys())
+  for (const real of [false, true])
+    it("CPU finds a route and refills on map " + map + " real=" + real, () => {
+      const s = initial(map, real),
+        cpu = createCpu();
+      const p = s.players[1];
+      p.ammo = 0;
+      let loaded = false;
+      for (let i = 0; i < 2700 && !over(s); i++) {
+        step(s, [0, cpu(s)], 1 / 60, ["pigeon", "cat"]);
+        if (p.ammo) loaded = true;
+      }
+      expect(loaded, JSON.stringify(p)).toBe(true);
+      expect(p.score, JSON.stringify(p)).toBeGreaterThan(0);
+    });
