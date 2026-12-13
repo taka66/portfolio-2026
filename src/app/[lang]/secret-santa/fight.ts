@@ -1,5 +1,13 @@
 import { moves, type Fighter } from "./skills";
-import { theme, wind, blocked, walkable, shelter, fields } from "./field";
+import {
+  theme,
+  impact,
+  wind,
+  blocked,
+  walkable,
+  shelter,
+  fields,
+} from "./field";
 export const capacity = 6;
 export const refillSeconds = 0.55;
 export const duration = 60;
@@ -14,6 +22,8 @@ export type Gift = {
 export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
+    hp: fields[map].map(() => 5),
+    sudden: false,
     gift: null as Gift | null,
     nextGift: 12,
     boss,
@@ -67,7 +77,9 @@ export function initial(map = 0, real = false, boss = false) {
 }
 export type Fight = ReturnType<typeof initial>;
 export const over = (s: Fight) =>
-  s.time >= duration || s.players.some((p) => p.score >= 5);
+  (s.sudden
+    ? s.players[0].score !== s.players[1].score || s.time >= duration + 15
+    : s.time >= duration) || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
 export type ThrowTap = number | "auto" | "lob" | "fast" | "special" | undefined;
@@ -81,9 +93,19 @@ export function step(
   if (over(s)) return;
   s.time += dt;
   if (s.time < 0) return;
+  if (s.time >= duration && !s.sudden) {
+    if (s.players[0].score !== s.players[1].score) return;
+    s.sudden = true;
+    s.gift = null;
+    for (const p of s.players) p.ammo = capacity;
+  }
+  if (s.sudden) {
+    const count = 2 + Math.floor((s.time - duration) / 2) * 2;
+    s.hp.fill(0, 0, Math.min(count, s.hp.length));
+  }
   const stage = theme(s.map);
   if (s.gift && s.time >= s.gift.expires) s.gift = null;
-  if (s.time >= s.nextGift) {
+  if (!s.sudden && s.time >= s.nextGift) {
     const n = (s.nextGift - 12) / 18;
     s.nextGift += 18;
     const spots = [
@@ -92,7 +114,7 @@ export function step(
       { x: 200, y: 216 },
       { x: 146, y: 147 },
       { x: 254, y: 147 },
-    ].filter((q) => walkable(s.map, q) && !blocked(s.map, q, q, 14));
+    ].filter((q) => walkable(s, q) && !blocked(s, q, q, 14));
     const spot = spots[(n + s.map) % spots.length];
     if (spot)
       s.gift = {
@@ -158,7 +180,7 @@ export function step(
                 : 1);
     const other = s.players[1 - i];
     const can = (x: number, y: number) =>
-      walkable(s.map, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
+      walkable(s, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
     const oldX = p.x,
       oldY = p.y;
     const glide =
@@ -197,12 +219,12 @@ export function step(
   s.players.forEach((p, i) => {
     const other = s.players[1 - i];
     if (i === 1 && s.drink) return;
-    const covered = shelter(s.map, p, other);
+    const covered = shelter(s, p, other);
     if (covered) p.cover += dt;
     // Holding throw on empty shouldn't spend the first refill immediately.
     if (!(keys[i] & 16) || !covered) p.waitForRelease = false;
     else if (!p.ammo) p.waitForRelease = true;
-    if (p.ammo < capacity && covered) {
+    if (p.ammo < capacity && (covered || s.sudden || !s.hp.some(Boolean))) {
       p.refill +=
         dt *
         (stage === 4 ? 1.5 : 1) *
@@ -237,7 +259,7 @@ export function step(
         p.cool = 0;
       }
       if (m.speed || m.angles || m.lob) {
-        const hidden = s.real && blocked(s.map, p, other);
+        const hidden = s.real && blocked(s, p, other);
         const aim = hidden
           ? p.facing
           : Math.atan2(other.y - p.y, other.x - p.x);
@@ -276,7 +298,7 @@ export function step(
     ) {
       const who = cast[i];
       const freeAim =
-        typeof tap === "number" || (s.real && blocked(s.map, p, other));
+        typeof tap === "number" || (s.real && blocked(s, p, other));
       const aim =
         typeof tap === "number"
           ? tap
@@ -379,7 +401,7 @@ export function step(
     const who = cast[b.side];
     b.age += dt;
     const target = s.players[1 - b.side];
-    if (!b.flight && who === "alien" && !blocked(s.map, b, target, 2)) {
+    if (!b.flight && who === "alien" && !blocked(s, b, target, 2)) {
       const heading = Math.atan2(b.dy, b.dx),
         delta = Math.atan2(target.y - b.y, target.x - b.x) - heading;
       const angle =
@@ -405,15 +427,23 @@ export function step(
     b.y += (b.dy + b.dx * wave) * dt;
     if (b.flight) {
       if (b.age < b.flight) return true;
-      if (blocked(s.map, b, b, 1)) return false;
+      const wall = impact(s, b, b, 1);
+      if (wall >= 0) {
+        s.hp[wall] = Math.max(0, s.hp[wall] - 2);
+        return false;
+      }
     }
     // Use the core for banks and the full snow plume for players.
-    if (!b.flight && blocked(s.map, from, b, 4)) {
+    if (!b.flight && blocked(s, from, b, 4)) {
       if (wave) {
         b.x = from.x + b.dx * dt;
         b.y = from.y + b.dy * dt;
       }
-      if (blocked(s.map, from, b, 4)) return false;
+      const wall = impact(s, from, b, 4);
+      if (wall >= 0) {
+        s.hp[wall] = Math.max(0, s.hp[wall] - (b.fast || b.special ? 2 : 1));
+        return false;
+      }
     }
     if (
       !b.flight &&
@@ -444,7 +474,7 @@ export function step(
       !target.hit &&
       distance < contact + 5 &&
       distance > Math.hypot(from.x - target.x, from.y - target.y) &&
-      !blocked(s.map, b, target)
+      !blocked(s, b, target)
     ) {
       b.skimmed = true;
       if (s.time - target.near > 0.45) {
@@ -468,7 +498,11 @@ export function snapshot(v: Fight) {
     typeof v.real === "boolean" &&
     Number.isFinite(v.time) &&
     v.time >= -2 &&
-    v.time <= duration + 0.1 &&
+    v.time <= duration + 15.1 &&
+    typeof v.sudden === "boolean" &&
+    Array.isArray(v.hp) &&
+    v.hp.length === fields[v.map].length &&
+    v.hp.every((x) => Number.isInteger(x) && x >= 0 && x <= 5) &&
     (v.gift === null ||
       (v.gift &&
         [v.gift.x, v.gift.y, v.gift.expires].every(Number.isFinite) &&

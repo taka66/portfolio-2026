@@ -5,7 +5,7 @@ it("all 16 fighters can play to a score or timeout on all fields", () => {
   for (const [i, id] of avatars.entries()) {
     const s = initial(i % maps.length, i % 2 === 0),
       cpu = createCpu();
-    for (let n = 0; n < 3800 && !over(s); n++) {
+    for (let n = 0; n < 4700 && !over(s); n++) {
       step(s, [16 | 2 | (n % 100 < 50 ? 4 : 8), cpu(s)], 1 / 60, [
         id,
         avatars[15 - i],
@@ -13,7 +13,7 @@ it("all 16 fighters can play to a score or timeout on all fields", () => {
       if (n % 60 === 0) expect(snapshot(s)).toBe(true);
     }
     expect(over(s)).toBe(true);
-    expect(s.players.every((p) => walkable(s.map, p))).toBe(true);
+    expect(s.players.every((p) => walkable(s, p))).toBe(true);
     expect(snapshot(s)).toBe(true);
   }
 });
@@ -159,11 +159,14 @@ it("does not double fire when a tap and held button overlap", () => {
   expect(s.players[0].ammo).toBe(5);
 });
 
-it("ends after 60 seconds without a winner", () => {
+it("enters sudden death on a tie and ends on the next point", () => {
   const s = initial();
   s.time = 59.99;
   expect(over(s)).toBe(false);
   step(s, [0, 0], 1 / 60, ["snow", "cat"]);
+  expect(s.sudden).toBe(true);
+  expect(over(s)).toBe(false);
+  s.players[1].score++;
   expect(over(s)).toBe(true);
   expect(snapshot(s)).toBe(true);
 });
@@ -389,4 +392,58 @@ it("only unlocks the playable bartender for a real solo clear", () => {
   expect(unlocksBar(s, false)).toBe(true);
   s.boss = false;
   expect(unlocksBar(s, false)).toBe(false);
+});
+it("breaks a bank for movement and visibility without changing the base layout", () => {
+  const s = initial(0, true);
+  s.time = 0;
+  const p = { x: 90, y: 147 };
+  expect(walkable(s, p)).toBe(false);
+  for (let i = 0; i < 3; i++) {
+    s.balls.push({
+      side: 0,
+      x: 79,
+      y: 147,
+      age: 0,
+      dx: 186,
+      dy: 0,
+      fast: true,
+    });
+    step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  }
+  expect(s.hp[0]).toBe(0);
+  expect(walkable(s, p)).toBe(true);
+  expect(blocked(s, s.players[0], p)).toBe(false);
+  expect(walkable(initial(), p)).toBe(false);
+  expect(snapshot({ ...s, hp: [-1] })).toBe(false);
+});
+it("removes cover and refills both players in overtime with a hard stop", () => {
+  const s = initial();
+  s.time = 59.99;
+  step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  s.players[0].ammo = 0;
+  for (let i = 0; i < 330; i++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  expect(s.players[0].ammo).toBe(6);
+  expect(s.hp.some(Boolean)).toBe(false);
+  expect(over(s)).toBe(false);
+  s.time = 75;
+  expect(over(s)).toBe(true);
+});
+import { bracket } from "./Cup";
+it("advances all 3–30 player brackets including byes without duplicate matches", () => {
+  for (let n = 3; n <= 30; n++) {
+    const players = Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      name: String(i),
+    }));
+    const results: string[] = [];
+    const losers = new Set<string>();
+    for (let j = 0; j < n - 1; j++) {
+      const { a, b } = bracket(players, results).pairs[j];
+      expect(losers.has(a.id) || losers.has(b.id)).toBe(false);
+      results.push(a.id);
+      losers.add(b.id);
+    }
+    expect(bracket(players, results).winner).toEqual(players[0]);
+    expect(losers.size).toBe(n - 1);
+  }
 });

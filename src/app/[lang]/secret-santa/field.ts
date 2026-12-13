@@ -86,11 +86,24 @@ function crosses(a: Point, b: Point, w: Wall, pad = 0) {
   }
   return lo <= hi;
 }
-export function blocked(map: number, a: Point, b: Point, pad = 0) {
-  return fields[map].some((w) => crosses(a, b, w, pad));
+export type Arena = number | { map: number; hp: number[] };
+export function walls(map: Arena) {
+  return typeof map === "number"
+    ? fields[map]
+    : fields[map.map].filter((_, i) => map.hp[i] > 0);
 }
-export function shelter(map: number, a: Point, b: Point) {
-  return fields[map].some(
+export function impact(map: Arena, a: Point, b: Point, pad: number) {
+  const id = typeof map === "number" ? map : map.map;
+  return fields[id].findIndex(
+    (w, i) =>
+      (typeof map === "number" || map.hp[i] > 0) && crosses(a, b, w, pad),
+  );
+}
+export function blocked(map: Arena, a: Point, b: Point, pad = 0) {
+  return impact(map, a, b, pad) >= 0;
+}
+export function shelter(map: Arena, a: Point, b: Point) {
+  return walls(map).some(
     (w) =>
       Math.hypot(
         Math.max(w.x - a.x, 0, a.x - w.x - w.w),
@@ -98,7 +111,7 @@ export function shelter(map: number, a: Point, b: Point) {
       ) <= 25 && crosses(a, b, w),
   );
 }
-export function walkable(map: number, p: Point) {
+export function walkable(map: Arena, p: Point) {
   return (
     p.x >= bounds.left &&
     p.x <= bounds.right &&

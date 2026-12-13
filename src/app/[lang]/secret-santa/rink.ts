@@ -42,11 +42,14 @@ export function rink(
   let seed = 173;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const map = theme(layout);
-  const bg = scenery(c, layout);
+  let bg: ImageData | undefined,
+    oldMask = -1;
   const motion = cast.map(() => ({
     x: 0,
     y: 0,
     phase: 0,
+    freeze: 0,
+    prevHit: 0,
     until: 0,
     thrown: 0,
     cool: 0,
@@ -71,6 +74,11 @@ export function rink(
     charge = 0,
     replay = false,
   ) => {
+    const mask = s.hp.reduce((bits, h, i) => (h ? bits : bits | (1 << i)), 0);
+    if (!bg || mask !== oldMask) {
+      bg = scenery(c, layout, s.boss, mask);
+      oldMask = mask;
+    }
     c.putImageData(bg, 0, 0);
     const clock = reduce.matches ? 0 : t;
     if (map === 2) {
@@ -123,8 +131,7 @@ export function rink(
 
     const own = s.players[local],
       enemy = s.players[1 - local];
-    const hidden =
-      s.real && s.time >= 0 && !over(s) && blocked(s.map, own, enemy);
+    const hidden = s.real && s.time >= 0 && !over(s) && blocked(s, own, enemy);
     if (s.real && !preview && s.time >= 0) {
       s.players.forEach((p, i) => {
         const trail = tracks[i],
@@ -153,10 +160,19 @@ export function rink(
       });
       c.globalAlpha = 1;
     }
-    const covered = shelter(s.map, own, enemy);
-    const empty = !own.ammo && !covered;
+    const covered = shelter(s, own, enemy);
+    const empty = !own.ammo && !covered && !s.sudden && s.hp.some(Boolean);
     const glow = reduce.matches ? 0.8 : 0.65 + 0.35 * Math.sin(t * 5);
-    for (const { x, y, w, h } of fields[s.map]) {
+    for (const [index, { x, y, w, h }] of fields[s.map].entries()) {
+      const hp = s.hp[index];
+      if (!hp) continue;
+      if (hp < 5) {
+        box(x, y + h, w, 3, ink);
+        box(x, y + h, Math.round((w * hp) / 5), 2, hp > 2 ? gold : red);
+        for (let j = 0; j < 5 - hp; j++) {
+          box(x + w * 0.55 + (j % 2) * 2, y - 8 + j * 3, 2, 4, "#45537d");
+        }
+      }
       if (empty) {
         c.globalAlpha = glow;
         c.strokeStyle = "#11628d";
@@ -167,7 +183,7 @@ export function rink(
         c.globalAlpha = 1;
       }
     }
-    if (!reduce.matches)
+    if (!s.boss && !reduce.matches)
       for (let i = 0; i < 12; i++) {
         const x = (i * 79 + 27) % 400,
           y =
@@ -186,16 +202,21 @@ export function rink(
     c.globalAlpha = 1;
     s.players.forEach((p, i) => {
       if (i !== local && hidden) return;
-      const x = Math.round(p.x),
-        y = Math.round(p.y),
-        m = motion[i];
+      const m = motion[i];
+      if (!reduce.matches && p.hit > m.prevHit) m.freeze = t + 0.066;
+      m.prevHit = p.hit;
+      const frozen = t < m.freeze;
+      const x = frozen ? m.x : Math.round(p.x),
+        y = frozen ? m.y : Math.round(p.y);
       const distance = Math.hypot(m.x - p.x, m.y - p.y);
-      if (distance > 0 && distance < 12) {
+      if (!frozen && distance > 0 && distance < 12) {
         m.phase += distance * 0.32;
         m.until = t + 0.09;
       }
-      m.x = p.x;
-      m.y = p.y;
+      if (!frozen) {
+        m.x = p.x;
+        m.y = p.y;
+      }
       if (p.cool > m.cool) {
         m.thrown = t + 0.18;
         m.dir = p.throwAngle ?? p.facing;
@@ -305,7 +326,7 @@ export function rink(
       c.restore();
     });
     for (const b of s.balls) {
-      if (!b.flight && hidden && b.side !== local && blocked(s.map, own, b))
+      if (!b.flight && hidden && b.side !== local && blocked(s, own, b))
         continue;
       box(b.x - 4, b.y + 6, 9, 3, "#7caddb");
 
@@ -401,14 +422,15 @@ export function rink(
         box(x + 1, 10, 6, 2, snow);
       }
     });
-    for (const [x, y, z] of flakes)
-      box(
-        (x + t * 7) % 400,
-        (y + t * (18 + 18 * z)) % 240,
-        z > 0.8 ? 2 : 1,
-        1,
-        snow,
-      );
+    if (!s.boss)
+      for (const [x, y, z] of flakes)
+        box(
+          (x + t * 7) % 400,
+          (y + t * (18 + 18 * z)) % 240,
+          z > 0.8 ? 2 : 1,
+          1,
+          snow,
+        );
 
     box(94, 5, 72, 17, ink);
     for (let i = 0; i < capacity; i++) {
@@ -446,7 +468,15 @@ export function rink(
       17,
     );
     box(178, 4, 44, 19, ink);
-    label(String(Math.max(0, Math.ceil(duration - Math.max(s.time, 0)))), 18);
+    label(
+      String(
+        Math.max(
+          0,
+          Math.ceil(duration + (s.sudden ? 15 : 0) - Math.max(s.time, 0)),
+        ),
+      ),
+      18,
+    );
     box(8, 23, 65, 12, ink);
     box(37, 27, 32, 4, "#51618b");
     box(37, 27, 32 * (1 - own.rest / dashRest), 4, own.rest ? gold : "#63ffe7");
@@ -527,9 +557,34 @@ export function rink(
       label("FINAL HIT", 38, gold);
       return;
     }
+    if (s.sudden && !over(s)) {
+      box(145, 24, 110, 16, ink);
+      label("SUDDEN DEATH", 36, gold);
+    }
     if (own.flash && !over(s)) {
-      box(104, 42, 192, 19, ink);
-      label("★ " + moves[cast[local]].name[Number(en)], 56, gold);
+      const id = cast[local];
+      const slide = reduce.matches
+        ? 0
+        : Math.max(0, own.flash - 0.86, 0.14 - own.flash) * 1900;
+      c.save();
+      c.translate(-slide, 0);
+      box(69, 37, 258, 32, ink);
+      box(69, 37, 258, 2, gold);
+      box(69, 67, 258, 2, gold);
+      for (let j = 0; j < 12; j++)
+        box(71 + (j % 3) * 4, 40 + j * 2, 55, 2, j % 2 ? red : "#bb2546");
+      c.save();
+      c.beginPath();
+      c.rect(72, 39, 57, 28);
+      c.clip();
+      c.translate(100, 81);
+      c.scale(1.7, 1.7);
+      if (id === "bar") bartender(c, 0, true, false, 0, true, false);
+      else runner(c, sheet, id, 0, false, true, true, false);
+      c.restore();
+      c.translate(26, 0);
+      label("★ " + moves[id].name[Number(en)], 58, gold);
+      c.restore();
     }
     if (over(s)) {
       const diff = own.score - enemy.score;
@@ -550,7 +605,10 @@ export function rink(
       }
       c.textAlign = "center";
       c.font = "italic 900 35px monospace";
-      const title = Math.max(own.score, enemy.score) >= 5 ? "K.O.!" : "TIME!";
+      const title =
+        Math.max(own.score, enemy.score) >= 5 || (s.sudden && diff !== 0)
+          ? "K.O.!"
+          : "TIME!";
       c.fillStyle = "#cf3450";
       c.fillText(title, 202, 110);
       c.fillStyle = gold;
@@ -571,6 +629,21 @@ export function rink(
           225,
         );
       }
+      c.restore();
+    } else if (s.boss && s.time < -2) {
+      box(-20, -12, 440, 264, "#21112677");
+      box(65, 91, 270, 87, "#291c26");
+      box(65, 91, 270, 3, gold);
+      box(65, 175, 270, 3, gold);
+      c.save();
+      c.translate(117, 151);
+      c.scale(2.45, 2.45);
+      bartender(c, 0, false, false, 0, false, true);
+      c.restore();
+      c.save();
+      c.translate(38, 0);
+      label("MIDNIGHT • 02:00", 121, gold);
+      label(en ? "One last round?" : "一杯だけって言ったよね？", 149);
       c.restore();
     } else if (s.time < -0.72) {
       const slide = reduce.matches

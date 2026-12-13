@@ -27,6 +27,9 @@ export function useMusic() {
   const [track, setTrack] = useState(0);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const native = useRef<HTMLAudioElement | null>(null);
+  const wanted = useRef(false);
+  const [pending, setPending] = useState(false);
   const ctx = useRef<AudioContext | null>(null);
   const current = useRef<{
     source: AudioBufferSourceNode;
@@ -35,17 +38,43 @@ export function useMusic() {
   const serial = useRef(0);
   const cache = useRef(new Map<number, AudioBuffer>());
   useEffect(() => {
+    const generation = serial;
     const visibility = () => {
-      const audio = ctx.current;
-      if (!audio) return;
-      if (document.hidden) void audio.suspend();
-      else void audio.resume();
+      if (!wanted.current) return;
+      const el = native.current;
+      if (el) {
+        if (document.hidden) el.pause();
+        else if (el.paused) {
+          const ticket = serial.current;
+          void el
+            .play()
+            .then(() => {
+              if (ticket === serial.current) setPlaying(true);
+            })
+            .catch(() => {
+              if (ticket === serial.current && !document.hidden) {
+                wanted.current = false;
+                setFailed(true);
+                setPlaying(false);
+                setPending(false);
+              }
+            });
+        }
+      } else if (ctx.current) {
+        const act = document.hidden
+          ? ctx.current.suspend()
+          : ctx.current.resume();
+        void act.catch(() => {});
+      }
     };
     document.addEventListener("visibilitychange", visibility);
     return () => {
       document.removeEventListener("visibilitychange", visibility);
-      serial.current = 0;
-      void ctx.current?.close();
+      generation.current++;
+      wanted.current = false;
+      native.current?.pause();
+      native.current = null;
+      void ctx.current?.close().catch(() => {});
       ctx.current = null;
       current.current = null;
     };
@@ -63,15 +92,40 @@ export function useMusic() {
     const ticket = ++serial.current;
     setFailed(false);
     if (index < 2) setTrack(index);
-    setPlaying(true);
+    setPending(true);
+    wanted.current = true;
+    const file = "/secret-santa/" + tracks[index] + ".mp3";
+    let timer = 0;
     try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(
+          () => reject(Error("Playback timeout")),
+          12000,
+        );
+      });
+      // Reuse a single native player on iOS. First play runs in the tap handler.
+      if (
+        /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+      ) {
+        const el = (native.current ??= new Audio());
+        el.loop = true;
+        el.volume = 0.38;
+        el.src = file;
+        await Promise.race([el.play(), timeout]);
+        if (ticket === serial.current) setPlaying(true);
+        return;
+      }
       const audio = (ctx.current ??= new AudioContext());
-      await audio.resume();
+      await Promise.race([audio.resume(), timeout]);
       let buffer = cache.current.get(index);
       if (!buffer) {
-        const res = await fetch("/secret-santa/" + tracks[index] + ".mp3");
+        const res = await Promise.race([fetch(file), timeout]);
         if (!res.ok) throw Error();
-        buffer = await audio.decodeAudioData(await res.arrayBuffer());
+        buffer = await Promise.race([
+          res.arrayBuffer().then((data) => audio.decodeAudioData(data)),
+          timeout,
+        ]);
         if (ticket !== serial.current || audio !== ctx.current) return;
         // Keep one decoded battle track alongside the two Santa tracks.
         if (index >= 2)
@@ -89,17 +143,27 @@ export function useMusic() {
       gain.gain.value = 0;
       gain.gain.setTargetAtTime(0.38, audio.currentTime, 0.19);
       source.start();
+      setPlaying(true);
       current.current = { source, gain };
     } catch {
       if (ticket === serial.current) {
+        if (document.hidden && native.current) return;
+        wanted.current = false;
+        native.current?.pause();
         fade();
         setFailed(true);
         setPlaying(false);
       }
+    } finally {
+      clearTimeout(timer);
+      if (ticket === serial.current) setPending(false);
     }
   }
   function toggle() {
-    if (playing) {
+    if (wanted.current) {
+      wanted.current = false;
+      setPending(false);
+      native.current?.pause();
       serial.current++;
       fade();
       setPlaying(false);
@@ -110,9 +174,10 @@ export function useMusic() {
       const index = stage === null ? null : stage + 2;
       if (arena === index) return;
       setArena(index);
-      if (playing) void start(index ?? track);
+      if (wanted.current) void start(index ?? track);
     },
     title: titles[arena ?? track],
+    pending,
     failed,
     playing,
     toggle,

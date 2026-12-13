@@ -21,24 +21,50 @@ function hall(ctx: AudioContext) {
   room.connect(wet).connect(ctx.destination);
   return room;
 }
-export function toggleSound() {
+function wake() {
+  if (enabled && audio && audio.state !== "running" && !document.hidden)
+    void audio.resume().catch(() => {});
+}
+export function toggleSound(onFailure?: () => void) {
   if (enabled) {
     quiet();
     return false;
   }
   try {
     audio ??= new AudioContext();
-    void audio.resume();
+    const active = audio;
     enabled = true;
-    play("glass");
+    const fail = () => {
+      if (audio === active) {
+        quiet();
+        onFailure?.();
+      }
+    };
+    const timer = setTimeout(() => {
+      if (active.state !== "running") fail();
+    }, 2500);
+    void active
+      .resume()
+      .then(() => {
+        if (active.state === "running") clearTimeout(timer);
+        if (audio === active) play("glass");
+      })
+      .catch(fail);
+    document.addEventListener("visibilitychange", wake);
+    document.addEventListener("touchend", wake, true);
+    document.addEventListener("click", wake, true);
     return true;
   } catch {
+    quiet();
     return false;
   }
 }
 export function quiet() {
   enabled = false;
-  void audio?.close();
+  document.removeEventListener("visibilitychange", wake);
+  document.removeEventListener("touchend", wake, true);
+  document.removeEventListener("click", wake, true);
+  void audio?.close().catch(() => {});
   room = undefined;
   audio = undefined;
 }

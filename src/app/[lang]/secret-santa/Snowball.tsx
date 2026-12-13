@@ -14,6 +14,8 @@ import {
   type Character,
 } from "@/lib/santa/avatars";
 import { Avatar } from "./Avatar";
+import { Cup } from "./Cup";
+import { sit, type Seat } from "./stands";
 import { connect, type Sync } from "./link";
 import { unlocksBar, moves, descriptions, type Fighter } from "./skills";
 import type { Fight } from "./fight";
@@ -70,6 +72,33 @@ export default function Snowball({
   player: ReturnType<typeof useMusic>;
 }) {
   const t = (ja: string, enText: string) => (en ? enText : ja);
+  const [pads, configure] = useState(() => {
+    const base = {
+      stick: 102,
+      action: 56,
+      flip: false,
+      offset: 0,
+      swap: false,
+    };
+    try {
+      const v = JSON.parse(localStorage.getItem("snowball.controls") ?? "null");
+      if (
+        v &&
+        v.stick >= 78 &&
+        v.stick <= 146 &&
+        v.action >= 44 &&
+        v.action <= 70 &&
+        Math.abs(v.offset) <= 32
+      )
+        return { ...base, ...v } as typeof base;
+    } catch {}
+    return base;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("snowball.controls", JSON.stringify(pads));
+    } catch {}
+  }, [pads]);
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [wide, expand] = useState(false),
@@ -100,6 +129,13 @@ export default function Snowball({
       /* The viewport layout also works without native fullscreen. */
     }
   }
+  const [seat, setSeat] = useState<Seat>();
+  const [viewer, selectViewer] = useState("");
+  const [wins, record] = useState<string[]>([]);
+  const streamCanvas = useRef<HTMLCanvasElement>(null);
+  const exitSeat = useRef<() => void>(() => {});
+  const [rematch, reply] = useState<"sent" | "asked" | "gone" | "idle">("idle");
+  const requestAgain = useRef<() => void>(() => {});
   const [roster, setRoster] = useState(view?.people ?? []);
   const me = roster.find((p) => p.id === view?.me);
   const [bot, setBot] = useState<Character>("penguin");
@@ -151,12 +187,14 @@ export default function Snowball({
     el.showModal();
     return () => {
       disconnect.current();
+      exitSeat.current();
       el.close();
     };
   }, []);
   const back = useCallback(() => {
     disconnect.current();
     disconnect.current = () => {};
+    reply("idle");
     start(undefined);
     pick(undefined);
     wait(false);
@@ -173,6 +211,31 @@ export default function Snowball({
       setError(true);
     }
   }, [back]);
+  function leaveSeat() {
+    exitSeat.current();
+    streamCanvas.current?.getContext("2d")?.clearRect(0, 0, 440, 264);
+    setSeat(undefined);
+  }
+  function seatAs(mode: Seat["mode"]) {
+    if (!me || !viewer || !streamCanvas.current || !canvas.current) return;
+    setError(false);
+    streamCanvas.current.getContext("2d")?.clearRect(0, 0, 440, 264);
+    const next = { id: viewer, mode, live: false };
+    pick(undefined);
+    setSeat(next);
+    exitSeat.current = sit(
+      me.id,
+      next,
+      sync,
+      canvas.current,
+      streamCanvas.current,
+      () => setSeat({ ...next, live: true }),
+      () => {
+        setSeat(undefined);
+        setError(true);
+      },
+    );
+  }
   const controlsMap =
     !opponent ||
     roster.find((p) => p.id === me?.id || p.id === opponent.id)?.id === me?.id;
@@ -191,7 +254,12 @@ export default function Snowball({
     finished.current = false;
     start({
       round,
-      map: round === 1 ? map : shuffleBanks((map + round - 1) % maps.length),
+      map:
+        round === 3
+          ? 0
+          : round === 1
+            ? map
+            : shuffleBanks((map + round - 1) % maps.length),
       real,
       side: 0,
       cast: [hero, rival],
@@ -212,7 +280,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick6", hero, map, Number(real)].join(":"));
+            channel.send(["pick7", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -226,7 +294,7 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick6" ||
+            tag !== "pick7" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
@@ -265,6 +333,7 @@ export default function Snowball({
       match?.real ?? real,
       match?.round === 3,
     );
+    if (state.boss) state.time = -3.6;
     if (previewBoss && state.boss) state.players[0].score = 2;
     const side = match?.side ?? 0,
       channel = match?.channel;
@@ -381,9 +450,50 @@ export default function Snowball({
     window.addEventListener("blur", clear);
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", key);
+    let mine = false,
+      theirs = false,
+      restarting = false;
+    const restart = () => {
+      if (
+        !channel ||
+        !match ||
+        !mine ||
+        !theirs ||
+        restarting ||
+        channel.readyState !== "open"
+      )
+        return;
+      restarting = true;
+      finished.current = false;
+      reply("idle");
+      finish("");
+      setWon(false);
+      start({ ...match });
+    };
+    requestAgain.current = () => {
+      if (channel?.readyState !== "open") {
+        reply("gone");
+        return;
+      }
+      mine = true;
+      channel.send("again7");
+      reply("sent");
+      restart();
+    };
+    const gone = () => {
+      if (finished.current) reply("gone");
+    };
+    channel?.addEventListener("close", gone);
     const listen = ({ data }: MessageEvent) => {
+      if (data === "again7" && finished.current) {
+        theirs = true;
+        reply("asked");
+        restart();
+        return;
+      }
+      if (finished.current) return;
       if (typeof data !== "string" || data.length > 10000) return;
-      if (data.startsWith("pick6:")) return;
+      if (data.startsWith("pick7:")) return;
       try {
         const v = JSON.parse(data);
         if (
@@ -395,6 +505,7 @@ export default function Snowball({
         ) {
           received = v.time;
           state = v;
+          if (over(state)) finished.current = true;
         } else if (
           side === 0 &&
           (v?.tap === "auto" ||
@@ -466,7 +577,7 @@ export default function Snowball({
             !state.boss &&
             level === "hard" &&
             state.players[1].meter === 100 &&
-            !blocked(state.map, state.players[0], state.players[1]) &&
+            !blocked(state, state.players[0], state.players[1]) &&
             !state.players[0].hit
           )
             taps[1] = "special";
@@ -522,9 +633,7 @@ export default function Snowball({
       state.players.forEach((p, i) => {
         if (
           p.volleys > volleys[i] &&
-          (i === side ||
-            !state.real ||
-            !blocked(state.map, p, state.players[side]))
+          (i === side || !state.real || !blocked(state, p, state.players[side]))
         )
           play("throw", Number(i !== side));
         volleys[i] = p.volleys;
@@ -607,6 +716,8 @@ export default function Snowball({
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", key);
       channel?.removeEventListener("message", listen);
+      channel?.removeEventListener("close", gone);
+      requestAgain.current = () => {};
       clear();
     };
   }, [match, hero, opponent, lost, bot, map, real, en, previewBoss, level]);
@@ -648,6 +759,11 @@ export default function Snowball({
       <div
         ref={stage}
         className={s.stage}
+        style={
+          {
+            "--reach": Math.max(pads.stick, pads.action * 2 + 8) + "px",
+          } as React.CSSProperties
+        }
         data-playing={inGame}
         onContextMenu={(e) => {
           if (inGame) e.preventDefault();
@@ -661,7 +777,9 @@ export default function Snowball({
                     ? "BOSS · "
                     : match.round + "/3 · "
                   : "") +
-                maps[theme(match.map)][Number(en)] +
+                (king
+                  ? t("深夜のカウンター", "After Midnight")
+                  : maps[theme(match.map)][Number(en)]) +
                 (match.real ? " · REAL" : "")
               : "❄ SNOWBALL CLUB"}
           </b>
@@ -686,7 +804,14 @@ export default function Snowball({
               e.currentTarget.blur();
             }}
           >
-            ♫ {player.failed ? "!" : player.playing ? "ON" : "OFF"}
+            ♫{" "}
+            {player.pending
+              ? "…"
+              : player.failed
+                ? "↻"
+                : player.playing
+                  ? "ON"
+                  : "OFF"}
           </button>
           <button
             aria-pressed={wide}
@@ -697,9 +822,25 @@ export default function Snowball({
           >
             {wide ? t("縮小", "Exit full") : t("⛶ 全画面", "⛶ Fullscreen")}
           </button>
+          {seat?.live && seat.mode === "share" && inGame && (
+            <button
+              className={s.onAir}
+              onClick={leaveSeat}
+              aria-label={t("配信を止める", "Stop sharing")}
+            >
+              ● LIVE ×
+            </button>
+          )}
           <button onClick={close}>{t("閉じる", "Close")} ×</button>
         </div>
-        <div className={s.preview}>
+        <div className={s.preview} data-watch={seat?.mode === "watch"}>
+          <canvas
+            className={s.broadcast}
+            width={440}
+            height={264}
+            ref={streamCanvas}
+            aria-label={t("観戦画面", "Live stream")}
+          />
           <div className={s.lineup}>
             {lineup.map((id, i) => (
               <div key={i}>
@@ -734,7 +875,18 @@ export default function Snowball({
           />
         </div>
         <div className={s.options}>
-          {match ? (
+          {seat && !inGame && (
+            <div className={s.live}>
+              {seat.live
+                ? seat.mode === "watch"
+                  ? t("観戦中", "Watching")
+                  : t("配信中", "Sharing")
+                : t("観戦接続中…", "Connecting…")}{" "}
+              · {roster.find((p) => p.id === seat.id)?.name}{" "}
+              <button onClick={leaveSeat}>{t("切断", "Disconnect")}</button>
+            </div>
+          )}
+          {seat?.mode === "watch" ? null : match ? (
             <>
               {done ? (
                 <div className={s.bottom}>
@@ -742,6 +894,20 @@ export default function Snowball({
                     {cleared ? "★ CLEAR! " : ""}
                     {done}
                   </b>
+                  {match.channel && (
+                    <button
+                      disabled={rematch === "sent" || rematch === "gone"}
+                      onClick={() => requestAgain.current()}
+                    >
+                      {rematch === "sent"
+                        ? t("返事待ち", "Waiting…")
+                        : rematch === "gone"
+                          ? t("退出しました", "Disconnected")
+                          : rematch === "asked"
+                            ? t("再戦を受ける", "Accept rematch")
+                            : t("再戦を申し込む", "Rematch")}
+                    </button>
+                  )}
                   {match.round && !cleared && (
                     <button
                       className={s.go}
@@ -765,7 +931,18 @@ export default function Snowball({
                   )}
                 </div>
               ) : (
-                <div className={s.pad}>
+                <div
+                  className={s.pad}
+                  data-flip={pads.flip}
+                  data-swap={pads.swap}
+                  style={
+                    {
+                      "--stick": pads.stick + "px",
+                      "--action": pads.action + "px",
+                      "--lift": pads.offset + "px",
+                    } as React.CSSProperties
+                  }
+                >
                   <div
                     role="group"
                     aria-label={t("移動", "Move")}
@@ -788,67 +965,69 @@ export default function Snowball({
                     <span>✥</span>
                   </div>
                   <button onClick={back}>{t("やめる", "Quit")}</button>
-                  <button
-                    ref={special}
-                    data-sp=""
-                    title={moves[hero].name[Number(en)]}
-                    aria-label={t("必殺技", "Special")}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      fire.current?.("special");
-                    }}
-                    onClick={(e) => {
-                      if (!e.detail) fire.current?.("special");
-                    }}
-                  >
-                    SP
-                  </button>
-                  <button
-                    data-lob=""
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      fire.current?.("lob");
-                    }}
-                    onClick={(e) => {
-                      if (!e.detail) fire.current?.("lob");
-                    }}
-                  >
-                    {t("山なり", "Lob")}
-                  </button>
-                  <button
-                    ref={dashButton}
-                    data-dash=""
-                    aria-label={t("ダッシュ", "Dash")}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      dash.current?.();
-                    }}
-                    onClick={(e) => {
-                      if (!e.detail) dash.current?.();
-                    }}
-                  >
-                    {t("ダッシュ", "Dash")}
-                  </button>
-                  <button
-                    data-throw=""
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      held.current = performance.now();
-                    }}
-                    onPointerUp={release}
-                    onLostPointerCapture={() => {
-                      held.current = null;
-                    }}
-                    onPointerCancel={() => {
-                      held.current = null;
-                    }}
-                    onClick={(e) => {
-                      if (!e.detail) fire.current?.("auto");
-                    }}
-                  >
-                    {t("投げる", "Fire")}
-                  </button>
+                  <section>
+                    <button
+                      ref={special}
+                      data-sp=""
+                      title={moves[hero].name[Number(en)]}
+                      aria-label={t("必殺技", "Special")}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        fire.current?.("special");
+                      }}
+                      onClick={(e) => {
+                        if (!e.detail) fire.current?.("special");
+                      }}
+                    >
+                      SP
+                    </button>
+                    <button
+                      data-lob=""
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        fire.current?.("lob");
+                      }}
+                      onClick={(e) => {
+                        if (!e.detail) fire.current?.("lob");
+                      }}
+                    >
+                      {t("山なり", "Lob")}
+                    </button>
+                    <button
+                      ref={dashButton}
+                      data-dash=""
+                      aria-label={t("ダッシュ", "Dash")}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        dash.current?.();
+                      }}
+                      onClick={(e) => {
+                        if (!e.detail) dash.current?.();
+                      }}
+                    >
+                      {t("ダッシュ", "Dash")}
+                    </button>
+                    <button
+                      data-throw=""
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        held.current = performance.now();
+                      }}
+                      onPointerUp={release}
+                      onLostPointerCapture={() => {
+                        held.current = null;
+                      }}
+                      onPointerCancel={() => {
+                        held.current = null;
+                      }}
+                      onClick={(e) => {
+                        if (!e.detail) fire.current?.("auto");
+                      }}
+                    >
+                      {t("投げる", "Fire")}
+                    </button>
+                  </section>
                 </div>
               )}
               <p>
@@ -875,8 +1054,8 @@ export default function Snowball({
             <>
               <p>
                 {t(
-                  "60秒で5点先取。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 被弾や回避で100%になると必殺技（B）が使えます。",
-                  "First to 5 in 60s. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! At 100% press B for your special.",
+                  "60秒で5点先取。同点なら延長戦。雪棚は5球で壊れます。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 被弾や回避で100%になると必殺技（B）が使えます。",
+                  "First to 5 in 60s. Ties go to overtime. Five regular hits break a bank. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! At 100% press B for your special.",
                 )}
               </p>
               {controlsMap ? (
@@ -930,6 +1109,96 @@ export default function Snowball({
                   )}
                 </small>
               )}
+              <details className={s.config}>
+                <summary>
+                  {t("操作設定", "Controls")}　·　{pads.stick}px / {pads.action}
+                  px
+                </summary>
+                {(["stick", "action", "offset"] as const).map((key, j) => (
+                  <label key={key}>
+                    {
+                      [
+                        t("移動パッド", "Move pad"),
+                        t("ボタン", "Buttons"),
+                        t("上下位置", "Height"),
+                      ][j]
+                    }
+                    <input
+                      type="range"
+                      min={[78, 44, -32][j]}
+                      max={[146, 70, 32][j]}
+                      step={2}
+                      value={pads[key]}
+                      onChange={(e) =>
+                        configure({ ...pads, [key]: Number(e.target.value) })
+                      }
+                    />
+                    {pads[key]} px
+                  </label>
+                ))}
+                <button
+                  aria-pressed={pads.flip}
+                  onClick={() => configure({ ...pads, flip: !pads.flip })}
+                >
+                  {t("左右反転", "Lefty")}
+                </button>
+                <button
+                  aria-pressed={pads.swap}
+                  onClick={() => configure({ ...pads, swap: !pads.swap })}
+                >
+                  {t("投球とダッシュを交換", "Swap dash & fire")}
+                </button>
+                <button
+                  onClick={() =>
+                    configure({
+                      stick: 102,
+                      action: 56,
+                      flip: false,
+                      offset: 0,
+                      swap: false,
+                    })
+                  }
+                >
+                  {t("初期化", "Reset")}
+                </button>
+                <div
+                  className={s.padDemo}
+                  style={{ flexDirection: pads.flip ? "row-reverse" : "row" }}
+                >
+                  <span style={{ width: pads.stick * 0.8 }}>✥</span>
+                  <section
+                    style={{
+                      gridTemplateColumns:
+                        "repeat(2," + pads.action * 0.8 + "px)",
+                    }}
+                  >
+                    <span>★</span>
+                    <span>↗</span>
+                    <span>{pads.swap ? "●" : "»"}</span>
+                    <span>{pads.swap ? "»" : "●"}</span>
+                  </section>
+                </div>
+              </details>
+              <div className={s.fighters}>
+                {fighters.map((id) => (
+                  <button
+                    key={id}
+                    aria-label={
+                      id === "bar"
+                        ? t("店長", "Bartender")
+                        : portraits[id][Number(en)]
+                    }
+                    aria-pressed={hero === id}
+                    onClick={() => choose(id)}
+                  >
+                    {id === "bar" ? (
+                      <canvas width={96} height={96} ref={badge} />
+                    ) : (
+                      <Avatar id={id} />
+                    )}
+                  </button>
+                ))}
+              </div>
               <div className={s.choose}>
                 <button
                   aria-label={t("前のキャラ", "Previous fighter")}
@@ -962,6 +1231,33 @@ export default function Snowball({
                 >
                   ▶
                 </button>
+              </div>
+              <div className={s.stats}>
+                {[
+                  [
+                    t("移動", "Move"),
+                    ["deer", "rabbit", "penguin", "pigeon"].includes(hero)
+                      ? 5
+                      : 3,
+                  ],
+                  [
+                    t("球速", "Speed"),
+                    hero === "radish"
+                      ? 5
+                      : hero === "shrimp" || hero === "capy"
+                        ? 2
+                        : 3,
+                  ],
+                  [
+                    t("補充", "Refill"),
+                    hero === "capy" ? 5 : hero === "shrimp" ? 2 : 3,
+                  ],
+                ].map(([title, level]) => (
+                  <span key={title}>
+                    {title}
+                    <i style={{ "--bars": level } as React.CSSProperties} />
+                  </span>
+                ))}
               </div>
               {unlocked && hero !== "bar" && (
                 <button className={s.skill} onClick={() => choose("bar")}>
@@ -1012,6 +1308,11 @@ export default function Snowball({
                       setError(false);
                       sync()
                         .then((v) => {
+                          if (
+                            v.people.map((p) => p.id).join() !==
+                            roster.map((p) => p.id).join()
+                          )
+                            record([]);
                           setRoster(v.people);
                           pick(undefined);
                         })
@@ -1038,6 +1339,48 @@ export default function Snowball({
                   )}
                 </p>
               )}
+              {me && roster.length > 1 && !seat && (
+                <details className={s.config}>
+                  <summary>{t("観戦席", "Spectator")}</summary>
+                  <p>
+                    {t(
+                      "お互いを選び、選手は「見せる」、観客は「観る」を押します。切断までゲーム画面だけを1人に送ります。直接接続でIPアドレスが相手に伝わる場合があります。",
+                      "Select each other, then Share or Watch. Only the game canvas is shared with one person until disconnect. A peer may see your IP address.",
+                    )}
+                  </p>
+                  <select
+                    aria-label={t("観戦の相手", "Spectator peer")}
+                    value={viewer}
+                    onChange={(e) => selectViewer(e.target.value)}
+                  >
+                    <option value="">{t("相手を選択", "Choose")}</option>
+                    {roster
+                      .filter((p) => p.id !== me.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                  <button disabled={!viewer} onClick={() => seatAs("share")}>
+                    {t("見せる", "Share")}
+                  </button>
+                  <button disabled={!viewer} onClick={() => seatAs("watch")}>
+                    {t("観る", "Watch")}
+                  </button>
+                </details>
+              )}
+              {me && roster.length >= 3 && (
+                <Cup
+                  key={roster.map((p) => p.id).join()}
+                  people={roster}
+                  wins={wins}
+                  record={record}
+                  me={me.id}
+                  en={en}
+                  pick={pick}
+                />
+              )}
               {error && (
                 <p role="alert">
                   {t(
@@ -1046,7 +1389,11 @@ export default function Snowball({
                   )}
                 </p>
               )}
-              <button className={s.go} onClick={battle}>
+              <button
+                disabled={!!seat && (!seat.live || seat.id === opponent?.id)}
+                className={s.go}
+                onClick={battle}
+              >
                 ▶　
                 {opponent
                   ? t("対戦スタート", "Start match")

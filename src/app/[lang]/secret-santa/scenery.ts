@@ -1,5 +1,10 @@
 import { theme, fields } from "./field";
-export function scenery(c: CanvasRenderingContext2D, layout: number) {
+export function scenery(
+  c: CanvasRenderingContext2D,
+  layout: number,
+  boss = false,
+  broken = 0,
+) {
   c.resetTransform();
   const map = theme(layout);
   const town = map === 0,
@@ -63,7 +68,96 @@ export function scenery(c: CanvasRenderingContext2D, layout: number) {
       if (j < w * 2) r(u - a, y - h + j, 2, 1, snow);
     }
   }
-  if (map < 3) {
+  if (boss) {
+    // Warm brick, enamel shelves and the blue refrigerator at the end of the bar.
+    r(0, 0, 400, 240, "#725143");
+    for (let y = 0; y < 66; y += 6)
+      for (let x = -(y % 12 ? 9 : 0); x < 400; x += 19) {
+        r(x, y, 18, 5, rand() > 0.5 ? "#dac2a5" : "#ccb394");
+        r(x, y, 18, 1, "#ffe6c799");
+      }
+    for (let y = 66; y < 240; y += 22)
+      for (let x = -(y % 44 ? 25 : 0); x < 400; x += 51) {
+        r(x, y, 50, 21, rand() > 0.5 ? "#aa8c7c" : "#ac9080");
+        r(x, y, 50, 1, "#f3d5a657");
+        r(x, y + 20, 50, 1, "#674a4240");
+      }
+    for (let i = 0; i < 750; i++)
+      r(
+        rand() * 400,
+        66 + rand() * 174,
+        rand() * 6,
+        1,
+        i % 2 ? "#ffd9a334" : "#5123291c",
+      );
+    for (const x of [49, 277]) {
+      r(x, 46, 76, 5, "#674632");
+      r(x - 2, 45, 80, 3, "#fff2d6");
+      for (let n = 0; n < 10; n++) {
+        const bx = x + 2 + n * 7,
+          h = 6 + Math.round(rand() * 6),
+          bottle = ["#194634", "#7a3719", "#26322c", "#964719", "#58402e"][
+            n % 5
+          ];
+        r(bx, 45 - h, 5, h, bottle);
+        r(bx + 1, 40 - h, 2, 5, bottle);
+        r(bx + 1, 40 - h, 3, 1, gold);
+        r(bx, 39, 5, 4, n % 3 ? "#edd6a3" : "#bb4526");
+        r(bx + 1, 36, 1, 8, "#ffffff4a");
+      }
+    }
+    r(8, 4, 35, 61, "#362e36");
+    r(10, 6, 31, 57, "#66d7ff");
+    r(12, 8, 27, 53, "#185882");
+    for (let j = 0; j < 4; j++) {
+      const y = 21 + j * 13;
+      r(12, y, 27, 2, "#bcffff");
+      for (let i = 0; i < 5; i++) {
+        r(14 + i * 5, y - 7, 4, 7, "#132a46");
+        r(15 + i * 5, y - 10, 2, 4, ink);
+        r(14 + i * 5, y - 5, 4, 3, i % 2 ? "#ff9977" : "#89eeff");
+      }
+    }
+    glow(24, 41, 52, "#37e8ff77");
+    glow(25, 69, 46, "#53dbff80");
+    r(166, 22, 68, 32, "#563627");
+    r(168, 24, 64, 28, "#28272a");
+    c.font = "bold 8px monospace";
+    c.textAlign = "center";
+    c.fillStyle = "#ffefcf";
+    c.fillText("LAST CALL", 200, 36);
+    for (let j = 0; j < 3; j++) {
+      r(174, 40 + 3 * j, 14 + rand() * 20, 1, "#fdf0db99");
+      r(215, 40 + 3 * j, 11, 1, "#fdf0db99");
+    }
+    r(46, 55, 342, 8, "#49322e");
+    r(44, 54, 346, 2, "#fff1d3");
+    r(46, 61, 342, 3, "#885338");
+    for (const x of [141, 256, 375]) {
+      r(x, 0, 1, 31, "#4f332b");
+      r(x - 3, 29, 7, 3, ink);
+      glow(x, 35, 34, "#ffb02ae0");
+      oval(x, 34, 3, 4, "#fffccc");
+      glow(x, 74, 47, "#ffac374f");
+    }
+    for (const x of [68, 114, 292, 340]) {
+      r(x - 2, 62, 4, 9, ink);
+      oval(x, 71, 7, 2, "#574643");
+      oval(x, 61, 9, 4, "#492c27");
+      oval(x, 59, 8, 3, "#915332");
+    }
+    r(249, 46, 7, 8, "#562d1c");
+    r(251, 38, 3, 10, "#5b4518");
+    for (const j of [-6, 0, 5]) {
+      line(252, 44, 252 + j, 36 + j / 2, "#214629");
+      oval(252 + j, 36 + j / 2, 4, 3, "#ad1334");
+      r(251 + j, 34 + j / 2, 3, 2, "#ff4556");
+    }
+    for (let x = 0; x < 400; x += 20) {
+      r(x, 233, 20, 7, "#483438");
+      r(x, 232, 19, 2, "#ffdf9b");
+    }
+  } else if (map < 3) {
     // Draw scenery once at the game's native pixel resolution.
     const sky = town
       ? ["#131036", "#513775", "#ec979c"]
@@ -351,7 +445,24 @@ export function scenery(c: CanvasRenderingContext2D, layout: number) {
   c.imageSmoothingEnabled = false;
   c.drawImage(c.canvas, 0, 0, 400, 240, 0, 0, 440, 264);
   c.setTransform(1, 0, 0, 1, 20, 12);
-  for (const { x, y, w, h } of fields[layout]) {
+  for (const [index, { x, y, w, h }] of fields[layout].entries()) {
+    if (broken & (1 << index)) {
+      for (let j = 0; j < 12; j++)
+        r(x + ((j * 7) % w), y + ((j * 11) % h), 3, 2, "#ffffff88");
+      continue;
+    }
+    if (boss) {
+      r(x + 3, y + 4, w, h + 2, "#69433588");
+      r(x, y - 6, w, h + 8, "#53332b");
+      r(x + 1, y - 6, w - 2, h + 5, "#904827");
+      r(x, y - 8, w, h, "#693c31");
+      r(x + 1, y - 7, w - 2, h - 2, "#d78e50");
+      r(x + 2, y - 7, w - 4, h - 5, "#ffd4a1");
+      r(x + 2, y - 9, w - 3, 4, snow);
+      r(x + 4, y - 5, 7, 2, "#207a90");
+      r(x + 6, y - 7, 3, 6, "#207a90");
+      continue;
+    }
     r(x + 3, y + 2, w, h + 4, town ? "#8b8bb9" : ice ? "#2f78b4" : "#c296a4");
     r(x, y - 6, w, h + 7, town ? "#754263" : ice ? "#1d4a9a" : "#184452");
     r(

@@ -317,7 +317,7 @@ export default function Santa({ en }: { en: boolean }) {
       {arena && (
         <Snowball
           sound={sound}
-          toggleEffects={() => setSound(toggleSound())}
+          toggleEffects={() => setSound(toggleSound(() => setSound(false)))}
           player={player}
           en={en}
           view={mine ? view : null}
@@ -337,12 +337,12 @@ export default function Santa({ en }: { en: boolean }) {
             aria-pressed={player.playing}
             onClick={player.toggle}
           >
-            ♫ {player.failed ? "!" : "BGM"}
+            ♫ {player.pending ? "…" : player.failed ? "↻" : "BGM"}
           </button>
           <button
             aria-label={t("効果音", "Sound")}
             aria-pressed={sound}
-            onClick={() => setSound(toggleSound())}
+            onClick={() => setSound(toggleSound(() => setSound(false)))}
           >
             <svg
               viewBox="0 0 24 24"

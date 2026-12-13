@@ -1,9 +1,16 @@
-import { blocked, fields, shelter, walkable, type Point } from "./field";
+import {
+  blocked,
+  walls,
+  type Arena,
+  shelter,
+  walkable,
+  type Point,
+} from "./field";
 import type { Fight } from "./fight";
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 // Connect walkable corners and sheltered positions once per field.
-function navigation(map: number) {
-  const nodes = fields[map]
+function navigation(map: Arena) {
+  const nodes = walls(map)
     .flatMap(({ x, y, w, h }) =>
       [x - 16, x + w / 2, x + w + 16].flatMap((u) =>
         [y - 16, y + h / 2, y + h + 16].map((v) => ({ x: u, y: v })),
@@ -20,10 +27,20 @@ function navigation(map: number) {
   );
   return { nodes, edges };
 }
-const graphs: ReturnType<typeof navigation>[] = [];
-const graph = (map: number) => (graphs[map] ??= navigation(map));
+const graphs = new WeakMap<
+  Fight,
+  { key: string; data: ReturnType<typeof navigation> }
+>();
+function graph(map: Fight) {
+  const key = map.hp.map(Boolean).join();
+  const cached = graphs.get(map);
+  if (cached?.key === key) return cached.data;
+  const data = navigation(map);
+  graphs.set(map, { key, data });
+  return data;
+}
 function waypoint(
-  map: number,
+  map: Fight,
   start: Point,
   goal: Point,
   reload: boolean,
@@ -75,7 +92,7 @@ export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
     if (s.time < next) return move;
     next = s.time + (beginner ? 0.21 : hard ? 0.05 : s.boss ? 0.08 : 0.1);
     const [other, p] = s.players,
-      map = s.map;
+      map = s;
     const hidden = blocked(map, p, other);
     if (!hidden || !s.real) {
       lastSeen = { x: other.x, y: other.y };
@@ -83,7 +100,7 @@ export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
     }
     const searching = s.real && hidden;
     if (p.ammo === 0 || (p.ammo <= 2 && shelter(map, p, other))) refill = true;
-    if (p.ammo >= 5) refill = false;
+    if (p.ammo >= 5 || s.sudden || !s.hp.some(Boolean)) refill = false;
     if (refill && shelter(map, p, other)) {
       waypointTarget = undefined;
       return (move = 0);
@@ -92,7 +109,7 @@ export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
     let goal = lastSeen;
     if (!refill && searching && s.time - seenAt > 2) {
       const nodes = graph(map).nodes;
-      goal = nodes[Math.floor(s.time / 2) % nodes.length];
+      goal = nodes[Math.floor(s.time / 2) % nodes.length] ?? lastSeen;
     }
     if (refill || hidden || blocked(map, p, other, 5) || d > 175) {
       if (
