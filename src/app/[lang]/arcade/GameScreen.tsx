@@ -1,0 +1,427 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Shift, menu, duration } from "./game";
+import { art, draw, type Stick } from "./draw";
+import { Mixer } from "./audio";
+import css from "./game.module.css";
+const key = "lastcall.record.v1";
+const clock = (n: number) =>
+  [Math.floor(n / 60), Math.floor(n % 60)]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+function read() {
+  try {
+    const a = JSON.parse(localStorage.getItem(key) || "{}");
+    return { best: Number(a.best) || 0, tips: Number(a.tips) || 0 };
+  } catch {
+    return { best: 0, tips: 0 };
+  }
+}
+function summary(g: Shift) {
+  return {
+    choices: [...g.choices],
+    upgrades: [...g.upgrades],
+    level: g.level,
+    time: g.time,
+    kills: g.kills,
+    peak: g.peak,
+    tips: g.tips,
+  };
+}
+export default function Game({ en }: { en: boolean }) {
+  const t = (ja: string, eng: string) => (en ? eng : ja);
+  const board = useRef<HTMLCanvasElement>(null),
+    game = useRef<Shift | null>(null),
+    stick = useRef<Stick | null>(null),
+    audio = useRef<Mixer | null>(null);
+  const [mode, setMode] = useState<
+    Shift["mode"] | "title" | "loading" | "error"
+  >("title");
+  const [record, setRecord] = useState({ best: 0, tips: 0 }),
+    [sound, setSound] = useState(true);
+  const [hud, setHud] = useState({
+    seconds: 600,
+    kills: 0,
+    chain: 0,
+    hp: 100,
+    max: 100,
+    xp: 0,
+    level: 1,
+    fever: 0,
+    hype: 0,
+  });
+  const rank = Math.min(10, Math.floor(record.tips / 30));
+  const playing = mode === "play";
+  const [s, show] = useState<ReturnType<typeof summary> | null>(null);
+  const start = () => {
+    audio.current ??= new Mixer();
+    audio.current.toggle(sound);
+    game.current = new Shift(rank, "manager", audio.current.fx);
+    setMode("loading");
+  };
+  const pause = () => {
+    const g = game.current;
+    if (!g) return;
+    if (g.mode === "play") g.mode = "pause";
+    else if (g.mode === "pause") g.mode = "play";
+    show(summary(g));
+    setMode(g.mode);
+    stick.current = null;
+  };
+  const pick = (id: number) => {
+    game.current?.pick(id);
+    setMode(game.current!.mode);
+  };
+  useEffect(() => {
+    const init = requestAnimationFrame(() => setRecord(read()));
+    return () => {
+      cancelAnimationFrame(init);
+      void audio.current?.ctx?.close();
+    };
+  }, []);
+  const active = mode !== "title" && mode !== "error";
+  useEffect(() => {
+    if (!active) return;
+    const c = board.current!.getContext("2d")!;
+    let dead = false,
+      frame = 0,
+      last = 0,
+      acc = 0,
+      next = 0;
+    const down = new Set<string>();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clear = () => {
+      down.clear();
+      stick.current = null;
+    };
+    function blur() {
+      clear();
+      const g = game.current;
+      if (g?.mode === "play" && frame) {
+        g.mode = "pause";
+        show(summary(g));
+        setMode("pause");
+      }
+    }
+    function keydown(e: KeyboardEvent) {
+      const k = e.key.toLowerCase();
+      if (e.repeat) return;
+      if (k === "escape" || k === "p") {
+        if (frame) pause();
+        return;
+      }
+      const g = game.current;
+      if (g?.mode === "pick" && g.choices[+k - 1] !== undefined) {
+        pick(g.choices[+k - 1]);
+        return;
+      }
+      if (k.startsWith("arrow")) e.preventDefault();
+      down.add(k);
+    }
+    function up(e: KeyboardEvent) {
+      down.delete(e.key.toLowerCase());
+    }
+    window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    document.addEventListener("visibilitychange", blur);
+    art()
+      .then((images) => {
+        if (dead) return;
+        setMode("play");
+        function run(now: number) {
+          const g = game.current;
+          if (!g || dead) return;
+          const canvas = c.canvas,
+            k = Math.min(
+              2,
+              devicePixelRatio,
+              1800 / Math.max(1, canvas.clientWidth, canvas.clientHeight),
+            );
+          const w = Math.max(1, Math.round(canvas.clientWidth * k)),
+            h = Math.max(1, Math.round(canvas.clientHeight * k));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          acc += Math.min(0.1, (now - (last || now)) / 1000);
+          last = now;
+          const held = (a: string, b: string) =>
+            Number(down.has(a) || down.has(b));
+          const x =
+            stick.current?.dx ??
+            held("d", "arrowright") - held("a", "arrowleft");
+          const y =
+            stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
+          if (g.mode === "play") {
+            while (acc >= 1 / 60) {
+              g.tick(1 / 60, x, y);
+              acc -= 1 / 60;
+            }
+            audio.current?.music(g.time, !!g.fever);
+            if (g.mode !== "play") {
+              clear();
+              show(summary(g));
+              setMode(g.mode);
+              if (g.mode === "win" || g.mode === "lost") {
+                const r = read(),
+                  result = {
+                    tips: r.tips + g.tips,
+                    best: Math.max(g.kills, r.best),
+                  };
+                setRecord(result);
+                try {
+                  localStorage.setItem(key, JSON.stringify(result));
+                } catch {}
+              }
+            }
+            if (now >= next || g.mode !== "play") {
+              next = now + 65;
+              setHud({
+                seconds: Math.ceil(duration - g.time),
+                hp: g.hp,
+                max: g.maxHp,
+                level: g.level,
+                kills: g.kills,
+                chain: g.chain,
+                xp: Math.min(1, g.xp / g.need),
+                fever: g.fever,
+                hype: g.hype,
+              });
+            }
+          } else acc = 0;
+          draw(c, g, images, stick.current, reduced);
+          frame = requestAnimationFrame(run);
+        }
+        frame = requestAnimationFrame(run);
+      })
+      .catch(() => {
+        if (!dead) setMode("error");
+      });
+    return () => {
+      dead = true;
+      cancelAnimationFrame(frame);
+      clear();
+      window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", blur);
+    };
+  }, [active]);
+  const title = !active;
+  return (
+    <main className={css.shell} onContextMenu={(e) => e.preventDefault()}>
+      <div className={css.tools}>
+        <button
+          onClick={() => {
+            audio.current ??= new Mixer();
+            audio.current.toggle(!sound);
+            if (!sound) audio.current.fx("xp");
+            setSound(!sound);
+          }}
+          aria-pressed={sound}
+        >
+          {sound ? "♫ ON" : "♫ OFF"}
+        </button>
+        {playing && (
+          <button aria-label={t("一時停止", "Pause")} onClick={pause}>
+            Ⅱ
+          </button>
+        )}
+      </div>
+      {title ? (
+        <section className={css.title}>
+          <div className={css.brand}>
+            <span>✦</span> MIDNIGHT ARCADE
+          </div>
+          <div className={css.copy}>
+            <div className={css.tag}>BAR SURVIVAL</div>
+            <h1>
+              LAST
+              <br />
+              <em>CALL</em>
+            </h1>
+            <p>
+              {t("閉店まで、あと10分。", "Ten minutes to closing.")}
+              <br />
+              {t(
+                "酔っ払いの波を、ひとりでさばけ。",
+                "One bartender against the whole bar.",
+              )}
+            </p>
+            <button className={css.start} onClick={start}>
+              ▶　{t("営業開始", "OPEN BAR")}
+            </button>
+            <small>
+              {t(
+                "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                "Drag / WASD / arrows to move · Auto fire",
+              )}
+            </small>
+            {mode === "error" && (
+              <p role="alert">
+                {t(
+                  "画像を読み込めませんでした。もう一度お試しください。",
+                  "Art failed to load. Please retry.",
+                )}
+              </p>
+            )}
+          </div>
+          <footer>
+            BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
+            {record.tips}　 /　 RANK　{rank}
+          </footer>
+        </section>
+      ) : (
+        <>
+          <header className={css.hud}>
+            <div>
+              HP {hud.hp}
+              <i>
+                <b style={{ width: (hud.hp / hud.max) * 100 + "%" }} />
+              </i>
+            </div>
+            <strong>{clock(hud.seconds)}</strong>
+            <div>
+              KO {hud.kills}{" "}
+              <i>
+                <b
+                  style={{
+                    background: "#ffbd3f",
+                    width: (hud.fever ? (hud.fever / 7) * 100 : hud.hype) + "%",
+                  }}
+                />
+              </i>
+            </div>
+          </header>
+          <canvas
+            ref={board}
+            className={css.board}
+            aria-label="Last Call"
+            onPointerDown={(e) => {
+              if (!playing || stick.current) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const r = e.currentTarget.getBoundingClientRect();
+              stick.current = {
+                id: e.pointerId,
+                x: e.clientX - r.left,
+                y: e.clientY - r.top,
+                dx: 0,
+                dy: 0,
+              };
+            }}
+            onPointerMove={(e) => {
+              const j = stick.current;
+              if (j?.id !== e.pointerId) return;
+              const r = e.currentTarget.getBoundingClientRect(),
+                dx = e.clientX - r.left - j.x,
+                dy = e.clientY - r.top - j.y;
+              const len = Math.max(34, Math.hypot(dx, dy));
+              j.dx = dx / len;
+              j.dy = dy / len;
+            }}
+            onLostPointerCapture={(e) => {
+              if (stick.current?.id === e.pointerId) stick.current = null;
+            }}
+          />
+          <div className={css.xp}>
+            LV {hud.level}
+            <i>
+              <b style={{ background: "#44efdd", width: hud.xp * 100 + "%" }} />
+            </i>
+            <span>
+              {hud.fever
+                ? "FEVER!"
+                : hud.chain > 1
+                  ? hud.chain + " COMBO"
+                  : "LAST CALL"}
+            </span>
+          </div>
+          {mode === "loading" && <div className={css.overlay}>OPENING…</div>}
+          {s && !playing && mode !== "loading" && (
+            <section className={css.overlay}>
+              <article>
+                <label>LAST CALL　 /　 LV {s.level}</label>
+                <h2>
+                  {mode === "pick"
+                    ? "LEVEL UP!"
+                    : mode === "pause"
+                      ? "PAUSE"
+                      : mode === "win"
+                        ? "CLOSED!"
+                        : "GAME OVER"}
+                </h2>
+                {mode === "pick" ? (
+                  <div className={css.choices}>
+                    {s.choices.map((id, i) => (
+                      <button key={id} onClick={() => pick(id)}>
+                        <span>{menu[id][4]}</span>
+                        <strong>
+                          {i + 1}. {menu[id][en ? 1 : 0]}{" "}
+                          {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
+                        </strong>
+                        <small>{menu[id][en ? 3 : 2]}</small>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <p>
+                      {clock(s.time)}　 /　 {s.kills} KO　 /　 {s.peak} COMBO
+                    </p>
+                    {mode === "pause" ? (
+                      <>
+                        <p>
+                          {t(
+                            "緑の宝石を拾ってレベルアップ。連続撃破でフィーバー！",
+                            "Collect gems to level up. Chain KOs for Fever!",
+                          )}
+                        </p>
+                        <button className={css.start} onClick={pause}>
+                          {t("再開", "RESUME")}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          +{s.tips} TIPS　 ·　 RANK {rank}
+                          <br />
+                          {t(
+                            "累計30チップごとに体力＋5、攻撃力＋4%（最大10段階）",
+                            "Every 30 tips adds 5 HP and 4% power, up to rank 10.",
+                          )}
+                        </p>
+                        <button
+                          className={css.start}
+                          onClick={() => {
+                            game.current = new Shift(
+                              rank,
+                              "manager",
+                              audio.current!.fx,
+                            );
+                            setMode("play");
+                          }}
+                        >
+                          {t("もう一度", "RETRY")}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className={css.back}
+                      onClick={() => {
+                        game.current = null;
+                        setMode("title");
+                      }}
+                    >
+                      {t("タイトルへ", "TITLE")}
+                    </button>
+                  </>
+                )}
+              </article>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,269 @@
+import { Shift, W, H, clamp, orbit } from "./game";
+export async function art() {
+  return Promise.all(
+    ["room", "cast", "customers"].map(async (name) => {
+      const img = new Image();
+      img.src = "/arcade/" + name + ".webp";
+      await img.decode();
+      return img;
+    }),
+  );
+}
+export type Stick = {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+};
+const boxes = [
+  [66, 6, 200, 477],
+  [378, 40, 280, 435],
+  [749, 42, 286, 410],
+  [1076, 38, 350, 445],
+  [14, 540, 307, 478],
+  [367, 520, 325, 497],
+  [715, 524, 385, 492],
+  [1138, 520, 340, 497],
+];
+const ink = "#170f29",
+  mint = "#43ffe2",
+  pink = "#ff397b",
+  gold = "#ffbe42";
+export function draw(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  images: HTMLImageElement[],
+  stick: Stick | null,
+  reduce: boolean,
+) {
+  const { width: w, height: h } = c.canvas;
+  const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
+  const vw = w / zoom,
+    vh = h / zoom;
+  const left = clamp(s.p.x - vw / 2, -145, W + 145 - vw),
+    top = clamp(s.p.y - vh / 2, -170, H + 70 - vh);
+  const rect = (x: number, y: number, w: number, h: number, col: string) => {
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  };
+  const circle = (
+    x: number,
+    y: number,
+    r: number,
+    color: string,
+    width: number,
+  ) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  };
+  const text = (t: string, x: number, y: number, col: string, size = 14) => {
+    c.textAlign = "center";
+    c.font = "italic 1000 " + size + "px Arial,sans-serif";
+    c.strokeStyle = ink;
+    c.lineWidth = 3;
+    c.strokeText(t, x, y);
+    c.fillStyle = col;
+    c.fillText(t, x, y);
+  };
+  c.save();
+  c.scale(zoom, zoom);
+  const shake = reduce ? 0 : s.shake * 16;
+  c.translate(
+    -left + shake * Math.sin(s.time * 140),
+    -top + shake * Math.cos(s.time * 173),
+  );
+  rect(left - 10, top - 10, vw + 20, vh + 20, ink);
+  c.drawImage(images[0], -150, -173, W + 300, H + 246);
+  for (const h of s.hazards) {
+    circle(h.x, h.y, h.r, "#a80c41", 2);
+    c.fillStyle = "#ff205738";
+    c.fill();
+    circle(h.x, h.y, (h.r * h.age) / 1.1, "#ff1856", 3);
+    text("!", h.x, h.y + 7, "#fff", 22);
+  }
+  for (const g of s.drops) {
+    c.save();
+    c.translate(g.x, g.y + Math.sin(g.x + s.time * 5) * 1.6);
+    c.rotate(Math.PI / 4);
+    const r = g.value > 1 ? 6 : 4;
+    rect(-r - 1, -r - 1, 2 * r + 2, 2 * r + 2, ink);
+    rect(-r, -r, 2 * r, 2 * r, g.value > 1 ? gold : mint);
+    rect(0, 0, r, r, "#147e9b");
+    rect(-r, -r, r, r, "white");
+    c.restore();
+  }
+  function person(
+    id: number,
+    x: number,
+    y: number,
+    dir: number,
+    size: number,
+    bob: number,
+    flash: boolean,
+  ) {
+    if (
+      x < left - 60 ||
+      x > left + vw + 60 ||
+      y < top - 60 ||
+      y > top + vh + 60
+    )
+      return;
+    c.save();
+    c.translate(x, y);
+    c.scale(dir, 1);
+    c.fillStyle = "#341c3955";
+    c.beginPath();
+    c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
+    c.fill();
+    const [sx, sy, sw, sh] = boxes[id] ?? [
+      (id % 4) * 384,
+      Math.floor((id - 8) / 4) * 512,
+      384,
+      512,
+    ];
+    const width = (sw / sh) * size;
+    if (flash) c.globalAlpha = 0.48;
+    c.drawImage(
+      images[id >= 8 ? 2 : 1],
+      sx / 2,
+      sy / 2,
+      sw / 2,
+      sh / 2,
+      -width / 2,
+      -size * 0.64 - bob,
+      width,
+      size,
+    );
+    c.restore();
+  }
+  const p = s.p;
+  for (const g of s.guests) {
+    const big = g.kind === 4;
+    const size = big ? 94 : g.kind === 2 ? 65 : 50;
+    const phase = s.time * 9 + g.seed;
+    if (big) circle(g.x, g.y, 31, pink, 2);
+    person(
+      g.skin,
+      g.x + Math.sin(phase) * 1.7,
+      g.y,
+      g.x < p.x ? 1 : -1,
+      size,
+      Math.abs(Math.sin(phase)) * 4,
+      g.flash > 0,
+    );
+    if (big || g.hp < g.max) {
+      const w = big ? 64 : 25;
+      rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);
+      rect(
+        g.x - w / 2,
+        g.y - size * 0.64 - 11,
+        (w * g.hp) / g.max,
+        3,
+        big ? gold : pink,
+      );
+      if (big) text("VIP", g.x, g.y - size * 0.64 - 15, gold);
+    }
+  }
+  circle(p.x, p.y + 1, 20, ink, 4);
+  circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
+  const pose =
+    s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
+  person(
+    pose,
+    p.x,
+    p.y,
+    s.face,
+    pose ? 62 : 68,
+    s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
+    !!s.hurt && Math.sin(s.time * 38) > 0,
+  );
+  rect(p.x - 19, p.y + 28, 38, 6, ink);
+  rect(p.x - 18, p.y + 29, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
+  for (let i = 0; i < s.upgrades[4]; i++) {
+    const a = orbit(s.time, i, s.upgrades[4]);
+    c.save();
+    c.translate(p.x + Math.cos(a) * 64, p.y + Math.sin(a) * 64);
+    c.rotate(a);
+    rect(-8, -8, 16, 16, "#11608c");
+    rect(-7, -7, 14, 14, "white");
+    rect(-5, -5, 12, 12, "#55ddff");
+    rect(-2, -2, 6, 6, "#c6fbff");
+    c.restore();
+  }
+  for (const b of s.shots) {
+    c.save();
+    c.translate(b.x, b.y);
+    for (let i = 1; i < 5; i++)
+      rect(
+        -b.vx * 0.014 * i - 2,
+        -b.vy * 0.014 * i - 2,
+        6 - i,
+        6 - i,
+        s.fever ? pink : "#13ae9b",
+      );
+    c.rotate(s.time * 16);
+    rect(-5, -6, 10, 16, ink);
+    rect(-3, -12, 6, 9, ink);
+    rect(-4, -5, 8, 14, "#087552");
+    rect(-2, -10, 4, 8, "#13bb78");
+    rect(-3, -12, 6, 3, gold);
+    rect(-4, -1, 8, 7, "#ffe6a2");
+    rect(-3, 0, 6, 4, "#e64425");
+    rect(-4, -5, 2, 10, "#ffffff99");
+    c.restore();
+  }
+  for (const h of s.hazards) {
+    const f = h.age / 1.1;
+    c.save();
+    c.translate(
+      h.from.x * (1 - f) + h.x * f,
+      h.from.y * (1 - f) + h.y * f - 220 * f * (1 - f),
+    );
+    c.rotate(f * 10);
+    rect(-3, -6, 6, 19, ink);
+    rect(-2, -5, 2, 14, "#8685a3");
+    rect(-6, -13, 12, 10, ink);
+    rect(-5, -12, 10, 7, "#d1d1ed");
+    rect(-5, -10, 10, 2, "#615272");
+    c.restore();
+  }
+  for (const f of s.effects) {
+    const t = f.age / f.life;
+    c.globalAlpha = 1 - t * t;
+    if (f.r) {
+      circle(f.x, f.y, f.r * Math.sqrt(t), f.color, 3 * (1 - t));
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4,
+          r = f.r * Math.sqrt(t) * (1 + (j % 3) * 0.17);
+        rect(
+          f.x + Math.cos(a) * r,
+          f.y + Math.sin(a) * r,
+          4,
+          4,
+          j % 2 ? f.color : "white",
+        );
+      }
+    }
+    if (f.text)
+      text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+  }
+  c.restore();
+  if (stick) {
+    const k = w / c.canvas.clientWidth;
+    c.save();
+    c.scale(k, k);
+    circle(stick.x, stick.y, 46, "#17102570", 6);
+    circle(
+      stick.x + stick.dx * 34,
+      stick.y + stick.dy * 34,
+      13,
+      "#ffffffe0",
+      13,
+    );
+    c.restore();
+  }
+}

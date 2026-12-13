@@ -1,0 +1,477 @@
+export const crew = {
+  manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
+};
+export const menu = [
+  [
+    "連投",
+    "Double pour",
+    "一度に投げる瓶が1本増える",
+    "One more bottle per throw",
+    "✦",
+  ],
+  [
+    "早業",
+    "Quick hands",
+    "投げる間隔が15%短くなる",
+    "15% shorter throw interval",
+    "»",
+  ],
+  ["原酒", "Overproof", "すべての攻撃力が35%上がる", "All damage +35%", "◆"],
+  [
+    "炭酸割り",
+    "Fizz",
+    "瓶が割れて周囲にもダメージ",
+    "Add or expand splash damage",
+    "✹",
+  ],
+  [
+    "アイス",
+    "On ice",
+    "氷が1つ増え、周囲を回って客を弾く",
+    "Add an orbiting ice cube",
+    "❄",
+  ],
+  [
+    "ベル",
+    "Bell",
+    "定期的に音波で周囲を一掃する",
+    "Send out stronger shockwaves",
+    "◎",
+  ],
+  ["千鳥足", "Quickstep", "移動速度が12%上がる", "Move 12% faster", "↗"],
+  [
+    "チップ回収",
+    "Tip jar",
+    "経験値を引き寄せる範囲が広がる",
+    "Wider pickup range",
+    "✧",
+  ],
+  [
+    "まかない",
+    "Staff meal",
+    "今すぐ体力を35回復する",
+    "Recover 35 HP now",
+    "♥",
+  ],
+] as const;
+export const caps = [4, 5, 8, 4, 5, 5, 3, 4, Infinity];
+export const duration = 600,
+  W = 860,
+  H = 550;
+export const clamp = (v: number, l: number, h: number) =>
+  Math.max(l, Math.min(h, v));
+export type Point = { x: number; y: number };
+export type Guest = Point & {
+  skin: number;
+  kind: number;
+  hp: number;
+  max: number;
+  speed: number;
+  flash: number;
+  ice: number;
+  r: number;
+  seed: number;
+};
+type Bottle = Point & { vx: number; vy: number; life: number };
+type Fx = Point & {
+  age: number;
+  life: number;
+  color: string;
+  r: number;
+  text: string;
+};
+export type Sound =
+  | "hit"
+  | "glass"
+  | "xp"
+  | "bell"
+  | "level"
+  | "fever"
+  | "hurt"
+  | "boss"
+  | "throw";
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export const orbit = (t: number, i: number, n: number) =>
+  t * 3.2 + (i * 2 * Math.PI) / n;
+export class Shift {
+  hero: typeof crew.manager;
+  p = { x: W / 2, y: 140 };
+  time = 0;
+  hp: number;
+  level = 1;
+  xp = 0;
+  need = 6;
+  kills = 0;
+  chain = 0;
+  peak = 0;
+  comboTime = 0;
+  hype = 0;
+  fever = 0;
+  hurt = 0;
+  cool = 0;
+  bell = 0;
+  spawn = 0;
+  boss = 0;
+  nextMic = 10;
+  hazards: (Point & { from: Point; age: number; r: number })[] = [];
+
+  face = 1;
+  stride = 0;
+  throwing = 0;
+  moving = false;
+  shake = 0;
+  mode: "play" | "pause" | "pick" | "win" | "lost" = "play";
+  guests: Guest[] = [];
+  shots: Bottle[] = [];
+  drops: (Point & { value: number })[] = [];
+  effects: Fx[] = [];
+  upgrades = caps.map(() => 0);
+  choices: number[] = [];
+  constructor(
+    public rank = 0,
+    id: keyof typeof crew = "manager",
+    public sound: (s: Sound) => void = () => {},
+  ) {
+    this.hero = crew[id];
+    this.hp = this.maxHp;
+  }
+  get maxHp() {
+    return this.hero.hp + this.rank * 5;
+  }
+  get power() {
+    return (
+      this.hero.power * (1 + this.upgrades[2] * 0.35) * (1 + 0.04 * this.rank)
+    );
+  }
+  get tips() {
+    return (
+      Math.floor(this.kills / 15) +
+      Math.floor(this.time / 30) +
+      (this.mode === "win" ? 40 : 0)
+    );
+  }
+  add(kind: number, angle = Math.random() * Math.PI * 2) {
+    const elite = kind === 4;
+    const hp = elite
+      ? 600 + this.time * 7
+      : [16, 10, 44, 24][kind] * (1 + this.time / 140 + (this.time / 225) ** 2);
+    const x = this.p.x + Math.cos(angle) * 295,
+      y = this.p.y + Math.sin(angle) * 295;
+    const pos = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };
+    if (dist(pos, this.p) < 185) {
+      pos.x = this.p.x + (this.p.x < W / 2 ? 240 : -240);
+    }
+    const skins = [
+      [4, 8, 9, 12, 14],
+      [11, 12, 8],
+      [10, 15, 6],
+      [9, 14, 7],
+      [13, 10, 15, 6, 13],
+    ][kind];
+    const skin = elite
+      ? skins[(this.boss - 1) % skins.length]
+      : skins[Math.floor(Math.random() * skins.length)];
+    this.guests.push({
+      ...pos,
+      skin,
+      kind,
+      hp,
+      max: hp,
+      r: elite ? 23 : kind === 2 ? 15 : 11,
+      speed: [36, 68, 26, 46, 32][kind] + this.time * 0.042,
+      flash: 0,
+      ice: 0,
+      seed: Math.random() * 6.28,
+    });
+  }
+  fx(p: Point, r: number, color: string, text = "", life = 0.32) {
+    if (this.effects.length < 170 || life > 0.5)
+      this.effects.push({ x: p.x, y: p.y, age: 0, life, color, r, text });
+  }
+  damage(g: Guest, power: number) {
+    if (g.hp <= 0) return;
+    const crit = Math.random() < 0.12;
+    const amount = Math.round(power * (crit ? 2 : 1));
+    g.hp -= amount;
+    g.flash = 0.09;
+    this.fx(
+      g,
+      0,
+      crit ? "#ffcf52" : "#fff",
+      String(amount) + (crit ? "!" : ""),
+    );
+    if (g.hp > 0) {
+      this.sound("hit");
+      return;
+    }
+    const elite = g.kind === 4;
+    this.kills++;
+    this.chain++;
+    this.peak = Math.max(this.peak, this.chain);
+    this.comboTime = 2.5;
+    this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
+    this.sound("glass");
+    if (!this.fever)
+      this.hype += (this.chain >= 6 ? 7 : 4) / (1 + this.time / 115);
+    if (this.hype >= 100) {
+      this.hype = 0;
+      this.fever = 7;
+      this.shake = 0.22;
+      this.sound("fever");
+      this.fx(this.p, 120, "#ff4182", "FEVER!", 1);
+    }
+    if (elite) {
+      this.hp = Math.min(this.maxHp, this.hp + 25);
+      this.shake = 0.24;
+      this.fx(g, 70, "#64fff6", "+25 HP", 1);
+    }
+    const value = elite ? 22 : g.kind === 2 ? 3 : 1;
+    if (this.drops.length >= 300) this.drops[0].value += value;
+    else this.drops.push({ x: g.x, y: g.y, value });
+  }
+  offer() {
+    const pool = caps
+      .map((_, i) => i)
+      .filter(
+        (i) => this.upgrades[i] < caps[i] && (i !== 8 || this.hp < this.maxHp),
+      );
+    if (!pool.length) return;
+    this.mode = "pick";
+    this.sound("level");
+    this.choices = [];
+    while (pool.length && this.choices.length < 3)
+      this.choices.push(
+        pool.splice(Math.floor(Math.random() * pool.length), 1)[0],
+      );
+  }
+  pick(i: number) {
+    if (this.mode !== "pick" || !this.choices.includes(i)) return;
+    if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
+    else this.upgrades[i]++;
+    this.mode = "play";
+    this.cool = 0;
+    this.fx(this.p, 65, "#51fff4");
+  }
+  tick(dt: number, x: number, y: number) {
+    if (this.mode !== "play") return;
+    this.time += dt;
+    if (this.time >= duration) {
+      this.time = duration;
+      this.mode = "win";
+      return;
+    }
+    const p = this.p,
+      u = this.upgrades;
+    this.hurt = Math.max(0, this.hurt - dt);
+    this.throwing = Math.max(0, this.throwing - dt);
+    this.shake = Math.max(0, this.shake - dt);
+    this.fever = Math.max(0, this.fever - dt);
+    this.comboTime -= dt;
+    if (this.comboTime <= 0) this.chain = 0;
+    this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
+    const speed =
+      (this.hero.speed * (1 + 0.12 * u[6]) * dt) /
+      Math.max(1, Math.hypot(x, y));
+    p.x = clamp(p.x + x * speed, 15, W - 15);
+    p.y = clamp(p.y + y * speed, 15, H - 15);
+    this.moving = !!(x || y);
+    if (this.moving) this.stride += dt * 13;
+    if (x) this.face = Math.sign(x);
+    if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
+    this.spawn -= dt;
+    if (this.spawn <= 0 && this.guests.length < 160) {
+      const t = this.time,
+        roll = Math.random();
+      this.add(
+        t > 45 && roll < 0.18
+          ? 2
+          : t > 15 && roll < 0.4
+            ? 1
+            : t > 80 && roll > 0.75
+              ? 3
+              : 0,
+      );
+      if (t % 45 > 37 && t > 60 && this.guests.length < 156) {
+        this.add(0);
+        if (t > 240) this.add(1);
+      }
+      this.spawn = 1 / (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
+    }
+    if (this.time >= [90, 210, 360, 480, 560][this.boss]) {
+      this.boss++;
+      this.add(4);
+      this.sound("boss");
+      this.fx(p, 0, "#ffb64c", "VIP!", 1);
+    }
+    // Commit to a location before the throw. Killing the guest won't erase a flying mic.
+    if (this.time >= this.nextMic) {
+      const singer =
+        this.guests.find((g) => g.kind === 4) ??
+        this.guests.find((g) => g.skin === 14);
+      if (singer) {
+        const vip = singer.kind === 4;
+        this.nextMic =
+          this.time + (vip ? 2.6 : Math.max(3, 6 - this.time / 140));
+        for (const offset of vip ? [-95, 0, 95] : [0])
+          this.hazards.push({
+            x: p.x + offset,
+            y: p.y,
+            from: { x: singer.x, y: singer.y },
+            age: 0,
+            r: vip ? 46 : 35,
+          });
+        this.sound("bell");
+      }
+    }
+    for (const h of this.hazards) {
+      h.age += dt;
+      if (h.age < 1.1) continue;
+      this.fx(h, h.r, "#e11959");
+      if (dist(p, h) < h.r && !this.hurt) {
+        this.hp = Math.max(0, this.hp - 17);
+        this.hurt = 0.78;
+        this.shake = 0.16;
+        this.sound("hurt");
+        if (!this.hp) {
+          this.mode = "lost";
+          return;
+        }
+      }
+    }
+    this.hazards = this.hazards.filter((h) => h.age < 1.1);
+    this.cool -= dt;
+    this.bell -= dt;
+    if (this.cool <= 0 && this.guests.some((g) => dist(g, p) < 220)) {
+      const targets = this.guests
+        .slice()
+        .sort((a, b) => dist(a, p) - dist(b, p));
+      const count = 1 + u[0] + (this.fever ? 2 : 0);
+      for (let i = 0; i < count; i++) {
+        const g = targets[i % targets.length],
+          a = Math.atan2(g.y - p.y, g.x - p.x);
+        this.shots.push({
+          ...p,
+          vx: Math.cos(a) * 400,
+          vy: Math.sin(a) * 400,
+          life: 0.78,
+        });
+        if (!i) this.face = g.x > p.x ? 1 : -1;
+      }
+      this.sound("throw");
+      this.throwing = 0.16;
+      this.cool = this.hero.delay * 0.85 ** u[1] * (this.fever ? 0.45 : 1);
+    }
+    if (u[5] && this.bell <= 0) {
+      const radius = 95 + u[5] * 23;
+      this.fx(p, radius, "#ffc255");
+      this.sound("bell");
+      for (const g of this.guests)
+        if (dist(p, g) < radius) this.damage(g, this.power * (1 + u[5] * 0.45));
+      this.bell = 5 - u[5] * 0.5;
+    }
+    this.shots = this.shots.filter((b) => {
+      b.x += dt * b.vx;
+      b.y += dt * b.vy;
+      b.life -= dt;
+      const hit = this.guests.find((g) => g.hp > 0 && dist(b, g) < g.r + 6);
+      if (!hit) return b.life > 0;
+      this.damage(hit, this.power);
+      if (u[3]) {
+        const r = 30 + u[3] * 14;
+        this.fx(b, r, "#38ffc4", "", 0.22);
+        for (const g of this.guests)
+          if (g !== hit && dist(g, b) < r) this.damage(g, this.power * 0.65);
+      }
+      return false;
+    });
+    // Local buckets keep the crowd spread out without comparing every pair.
+    const cells = new Map<number, Guest[]>();
+    for (const g of this.guests) {
+      if (g.hp <= 0) continue;
+      g.flash -= dt;
+      g.ice -= dt;
+      const d = dist(g, p) || 1;
+      const rush = (this.time + g.seed) % 3.6;
+      const speed =
+        (g.skin === 12 && rush > 3 ? 2.25 : 1) *
+        g.speed *
+        dt *
+        (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);
+      const a =
+        Math.atan2(p.y - g.y, p.x - g.x) +
+        (g.kind === 3 || g.skin === 9
+          ? 0.8 * Math.sin(this.time * 4 + g.seed)
+          : 0);
+      g.x += speed * Math.cos(a);
+      g.y += speed * Math.sin(a);
+      const key = Math.floor(g.y / 32) * 64 + Math.floor(g.x / 32);
+      for (let j = -1; j <= 1; j++)
+        for (let i = -1; i <= 1; i++) {
+          const group = cells.get(key + i + j * 64);
+          if (group)
+            for (const other of group) {
+              const delta = dist(g, other),
+                overlap = (g.r + other.r) * 0.92 - delta;
+              if (overlap <= 0) continue;
+              const push = (overlap * 0.32) / (delta || 1),
+                dx = delta ? (g.x - other.x) * push : 2,
+                dy = (g.y - other.y) * push;
+              g.x += dx;
+              g.y += dy;
+              other.x -= dx;
+              other.y -= dy;
+            }
+        }
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key)!.push(g);
+      if (g.ice <= 0 && d < 100)
+        for (let i = 0; i < u[4]; i++) {
+          const angle = orbit(this.time, i, u[4]);
+          if (
+            Math.hypot(
+              p.x + Math.cos(angle) * 64 - g.x,
+              p.y + Math.sin(angle) * 64 - g.y,
+            ) <
+            g.r + 9
+          ) {
+            this.damage(g, this.power * 0.8);
+            g.ice = 0.32;
+            g.x -= Math.cos(a) * 13;
+            g.y -= Math.sin(a) * 13;
+            break;
+          }
+        }
+      if (g.hp > 0 && !this.hurt && dist(p, g) < g.r + 8) {
+        this.hp = Math.max(0, this.hp - (g.kind === 4 ? 25 : 10));
+        this.hurt = 0.78;
+        this.shake = 0.15;
+        this.sound("hurt");
+        if (!this.hp) {
+          this.mode = "lost";
+          return;
+        }
+      }
+    }
+    this.guests = this.guests.filter((g) => g.hp > 0);
+    this.drops = this.drops.filter((g) => {
+      const d = dist(g, p);
+      if (d < 14) {
+        this.xp += g.value;
+        this.sound("xp");
+        return false;
+      }
+      if (d < 108 + u[7] * 42 || this.fever) {
+        const t = Math.min(1, (dt * 320) / d);
+        g.x += (p.x - g.x) * t;
+        g.y += (p.y - g.y) * t;
+      }
+      return true;
+    });
+    if (this.xp >= this.need) {
+      this.xp -= this.need;
+      this.level++;
+      this.need += 8;
+      this.offer();
+    }
+  }
+}
