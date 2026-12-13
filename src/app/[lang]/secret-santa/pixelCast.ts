@@ -166,6 +166,7 @@ export function paint(
         : ["royal", "penguin", "pigeon"].includes(id)
           ? yolk
           : cloth;
+  const shirtless = bar && raging;
   const footY = alien ? 42 + beat : 43;
   for (const side of [-1, 1]) {
     const px =
@@ -175,7 +176,7 @@ export function paint(
       (run && side * (f - 4) > 0 ? 3 : 0) +
       Math.min(0, win ? bob : 0) -
       (dash && side === -1 ? 3 : 0);
-    const hip = 23 + lean + side * 4;
+    const hip = 23 + lean + side * (shirtless ? 3 : 4);
     const length = id === "radish" ? 17 : 8;
     for (let j = 0; j < length; j++) {
       const lx = Math.round(hip + ((px - hip) * j) / (length - 1));
@@ -227,19 +228,27 @@ export function paint(
           ? frost
           : cloth;
   function arm(x: number, y: number, left: boolean) {
-    const sx = 23 + (left ? -1 : 1) * (pud ? 14 : alien ? 9 : 7);
+    const sx =
+      23 + (left ? -1 : 1) * (pud ? 14 : alien ? 9 : shirtless ? 6 : 7);
     const sy = pud ? 34 : 33;
     const length = Math.max(Math.abs(x - sx), Math.abs(y - sy), 1);
-    for (const radius of [3, 2, 1]) {
+    const outer = shirtless ? 2 : 3;
+    for (let radius = outer; radius >= outer - 2; radius--) {
       for (let j = 0; j <= length; j++) {
         const px = Math.round(sx + ((x - sx) * j) / length),
           py = Math.round(sy + ((y - sy) * j) / length);
         r(
           px - radius,
-          py - radius - (radius === 1 ? 1 : 0),
+          py - radius - (radius === 1 && !shirtless ? 1 : 0),
           radius * 2 + 1,
           radius * 2 + 1,
-          radius === 3 ? ink : radius === 2 ? cloth[0] : cloth[2],
+          radius === outer
+            ? ink
+            : shirtless
+              ? skin[1 + Number(radius === 0)]
+              : radius === 2
+                ? cloth[0]
+                : cloth[2],
         );
       }
     }
@@ -257,14 +266,17 @@ export function paint(
     !backswing,
   );
   if (!pud && !["sushi", "toast", "radish"].includes(id)) {
-    band(23, 27, [5, 7, 8, 9, 9, 9, 9, 9, 9, 8, 8, 8, 7, 6], cloth);
-    if (bar && raging) {
-      r(16, 30, 14, 5, skin[2]);
-      r(18, 33, 4, 1, skin[1]);
-      r(25, 33, 4, 1, skin[1]);
-      r(17, 38, 13, 3, navy[1]);
+    if (shirtless) {
+      band(23, 27, [4, 5, 6, 7, 7, 7, 7, 6, 6, 5, 5, 5, 5, 4], skin);
+      r(19, 32, 3, 1, skin[1]);
+      r(25, 32, 3, 1, skin[1]);
+      r(18, 38, 11, 3, ink);
+      r(19, 38, 9, 2, navy[1]);
       r(22, 38, 3, 2, gold);
-    } else if (bar) {
+    } else {
+      band(23, 27, [5, 7, 8, 9, 9, 9, 9, 9, 9, 8, 8, 8, 7, 6], cloth);
+    }
+    if (bar && !shirtless) {
       stamp(
         15,
         28,
@@ -332,7 +344,7 @@ export function paint(
       );
       r(15, 34, 4, 1, white);
       r(23, 35, 5, 1, white);
-    } else if (id !== "pigeon") {
+    } else if (!bar && id !== "pigeon") {
       band(23, 30, [4, 5, 6, 6, 6, 6, 5, 4, 3], cream);
       if (id !== "penguin") {
         const scarf =
