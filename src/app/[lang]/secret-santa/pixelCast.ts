@@ -1,5 +1,14 @@
-// 48 x 48 draft frames. Feet at y=45, facing right. Every mark lands on the pixel grid.
-export const cast = ["shrimp", "alien", "pudding", "bar"] as const;
+// 48 x 48 frames. Feet at y=45, facing right. Every mark lands on the pixel grid.
+import { avatars } from "@/lib/santa/avatars";
+import type { Fighter } from "./skills";
+export const cast: Fighter[] = [
+  "shrimp",
+  "alien",
+  "pudding",
+  "bar",
+  ...avatars.filter((id) => !["shrimp", "alien", "pudding"].includes(id)),
+  "royal",
+];
 export type Actor = (typeof cast)[number];
 export const moves = [
   "idle",
@@ -28,6 +37,9 @@ export function paint(
   id: Actor,
   move: Pose,
   f: number,
+  ready = true,
+  raging = false,
+  sipStep = -1,
 ) {
   const run = move === "run",
     dash = move === "dash",
@@ -120,7 +132,40 @@ export function paint(
     );
   }
   const linen = ["#78687a", "#b8a7a1", "#f8e8ce", "#fffcf1"];
-  const cloth = bar ? linen : alien ? frost : pud ? yolk : navy;
+  const cream = ["#9689a2", "#d6c6ca", "#fff0d1", white],
+    brown = ["#562c36", "#944532", "#c57948", "#ffc077"],
+    bread = ["#dc8041", "#ffa952", "#ffcf82", "#ffedb1"],
+    slate = ["#484574", "#6a729a", "#a4b6cd", "#ddecfc"];
+  const cloth = (
+    {
+      bar: raging ? skin : linen,
+      alien: frost,
+      pudding: yolk,
+      shrimp: navy,
+      royal: navy,
+      penguin: navy,
+      santa: berry,
+      fox: ["#9e3531", "#d04b28", "#fd8532", "#ffd566"],
+      bear: cream,
+      cat: navy,
+      deer: brown,
+      snow: cream,
+      rabbit: cream,
+      capy: brown,
+      pigeon: slate,
+      radish: cream,
+      sushi: cream,
+      toast: bread,
+    } satisfies Record<Fighter, string[]>
+  )[id];
+  const shoes =
+    id === "radish"
+      ? berry
+      : bar || ceo
+        ? navy
+        : ["royal", "penguin", "pigeon"].includes(id)
+          ? yolk
+          : cloth;
   const footY = alien ? 42 + beat : 43;
   for (const side of [-1, 1]) {
     const px =
@@ -131,12 +176,13 @@ export function paint(
       Math.min(0, win ? bob : 0) -
       (dash && side === -1 ? 3 : 0);
     const hip = 23 + lean + side * 4;
-    for (let j = 0; j < 8; j++) {
-      const lx = Math.round(hip + ((px - hip) * j) / 7);
-      r(lx - 2, py - 7 + j, 5, 1, ink);
-      r(lx - 1, py - 7 + j, 3, 1, bar ? navy[1] : cloth[1]);
+    const length = id === "radish" ? 17 : 8;
+    for (let j = 0; j < length; j++) {
+      const lx = Math.round(hip + ((px - hip) * j) / (length - 1));
+      r(lx - 2, py - length + 1 + j, 5, 1, ink);
+      r(lx - 1, py - length + 1 + j, 3, 1, bar ? navy[1] : cloth[1]);
     }
-    band(px, py - 2, [2, 3, 4, 4, 3], bar ? navy : cloth);
+    band(px, py - 2, [2, 3, 4, 4, 3], shoes);
     r(px - 2, py + 1, 6, 1, alien ? "#57fff3" : pud ? "#f8792c" : "#75709c");
     if (alien) {
       r(px - 1, py + 3, 3, 1, "#5bfaff");
@@ -171,7 +217,15 @@ export function paint(
             : lose
               ? 37
               : 32 + beat;
-  const hand = bar ? skin : alien ? mint : pud ? berry : frost;
+  const hand = bar
+    ? skin
+    : alien
+      ? mint
+      : pud || id === "snow"
+        ? berry
+        : ceo
+          ? frost
+          : cloth;
   function arm(x: number, y: number, left: boolean) {
     const sx = 23 + (left ? -1 : 1) * (pud ? 14 : alien ? 9 : 7);
     const sy = pud ? 34 : 33;
@@ -208,13 +262,23 @@ export function paint(
     }
   }
   arm(
-    backswing ? 39 : 7,
-    win ? 21 - beat : hit ? 24 : dash ? 29 : 33 - beat,
+    backswing
+      ? 39
+      : win || hit || pud || id === "sushi"
+        ? 7
+        : 11 + Math.round(step / 2),
+    win ? 21 - beat : hit ? 24 : dash ? 29 : 36 - beat,
     !backswing,
   );
-  if (!pud) {
+  if (!pud && !["sushi", "toast", "radish"].includes(id)) {
     band(23, 27, [5, 7, 8, 9, 9, 9, 9, 9, 9, 8, 8, 8, 7, 6], cloth);
-    if (bar) {
+    if (bar && raging) {
+      r(16, 30, 14, 5, skin[2]);
+      r(18, 33, 4, 1, skin[1]);
+      r(25, 33, 4, 1, skin[1]);
+      r(17, 38, 13, 3, navy[1]);
+      r(22, 38, 3, 2, gold);
+    } else if (bar) {
       stamp(
         15,
         28,
@@ -265,13 +329,37 @@ export function paint(
       r(27, 35, 3, 1, white);
       dot(22, 38, gold);
       dot(24, 38, gold);
-    } else {
+    } else if (alien) {
       r(16, 36, 15, 3, ink);
       r(19, 36, 10, 2, "#5369ad");
       r(22, 35, 4, 4, "#354482");
       r(23, 36, 2, 2, "#35fff6");
+    } else if (id === "santa") {
+      r(15, 36, 17, 3, ink);
+      r(21, 36, 5, 3, gold);
+    } else if (id === "capy") {
+      band(
+        23,
+        32,
+        [9, 11, 12, 12, 11, 9, 6],
+        ["#28649e", "#348bb4", "#67daca", white],
+      );
+      r(15, 34, 4, 1, white);
+      r(23, 35, 5, 1, white);
+    } else if (id !== "pigeon") {
+      band(23, 30, [4, 5, 6, 6, 6, 6, 5, 4, 3], cream);
+      if (id !== "penguin") {
+        const scarf =
+          id === "bear" || id === "snow"
+            ? ["#254883", "#275ba5", "#4ab6e3", white]
+            : berry;
+        band(23, 28, [8, 10, 10, 10, 9, 7], scarf);
+        r(16, 32, 4, 5, scarf[1]);
+        r(16, 35, 4, 1, gold);
+        ball(24, 32, yolk);
+      }
     }
-  } else band(23, 35, [12, 15, 16, 15, 13, 9], frost);
+  } else if (pud) band(23, 35, [12, 15, 16, 15, 13, 9], frost);
   c.save();
   const headX = 23 + (dash ? 2 : hit ? -1 : 0),
     shake = pud && (wind || hit || move === "idle") ? beat : 0;
@@ -429,6 +517,259 @@ export function paint(
     }
     stamp(-3, 31, [".##..##", "#..##.."], { "#": ink });
     r(-10, 22, 2, 4, white);
+  } else if (!bar) {
+    const bird = id === "penguin" || id === "royal",
+      pigeon = id === "pigeon",
+      cat = id === "cat",
+      capy = id === "capy",
+      fox = id === "fox",
+      deer = id === "deer",
+      rabbit = id === "rabbit",
+      santa = id === "santa",
+      snow = id === "snow";
+    const blink = move === "idle" && f === 3;
+    function eyes(gap: number, y: number, closed = false) {
+      for (const d of [-1, 1]) {
+        const x = d * gap;
+        if (hit || lose) {
+          for (let k = -2; k <= 2; k++)
+            r(x + Math.abs(k) * d, y + k, 2, 1, ink);
+        } else if (closed || blink || win) {
+          r(x - 2, y, 5, 1, ink);
+          dot(x - 2, y + (win ? 1 : -1), ink);
+          dot(x + 2, y + (win ? 1 : -1), ink);
+        } else {
+          if (cat || pigeon) band(x, y - 3, [1, 2, 3, 3, 3, 2, 1], yolk);
+          r(x - 1, y - 2, 3, 5, ink);
+          dot(x - 1, y - 2, white);
+        }
+      }
+    }
+    function blush(y: number) {
+      for (const d of [-1, 1]) r(d * 9 - 1, y, 3, 2, "#ff8977");
+    }
+    if (id === "toast") {
+      band(
+        0,
+        6,
+        [
+          8,
+          12,
+          14,
+          15,
+          16,
+          16,
+          16,
+          16,
+          15,
+          14,
+          ...Array(18).fill(13),
+          12,
+          11,
+          9,
+        ],
+        brown,
+      );
+      band(0, 9, [8, 11, 12, 13, 13, 12, ...Array(17).fill(11), 10, 9], bread);
+      for (const d of [-1, 1]) {
+        band(d * 6, 15, [2, 3, 4, 5, 5, 5, 5, 5, 4, 3, 2], frost);
+        r(d * 6 - 2, 17, 5, 7, white);
+        r(d * 6 - 3, 13 - d, 6, 2, ink);
+      }
+      eyes(6, 21);
+      band(0, 26, [1, 2, 2, 2, 1], berry);
+      r(-4, 7, 8, 4, "#e89731");
+      r(-4, 6, 7, 3, "#ffed77");
+      r(-3, 6, 4, 1, white);
+    } else if (id === "sushi") {
+      band(0, 17, [10, 13, ...Array(13).fill(14), 13, 12, 9, 6], cream);
+      for (let j = 0; j < 5; j++) {
+        r(-10 + j * 5, 30 + (j % 2), 2, 1, "#eac697");
+      }
+      c.save();
+      c.translate(run ? -beat * 2 : dash ? -3 : toss ? beat : 0, 0);
+      band(0, 9, [9, 12, 14, 15, 16, 17, 17, 17, 17, 17, 16, 15], berry);
+      for (let x = -12; x <= 12; x += 6)
+        for (let j = 0; j < 7; j++)
+          r(x - Math.floor(j * 0.7) + 2, 12 + j, 2, 1, "#ffafa0");
+      c.restore();
+      eyes(6, 25, true);
+      r(-2, 28, 4, 1, ink);
+      for (const y of [3, 6]) r(-6, y + beat, 13, 1, gold);
+      for (const d of [-1, 1]) r(d * 7, 4 + beat, 2, 2, gold);
+      star(-6, 4 + beat, white);
+    } else if (id === "radish") {
+      for (const d of [-1, 0, 1]) {
+        for (let j = 0; j < 10; j++) {
+          const x = d * (10 - j) + beat;
+          r(x - 3, j + 2 + Math.abs(d) * 3, 7, 4, ink);
+          r(
+            x - 2,
+            j + 2 + Math.abs(d) * 3,
+            5,
+            3,
+            d === 0 ? "#8bea5b" : "#35b263",
+          );
+          dot(x, j + 2 + Math.abs(d) * 3, "#d9ff91");
+        }
+      }
+      band(
+        0,
+        11,
+        [4, 7, 9, 10, 10, 10, 10, 10, 9, 9, 9, 8, 8, 7, 7, 6, 5, 4],
+        cream,
+      );
+      eyes(4, 18);
+      r(-2, 23, 3, 1, ink);
+      r(1, 22, 2, 1, ink);
+    } else if (pigeon) {
+      band(0, 20, [8, 10, 11, 12, 12, 12, 11, 11, 10, 10, 9, 8, 8, 7, 6], mint);
+      band(
+        0,
+        6,
+        [4, 7, 9, 10, 11, 12, ...Array(10).fill(12), 11, 10, 9, 7, 4],
+        slate,
+      );
+      eyes(6, 19);
+      band(1, 22, [1, 3, 4, 3, 1], yolk);
+      for (let j = 0; j < 27; j++) {
+        const y = 13 - Math.floor(j / 6);
+        r(j - 13, y - 1, 1, 6, ink);
+        r(j - 13, y, 1, 4, cream[2]);
+      }
+      for (let j = 0; j < 7; j++)
+        for (const d of [-1, 1]) r(-3 + d * (6 - j) + beat, 3 + j, 3, 3, white);
+      r(-13, 7, 2, 5, red);
+      r(-8, 29, 16, 3, red);
+      for (let j = 0; j < 10; j++)
+        r(
+          1 - Math.round(j * (run ? 0.8 : dash ? 1.4 : 0.22)) + beat,
+          30 + j,
+          4,
+          1,
+          j > 7 ? berry[1] : red,
+        );
+    } else if (bird) {
+      band(
+        0,
+        5,
+        [5, 8, 10, 11, 12, 13, ...Array(15).fill(14), 13, 12, 11, 9, 6],
+        navy,
+      );
+      for (const d of [-1, 1])
+        band(
+          d * 5,
+          13,
+          [2, 4, 5, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 5, 3],
+          cream,
+        );
+      r(-5, 18, 11, 10, cream[2]);
+      eyes(6, 20);
+      blush(24);
+      band(0, 22, [1, 3, 4, 3, 2, 1], yolk);
+      if (id === "royal") {
+        r(-10, 5, 21, 6, ink);
+        r(-9, 6, 19, 4, gold);
+        for (const x of [-8, 0, 8]) {
+          band(x, 0, [1, 2, 2, 2, 2, 3, 3], yolk);
+          dot(x, 2, white);
+        }
+        ball(0, 7, berry);
+      } else {
+        for (let j = 0; j < 5; j++) r(1 + j, 3 + j, 4, 2, navy[1]);
+      }
+    } else if (santa || snow) {
+      band(0, 8, [6, 9, 11, 12, ...Array(13).fill(13), 12, 11, 9, 6], cream);
+      if (santa) {
+        band(0, 12, [8, 10, 11, 11, 11, 11, 11, 11, 10, 9, 7, 4], skin);
+        for (let x = -9; x < 11; x += 5)
+          ball(x, 26 - Math.floor(Math.abs(x) / 4), cream);
+        for (const d of [-1, 1]) r(d * 6 - 2, 16, 5, 2, white);
+      }
+      eyes(6, 20);
+      blush(22);
+      if (santa) ball(0, 23, berry);
+      else {
+        r(-1, 22, 8, 2, "#ed6c23");
+        r(-1, 21, 4, 4, "#ff9c27");
+        for (const x of [-4, -2, 0, 2, 4])
+          dot(x, 27 - Math.floor(Math.abs(x) / 3), ink);
+      }
+      if (snow) {
+        r(-9, 1, 18, 10, ink);
+        r(-7, 2, 14, 7, navy[1]);
+        r(-7, 7, 14, 3, red);
+        r(-13, 10, 26, 3, ink);
+      } else {
+        band(1, 1, [4, 7, 9, 11, 12, 13, 13, 14, 14, 14, 13], berry);
+        ball(14, 10 + beat, cream);
+        band(0, 9, [12, 14, 15, 15, 14, 12], cream);
+      }
+    } else {
+      const fur = cloth;
+      for (const d of [-1, 1]) {
+        if (rabbit) {
+          band(
+            d * (8 + beat),
+            0,
+            [1, 2, 3, 4, 4, 4, 4, 4, 4, 3, 3, 3, 2, 2, 1],
+            cream,
+          );
+          r(d * (8 + beat) - 1, 3, 3, 9, "#fc8a91");
+        } else if (cat || fox) {
+          for (let j = 0; j < 11; j++) {
+            const w = Math.floor(j / 2);
+            const x = d * (12 - w);
+            r(x - w - 1, 5 + j, 2 * w + 3, 1, ink);
+            r(x - w, 6 + j, 2 * w + 1, 1, fur[2]);
+            if (j > 4) r(x - w + 2, 6 + j, 2 * w - 3, 1, "#ff927b");
+          }
+        } else {
+          band(d * 11, 7, [1, 3, 4, 4, 4, 4, 3, 1], fur);
+          r(d * 11 - 1, 9, 3, 4, "#da8771");
+          if (deer) {
+            r(d * 7 - 1, 1, 3, 10, ink);
+            r(d * 7, 2, 1, 7, "#cd8150");
+            r(d * 9 - 2, 4, 5, 3, ink);
+            r(d * 9 - 2, 5, 5, 1, "#dba270");
+            r(d * 11, 2, 2, 3, ink);
+          }
+        }
+      }
+      band(
+        0,
+        9,
+        [5, 9, 11, 12, 13, 13, ...Array(10).fill(14), 13, 12, 10, 8, 5],
+        fur,
+      );
+      if (capy) {
+        const y = 5 - (run ? Math.abs(beat) * 2 : 0);
+        band(0, y - 2, [2, 4, 5, 5, 5, 4, 3], yolk);
+        r(0, y - 3, 5, 2, "#61b344");
+        r(3, y - 4, 3, 1, "#8add55");
+      }
+      if (fox)
+        for (const d of [-1, 1])
+          for (let j = 0; j < 7; j++)
+            r(d < 0 ? -13 + j : 8 - j, 21 + j, 6, 1, cream[2]);
+      if (cat)
+        for (const d of [-1, 1])
+          for (const y of [22, 25]) r(d * 13 - 3, y, 7, 1, "#aea1ce");
+      eyes(6, 19, capy);
+      if (!cat && !capy) blush(22);
+      if (capy) {
+        band(0, 21, [3, 5, 6, 6, 6, 6, 6, 5, 3], brown);
+        r(-2, 23, 2, 2, ink);
+        r(2, 23, 2, 2, ink);
+        r(0, 25, 1, 3, ink);
+      } else if (deer) ball(0, 23, berry);
+      else {
+        r(-2, 22, 5, 2, rabbit || cat ? "#ff8192" : ink);
+        dot(0, 24, ink);
+        r(-3, 25, 3, 1, ink);
+        r(1, 25, 3, 1, ink);
+      }
+    }
   } else {
     const hair = ["#1e1421", "#291d29", "#362532", "#513843"];
     band(
@@ -492,7 +833,7 @@ export function paint(
       r(x + 2 * d, 13, 2, 1, ink);
       if (!hit && !lose) {
         r(x - 2, 18, 5, 1, ink);
-        if (!win && !(move === "idle" && f === 3)) {
+        if (sipStep < 6 && !win && !(move === "idle" && f === 3)) {
           r(x - 2, 19, 5, 1, "#fff1c5");
           r(x, 18, 2, 2, ink);
           r(x - 1, 20, 3, 1, "#d4775f");
@@ -522,7 +863,7 @@ export function paint(
     r(11 + beat, 27, 1, 5, ink);
     r(12 + beat, 32, 2, 1, ink);
   }
-  if (hit || lose) {
+  if ((bar || pud || ceo || alien) && (hit || lose)) {
     for (const d of [-1, 1]) {
       const x = d * (ceo ? 6 : 5);
       const y = pud ? 27 : 20;
@@ -531,8 +872,28 @@ export function paint(
     }
   }
   c.restore();
-  arm(armX, armY, backswing);
-  if (!(hit || win || lose || dash || (toss && f >= 3))) {
+  if (bar && sipStep >= 0) {
+    const x = 38 - Math.round(sipStep * 0.6),
+      y = 32 - Math.round(sipStep * 1.1);
+    arm(x, y, false);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-sipStep * 0.196);
+    c.translate(0, -3);
+    r(-3, -4, 7, 11, ink);
+    r(-1, -8, 3, 4, ink);
+    r(-2, -3, 5, 9, "#167253");
+    r(-2, -1, 5, 4, "#ff9832");
+    r(-1, 0, 3, 2, "#ffecc5");
+    r(-1, -8, 3, 1, red);
+    c.restore();
+    r(x - 2, y + 1, 4, 2, skin[2]);
+  } else arm(armX, armY, backswing);
+  if (
+    sipStep < 0 &&
+    ready &&
+    !(hit || win || lose || dash || (toss && f >= 3))
+  ) {
     if (bar) {
       r(armX - 3, armY - 10, 7, 10, ink);
       r(armX - 1, armY - 13, 3, 4, ink);
@@ -559,5 +920,34 @@ export function paint(
     r(30, 23 + f * 2, 2, 3, "#57cffa");
     dot(30, 23 + f * 2, white);
   }
+  c.restore();
+}
+
+// Rasterize only poses used by this session. Limit the cache on small devices.
+const sprites = new Map<string, HTMLCanvasElement>();
+export function sprite(
+  c: CanvasRenderingContext2D,
+  id: Fighter,
+  pose: Pose = "idle",
+  tick = 0,
+  ready = true,
+  raging = false,
+  sipStep = -1,
+) {
+  const f = Math.floor(tick) % frames[moves.indexOf(pose)];
+  const key = [id, pose, f, ready, raging, sipStep].join(".");
+  let art = sprites.get(key);
+  if (!art) {
+    art = document.createElement("canvas");
+    art.width = art.height = 56;
+    const pen = art.getContext("2d")!;
+    pen.translate(4, 6);
+    paint(pen, id, pose, f, ready, raging, sipStep);
+    if (sprites.size >= 256) sprites.delete(sprites.keys().next().value!);
+    sprites.set(key, art);
+  }
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.drawImage(art, -27, -42);
   c.restore();
 }

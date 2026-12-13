@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Fighter, moves, descriptions } from "./skills";
-import { bartender } from "./bartender";
-import { runner } from "./skaters";
+import { sprite } from "./pixelCast";
 import { scenery } from "./scenery";
 import { features, maps, theme } from "./field";
 import { initial, step, over } from "./fight";
@@ -22,8 +21,7 @@ export function Portrait({
   useEffect(() => {
     const c = ref.current?.getContext("2d");
     if (!c) return;
-    const img = new Image(),
-      media = matchMedia("(prefers-reduced-motion: reduce)");
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
     let frame = 0;
     function paint(now: number) {
@@ -83,29 +81,17 @@ export function Portrait({
         royal: 0,
         bar: 0.12 * hop,
       };
-      c.translate(50 + slide, 77 - lift);
-      c.scale(2 * (1 + squash), 2 * (1 - squash));
+      c.translate(50 + slide, 77 - lift * 0.5);
+      const scale = large && t < 1 ? 1.68 : 2;
+      c.scale(scale * (1 + squash), scale * (1 - squash));
       c.translate(0, -10);
       c.rotate(angle[id]);
       c.translate(0, 10);
-      if (id === "bar") bartender(c, 0, false, false, 0, false, true);
-      else
-        runner(
-          c,
-          img,
-          id,
-          t * 7,
-          t < 1 && id !== "royal",
-          t > 0.3 && t < 0.76 && id !== "capy",
-          true,
-          false,
-        );
+      sprite(c, id, t < 1 ? "win" : "idle", Math.floor(t * 6), t === 1);
       if (t < 1) frame = requestAnimationFrame(paint);
     }
-    img.onload = () => paint(performance.now());
-    img.src = "/secret-santa/runners.png";
+    paint(performance.now());
     return () => {
-      img.onload = null;
       cancelAnimationFrame(frame);
     };
   }, [id, large]);
@@ -190,9 +176,8 @@ function Demo({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const img = new Image(),
-      cast = [hero, rival],
-      draw = rink(ref.current!, img, cast, map, en);
+    const cast = [hero, rival],
+      draw = rink(ref.current!, cast, map, en);
     const game = initial(map);
     game.time = 0;
     const bots = [createCpu("normal", 0), createCpu("hard", 1)];
@@ -216,12 +201,8 @@ function Demo({
       }
       if (!over(game)) frame = requestAnimationFrame(tick);
     }
-    img.onload = () => {
-      frame = requestAnimationFrame(tick);
-    };
-    img.src = "/secret-santa/runners.png";
+    frame = requestAnimationFrame(tick);
     return () => {
-      img.onload = null;
       cancelAnimationFrame(frame);
     };
   }, [hero, rival, map, en]);

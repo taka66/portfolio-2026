@@ -13,7 +13,6 @@ import {
   portraits,
   type Character,
 } from "@/lib/santa/avatars";
-import { Avatar } from "./Avatar";
 import { Attract, Portrait, Spotlight, Stages } from "./Cabinet";
 import { Cup } from "./Cup";
 import { sit, type Seat } from "./stands";
@@ -33,7 +32,6 @@ import {
   over,
   type ThrowTap,
 } from "./fight";
-import { badge } from "./bartender";
 import { warning } from "./events";
 import { rink } from "./rink";
 import { play } from "./sound";
@@ -174,13 +172,7 @@ export default function Snowball({
         : portraits[id][Number(en)];
   }
   function face(id: Fighter) {
-    return id === "royal" ? (
-      <Portrait id={id} />
-    ) : id === "bar" ? (
-      <canvas width={96} height={96} ref={badge} />
-    ) : (
-      <Avatar id={id} />
-    );
+    return <Portrait id={id} />;
   }
   const [hero, choose] = useState<Fighter>(character(me?.avatar ?? "pigeon"));
   const [opponent, pick] = useState<Person>(),
@@ -370,9 +362,7 @@ export default function Snowball({
     const el = canvas.current;
     if (!el || title) return;
     const cast = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
-    const sheet = new Image();
-    sheet.src = "/secret-santa/runners.png";
-    const draw = rink(el, sheet, cast, match?.map ?? map, en);
+    const draw = rink(el, cast, match?.map ?? map, en);
     const cpu = createCpu(level);
     let state = initial(
       match?.map ?? map,
@@ -390,12 +380,7 @@ export default function Snowball({
     const side = match?.side ?? 0,
       channel = match?.channel;
     draw(state, side, 0, !match);
-    if (!match) {
-      sheet.onload = () => draw(state, side, 0, true);
-      return () => {
-        sheet.onload = null;
-      };
-    }
+    if (!match) return;
     play("start");
     // Preserve a press even when pointerup arrives before the next game tick
     // or the next 32 ms network sample. Keep at most one pending throw.

@@ -5,7 +5,14 @@ import { bartender, jaeger } from "./bartender";
 import { cast, moves, frames, paint, type Actor } from "./pixelCast";
 import s from "./pixelLab.module.css";
 
-const names = ["エビフライ社長", "宇宙人", "震えるプリン", "とあるbarの店長"];
+import { portraits } from "@/lib/santa/avatars";
+const names = cast.map((id) =>
+  id === "bar"
+    ? "とあるbarの店長"
+    : id === "royal"
+      ? "皇帝ペンギン"
+      : portraits[id][0],
+);
 const poses = [
   "待機",
   "走る",
@@ -145,8 +152,8 @@ export default function PixelLab({ close }: { close: () => void }) {
         </div>
         <div className={s.stage} data-light={!night}>
           <div className={s.labels}>
-            <span>現行</span>
-            <span>試作　48 × 48</span>
+            <span>旧版</span>
+            <span>新版　48 × 48</span>
           </div>
           <canvas ref={ref} width={144} height={65} />
           <div className={s.strip}>対戦時のサイズ</div>
@@ -185,7 +192,7 @@ export default function PixelLab({ close }: { close: () => void }) {
             {night ? "雪原で見る" : "夜に戻す"}
           </button>
         </footer>
-        <p>現行版に専用の動きがない場合は、通常の姿勢で表示します。</p>
+        <p>旧版に専用の動きがない場合は、通常の姿勢で表示します。</p>
       </section>
     </div>
   );

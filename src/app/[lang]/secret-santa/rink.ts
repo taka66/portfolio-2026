@@ -1,8 +1,8 @@
 import { patrons } from "./barGuests";
 import { sceneryEvents, guestShot } from "./eventArt";
 import { scenery } from "./scenery";
-import { lastOrders, bartender, jaeger } from "./bartender";
-import { runner } from "./skaters";
+import { lastOrders, jaeger } from "./bartender";
+import { sprite, type Pose } from "./pixelCast";
 import { moves, award, type Fighter } from "./skills";
 import { lines } from "./traits";
 import { portraits } from "@/lib/santa/avatars";
@@ -25,7 +25,6 @@ const ink = "#172451",
   blue = "#3966d9";
 export function rink(
   canvas: HTMLCanvasElement,
-  sheet: HTMLImageElement,
   cast: Fighter[],
   layout: number,
   en: boolean,
@@ -269,7 +268,7 @@ export function rink(
       box(x - 5, y + 11, 11, 2, i ? blue : red);
       if (i === local)
         for (let j = 0; j < 4; j++)
-          box(x - 4 + j, y - 36 + j, 9 - j * 2, 1, gold);
+          box(x - 4 + j, y - 43 + j, 9 - j * 2, 1, gold);
       if (hidden && i === local && p.ammo) {
         c.save();
         c.translate(x, y - 5);
@@ -326,34 +325,49 @@ export function rink(
         p.cool < 0.55 &&
         s.time > 0
       )
-        box(x - 8, y - 37, 16, 3, gold);
+        box(x - 8, y - 41, 16, 3, gold);
       c.save();
       c.translate(x, y);
       c.scale(dir, 1);
       if (hurt && !reduce.matches)
         c.translate(Math.round(Math.sin(t * 56) * 2), -2);
       if (p.hit > 0 && !hurt && !reduce.matches) c.globalAlpha = 0.72;
-      if (boss || id === "bar")
-        bartender(
-          c,
-          m.phase,
-          m.thrown > t && !(boss && s.drink),
-          hurt,
-          0,
-          boss ? s.raging : !!p.boost,
-          s.time < 0,
-        );
-      else
-        runner(
-          c,
-          sheet,
-          id,
-          m.phase,
-          m.until > t,
-          m.thrown > t,
-          !p.cool && p.ammo > 0,
-          hurt,
-        );
+      const diff = p.score - s.players[1 - i].score;
+      const pose: Pose =
+        over(s) && diff && !replay
+          ? diff > 0
+            ? "win"
+            : "lose"
+          : hurt
+            ? "hurt"
+            : m.thrown > t
+              ? "throw"
+              : p.dash
+                ? "dash"
+                : i === local && charge > 0 && p.ammo
+                  ? "charge"
+                  : m.until > t
+                    ? "run"
+                    : "idle";
+      const tick =
+        pose === "throw"
+          ? 3 +
+            Math.min(2, Math.max(0, Math.floor((t + 0.18 - m.thrown) / 0.06)))
+          : reduce.matches
+            ? 0
+            : pose === "run"
+              ? (m.phase * 4) / Math.PI
+              : pose === "idle"
+                ? clock * 3
+                : clock * 12;
+      sprite(
+        c,
+        boss ? "bar" : id,
+        pose,
+        tick,
+        !!p.ammo && (!p.cool || pose === "charge"),
+        boss ? s.raging : id === "bar" && !!p.boost,
+      );
       c.restore();
     });
     if (s.guests) guestShot(c, s, reduce.matches);
@@ -621,8 +635,7 @@ export function rink(
       c.clip();
       c.translate(100, 81);
       c.scale(1.7, 1.7);
-      if (id === "bar") bartender(c, 0, true, false, 0, true, false);
-      else runner(c, sheet, id, 0, false, true, true, false);
+      sprite(c, id, "throw", 3, false, id === "bar");
       c.restore();
       c.translate(26, 0);
       label("★ " + moves[id].name[Number(en)], 58, gold);
@@ -680,7 +693,7 @@ export function rink(
       c.save();
       c.translate(117, 151);
       c.scale(2.45, 2.45);
-      bartender(c, 0, false, false, 0, false, true);
+      sprite(c, "bar", "idle", clock * 3, false);
       c.restore();
       c.save();
       c.translate(38, 0);
@@ -702,9 +715,7 @@ export function rink(
         c.translate(x, 133);
         c.scale(i ? -2 : 2, 2);
         const id = cast[i];
-        if ((i && s.boss) || id === "bar")
-          bartender(c, 0, false, false, 0, false, true);
-        else runner(c, sheet, id, 0, false, false, true, false);
+        sprite(c, i && s.boss ? "bar" : id, "idle", clock * 3);
         c.restore();
         c.fillStyle = snow;
         c.font = "bold 11px sans-serif";

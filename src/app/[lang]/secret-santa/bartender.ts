@@ -1,4 +1,4 @@
-// The badge and the player share the same drawing, in 32-unit sprite coordinates.
+import { sprite } from "./pixelCast";
 type Pen = CanvasRenderingContext2D;
 const ink = "#241b2a",
   hair = "#2b2230",
@@ -154,22 +154,6 @@ export function bartender(
   }
   c.restore();
 }
-export function badge(el: HTMLCanvasElement | null) {
-  const c = el?.getContext("2d");
-  if (!c) return;
-  c.save();
-  c.translate(48, 48);
-  c.beginPath();
-  c.arc(0, 0, 48, 0, Math.PI * 2);
-  c.clip();
-  c.fillStyle = "#3f6f72";
-  c.fillRect(-48, -48, 96, 96);
-  c.translate(0, 29);
-  c.scale(2.42, 2.42);
-  bartender(c, 0, false, false, 0, false, true);
-  c.restore();
-}
-
 // Close-up in native arena pixels. The match clock is stopped for this shot.
 export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
   c.save();
@@ -323,15 +307,21 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
   c.translate(x, y);
   const squash = still ? 0 : Math.sin(Math.PI * ramp(0.86, 0.26));
   c.scale(3.22 + squash * 0.3, 3.22 - squash * 0.4);
-  bartender(
+  const drinking = sip > 0 && sip < 1;
+  sprite(
     c,
-    0,
+    "bar",
+    t >= 1.12 && t < 1.92 ? "win" : "idle",
+    still ? 0 : Math.floor(t * 5),
     false,
-    false,
-    still ? (sip > 0 && sip < 1 ? 0.5 : 0) : sip,
     t >= 1.2,
-    false,
-    t < 1.92,
+    t < 1.92
+      ? -1
+      : drinking
+        ? still
+          ? 10
+          : Math.round(10 * Math.min(1, Math.sin(sip * Math.PI) * 2))
+        : 0,
   );
   c.restore();
   if (!still && t >= 1.12 && t < 2.1) {
@@ -342,14 +332,14 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
     const fabric = new Path2D(
       "M-17 -25 Q0 -5 17 -25 L47 -10 36 11 26 6 27 25 -27 25 -26 6 -36 11 -47 -10Z",
     );
-    c.fillStyle = shirt;
+    c.fillStyle = "#fff1d3";
     c.fill(fabric);
     c.strokeStyle = ink;
     c.lineWidth = 3;
     c.stroke(fabric);
-    c.fillStyle = shine;
+    c.fillStyle = "#ac948b";
     c.fill(new Path2D("M-17 -25 L0 -9 17 -25 12 -6 0 1 -12 -6Z"));
-    for (let j = 0; j < 3; j++) rect(-2, 3 + j * 7, 4, 4, cream);
+    for (let j = 0; j < 3; j++) rect(-2, 3 + j * 7, 4, 4, "#836e77");
     c.restore();
   }
   if (t > 2.25 && t < 3.75)

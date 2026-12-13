@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { runner } from "./skaters";
-import { bartender } from "./bartender";
+import { sprite } from "./pixelCast";
 import type { Fighter } from "./skills";
 
 // A five-column bitmap alphabet keeps the marquee sharp at the arena resolution.
@@ -143,8 +142,7 @@ export default function Arcade({
     bg.width = 440;
     bg.height = 246;
     poster(bg.getContext("2d")!);
-    const sheet = new Image(),
-      quiet = matchMedia("(prefers-reduced-motion: reduce)");
+    const quiet = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0,
       last = -100;
     function paint(now: number) {
@@ -162,9 +160,13 @@ export default function Arcade({
         c.translate(x, 197 + Math.round(2 * Math.sin(t * 4 + i * 3)));
         c.scale(i ? -2 : 2, 2);
         const id = i ? rival : hero,
-          throwing = (progress + i * 0.5) % 1 < 0.08;
-        if (id === "bar") bartender(c, 0, throwing, false, 0, false);
-        else runner(c, sheet, id, 0, false, throwing, !throwing, false);
+          cycle = (progress + i * 0.5 + 0.09) % 1;
+        sprite(
+          c,
+          id,
+          cycle < 0.18 ? "throw" : "idle",
+          cycle < 0.18 ? cycle / 0.03 : t * 3,
+        );
         c.restore();
       }
       for (let j = 3; j >= 0; j--) {
@@ -210,13 +212,10 @@ export default function Arcade({
       last = -100;
       loop(performance.now());
     }
-    sheet.onload = reset;
-    sheet.src = "/secret-santa/runners.png";
     quiet.addEventListener("change", reset);
     reset();
     return () => {
       cancelAnimationFrame(frame);
-      sheet.onload = null;
       quiet.removeEventListener("change", reset);
     };
   }, [hero, rival]);
