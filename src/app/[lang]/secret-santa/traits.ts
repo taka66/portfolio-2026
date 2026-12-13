@@ -21,5 +21,8 @@ export const traits: Record<Character, [string, string]> = {
   alien: ["宇宙の引力・少しだけ相手を追う", "Gravity · gentle homing"],
   radish: ["美脚キック・球速が速い", "Power kick · high velocity"],
   pudding: ["ぷるぷる・波打つ雪玉", "Wobble · wavy shots"],
-  shrimp: ["社長のおごり・扇状に3球投げる", "On the house · three-way spread"],
+  shrimp: [
+    "社長のおごり・最大3球、投げた分だけ消費",
+    "Spread · costs up to 3 balls",
+  ],
 };

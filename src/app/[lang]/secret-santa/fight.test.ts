@@ -47,7 +47,7 @@ it("blocks snowballs and movement and refills only by a blocking bank", () => {
   a.ammo = 0;
   for (let i = 0; i < 60; i++) step(s, [16, 0], 1 / 60, ["fox", "deer"]);
   expect(a.ammo).toBe(0);
-  for (let i = 0; i < 120; i++) step(s, [18, 0], 1 / 60, ["fox", "deer"]);
+  for (let i = 0; i < 120; i++) step(s, [2, 0], 1 / 60, ["fox", "deer"]);
   expect(a.x).toBeLessThan(75);
   expect(a.ammo).toBeGreaterThan(1);
   expect(s.balls).toHaveLength(0);
@@ -70,3 +70,42 @@ for (const map of fields.keys())
       expect(loaded, JSON.stringify(p)).toBe(true);
       expect(p.score, JSON.stringify(p)).toBeGreaterThan(0);
     });
+it("throws along the last movement behind cover and resumes auto aim in the open", () => {
+  const s = initial(0, true);
+  s.time = 0;
+  const [a, b] = s.players;
+  step(s, [4, 0], 1 / 60, ["pigeon", "cat"]);
+  step(s, [16, 0], 1 / 60, ["pigeon", "cat"]);
+  expect(s.balls[0].dx).toBeCloseTo(0);
+  expect(s.balls[0].dy).toBeLessThan(0);
+  a.cool = 0;
+  step(s, [26, 0], 1 / 60, ["pigeon", "cat"]);
+  expect(s.balls[1].dx).toBeCloseTo(s.balls[1].dy);
+  a.y = b.y = 75;
+  a.cool = 0;
+  step(s, [16, 0], 1 / 60, ["pigeon", "cat"]);
+  expect(s.balls[2].dy).toBeCloseTo(0);
+});
+it.each([1, 2, 3, 6])(
+  "charges the shrimp's actual spread from %i balls",
+  (ammo) => {
+    const s = initial();
+    s.time = 0;
+    s.players[0].ammo = ammo;
+    step(s, [16, 0], 1 / 60, ["shrimp", "cat"]);
+    expect(s.balls).toHaveLength(Math.min(ammo, 3));
+    expect(s.players[0].ammo).toBe(Math.max(ammo - 3, 0));
+  },
+);
+it("refills from empty even when throw is held, then allows a fresh throw", () => {
+  const s = initial(0, true);
+  s.time = 0;
+  const a = s.players[0];
+  a.x = 68;
+  a.ammo = 0;
+  for (let i = 0; i < 210; i++) step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
+  expect(a.ammo).toBe(6);
+  step(s, [4, 0], 1 / 60, ["shrimp", "deer"]);
+  step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
+  expect(a.ammo).toBe(3);
+});

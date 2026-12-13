@@ -1,12 +1,15 @@
 import type { Character } from "@/lib/santa/avatars";
 import { blocked, walkable, shelter, fields } from "./field";
 export const capacity = 6;
+export const refillSeconds = 0.55;
 export function initial(map = 0, real = false) {
   return {
     time: -2,
     map,
     real,
-    players: [36, 364].map((x) => ({
+    players: [36, 364].map((x, i) => ({
+      facing: i === 0 ? 0 : Math.PI,
+      waitForRelease: false,
       x,
       y: 147,
       ammo: capacity,
@@ -38,6 +41,7 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
     const k = keys[i],
       dx = Number(!!(k & 2)) - Number(!!(k & 1)),
       dy = Number(!!(k & 8)) - Number(!!(k & 4));
+    if (dx || dy) p.facing = Math.atan2(dy, dx);
     const who = cast[i];
     const speed =
       dt *
@@ -61,18 +65,22 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
   });
   s.players.forEach((p, i) => {
     const other = s.players[1 - i];
-    if (p.ammo < capacity && shelter(s.map, p, other)) {
+    const covered = shelter(s.map, p, other);
+    // Holding throw on empty shouldn't spend the first refill immediately.
+    if (!(keys[i] & 16) || !covered) p.waitForRelease = false;
+    else if (!p.ammo) p.waitForRelease = true;
+    if (p.ammo < capacity && covered) {
       p.refill += dt;
-      if (p.refill >= 0.55) {
+      if (p.refill >= refillSeconds) {
         p.ammo++;
         p.refill = 0;
       }
     } else p.refill = 0;
-    if (blocked(s.map, p, other) || !p.ammo) return;
+    if (!p.ammo || p.waitForRelease) return;
     if (keys[i] & 16 && !p.cool && p.hit < (cast[i] === "snow" ? 1.07 : 0.48)) {
-      const who = cast[i],
-        dx = other.x - p.x,
-        dy = other.y - p.y;
+      const who = cast[i];
+      const freeAim = blocked(s.map, p, other);
+      const aim = freeAim ? p.facing : Math.atan2(other.y - p.y, other.x - p.x);
       const speed =
         who === "radish"
           ? 232
@@ -83,7 +91,11 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
               : 186;
       const angles =
         who === "shrimp"
-          ? [-0.22, 0, 0.22]
+          ? p.ammo >= 3
+            ? [-0.22, 0, 0.22]
+            : p.ammo === 2
+              ? [-0.11, 0.11]
+              : [0]
           : who === "sushi"
             ? [0, Math.sin(s.time * 4) > 0 ? 0.16 : -0.16]
             : who === "santa"
@@ -91,12 +103,18 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
               : who === "fox"
                 ? [
                     0,
-                    Math.atan2(2 * (p.y > 147 ? 225 : 68) - other.y - p.y, dx) -
-                      Math.atan2(dy, dx),
+                    freeAim
+                      ? p.y > 147
+                        ? 0.5
+                        : -0.5
+                      : Math.atan2(
+                          2 * (p.y > 147 ? 225 : 68) - other.y - p.y,
+                          other.x - p.x,
+                        ) - aim,
                   ]
                 : [0];
       for (const offset of angles) {
-        const angle = Math.atan2(dy, dx) + offset;
+        const angle = aim + offset;
         s.balls.push({
           x: p.x,
           y: p.y,
@@ -106,7 +124,7 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
           age: 0,
         });
       }
-      p.ammo--;
+      p.ammo -= who === "shrimp" ? angles.length : 1;
       p.cool =
         who === "cat"
           ? 0.45
@@ -158,7 +176,9 @@ export function snapshot(v: Fight) {
     v.players.every(
       (p) =>
         p &&
-        [p.x, p.y, p.hit, p.cool, p.score, p.refill].every(Number.isFinite) &&
+        [p.x, p.y, p.hit, p.cool, p.score, p.refill, p.facing].every(
+          Number.isFinite,
+        ) &&
         Number.isInteger(p.ammo) &&
         p.ammo >= 0 &&
         p.ammo <= capacity &&

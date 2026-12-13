@@ -1,6 +1,6 @@
 import type { Character } from "@/lib/santa/avatars";
 import { blocked, fields, shelter } from "./field";
-import { capacity, radius, over, type Fight } from "./fight";
+import { refillSeconds, capacity, radius, over, type Fight } from "./fight";
 const ink = "#172451",
   snow = "#f5fcff",
   gold = "#ffce59",
@@ -10,7 +10,9 @@ export function rink(
   canvas: HTMLCanvasElement,
   cast: Character[],
   faces: HTMLImageElement[],
+  en: boolean,
 ) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const c = canvas.getContext("2d")!;
   function box(x: number, y: number, w: number, h: number, color: string) {
     c.fillStyle = color;
@@ -118,8 +120,11 @@ export function rink(
     c.putImageData(bg, 0, 0);
     const own = s.players[local],
       enemy = s.players[1 - local];
-    const hidden =
-      s.real && s.time >= 0 && !over(s) && blocked(s.map, own, enemy);
+    const freeAim = s.time >= 0 && !over(s) && blocked(s.map, own, enemy);
+    const hidden = s.real && freeAim;
+    const covered = shelter(s.map, own, enemy);
+    const empty = !own.ammo && !covered;
+    const glow = reduce.matches ? 0.8 : 0.65 + 0.35 * Math.sin(t * 5);
     for (const { x, y, w, h } of fields[s.map]) {
       box(x + 3, y + 3, w, h + 2, "#84addb");
       box(x, y - 5, w, h + 6, "#40629c");
@@ -129,6 +134,15 @@ export function rink(
       box(x + 2, y - 9, w - 4, h, snow);
       box(x + 2, y + h - 10, w - 4, 3, "#b2e3ff");
       for (let j = 3; j < w - 4; j += 14) box(x + j, y - 6, 4, 2, "#cbebff");
+      if (empty) {
+        c.globalAlpha = glow;
+        c.strokeStyle = "#11628d";
+        c.lineWidth = 2;
+        c.strokeRect(x - 1, y - 10, w + 2, h + 12);
+        c.strokeStyle = gold;
+        c.strokeRect(x, y - 9, w, h + 10);
+        c.globalAlpha = 1;
+      }
       box(x + 4, y - 5, 7, 2, "#63bcd6");
       box(x + 6, y - 7, 3, 6, "#63bcd6");
     }
@@ -136,7 +150,9 @@ export function rink(
       if (i !== local && hidden) return;
       const x = Math.round(p.x),
         y = Math.round(p.y),
-        dir = (hidden ? i === 1 : p.x > s.players[1 - i].x) ? -1 : 1;
+        dir = (freeAim ? Math.cos(p.facing) < 0 : p.x > s.players[1 - i].x)
+          ? -1
+          : 1;
       const coat = i ? blue : red,
         light = i ? "#7adfff" : "#ff9970";
       const stride = Math.floor(t * 9) % 2;
@@ -145,6 +161,22 @@ export function rink(
       if (i === local)
         for (let j = 0; j < 4; j++)
           box(x - 4 + j, y - 29 + j, 9 - j * 2, 1, gold);
+      if (freeAim && i === local && p.ammo) {
+        c.save();
+        c.translate(x, y - 5);
+        c.rotate(p.facing);
+        c.beginPath();
+        c.moveTo(25, 0);
+        c.lineTo(17, -4);
+        c.lineTo(17, 4);
+        c.closePath();
+        c.strokeStyle = ink;
+        c.lineWidth = 2;
+        c.stroke();
+        c.fillStyle = gold;
+        c.fill();
+        c.restore();
+      }
       if (p.hit > 0 && Math.floor(t * 14) % 2) return;
       c.save();
       c.translate(x, y);
@@ -227,7 +259,7 @@ export function rink(
         1,
         snow,
       );
-    const covered = shelter(s.map, own, enemy);
+
     box(94, 5, 72, 17, ink);
     for (let i = 0; i < capacity; i++) {
       box(100 + 10 * i, 9, 7, 7, i < own.ammo ? snow : "#455a85");
@@ -237,7 +269,9 @@ export function rink(
       box(
         98,
         19,
-        own.ammo === capacity ? 62 : Math.round((62 * own.refill) / 0.55),
+        own.ammo === capacity
+          ? 62
+          : Math.round((62 * own.refill) / refillSeconds),
         2,
         "#72ffdc",
       );
@@ -263,6 +297,34 @@ export function rink(
     );
     box(178, 4, 44, 19, ink);
     label(String(Math.ceil(45 - Math.max(s.time, 0))), 18);
+    if (
+      s.time >= 0 &&
+      !over(s) &&
+      (empty || (covered && own.ammo < capacity))
+    ) {
+      const text = empty
+        ? en
+          ? "Out of snow! Take cover behind a bank!"
+          : "雪玉がない！ 雪壁の裏に寄って補充！"
+        : (en ? "Refilling" : "雪玉を補充中") +
+          "  " +
+          own.ammo +
+          " / " +
+          capacity;
+      c.save();
+      c.font = "bold 12px sans-serif";
+      c.textAlign = "center";
+      const w = Math.ceil(c.measureText(text).width / 2) + 11;
+      const color = empty ? gold : "#72ffdc";
+      box(200 - w, 26, w * 2, 21, ink);
+      c.globalAlpha = empty ? glow : 1;
+      box(200 - w, 26, 3, 21, color);
+      box(197 + w, 26, 3, 21, color);
+      c.globalAlpha = 1;
+      c.fillStyle = color;
+      c.fillText(text, 200, 41);
+      c.restore();
+    }
     if (s.time < 0 || over(s)) {
       box(143, 118, 114, 25, ink);
       const diff = s.players[local].score - s.players[1 - local].score;

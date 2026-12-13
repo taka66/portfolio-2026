@@ -188,7 +188,7 @@ export default function Snowball({
         return image;
       },
     );
-    const draw = rink(el, cast, faces);
+    const draw = rink(el, cast, faces, en);
     const cpu = createCpu();
     let state = initial(match?.map ?? map, match?.real ?? real);
     const side = match?.side ?? 0,
@@ -310,7 +310,7 @@ export default function Snowball({
       channel?.removeEventListener("message", listen);
       clear();
     };
-  }, [match, hero, opponent, lost, bot, map, real]);
+  }, [match, hero, opponent, lost, bot, map, real, en]);
   const lineup = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
   const side = match?.side ?? 0;
   return (
@@ -419,8 +419,8 @@ export default function Snowball({
             <>
               <p>
                 {t(
-                  "45秒で5点先取。左パッドか矢印で移動、右ボタンかスペースで投げる。雪玉は6回分。相手との間に雪壁を挟み、壁に寄ると補充。",
-                  "Five points or 45s. Pad or arrows to move, Fire or Space to throw. Six throws. Refill behind a snowbank.",
+                  "45秒で5点先取。左パッドか矢印で移動、右ボタンかスペースで投げる。相手が雪壁の裏にいるときは移動方向に投げます。雪壁の陰で補充。",
+                  "Five points or 45s. Pad or arrows to move, Fire or Space to throw. Throw along your movement when sight is blocked. Refill behind a snowbank.",
                 )}
               </p>
               {controlsMap ? (
