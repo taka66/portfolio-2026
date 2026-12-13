@@ -33,7 +33,6 @@ export function bartender(
   raging: boolean,
   greeting = false,
   changing = false,
-  lifting = false,
 ) {
   c.save();
   c.lineWidth = 1.1;
@@ -127,7 +126,7 @@ export function bartender(
   );
   c.restore();
   if (changing) {
-    if (!lifting) for (const d of [-1, 1]) oval(d * 10, -3, 3, 3, skin, true);
+    for (const d of [-1, 1]) oval(d * 10, -3, 3, 3, skin, true);
   } else if (greeting) {
     for (const d of [-1, 1]) {
       oval(d * 5, 2, 4, 4, shirt, true);
@@ -329,7 +328,6 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
     t >= 1.2,
     false,
     t < 1.92,
-    !still && t >= 1.12 && t < 1.55,
   );
   c.restore();
   if (!still && t >= 1.12 && t < 2.1) {
@@ -348,11 +346,6 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
     c.fillStyle = shine;
     c.fill(new Path2D("M-17 -25 L0 -9 17 -25 12 -6 0 1 -12 -6Z"));
     for (let j = 0; j < 3; j++) rect(-2, 3 + j * 7, 4, 4, cream);
-    if (t < 1.55)
-      for (const d of [-1, 1]) {
-        oval(d * 34, 0, 11, 11, ink);
-        oval(d * 34, 0, 9, 9, skin);
-      }
     c.restore();
   }
   if (t > 2.25 && t < 3.75)
