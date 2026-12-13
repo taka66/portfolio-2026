@@ -379,3 +379,16 @@
     font-size: 12px;
   }
 }
+.choices .preview {
+  display: block;
+  width: 58px;
+  height: 72px;
+  margin: auto;
+  background-repeat: no-repeat;
+}
+@media (max-aspect-ratio: 1/1), (max-height: 520px) {
+  .choices .preview {
+    width: 44px;
+    height: 55px;
+  }
+}

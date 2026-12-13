@@ -78,7 +78,9 @@ it("makes standing still risky and allows a moving build to finish", () => {
       for (let i = 0; i < 36002; i++) {
         if (g.mode === "pick")
           g.pick(
-            [0, 3, 1, 2, 4, 5, 7, 6, 8].find((id) => g.choices.includes(id))!,
+            [
+              0, 3, 1, 2, 4, 5, 10, 14, 15, 18, 13, 12, 9, 11, 16, 17, 7, 6, 8,
+            ].find((id) => g.choices.includes(id))!,
           );
         if (g.mode !== "play") break;
         const a = g.time * 0.73;
@@ -91,3 +93,62 @@ it("makes standing still risky and allows a moving build to finish", () => {
     random.mockRestore();
   }
 }, 15000);
+it("keeps the dress on during Showtime and restores permanent layers afterwards", () => {
+  const g = new Shift();
+  for (const id of [14, 14, 15]) {
+    g.mode = "pick";
+    g.choices = [id];
+    g.pick(id);
+    expect(g.drinks.getLook(g)).toBe(id === 15 ? 3 : g.upgrades[14]);
+  }
+  run(g, 1);
+  expect(g.shots.filter((b) => b.star)).toHaveLength(10);
+  g.drinks.show = 0.01;
+  run(g, 1);
+  expect(g.drinks.getLook(g)).toBe(2);
+  g.hype = 99;
+  g.add(0);
+  g.damage(g.guests[0], 999);
+  expect(g.drinks.getLook(g)).toBe(3);
+});
+it("boosts damage and sways while moving without idle drift", () => {
+  const g = new Shift();
+  const base = g.power;
+  g.upgrades[18] = 4;
+  expect(g.power).toBe(base * 2);
+  const start = { ...g.p };
+  run(g, 20);
+  expect(g.p).toEqual(start);
+  run(g, 12, 1);
+  expect(g.p.x).toBeGreaterThan(start.x);
+  expect(g.p.y).not.toBe(start.y);
+});
+it("serves shots, heals, and knocks guests away independently", () => {
+  const g = new Shift();
+  g.hp = 60;
+  g.add(2);
+  const a = g.guests[0];
+  a.x = g.p.x + 40;
+  a.y = g.p.y;
+  a.hp = 600;
+  g.upgrades[12] = g.upgrades[13] = g.upgrades[16] = 1;
+  g.drinks.tick(g, 1 / 60);
+  expect(a.dazed).toBeGreaterThan(0);
+  expect(g.hp).toBe(67);
+  expect(a.x - g.p.x).toBeGreaterThan(100);
+  g.drinks.tick(g, 1 / 60);
+  expect(g.hp).toBe(67);
+});
+it("chains lemon, pierces with champagne and leaves wine on the floor", () => {
+  const g = new Shift();
+  for (let i = 0; i < 3; i++) {
+    g.add(0);
+    Object.assign(g.guests[i], { x: g.p.x + 55 + i * 70, y: g.p.y, hp: 500 });
+  }
+  g.upgrades[9] = g.upgrades[10] = g.upgrades[11] = 1;
+  g.specials.tick(g, 1 / 60);
+  expect(g.specials.arcs).toHaveLength(3);
+  expect(g.specials.jets).toHaveLength(1);
+  expect(g.specials.pools).toHaveLength(1);
+  expect(g.guests.every((a) => a.hp < 460)).toBe(true);
+});

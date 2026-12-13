@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { shirt, diva, round } from "./drinks";
 import { Shift, menu, duration } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
@@ -49,6 +50,7 @@ export default function Game({ en }: { en: boolean }) {
     level: 1,
     fever: 0,
     hype: 0,
+    drinks: 0,
   });
   const rank = Math.min(10, Math.floor(record.tips / 30));
   const playing = mode === "play";
@@ -57,6 +59,15 @@ export default function Game({ en }: { en: boolean }) {
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
     game.current = new Shift(rank, "manager", audio.current.fx);
+    if (
+      process.env.NODE_ENV === "development" &&
+      new URLSearchParams(location.search).get("preview") === "showtime"
+    ) {
+      const g = game.current;
+      g.upgrades[diva] = 1;
+      g.drinks.show = 7;
+      g.drinks.nextStar = 0;
+    }
     setMode("loading");
   };
   const pause = () => {
@@ -163,7 +174,14 @@ export default function Game({ en }: { en: boolean }) {
               clear();
               show(summary(g));
               setMode(g.mode);
-              if (g.mode === "win" || g.mode === "lost") {
+              if (
+                (g.mode === "win" || g.mode === "lost") &&
+                !(
+                  process.env.NODE_ENV === "development" &&
+                  new URLSearchParams(location.search).get("preview") ===
+                    "showtime"
+                )
+              ) {
                 const r = read(),
                   result = {
                     tips: r.tips + g.tips,
@@ -187,6 +205,7 @@ export default function Game({ en }: { en: boolean }) {
                 xp: Math.min(1, g.xp / g.need),
                 fever: g.fever,
                 hype: g.hype,
+                drinks: g.upgrades[round],
               });
             }
           } else acc = 0;
@@ -326,6 +345,7 @@ export default function Game({ en }: { en: boolean }) {
           />
           <div className={css.xp}>
             LV {hud.level}
+            {hud.drinks > 0 && <span>🍺×{hud.drinks}</span>}
             <i>
               <b style={{ background: "#44efdd", width: hud.xp * 100 + "%" }} />
             </i>
@@ -355,9 +375,34 @@ export default function Game({ en }: { en: boolean }) {
                   <div className={css.choices}>
                     {s.choices.map((id, i) => (
                       <button key={id} onClick={() => pick(id)}>
-                        <span>{menu[id][4]}</span>
+                        {id === diva || id === shirt ? (
+                          <span
+                            className={css.preview}
+                            style={{
+                              backgroundImage:
+                                id === diva
+                                  ? "url(/arcade/diva.webp)"
+                                  : "url(/arcade/manager.webp)",
+                              backgroundPosition:
+                                id === diva
+                                  ? "0 0"
+                                  : s.upgrades[shirt]
+                                    ? "0 100%"
+                                    : "0 50%",
+                              backgroundSize:
+                                id === diva ? "400% 100%" : "400% 300%",
+                            }}
+                          />
+                        ) : (
+                          <span>{menu[id][4]}</span>
+                        )}
                         <strong>
-                          {i + 1}. {menu[id][en ? 1 : 0]}{" "}
+                          {i + 1}.{" "}
+                          {id === shirt
+                            ? s.upgrades[shirt]
+                              ? t("上裸になる", "Shirt off")
+                              : t("タンクトップ", "Tank top")
+                            : menu[id][en ? 1 : 0]}{" "}
                           {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
                         </strong>
                         <small>{menu[id][en ? 3 : 2]}</small>

@@ -1,3 +1,5 @@
+import { Drinks, shot, tea, shirt, diva, mule, spice, round } from "./drinks";
+import { Specials, lemon, fizz, wine } from "./specials";
 export const crew = {
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
@@ -53,8 +55,98 @@ export const menu = [
     "Recover 35 HP now",
     "♥",
   ],
+  [
+    "追いレモン",
+    "Lemon relay",
+    "レモンが近くの客へ次々に跳ねる",
+    "Bounce lemon slices between guests",
+    "🍋",
+  ],
+  [
+    "シャンパンコール",
+    "Champagne pop",
+    "泡の噴射で一直線に客を貫く",
+    "Pierce a line of guests with a foamy jet",
+    "🍾",
+  ],
+  [
+    "赤の飲みこぼし",
+    "Wine trail",
+    "歩いた跡に赤ワインが残り、踏んだ客にダメージ",
+    "Leave damaging pools of wine behind you",
+    "🍷",
+  ],
+  [
+    "イエガー",
+    "Jäger",
+    "近くの客にショットを振る舞い、ダメージと足止め",
+    "Serve close guests a stunning shot",
+    "🥃",
+  ],
+  [
+    "台湾茶割り",
+    "Taiwan tea",
+    "13秒ごとに体力を回復",
+    "Recover HP every 13 seconds",
+    "🍵",
+  ],
+  [
+    "暑くなってきた",
+    "Lose a layer",
+    "タンクトップ、上裸の順に攻撃力＋20%・移動＋8%",
+    "Tank top then shirtless. +20% power and +8% speed per layer",
+    "👕",
+  ],
+  [
+    "ショータイム",
+    "Showtime",
+    "今とフィーバー時に金髪に変身。全方向に星を放つ",
+    "Go blonde and fire stars now and every Fever",
+    "💄",
+  ],
+  [
+    "鬼モスコミュール",
+    "Mule kick",
+    "囲んできた客を一気に吹き飛ばす",
+    "Blast nearby guests backwards",
+    "🫚",
+  ],
+  [
+    "カルダモン焼酎",
+    "Cardamom",
+    "香りの中を歩く客の足が遅くなる",
+    "Slow guests in a fragrant cloud",
+    "🌿",
+  ],
+  [
+    "店長も一杯",
+    "One for me",
+    "一杯ごとに攻撃力＋25%。移動中にふらつく",
+    "Gain 25% power per drink but stagger when moving",
+    "🍺",
+  ],
 ] as const;
-export const caps = [4, 5, 8, 4, 5, 5, 3, 4, Infinity];
+export const caps = [
+  4,
+  5,
+  8,
+  4,
+  5,
+  5,
+  3,
+  4,
+  Infinity,
+  4,
+  4,
+  4,
+  4,
+  3,
+  2,
+  1,
+  4,
+  3,
+  4,
+];
 export const duration = 600,
   W = 860,
   H = 550;
@@ -69,10 +161,11 @@ export type Guest = Point & {
   speed: number;
   flash: number;
   ice: number;
+  dazed: number;
   r: number;
   seed: number;
 };
-type Bottle = Point & { vx: number; vy: number; life: number };
+type Bottle = Point & { star?: boolean; vx: number; vy: number; life: number };
 type Fx = Point & {
   age: number;
   life: number;
@@ -89,11 +182,15 @@ export type Sound =
   | "fever"
   | "hurt"
   | "boss"
+  | "zing"
+  | "pop"
   | "throw";
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const orbit = (t: number, i: number, n: number) =>
   t * 3.2 + (i * 2 * Math.PI) / n;
 export class Shift {
+  drinks = new Drinks();
+  specials = new Specials();
   hero: typeof crew.manager;
   p = { x: W / 2, y: 140 };
   time = 0;
@@ -140,7 +237,10 @@ export class Shift {
   }
   get power() {
     return (
-      this.hero.power * (1 + this.upgrades[2] * 0.35) * (1 + 0.04 * this.rank)
+      this.hero.power *
+      (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
+      (1 + this.upgrades[2] * 0.35) *
+      (1 + 0.04 * this.rank)
     );
   }
   get tips() {
@@ -181,6 +281,7 @@ export class Shift {
       speed: [36, 68, 26, 46, 32][kind] + this.time * 0.042,
       flash: 0,
       ice: 0,
+      dazed: 0,
       seed: Math.random() * 6.28,
     });
   }
@@ -216,6 +317,7 @@ export class Shift {
     if (this.hype >= 100) {
       this.hype = 0;
       this.fever = 7;
+      if (this.upgrades[diva]) this.drinks.transform(this);
       this.shake = 0.22;
       this.sound("fever");
       this.fx(this.p, 120, "#ff4182", "FEVER!", 1);
@@ -238,16 +340,36 @@ export class Shift {
     if (!pool.length) return;
     this.mode = "pick";
     this.sound("level");
+    const featured: Record<number, number[]> = {
+      2: [lemon, fizz, wine],
+      3: [shot, tea, shirt],
+      4: [diva, mule, spice],
+      5: [round, shirt, 0],
+    };
     this.choices = [];
+    for (const id of featured[this.level] ?? []) {
+      const at = pool.indexOf(id);
+      if (at >= 0) this.choices.push(...pool.splice(at, 1));
+    }
+    // Keep one core bottle upgrade available as the menu grows.
+    if (!this.choices.length) {
+      const core = pool.filter((i) => i < 4);
+      if (core.length) {
+        const id = core[Math.floor(Math.random() * core.length)];
+        this.choices.push(...pool.splice(pool.indexOf(id), 1));
+      }
+    }
     while (pool.length && this.choices.length < 3)
       this.choices.push(
-        pool.splice(Math.floor(Math.random() * pool.length), 1)[0],
+        ...pool.splice(Math.floor(Math.random() * pool.length), 1),
       );
   }
   pick(i: number) {
     if (this.mode !== "pick" || !this.choices.includes(i)) return;
     if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
     else this.upgrades[i]++;
+    this.specials.reset(i);
+    this.drinks.reset(this, i);
     this.mode = "play";
     this.cool = 0;
     this.fx(this.p, 65, "#51fff4");
@@ -270,10 +392,13 @@ export class Shift {
     if (this.comboTime <= 0) this.chain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
     const speed =
-      (this.hero.speed * (1 + 0.12 * u[6]) * dt) /
+      (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt) /
       Math.max(1, Math.hypot(x, y));
-    p.x = clamp(p.x + x * speed, 15, W - 15);
-    p.y = clamp(p.y + y * speed, 15, H - 15);
+    const sway = u[round] * 0.145 * Math.sin(this.time * 4.3);
+    const forward = Math.cos(sway),
+      side = Math.sin(sway);
+    p.x = clamp(p.x + (x * forward - y * side) * speed, 15, W - 15);
+    p.y = clamp(p.y + (y * forward + x * side) * speed, 15, H - 15);
     this.moving = !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
@@ -339,11 +464,16 @@ export class Shift {
       }
     }
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
+    this.drinks.tick(this, dt);
+    this.specials.tick(this, dt);
     this.cool -= dt;
     this.bell -= dt;
-    if (this.cool <= 0 && this.guests.some((g) => dist(g, p) < 220)) {
+    if (
+      this.cool <= 0 &&
+      this.guests.some((g) => g.hp > 0 && dist(g, p) < 220)
+    ) {
       const targets = this.guests
-        .slice()
+        .filter((g) => g.hp > 0)
         .sort((a, b) => dist(a, p) - dist(b, p));
       const count = 1 + u[0] + (this.fever ? 2 : 0);
       for (let i = 0; i < count; i++) {
@@ -390,10 +520,16 @@ export class Shift {
       if (g.hp <= 0) continue;
       g.flash -= dt;
       g.ice -= dt;
+      g.dazed -= dt;
       const d = dist(g, p) || 1;
       const rush = (this.time + g.seed) % 3.6;
       const speed =
         (g.skin === 12 && rush > 3 ? 2.25 : 1) *
+        (g.dazed > 0
+          ? 0
+          : u[spice] && d < 95 + u[spice] * 18
+            ? 0.65 - 0.1 * u[spice]
+            : 1) *
         g.speed *
         dt *
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);

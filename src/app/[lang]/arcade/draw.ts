@@ -1,7 +1,9 @@
+import { pour, spice, round } from "./drinks";
+import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
 export async function art() {
   return Promise.all(
-    ["room", "cast", "customers"].map(async (name) => {
+    ["room", "cast", "customers", "manager", "diva"].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
       await img.decode();
@@ -78,6 +80,28 @@ export function draw(
   );
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.drawImage(images[0], -150, -173, W + 300, H + 246);
+  drawWine(c, s.specials);
+  if (s.upgrades[spice]) {
+    const r = 95 + s.upgrades[spice] * 18;
+    circle(s.p.x, s.p.y, r, "#48833780", 1);
+    c.fillStyle = "#71d65225";
+    c.fill();
+    for (let i = 0; i < 14; i++) {
+      const a = s.time * 0.6 + i * 2.4;
+      c.beginPath();
+      c.ellipse(
+        s.p.x + Math.cos(a) * r * 0.93,
+        s.p.y + Math.sin(a) * r * 0.93,
+        6,
+        2.6,
+        a + 1,
+        0,
+        Math.PI * 2,
+      );
+      c.fillStyle = "#4b9528ad";
+      c.fill();
+    }
+  }
   for (const h of s.hazards) {
     circle(h.x, h.y, h.r, "#a80c41", 2);
     c.fillStyle = "#ff205738";
@@ -119,6 +143,28 @@ export function draw(
     c.beginPath();
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
+    if (id < 4) {
+      const look = s.drinks.getLook(s);
+      if (flash) c.globalAlpha = 0.48;
+      if (s.moving) c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
+      const bounds =
+        look === 3 ? [0, 135, 265, 406, 560] : [0, 124, 260, 396, 560];
+      const w = bounds[id + 1] - bounds[id],
+        dw = (w / 175) * size;
+      c.drawImage(
+        images[look === 3 ? 4 : 3],
+        bounds[id],
+        look === 3 ? 0 : look * 175,
+        w,
+        175,
+        -dw / 2,
+        -size * 0.64 - bob,
+        dw,
+        size,
+      );
+      c.restore();
+      return;
+    }
     const [sx, sy, sw, sh] = boxes[id] ?? [
       (id % 4) * 384,
       Math.floor((id - 8) / 4) * 512,
@@ -177,7 +223,7 @@ export function draw(
     p.x,
     p.y,
     s.face,
-    pose ? 62 : 68,
+    74,
     s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
     !!s.hurt && Math.sin(s.time * 38) > 0,
   );
@@ -194,7 +240,23 @@ export function draw(
     rect(-2, -2, 6, 6, "#c6fbff");
     c.restore();
   }
+  drawSpecials(c, s.specials);
+  pour(c, s);
   for (const b of s.shots) {
+    if (b.star) {
+      c.save();
+      c.translate(b.x, b.y);
+      c.rotate(s.time * 6);
+      c.font = "bold 23px Arial";
+      c.fillStyle = "#ffde45";
+      c.strokeStyle = "#b72c71";
+      c.lineWidth = 3;
+      c.textAlign = "center";
+      c.strokeText("★", 0, 7);
+      c.fillText("★", 0, 7);
+      c.restore();
+      continue;
+    }
     c.save();
     c.translate(b.x, b.y);
     for (let i = 1; i < 5; i++)

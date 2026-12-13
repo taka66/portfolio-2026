@@ -43,6 +43,21 @@ export class Mixer {
       this.note(1760, 0.1, 0.05, "triangle", 0, 900);
       this.note(2820, 0.15, 0.026, "sine", 0.025, 1800);
     }
+    if (id === "zing")
+      for (let i = 0; i < 3; i++)
+        this.note(
+          660 + i * 220,
+          0.12,
+          0.045,
+          "sine",
+          i * 0.048,
+          1320 + i * 220,
+        );
+    if (id === "pop") {
+      this.note(280, 0.12, 0.1, "triangle", 0, 65);
+      for (let i = 0; i < 5; i++)
+        this.note(950 + i * 530, 0.14, 0.018, "triangle", i * 0.04, 400);
+    }
     if (id === "xp") this.note(880, 0.1, 0.036, "sine", 0, 1320);
     if (id === "hurt" || id === "boss")
       this.note(170, 0.32, 0.11, "sawtooth", 0, 43);
