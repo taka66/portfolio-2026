@@ -1,3 +1,4 @@
+import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
 import { walkCell, jersey } from "./walk";
@@ -9,7 +10,7 @@ import { Shift, W, H, clamp, orbit } from "./game";
 export async function art() {
   loadSigns();
   return Promise.all(
-    ["room", "cast", "customers", "manager", "diva", "steps"].map(
+    ["room", "cast", "customers", "manager", "diva", "steps", "bar-crew"].map(
       async (name) => {
         const img = new Image();
         img.src = "/arcade/" + name + ".webp";
@@ -47,13 +48,17 @@ export function draw(
   stick: Stick | null,
   reduce: boolean,
   en = false,
+  beats = 0,
 ) {
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
   const vw = w / zoom,
     vh = h / zoom;
   const left = clamp(s.p.x - vw / 2, -145, W + 145 - vw),
-    top = clamp(s.p.y - vh / 2, -170, H + 70 - vh);
+    headroom = s.street
+      ? 0
+      : Math.min(78, vh * 0.19) * clamp((320 - s.p.y) / 180, 0, 1),
+    top = clamp(s.p.y - vh / 2 - headroom, -170, H + 70 - vh);
   const rect = (x: number, y: number, w: number, h: number, col: string) => {
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
@@ -92,6 +97,14 @@ export function draw(
   c.imageSmoothingEnabled = false;
   c.drawImage(s.street ? street() : images[0], -150, -173, W + 300, H + 246);
   c.imageSmoothingEnabled = false;
+  if (!s.street && top < -40)
+    drawBarCrew(
+      c,
+      images[6],
+      beats,
+      !!(s.night.beats || s.fever || s.lastRound),
+      reduce,
+    );
   const n = s.night,
     ready = s.time >= n.djReady;
   if (n.beats) {

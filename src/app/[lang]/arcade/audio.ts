@@ -26,6 +26,7 @@ export class Mixer {
   ctx?: AudioContext;
   enabled = false;
   last = new Map<string, number>();
+  beats = 0;
   beat = -1;
   track = "";
   started = 0;
@@ -112,7 +113,7 @@ export class Mixer {
       );
   };
   music(s: Shift) {
-    if (!this.enabled || s.mode !== "play") return;
+    if (s.mode !== "play") return;
     const key =
       s.finale && s.finale.hp > 0
         ? "boss"
@@ -124,6 +125,7 @@ export class Mixer {
     if (this.track !== key || s.time < this.started) {
       this.track = key;
       this.started = s.time;
+      this.beats = 0;
       this.beat = -1;
     }
     if (s.intro > 0) {
@@ -136,7 +138,8 @@ export class Mixer {
       return;
     }
     const song = tracks[key];
-    const n = Math.floor(((s.time - this.started) * song.bpm) / 15);
+    this.beats = ((s.time - this.started) * song.bpm) / 60;
+    const n = Math.floor(this.beats * 4);
     if (n === this.beat) return;
     this.beat = n;
     const step = n % 16,
