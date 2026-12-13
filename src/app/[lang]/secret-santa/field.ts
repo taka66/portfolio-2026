@@ -75,13 +75,13 @@ export function shuffleBanks(map: number) {
   );
 }
 // Segment/rectangle clipping. Cover and visibility use the same wall footprint.
-function crosses(a: Point, b: Point, w: Wall, pad = 0) {
+function entryTime(a: Point, b: Point, w: Wall, pad = 0) {
   const dx = b.x - a.x,
     dy = b.y - a.y;
   let lo = 0,
     hi = 1;
   if (dx === 0) {
-    if (a.x < w.x - pad || a.x > w.x + w.w + pad) return false;
+    if (a.x < w.x - pad || a.x > w.x + w.w + pad) return Infinity;
   } else {
     const l = (w.x - pad - a.x) / dx,
       r = (w.x + w.w + pad - a.x) / dx;
@@ -89,14 +89,14 @@ function crosses(a: Point, b: Point, w: Wall, pad = 0) {
     hi = Math.min(hi, Math.max(l, r));
   }
   if (dy === 0) {
-    if (a.y < w.y - pad || a.y > w.y + w.h + pad) return false;
+    if (a.y < w.y - pad || a.y > w.y + w.h + pad) return Infinity;
   } else {
     const l = (w.y - pad - a.y) / dy,
       r = (w.y + w.h + pad - a.y) / dy;
     lo = Math.max(lo, Math.min(l, r));
     hi = Math.min(hi, Math.max(l, r));
   }
-  return lo <= hi;
+  return lo <= hi ? lo : Infinity;
 }
 export type Arena = number | { map: number; hp: number[] };
 export function walls(map: Arena) {
@@ -104,15 +104,27 @@ export function walls(map: Arena) {
     ? fields[map]
     : fields[map.map].filter((_, i) => map.hp[i] > 0);
 }
-export function impact(map: Arena, a: Point, b: Point, pad: number) {
+export function firstImpact(map: Arena, a: Point, b: Point, pad: number) {
   const id = typeof map === "number" ? map : map.map;
-  return fields[id].findIndex(
-    (w, i) =>
-      (typeof map === "number" || map.hp[i] > 0) && crosses(a, b, w, pad),
-  );
+  let index = -1,
+    time = Infinity;
+  for (const [i, wall] of fields[id].entries()) {
+    if (typeof map !== "number" && !map.hp[i]) continue;
+    const t = entryTime(a, b, wall, pad);
+    if (t < time) {
+      time = t;
+      index = i;
+    }
+  }
+  return { index, time };
 }
 export function blocked(map: Arena, a: Point, b: Point, pad = 0) {
-  return impact(map, a, b, pad) >= 0;
+  const id = typeof map === "number" ? map : map.map;
+  return fields[id].some(
+    (w, i) =>
+      (typeof map === "number" || map.hp[i] > 0) &&
+      entryTime(a, b, w, pad) <= 1,
+  );
 }
 export function shelter(map: Arena, a: Point, b: Point) {
   return walls(map).some(
@@ -120,7 +132,7 @@ export function shelter(map: Arena, a: Point, b: Point) {
       Math.hypot(
         Math.max(w.x - a.x, 0, a.x - w.x - w.w),
         Math.max(w.y - a.y, 0, a.y - w.y - w.h),
-      ) <= 25 && crosses(a, b, w),
+      ) <= 25 && entryTime(a, b, w) <= 1,
   );
 }
 export function walkable(map: Arena, p: Point) {

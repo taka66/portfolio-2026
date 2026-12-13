@@ -9,7 +9,8 @@ import {
 import { moves, type Fighter } from "./skills";
 import {
   theme,
-  impact,
+  firstImpact,
+  type Point,
   wind,
   blocked,
   walkable,
@@ -122,6 +123,35 @@ export function giftSpot(s: Fight, n: number) {
   ].filter((q) => walkable(s, q) && !blocked(s, q, q, 14));
   return spots[(n + s.map) % spots.length];
 }
+function landingDistance(from: Point, to: Point, target: Point) {
+  const distance = Math.hypot(to.x - target.x, to.y - target.y);
+  return {
+    distance,
+    passing: distance > Math.hypot(from.x - target.x, from.y - target.y),
+  };
+}
+
+// In the target's reference frame, the ball travels along a single segment.
+// Stop at the first bank so a later contact cannot reach through cover.
+function approach(
+  from: Point,
+  to: Point,
+  start: Point,
+  end: Point,
+  limit: number,
+) {
+  const x = from.x - start.x,
+    y = from.y - start.y;
+  const dx = to.x - end.x - x,
+    dy = to.y - end.y - y;
+  const length2 = dx * dx + dy * dy;
+  const t = length2 ? -(x * dx + y * dy) / length2 : Infinity;
+  const nearest = clamp(t, 0, Math.min(1, limit));
+  return {
+    distance: Math.hypot(x + dx * nearest, y + dy * nearest),
+    passing: t < 1,
+  };
+}
 export function step(
   s: Fight,
   keys: number[],
@@ -177,6 +207,8 @@ export function step(
         expires: s.time + 10,
       };
   }
+  const starts = s.players.map(({ x, y, warped }) => ({ x, y, warped }));
+  const existing = s.balls.length;
   s.players.forEach((p, i) => {
     p.guard = Math.max(0, p.guard - dt);
     p.rapid = Math.max(0, p.rapid - dt);
@@ -444,7 +476,7 @@ export function step(
     }
   });
   const car = stage === 5 && !s.boss && !s.sudden ? train(s.time) : null;
-  s.balls = s.balls.filter((b) => {
+  s.balls = s.balls.filter((b, index) => {
     const who = cast[b.side];
     b.age += dt;
     const target = s.players[1 - b.side];
@@ -474,25 +506,13 @@ export function step(
     b.y += (b.dy + b.dx * wave) * dt;
     if (car && (!b.flight || b.age >= b.flight) && onTrain(b, car, 3))
       return false;
-    if (b.flight) {
-      if (b.age < b.flight) return true;
-      const wall = impact(s, b, b, 1);
-      if (wall >= 0) {
-        s.hp[wall] = Math.max(0, s.hp[wall] - 2);
-        return false;
-      }
-    }
-    // Use the core for banks and the full snow plume for players.
-    if (!b.flight && blocked(s, from, b, 4)) {
-      if (wave) {
-        b.x = from.x + b.dx * dt;
-        b.y = from.y + b.dy * dt;
-      }
-      const wall = impact(s, from, b, 4);
-      if (wall >= 0) {
-        s.hp[wall] = Math.max(0, s.hp[wall] - (b.fast || b.special ? 2 : 1));
-        return false;
-      }
+    if (b.flight && b.age < b.flight) return true;
+    // Lobs only collide at landing. Wavy shots still straighten near cover.
+    let wall = b.flight ? firstImpact(s, b, b, 1) : firstImpact(s, from, b, 4);
+    if (wave && wall.index >= 0) {
+      b.x = from.x + b.dx * dt;
+      b.y = from.y + b.dy * dt;
+      wall = firstImpact(s, from, b, 4);
     }
     if (
       !b.flight &&
@@ -500,8 +520,23 @@ export function step(
       ((b.y < 61 && b.dy < 0) || (b.y > 233 && b.dy > 0))
     )
       b.dy *= -1;
-    const distance = Math.hypot(b.x - target.x, b.y - target.y);
+    const start = starts[1 - b.side];
+    // New throws spawn after player movement. A warp is not a dash across the map.
+    const stationary = index >= existing || (target.warped && !start.warped);
+    const { distance, passing } = b.flight
+      ? landingDistance(from, b, target)
+      : approach(from, b, stationary ? target : start, target, wall.time);
     const contact = (b.flight ? 15 : 8) + ballRadius(who, b);
+    if (
+      wall.index >= 0 &&
+      (b.flight || wall.time === 0 || distance >= contact)
+    ) {
+      s.hp[wall.index] = Math.max(
+        0,
+        s.hp[wall.index] - (b.flight || b.fast || b.special ? 2 : 1),
+      );
+      return false;
+    }
     if (target.guard && distance < contact) return false;
 
     if (distance < contact) {
@@ -522,7 +557,7 @@ export function step(
       !b.skimmed &&
       !target.hit &&
       distance < contact + 5 &&
-      distance > Math.hypot(from.x - target.x, from.y - target.y) &&
+      passing &&
       !blocked(s, b, target)
     ) {
       b.skimmed = true;

@@ -641,3 +641,86 @@ it("fir snow is telegraphed and avoidable", () => {
   expect(s.players[0].stun).toBeGreaterThan(0);
   expect(s.players[1].stun).toBe(0);
 });
+
+it.each(["auto", "fast"] as const)(
+  "registers a grazing %s throw between ticks",
+  (tap) => {
+    const s = initial();
+    s.time = 1;
+    s.hp.fill(0);
+    const [a, b] = s.players;
+    b.x = a.x + 101.68;
+    step(s, [0, 0], 1 / 60, ["cat", "cat"], [tap]);
+    b.y += 11.9;
+    for (let i = 0; i < 45; i++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+    expect(a.score).toBe(1);
+    expect(b.closes).toBe(0);
+  },
+);
+
+it.each([11.9, 12, 16.95, 17])(
+  "checks relative dash motion at offset %f",
+  (offset) => {
+    const s = initial();
+    s.time = 1;
+    const [a, b] = s.players;
+    b.x = 200;
+    const travel = 297.6 / 60;
+    s.balls.push({
+      x: b.x - (travel + 238 / 60) / 2,
+      y: b.y + offset,
+      side: 0,
+      age: 0.1,
+      dx: 297.6,
+      dy: 0,
+      fast: true,
+    });
+    step(s, [0, 33], 1 / 60, ["cat", "cat"]);
+    expect(b.x).toBeLessThan(200);
+    expect(a.score).toBe(offset < 12 ? 1 : 0);
+    expect(b.closes).toBe(offset >= 12 && offset < 17 ? 1 : 0);
+  },
+);
+
+it.each([88, 91])(
+  "resolves the first contact at a bank corner with target x=%i",
+  (x) => {
+    const s = initial();
+    s.time = 1;
+    Object.assign(s.players[1], { x, y: 104 });
+    expect(walkable(s, s.players[1])).toBe(true);
+    // At y=110 the bank starts at x=80. The player's circle starts at x - sqrt(108).
+    s.balls.push({
+      x: 76,
+      y: 110,
+      side: 0,
+      age: 0.1,
+      dx: 297.6,
+      dy: 0,
+      fast: true,
+    });
+    step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+    expect(s.players[0].score).toBe(x === 88 ? 1 : 0);
+    expect(s.hp[0]).toBe(x === 88 ? 5 : 3);
+    expect(s.balls).toHaveLength(0);
+  },
+);
+
+it("does not sweep the gap between warp gates", () => {
+  const s = initial(3);
+  s.time = 1;
+  s.hp.fill(0);
+  Object.assign(s.players[1], { x: 36, y: 90 });
+  s.balls.push({
+    x: 198,
+    y: 147,
+    side: 0,
+    age: 0.1,
+    dx: 297.6,
+    dy: 0,
+    fast: true,
+  });
+  step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  expect(s.players[1].x).toBe(364);
+  expect(s.players[0].score + s.players[1].closes).toBe(0);
+});
