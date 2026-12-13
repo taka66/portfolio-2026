@@ -18,6 +18,7 @@ export type View = EventData & {
   me: string | null;
   drawn: boolean;
   recipient?: string;
+  signal?: { nonce: string; sdp: string };
 };
 export type Game = EventData & { credentials: string[]; assignment?: number[] };
 export class Fault extends Error {}

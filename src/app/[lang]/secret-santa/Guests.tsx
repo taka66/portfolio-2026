@@ -144,190 +144,330 @@ const scripts: Record<
     "Breading has doubled.",
   ],
 };
-const encore: Record<
-  Character,
-  [string, string, string, string, string, string, string, string]
-> = {
+type Ending = [string, string, string, string, string, string, string];
+const endings: Record<Character, [Ending, Ending]> = {
   santa: [
-    "何日にしたの？",
-    "二十四日の夜。",
-    "代わりは誰が？",
-    "……今、目が合ったね。",
-    "Which day?",
-    "Christmas Eve.",
-    "Who’s covering?",
-    "Funny you should ask.",
+    [
+      "何日にしたの？",
+      "二十四日の夜。",
+      "代わりの人、見つかった？",
+      "うん。さっき採寸も済んだ。",
+      "なんで僕の肩幅、知ってるの？",
+      "その赤いの、ちょっと着てみて。",
+      "ケーキ付きの夜勤です。",
+    ],
+    [
+      "Which day?",
+      "Christmas Eve.",
+      "Found someone to cover?",
+      "Yes. Even got the measurements.",
+      "How do you know my jacket size?",
+      "Try this red one on.",
+      "Night shift comes with cake.",
+    ],
   ],
   deer: [
-    "ソリはどうしたの？",
-    "駅前にとめた。",
-    "駐車券ある？",
-    "角に挟んでたのに。",
-    "Where’s the sleigh?",
-    "At the station.",
-    "Got the parking ticket?",
-    "It was between my antlers.",
+    [
+      "ソリはどうしたの？",
+      "駅前の駐輪場。",
+      "自転車しか置けないよ。",
+      "だから今、駅から電話が。",
+      "なんて？",
+      "自転車にトナカイをつながないでって。",
+      "迎えに来いって。ケーキ持って。",
+    ],
+    [
+      "Where’s the sleigh?",
+      "Bike rack at the station.",
+      "That’s for bikes only.",
+      "The station just called.",
+      "What did they say?",
+      "Please untie the reindeer from the bikes.",
+      "Bring cake and collect your reindeer.",
+    ],
   ],
   snow: [
-    "バケツ持ってくる！",
-    "青いのにして。",
-    "色、そんなに大事？",
-    "あれ、僕の帽子。",
-    "I’ll grab a bucket!",
-    "The blue one, please.",
-    "Why blue?",
-    "That’s my hat.",
+    [
+      "タオル持ってくる！",
+      "待って、そこ踏まないで。",
+      "そこも君なの？",
+      "うん。端っこのほう。",
+      "どこまでが君？",
+      "今、廊下の角を曲がったとこ。",
+      "お皿の下、僕のひじ。",
+    ],
+    [
+      "I’ll get a towel!",
+      "Careful where you step!",
+      "Is that you too?",
+      "Just the very edge.",
+      "How far do you go?",
+      "I just turned the corner in the hall.",
+      "Your plate is on my elbow.",
+    ],
   ],
   penguin: [
-    "手紙も来てたよ。",
-    "母さんからだ。",
-    "なんて書いてある？",
-    "『ちゃんと冷やしてる？』",
-    "You got a letter, too.",
-    "It’s from Mum.",
-    "What does it say?",
-    "“Are you keeping cool?”",
+    [
+      "大きな箱だね。",
+      "母さん、心配性でさ。",
+      "手紙も入ってるよ。",
+      "ちゃんと冷やしてるかって？",
+      "ううん。家の鍵、忘れてるよって。",
+      "……氷の真ん中に見えるね。",
+      "鍵が溶け出すまで、お茶にしよう。",
+    ],
+    [
+      "Big delivery.",
+      "Mum worries.",
+      "There’s a note.",
+      "Keep it chilled?",
+      "No. You forgot your keys.",
+      "I can see them. In the middle of the ice.",
+      "Cake while we wait for the keys to thaw?",
+    ],
   ],
   fox: [
-    "もう結び目が動いてる。",
-    "箱の中に何かいるよ！",
-    "しっぽ、何本ある？",
-    "あ、一本巻き込んだ。",
-    "That knot just moved.",
-    "Something’s alive in there!",
-    "Count your tails.",
-    "Oh. I tied one in.",
+    [
+      "もう結び目が動いてる。",
+      "中に何かいる！",
+      "ちょっと右を向いて。",
+      "わっ、箱も動いた。",
+      "左を向いて。",
+      "……ほどいて。僕のしっぽだ。",
+      "ケーキより先にしっぽをほどいて。",
+    ],
+    [
+      "That knot just moved.",
+      "Something’s alive in there!",
+      "Turn right.",
+      "The box moved too!",
+      "Now left.",
+      "Untie me. That’s my tail.",
+      "Free my tail first, then cake.",
+    ],
   ],
   bear: [
-    "目、閉じてるよ。",
-    "耳は起きてるよ。",
-    "じゃあ、いただきま…",
-    "今フォークの音したよね？",
-    "Your eyes are shut.",
-    "My ears are awake.",
-    "I’ll just take a bite…",
-    "Was that a fork?",
+    [
+      "もう目、閉じてるよ。",
+      "耳は起きてる。",
+      "じゃあ一切れいただきま…",
+      "フォーク、置いて。",
+      "本当に寝てるの？",
+      "寝言です。そっちは僕のいちごです。",
+      "寝言です。もう一切れください。",
+    ],
+    [
+      "Your eyes are shut.",
+      "My ears are awake.",
+      "I’ll just take a bite…",
+      "Put the fork down.",
+      "Are you really asleep?",
+      "I’m sleep-talking. That’s my strawberry.",
+      "I’m sleep-talking. Seconds, please.",
+    ],
   ],
   cat: [
-    "今の、楽器の音？",
-    "口で言った。",
-    "そのラッパは？",
-    "マイク。",
-    "Was that the trumpet?",
-    "That was me.",
-    "What’s the trumpet for?",
-    "It’s my microphone.",
+    [
+      "今の、口で言った？",
+      "うん。次は合奏ね。",
+      "楽譜、読めないよ。",
+      "大丈夫。一文字だけ。",
+      "にゃ？",
+      "はい、本番終わり。拍手！",
+      "今の「にゃ」でケーキ稼いだね。",
+    ],
+    [
+      "Did you just say that?",
+      "Yep. Next up, a duet.",
+      "I can’t read music.",
+      "It’s just one word.",
+      "Meow?",
+      "And that’s a wrap! Take a bow.",
+      "Our first paid gig. In cake.",
+    ],
   ],
   rabbit: [
-    "いちごは一個だね。",
-    "じゃんけんしよう。",
-    "じゃんけん、ぽん！",
-    "耳が勝手にチョキ出した。",
-    "Only one strawberry.",
-    "Rock, paper, scissors?",
-    "Ready, set, go!",
-    "My ears picked scissors.",
+    [
+      "いちごは一個だね。",
+      "じゃんけんで決めよう。",
+      "じゃんけん、ぽん！",
+      "また負けた……。",
+      "なんで出す前にわかるんだろう。",
+      "耳でずっとチョキ出てた？",
+      "よかった。耳にも参加賞だ。",
+    ],
+    [
+      "Only one strawberry.",
+      "Rock, paper, scissors?",
+      "Ready, set, go!",
+      "I lost again…",
+      "I always know your move.",
+      "Have my ears been showing scissors?",
+      "A consolation slice for my ears!",
+    ],
   ],
   pigeon: [
-    "駅まで飛んだら？",
-    "今日は飛べないの。",
-    "羽、どうしたの？",
-    "改札にタッチするのが好きで。",
-    "Why not fly home?",
-    "I’m taking the train.",
-    "Sore wings?",
-    "I like the beep at the gate.",
+    [
+      "駅まで飛んだら？",
+      "もう駅にいるよ。",
+      "え、どこ？",
+      "時計の上。",
+      "さっきから時報が鳴らないね。",
+      "ごめん。ポッポー。",
+      "ポッ……先にひと口いい？",
+    ],
+    [
+      "Fly to the station!",
+      "I’m already here.",
+      "Where?",
+      "On the clock.",
+      "Why hasn’t it chimed yet?",
+      "Sorry. Coo, coo!",
+      "Coo… can I have a bite first?",
+    ],
   ],
   toast: [
-    "バターは塗る？",
-    "今日はいいや。",
-    "じゃあ、ジャム？",
-    "この焼き色、見せたいんだ。",
-    "Butter?",
-    "Not today.",
-    "Jam, then?",
-    "I’m showing off my tan.",
+    [
+      "朝は何時に起きる？",
+      "七時。自動で飛び出すよ。",
+      "便利な目覚ましだね。",
+      "二度寝防止機能もある。",
+      "寝過ごしたら？",
+      "昨日まで、もう少し色白だった。",
+      "二度寝したらチョコ味に見えるよ。",
+    ],
+    [
+      "What time do you get up?",
+      "Seven. I pop right up.",
+      "Nice alarm clock.",
+      "It even stops me hitting snooze.",
+      "What if you sleep in?",
+      "I used to be a lot paler.",
+      "One snooze and I look like chocolate cake.",
+    ],
   ],
   capy: [
-    "そろそろ上がろうか。",
-    "あと五分だけ。",
-    "頭のみかん、落ちるよ。",
-    "浮いたら上がる。",
-    "Time to get out?",
-    "Five more minutes.",
-    "Your orange is slipping.",
-    "I’ll get out when it floats.",
+    [
+      "みんなの飲み物、どうしよう。",
+      "もう一つボウルあるよ。",
+      "そっちも湯気が出てるけど。",
+      "熱いうちにどうぞ。",
+      "この小さいタオルは？",
+      "二名様でご予約ですよね？",
+      "湯上がりセット、二名様ですね。",
+    ],
+    [
+      "What will everyone drink?",
+      "There’s another bowl.",
+      "That one’s steaming too.",
+      "Get in while it’s hot.",
+      "Why the tiny towel?",
+      "You booked a bath for two, right?",
+      "Two bath and cake specials, coming up.",
+    ],
   ],
   sushi: [
-    "お茶どうぞ。",
-    "ありがとう。落ち着いた。",
-    "今、一周した？",
-    "ここ、回転するんだ。",
-    "Have some tea.",
-    "Much better.",
-    "Did you just go past twice?",
-    "This table rotates.",
+    [
+      "一度、お皿から降りてみたら？",
+      "もう少しで悟れそう。",
+      "さっきもそう言ってたよ。",
+      "何分くらい前？",
+      "三周前。",
+      "道理で。ずっと同じ景色だ。",
+      "後ろのケーキ、二周目で消えたよ。",
+    ],
+    [
+      "Try getting off that plate.",
+      "I’m close to enlightenment.",
+      "You said that before.",
+      "How long ago?",
+      "Three laps.",
+      "So that’s why the scenery never changes.",
+      "That cake disappeared on lap two.",
+    ],
   ],
   alien: [
-    "包装紙が足りないよ。",
-    "じゃあリボンだけ。",
-    "何色にする？",
-    "赤道に合わせて、赤。",
-    "We’re out of wrapping paper.",
-    "Just a ribbon, then.",
-    "How long?",
-    "About one equator.",
+    [
+      "包装紙が足りないよ。",
+      "じゃあリボンだけ。",
+      "長さは？",
+      "赤道一周で。",
+      "持って帰って、どこに置くの？",
+      "ここ。僕が引っ越してくる。",
+      "ここ。ケーキ屋の隣に住む。",
+    ],
+    [
+      "Not enough paper.",
+      "Just a ribbon, then.",
+      "How long?",
+      "One equator.",
+      "Where will you put it?",
+      "Right here. I’m moving in.",
+      "Right here. I’m moving in next to the bakery.",
+    ],
   ],
   radish: [
-    "抜けたよ！ 次は？",
-    "くるっと一回転。",
-    "そのまま着地？",
-    "しまった、また植わった。",
-    "I’m out! Now what?",
-    "One quick spin.",
-    "And land?",
-    "Oops. Planted again.",
+    [
+      "抜けたよ！ 次は？",
+      "くるっと回って着地。",
+      "あれ、先生が消えた。",
+      "……ここです。",
+      "葉っぱしか見えないよ。",
+      "はい、最初のステップに戻ります。",
+      "そこの葉っぱに一口のせて。",
+    ],
+    [
+      "I’m out! Now what?",
+      "Spin and land.",
+      "Where did you go?",
+      "Down here.",
+      "All I see is leaves.",
+      "And we’re back to step one.",
+      "Just put a slice on the leaves.",
+    ],
   ],
   pudding: [
-    "音楽、止めてみる？",
-    "……。",
-    "まだ踊ってるね。",
-    "さっきの一曲目の揺れだよ。",
-    "Shall I stop the music?",
-    "…",
-    "Still dancing?",
-    "I’m still wobbling from song one.",
+    [
+      "音楽止めるね。",
+      "ありがとう。",
+      "まだ揺れてる。",
+      "じきに止まるよ。",
+      "いつから踊ってたの？",
+      "昨日、冷蔵庫のドアを閉めたときから。",
+      "昨日の揺れだよ。お皿、置くならそっとね。",
+    ],
+    [
+      "I’ll stop the music.",
+      "Thanks.",
+      "Still wobbling.",
+      "It’ll pass.",
+      "When did you start dancing?",
+      "Yesterday. Someone shut the fridge.",
+      "Since yesterday. Set that plate down gently.",
+    ],
   ],
   shrimp: [
-    "中身のほうは？",
-    "現状維持です。",
-    "来年の目標は？",
-    "しっぽまで黒字です。",
-    "And the shrimp inside?",
-    "Holding steady.",
-    "Next year’s goal?",
-    "Profit from head to tail.",
+    [
+      "中身のほうは？",
+      "現状維持です。",
+      "株主から質問です。",
+      "どうぞ。",
+      "社長、ずいぶん大きく見えますね？",
+      "そのための衣です。",
+      "ケーキも衣に含めてください。",
+    ],
+    [
+      "And the shrimp inside?",
+      "Holding steady.",
+      "A shareholder has a question.",
+      "Go ahead.",
+      "How did you double in size?",
+      "That’s the breading, too.",
+      "Book the cake under breading.",
+    ],
   ],
 };
-
-const dessert: Record<Character, [string, string]> = {
-  santa: ["有給よりうれしい。", "Better than a day off."],
-  deer: ["これで北極まで走れる！", "Now I can run to the Pole!"],
-  snow: ["冷凍庫で一緒に食べよう。", "Let’s eat in the freezer."],
-  penguin: ["冷やすのは任せて。", "I’ll keep it chilled."],
-  fox: ["しっぽにクリームついてる？", "Is there cream on my tail?"],
-  bear: ["おかわりまで起きてる。", "I’ll stay up for seconds."],
-  cat: ["お礼にもう一曲。にゃー。", "An encore for you. Meow."],
-  rabbit: ["耳の分もある！", "You remembered my ears!"],
-  pigeon: ["始発も逃しそう。", "I might miss the first train too."],
-  toast: ["パン仲間だ。", "A fellow baked good!"],
-  capy: ["お風呂上がりにちょうどいいね。", "Perfect after a soak."],
-  sushi: ["煩悩がひとつ増えました。", "One more earthly desire."],
-  alien: ["地球に住みます。", "I’m moving to Earth."],
-  radish: ["踊るときはお皿を持っててね。", "Hold my plate while I dance."],
-  pudding: ["隣に並べないで。食べられる。", "Don’t put us on the same plate!"],
-  shrimp: ["経費で落ちます。", "We can expense this."],
-};
+const turns = 9;
 export default function Guests({
   cast,
   en,
@@ -347,8 +487,8 @@ export default function Guests({
       : cast.length
         ? [cast[0], ...avatars.filter((id) => id !== character(cast[0]))]
         : avatars;
-  const scene = Math.floor(turn / 7),
-    line = turn % 7;
+  const scene = Math.floor(turn / turns),
+    line = turn % turns;
   const index =
     cast.length === 1 && scene % 2 === 0 ? 0 : (first + scene) % list.length;
   const a = list[index],
@@ -371,16 +511,18 @@ export default function Guests({
   const [visible, setVisible] = useState(true);
   const [ready, setReady] = useState(false);
   const story = character(a);
+  const ending = endings[story][Number(en)];
   const say =
-    cakeScene === scene && line === 6
-      ? dessert[story][Number(en)]
-      : line < 3
-        ? scripts[story][line + (en ? 3 : 0)]
-        : encore[story][line - 3 + (en ? 4 : 0)];
+    line < 3
+      ? scripts[story][line + (en ? 3 : 0)]
+      : ending[line === turns - 1 && cakeScene === scene ? 6 : line - 3];
   const duration =
-    line === 5
-      ? 5100
-      : Math.max(line === 6 ? 3950 : 2800, 1600 + say.length * (en ? 58 : 125));
+    line === turns - 2
+      ? 5400
+      : Math.max(
+          line === turns - 1 ? 4400 : 2800,
+          1600 + say.length * (en ? 58 : 125),
+        );
   useEffect(() => {
     function update() {
       setVisible(!document.hidden);
@@ -416,7 +558,7 @@ export default function Guests({
       </button>
       <div className={s.line} data-right={right} aria-live="polite">
         <small>
-          {portraits[speaker][Number(en)]}　{line + 1} / 7
+          {portraits[speaker][Number(en)]}　{line + 1} / {turns}
         </small>
         <div>{say}</div>
       </div>
@@ -435,7 +577,7 @@ export default function Guests({
         >
           {auto ? (en ? "Ⅱ Pause" : "Ⅱ 一時停止") : en ? "▷ Play" : "▷ 再生"}
         </button>
-        {line === 5 && (
+        {line === turns - 2 && (
           <button
             type="button"
             className={s.cake}
@@ -448,7 +590,7 @@ export default function Guests({
           </button>
         )}
         <button type="button" onClick={next}>
-          {line === 6
+          {line === turns - 1
             ? en
               ? "Another story"
               : "次のお話"

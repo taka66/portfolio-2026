@@ -145,9 +145,9 @@ test("workshop is optional and keeps the host draft", async ({ page }) => {
   await dialog.getByRole("button", { name: "プレゼントを開く" }).click();
   await expect(dialog.getByText(/終電/)).toBeVisible();
   await dialog.getByRole("button", { name: /会話をのぞく/ }).click();
-  await expect(dialog.getByText(/2 \/ 7/)).toBeVisible();
+  await expect(dialog.getByText(/2 \/ 9/)).toBeVisible();
   await dialog.getByRole("button", { name: /一時停止/ }).click();
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 6; i++)
     await dialog.getByRole("button", { name: /つづき/ }).click();
   await dialog.getByRole("button", { name: "ケーキを渡す" }).click();
   await expect(dialog.getByRole("button", { name: /次のお話/ })).toBeVisible();

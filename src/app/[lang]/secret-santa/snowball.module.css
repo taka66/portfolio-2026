@@ -1,0 +1,176 @@
+.game {
+  margin: auto;
+  width: min(94vw, 636px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 23px);
+  border: 2px solid #89c3ed;
+  box-shadow:
+    inset 0 0 0 4px #182548,
+    0 18px 90px #010615cc;
+  border-radius: 16px;
+  color: #eef9ff;
+  background: linear-gradient(145deg, #223966, #0d162f 60%);
+  font-size: 14px;
+  text-align: center;
+}
+.game::backdrop {
+  background: #03081ad9;
+  backdrop-filter: blur(7px);
+}
+.game canvas {
+  width: 100%;
+  display: block;
+  image-rendering: pixelated;
+  border: 2px solid #0b142e;
+  border-radius: 5px;
+}
+.top,
+.lineup,
+.choose,
+.bottom,
+.pad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.game b {
+  font: bold 15px monospace;
+  letter-spacing: 0.09em;
+  color: #ffdc7a;
+}
+.lineup {
+  margin: 8px 0 12px;
+  text-align: left;
+}
+.lineup > div {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
+}
+.lineup > div:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.lineup [data-face] {
+  width: 38px;
+  flex: none;
+  border: 2px solid #fa7583;
+  border-radius: 50%;
+}
+.lineup > div:last-child [data-face] {
+  border-color: #7ecfff;
+}
+.lineup span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lineup small {
+  display: block;
+  color: #ace0ff;
+  font-size: 11px;
+}
+.game button,
+.game select {
+  cursor: pointer;
+  color: #edf8ff;
+  background: #263e69;
+  border: 1px solid #678abc;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+.game button:hover {
+  filter: brightness(1.18);
+}
+.game button:active {
+  transform: translateY(2px);
+}
+.game p {
+  font-size: 13px;
+  color: #c7ddf7;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.game .go {
+  background: #ffcf66;
+  color: #291d35;
+  border-color: #fff4b6;
+  box-shadow: 0 4px #ac532d;
+  width: 100%;
+  margin: 12px 0 6px;
+  min-height: 46px;
+}
+.bottom {
+  margin-top: 10px;
+}
+.bottom select {
+  flex: 1;
+  min-width: 0;
+}
+.bottom b {
+  white-space: nowrap;
+  padding: 0 12px;
+}
+.choose {
+  color: #ffdf8f;
+  font-size: 13px;
+}
+.pad {
+  margin-top: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pad > div,
+.pad [data-throw] {
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 26vw, 110px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(#455d8e, #21355e);
+  font-size: 54px;
+  border: 3px solid #7494c5;
+  box-shadow: 0 5px #070e21;
+  touch-action: none;
+}
+.pad [data-throw] {
+  width: 78px;
+  font-size: 14px;
+  background: #d73d58;
+  border-color: #ff9390;
+  box-shadow: 0 5px #8c1f3e;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .game:has(.pad) {
+    width: 96vw;
+    padding: 8px;
+  }
+  .game:has(.pad) canvas {
+    width: min(60vw, 113dvh);
+    margin: auto;
+  }
+  .game:has(.pad) .lineup,
+  .game:has(.pad) p,
+  .pad > button:not([data-throw]) {
+    display: none;
+  }
+  .pad {
+    position: absolute;
+    bottom: 18px;
+    inset-inline: 12px;
+    pointer-events: none;
+  }
+  .pad > * {
+    pointer-events: auto;
+  }
+}
+.choose + .choose {
+  margin-top: 8px;
+  color: #ace0ff;
+}

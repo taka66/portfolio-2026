@@ -39,7 +39,7 @@ function key() {
   check(value && /^[a-f0-9]{64}$/i.test(value), "config");
   return Buffer.from(value, "hex");
 }
-function seal(id: string, game: Game) {
+function seal(id: string, game: Game | Signal) {
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", key(), iv);
   cipher.setAAD(Buffer.from(id));
@@ -50,7 +50,7 @@ function seal(id: string, game: Game) {
     cipher.getAuthTag(),
   ]).toString("base64url");
 }
-function open(id: string, data: string): Game {
+function open<T = Game>(id: string, data: string): T {
   const bytes = Buffer.from(data, "base64url"),
     cipher = createDecipheriv("aes-256-gcm", key(), bytes.subarray(0, 12));
   cipher.setAAD(Buffer.from(id));
@@ -71,6 +71,55 @@ const limit = `
 local n=redis.call('INCR',KEYS[1])
 if n==1 then redis.call('EXPIRE',KEYS[1],60) end
 return n`;
+type Signal = { nonce: string; sdp: string; expires: number };
+// Independent expiring mailboxes. Never write signaling data into a draw.
+async function rendezvous(
+  id: string,
+  game: Game | null,
+  input: Record<string, unknown>,
+) {
+  const { view } = transition(game, { op: "view", token: input.token });
+  const { me, people } = view;
+  const { opponent, sdp, nonce } = input;
+  check(
+    me &&
+      typeof opponent === "string" &&
+      opponent !== me &&
+      people.some((p) => p.id === opponent),
+    "denied",
+  );
+  const prefix = id + ":ice:";
+  const out = prefix + me + ":" + opponent,
+    incoming = prefix + opponent + ":" + me;
+  if (sdp !== undefined) {
+    check(
+      typeof sdp === "string" &&
+        sdp.length <= 12000 &&
+        /^v=0\r?\n/.test(sdp) &&
+        !/^m=(?!application )/m.test(sdp) &&
+        /^m=application /m.test(sdp),
+    );
+    check(typeof nonce === "string" && /^[a-f0-9]{32}$/.test(nonce));
+    const value = { sdp, nonce, expires: Date.now() + 60000 };
+    if (memory) {
+      const data = JSON.stringify(value);
+      memory.set(out, data);
+      setTimeout(() => {
+        if (memory.get(out) === data) memory.delete(out);
+      }, 60000).unref();
+    } else await redis("SET", out, seal(out, value), "EX", "60");
+  }
+  const raw = memory ? memory.get(incoming) : await redis("GET", incoming);
+  const signal: Signal | undefined = raw
+    ? memory
+      ? JSON.parse(raw)
+      : open<Signal>(incoming, raw)
+    : undefined;
+  return {
+    ...view,
+    signal: signal && signal.expires > Date.now() ? signal : undefined,
+  };
+}
 export async function execute(input: Record<string, unknown>, ip: string) {
   const { room, op } = input;
   check(typeof room === "string" && /^[0-9a-f]{32}$/.test(room));
@@ -94,6 +143,7 @@ export async function execute(input: Record<string, unknown>, ip: string) {
       ? (memory.get(id) ?? null)
       : await redis("GET", id);
     const old = raw ? (memory ? JSON.parse(raw) : open(id, raw)) : null;
+    if (op === "ice") return rendezvous(id, old, input);
     const { game, view, changed } = transition(old, input);
     if (!changed) return view;
     if (memory) {

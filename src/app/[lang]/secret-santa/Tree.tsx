@@ -12,12 +12,13 @@ export default function Tree({
   en,
   people,
   celebrate = false,
+  onSnow,
 }: {
   en: boolean;
   people: Person[];
   celebrate?: boolean;
+  onSnow?: () => void;
 }) {
-  const snowUntil = useRef(0);
   const [gift, setGift] = useState(0);
   useEffect(() => {
     if (!gift) return;
@@ -63,11 +64,6 @@ export default function Tree({
     const layer = particles.current!;
     const gpu = lights(layer, dots);
     layer.hidden = !gpu;
-    const today = new Date();
-    const christmas =
-      today.getMonth() === 11 && [24, 25].includes(today.getDate());
-    const snow = Array.from({ length: 205 }, () => [rand(), rand(), rand()]);
-    const flurry = Array.from({ length: 360 }, () => [rand(), rand(), rand()]);
     const floor = Array.from({ length: 880 }, () => [
       rand() * 2 - 1,
       rand() + rand() - 1,
@@ -179,35 +175,6 @@ export default function Tree({
         c.fillRect(x * 282, 566 + y * 21, z * 2.8, z * 1.75);
       }
       c.globalAlpha = 1;
-      for (const [x, y, z] of snow) {
-        c.fillStyle = "rgba(212,229,255," + (0.16 + z * 0.57) + ")";
-        c.beginPath();
-        c.arc(
-          x * 780 - 390 + Math.sin(t * 0.5 + x * 50) * 12 + offset * z * 32,
-          (y * 620 + t * (8 + z * 19)) % 620,
-          z ** 4 * 1.9 + 0.55,
-          0,
-          tau,
-        );
-        c.fill();
-      }
-      const snowFade = Math.max(
-        christmas ? 0.38 : 0,
-        Math.min(1, (snowUntil.current - now) / 900),
-      );
-      if (snowFade > 0 && !reduce.matches) {
-        c.fillStyle = "#fff4da";
-        for (const [x, y, z] of flurry) {
-          c.globalAlpha = snowFade * (0.28 + z * 0.64);
-          c.fillRect(
-            x * 850 - 425 + Math.sin(t * 2 + x * 9) * 60,
-            (y * 660 + t * (96 + z * 120)) % 660,
-            1 + z * 2,
-            1 + z * 3,
-          );
-        }
-        c.globalAlpha = 1;
-      }
       for (let j = 0; j < 3; j++) {
         c.beginPath();
         for (let i = 0; i <= 400; i++) {
@@ -429,7 +396,7 @@ export default function Tree({
               className={s.surprise + " " + s.north}
               aria-label={en ? "Let it snow" : "雪を降らせる"}
               onClick={() => {
-                snowUntil.current = performance.now() + 4200;
+                onSnow?.();
                 play("join");
               }}
             />

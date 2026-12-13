@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       body += decoder.decode(value, { stream: true });
-      if (body.length > 4096) {
+      if (body.length > 16384) {
         await reader.cancel();
         throw new Fault("invalid");
       }
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       throw new Fault("invalid");
     }
     check(input && typeof input === "object");
+    check(input.op === "ice" || body.length <= 4096);
     const view = await execute(
       input,
       request.headers.get("x-vercel-forwarded-for") ?? "local",

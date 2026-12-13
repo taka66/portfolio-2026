@@ -78,3 +78,56 @@ it("encrypts records and handles conflicting joins through an emulated Redis RES
   record = (record[0] === "A" ? "B" : "A") + record.slice(1);
   expect((await post("view", 1)).error).toBe("unavailable");
 });
+it("restricts temporary snowball signals to the selected pair without mutating the draw", async () => {
+  vi.stubEnv("SANTA_KEY", "d".repeat(64));
+  vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.test");
+  vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test");
+  const rows = new Map<string, string>();
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const [op, k, v, key, old, data] = JSON.parse(String(init.body));
+    if (op === "GET") return Response.json({ result: rows.get(k) ?? null });
+    if (op === "SET") {
+      expect([key, old]).toEqual(["EX", "60"]);
+      rows.set(k, v);
+      return Response.json({ result: "OK" });
+    }
+    if (!key.includes("limit")) rows.set(key, data);
+    return Response.json({ result: 1 });
+  });
+  const a = (
+    await post("create", 1, {
+      name: "A",
+      title: "",
+      budget: "",
+      note: "",
+      date: "",
+    })
+  ).me;
+  const b = (await post("join", 2, { name: "B" })).me;
+  await post("join", 3, { name: "C" });
+  const drawn = await post("draw", 1, { revision: 3 });
+  const signal = {
+    nonce: "d".repeat(32),
+    sdp: "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n",
+  };
+  expect((await post("ice", 4, { opponent: b, ...signal })).error).toBe(
+    "denied",
+  );
+  expect((await post("ice", 1, { opponent: a, ...signal })).error).toBe(
+    "denied",
+  );
+  expect(
+    (
+      await post("ice", 1, {
+        opponent: b,
+        ...signal,
+        sdp: signal.sdp + "m=audio 9",
+      })
+    ).error,
+  ).toBe("invalid");
+  expect(await post("ice", 1, { opponent: b, ...signal })).toEqual(drawn);
+  expect([...rows.values()].join("")).not.toContain(signal.sdp);
+  expect((await post("ice", 3, { opponent: a })).signal).toBeUndefined();
+  expect((await post("ice", 2, { opponent: a })).signal).toMatchObject(signal);
+  expect(await post("view", 1)).toEqual(drawn);
+});

@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useState, useCallback, type FormEvent } from "react";
+import {
+  useRef,
+  useEffect,
+  useState,
+  useCallback,
+  type FormEvent,
+} from "react";
 import type { View, Person } from "@/lib/santa/game";
 import { Ceremony, Letter } from "./Delivery";
 import { Avatar, Picker } from "./Avatar";
@@ -9,6 +15,9 @@ import { Invitation } from "./Stardust";
 import { Postcard } from "./Postcard";
 import { useMusic } from "./useMusic";
 import { Workshop } from "./Workshop";
+import Snowfall from "./Snowfall";
+import Snowball from "./Snowball";
+
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -116,6 +125,18 @@ export default function Santa({ en }: { en: boolean }) {
     choice ??
     avatars.find((a) => !view?.people.some((p) => p.avatar === a)) ??
     fallback(view?.people.length ?? 0);
+  const storm = useRef(0),
+    taps = useRef(0);
+  const [arena, setArena] = useState(false);
+  function snow() {
+    const now = performance.now();
+    taps.current = now < storm.current ? taps.current + 1 : 1;
+    storm.current = now + 4200;
+    if (taps.current === 3) {
+      taps.current = 0;
+      setArena(true);
+    }
+  }
   const host = !!view?.me && view.me === view.people[0].id;
   const mine = view?.people.find((p) => p.id === view.me);
   const existing = view?.people ?? empty;
@@ -283,6 +304,15 @@ export default function Santa({ en }: { en: boolean }) {
   );
   return (
     <main className={s.page}>
+      <Snowfall storm={storm} />
+      {arena && (
+        <Snowball
+          en={en}
+          view={mine ? view : null}
+          close={() => setArena(false)}
+          sync={(data) => request(room, data ? "ice" : "view", data)}
+        />
+      )}
       {showDraw && view && (
         <Ceremony finish={finish} en={en} people={view.people} />
       )}
@@ -339,7 +369,7 @@ export default function Santa({ en }: { en: boolean }) {
             Secret <i>Santa</i>
           </h1>
           <p>{t("今年は、誰のサンタになる？", "Whose Santa will you be?")}</p>
-          {!showDraw && <Tree en={en} people={branches} />}
+          {!showDraw && <Tree en={en} people={branches} onSnow={snow} />}
           {!showDraw && (
             <Workshop
               en={en}
