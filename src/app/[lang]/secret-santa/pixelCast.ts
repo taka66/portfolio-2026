@@ -247,20 +247,6 @@ export function paint(
     r(x - 1, y - 2, 2, 1, white);
   }
   const backswing = armX < 23;
-  if (bar) {
-    for (const side of [-1, 1]) {
-      const curl = side * (beat + (run ? 1 : 0));
-      band(
-        23 + side * 11 + curl,
-        16,
-        [3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 6, 5, 4, 2],
-        ["#191322", "#241827", "#342533", "#483442"],
-      );
-      r(23 + side * 18 + curl, 26, 2, 5, ink);
-      r(23 + side * 17 + curl, 31, 2, 1, ink);
-      r(23 + side * 15 + curl, 24, 1, 4, "#664453");
-    }
-  }
   arm(
     backswing
       ? 39
@@ -771,16 +757,21 @@ export function paint(
       }
     }
   } else {
-    const hair = ["#1e1421", "#291d29", "#362532", "#513843"];
+    // Short waves, a left part and one lock swept over the temple.
+    const hair = ["#1d1728", "#2a2033", "#34283d", "#47364d"];
     band(
       0,
-      1,
+      2,
       [
-        4, 7, 9, 11, 12, 13, 14, 14, 15, 15, 15, 16, 16, 16, 16, 15, 16, 16, 16,
-        16, 17, 17, 17, 17, 16, 16, 15, 15, 12, 10,
+        8, 10, 11, 13, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 14, 14, 14, 15,
+        15, 15, 14, 13, 12, 12, 13, 10,
       ],
       hair,
     );
+    for (const side of [-1, 1]) {
+      r(side * 3 - 2, 1, 5, 1, ink);
+      r(side * 3 - 3, 2, 7, 1, hair[2]);
+    }
     band(
       0,
       6,
@@ -790,42 +781,29 @@ export function paint(
       ],
       ["#ae504e", "#de795e", "#f7ad79", "#ffd099"],
     );
-    for (let j = 0; j < 10; j++) {
-      r(-1 + j, 5 + Math.floor((j * j) / 15), 6, 2, ink);
-      r(j, 4 + Math.floor((j * j) / 15), 5, 2, hair[2]);
-    }
     stamp(
-      -13,
+      -12,
       3,
       [
-        ".....hhhhh......hhh.....",
-        "...hh....h..hhh....h....",
-        "..h.....h......hh...h...",
-        ".h....hh.........h......",
-        ".h..hh............h.....",
+        ".......bbbbbbbbbbbb.....",
+        ".....bbbbhhhhhhbbbbbb...",
+        "....bbbhhhhhhhhhhbbbb...",
+        "...bbbbbbbbbhbbbhhhbbb..",
+        "..bhhbbbbbbbbhbbbbbbbbb.",
+        ".bhhbbbkbbbbbbbbbbbbbbb.",
+        ".bhbbkk.kkbbbbbbbbbbbbbb",
+        ".bbbkk....kkkbbbbbkbbbbb",
+        ".bbbk........kkkbbkkbbbb",
+        ".bbk............kbbbkbbb",
+        ".bbk.............kbbk.kb",
+        ".bk...............kbbk.k",
+        ".bk...............kbbk.k",
+        ".k................kbbk.k",
+        ".k................kbk..k",
+        "..................kkk..k",
+        "..................k...k.",
       ],
-      { h: "#674453" },
-    );
-    stamp(
-      7,
-      10,
-      [
-        "..kkk",
-        "...kkk",
-        "...kkkh",
-        "..kkkh",
-        "..kkk",
-        ".kkk",
-        ".kk",
-        ".kk",
-        "..kk",
-        "...kk",
-        "...kk",
-        "..kk",
-        ".kk",
-        ".k",
-      ],
-      { k: ink, h: "#664353" },
+      { b: hair[1], h: "#5e4964", k: ink },
     );
     for (const d of [-1, 1]) {
       const x = d * 5 - 1;
@@ -857,11 +835,12 @@ export function paint(
       { h: "#673636", m: "#bc5b4e" },
     );
     if (win) r(-2, 25, 5, 1, white);
-    r(-12, 21, 1, 6, "#553744");
-    r(-13 + beat, 26, 2, 4, ink);
-    r(12, 22, 1, 5, "#684454");
-    r(11 + beat, 27, 1, 5, ink);
-    r(12 + beat, 32, 2, 1, ink);
+    for (const side of [-1, 1]) {
+      const tip = side * 12 + (run || dash ? -1 : 0);
+      r(tip - 1, 20, 2, 4, hair[1]);
+      r(tip, 24, 2, 2, ink);
+      r(tip + side, 26, 1, 1, ink);
+    }
   }
   if ((bar || pud || ceo || alien) && (hit || lose)) {
     for (const d of [-1, 1]) {
