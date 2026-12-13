@@ -1,3 +1,4 @@
+import { walkCell, jersey } from "./walk";
 import { street } from "./street";
 import { booth, regulars } from "./night";
 import { pour, spice, round } from "./drinks";
@@ -5,12 +6,14 @@ import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
 export async function art() {
   return Promise.all(
-    ["room", "cast", "customers", "manager", "diva"].map(async (name) => {
-      const img = new Image();
-      img.src = "/arcade/" + name + ".webp";
-      await img.decode();
-      return img;
-    }),
+    ["room", "cast", "customers", "manager", "diva", "steps"].map(
+      async (name) => {
+        const img = new Image();
+        img.src = "/arcade/" + name + ".webp";
+        await img.decode();
+        return img;
+      },
+    ),
   );
 }
 export type Stick = {
@@ -155,6 +158,7 @@ export function draw(
     size: number,
     bob: number,
     flash: boolean,
+    step = 0,
   ) {
     if (
       x < left - 60 ||
@@ -170,10 +174,27 @@ export function draw(
     c.beginPath();
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
+    const look = id < 4 ? s.drinks.getLook(s) : 0;
+    const cell = id < 4 ? (look === 0 ? id : -1) : walkCell(id, step);
+    if (flash) c.globalAlpha = 0.48;
+    if (id < 4 && s.moving)
+      c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
+    if (cell >= 0) {
+      c.drawImage(
+        images[5],
+        (cell % 4) * 144,
+        Math.floor(cell / 4) * 144,
+        144,
+        144,
+        -size / 2,
+        -size * 0.64 - bob,
+        size,
+        size,
+      );
+      c.restore();
+      return;
+    }
     if (id < 4) {
-      const look = s.drinks.getLook(s);
-      if (flash) c.globalAlpha = 0.48;
-      if (s.moving) c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
       const bounds =
         look === 3 ? [0, 135, 265, 406, 560] : [0, 124, 260, 396, 560];
       const w = bounds[id + 1] - bounds[id],
@@ -189,6 +210,7 @@ export function draw(
         dw,
         size,
       );
+      if (look === 1) jersey(c, id, dir, size, bob, dw);
       c.restore();
       return;
     }
@@ -199,7 +221,6 @@ export function draw(
       512,
     ];
     const width = (sw / sh) * size;
-    if (flash) c.globalAlpha = 0.48;
     c.drawImage(
       images[id >= 8 ? 2 : 1],
       sx / 2,
@@ -217,16 +238,17 @@ export function draw(
   for (const g of s.guests) {
     const big = g.kind === 4;
     const size = big ? 94 : g.kind === 2 ? 65 : 50;
-    const phase = s.time * 9 + g.seed;
+    const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
     person(
       g.skin,
-      g.x + Math.sin(phase) * 1.7,
+      g.x,
       g.y,
       g.x < p.x ? 1 : -1,
       size,
-      Math.abs(Math.sin(phase)) * 4,
+      (Math.floor(step) & 1) * size * 0.028,
       g.flash > 0,
+      step,
     );
     if (big || g.hp < g.max) {
       const w = big ? 64 : 25;

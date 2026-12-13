@@ -293,3 +293,27 @@ it("telegraphs a different formation for each regular", () => {
   }
   expect(layouts.size).toBe(5);
 });
+it("advances steps with walking distance and freezes them during stun", () => {
+  const g = new Shift();
+  g.time = 1;
+  g.spawn = 10;
+  g.add(0, 0);
+  const a = g.guests[0];
+  a.skin = 16;
+  run(g, 8);
+  expect(a.step).toBeGreaterThan(0);
+  const at = a.step;
+  a.dazed = 1;
+  run(g, 8);
+  expect(a.step).toBe(at);
+});
+it("uses the appropriate alternate poses for the entire crowd", async () => {
+  const { walkCell } = await import("./walk");
+  for (let id = 4; id < 16; id++) {
+    expect(walkCell(id, 0)).toBe(-1);
+    expect(walkCell(id, 1)).toBeGreaterThanOrEqual(12);
+    expect(walkCell(id, 1)).toBeLessThan(24);
+  }
+  for (const id of [16, 17])
+    expect(new Set([0, 1, 2, 3].map((f) => walkCell(id, f))).size).toBe(4);
+});

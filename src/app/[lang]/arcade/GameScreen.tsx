@@ -535,7 +535,7 @@ export default function Game({ en }: { en: boolean }) {
                             {id === shirt
                               ? s.upgrades[shirt]
                                 ? t("上裸になる", "Shirt off")
-                                : t("タンクトップ", "Tank top")
+                                : t("タンクトップ 66", "Tank top 66")
                               : menu[id][en ? 1 : 0]}{" "}
                             {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
                           </strong>

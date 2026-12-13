@@ -1,3 +1,4 @@
+import { water, club } from "./walk";
 import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
 export { W, H, clamp } from "./field";
@@ -190,6 +191,7 @@ export type Guest = Point & {
   dazed: number;
   r: number;
   seed: number;
+  step: number;
 };
 type Bottle = Point & { star?: boolean; vx: number; vy: number; life: number };
 type Fx = Point & {
@@ -307,10 +309,10 @@ export class Shift {
       pos.x = this.p.x + (this.p.x < W / 2 ? 240 : -240);
     }
     const skins = [
-      [4, 8, 9, 12, 14],
-      [11, 12, 8],
+      [4, 8, 9, 12, 14, water, club],
+      [11, 12, 8, water],
       [10, 15, 6],
-      [9, 14, 7],
+      [9, 14, 7, club],
       [13, 10, 15, 6, 13],
     ][kind];
     const skin = elite
@@ -328,6 +330,7 @@ export class Shift {
       flash: 0,
       ice: 0,
       dazed: 0,
+      step: 0,
       seed: Math.random() * 6.28,
     });
   }
@@ -665,7 +668,13 @@ export class Shift {
       const d = dist(g, p) || 1;
       const rush = (this.time + g.seed) % 3.6;
       const speed =
-        (g.skin === 12 && rush > 3 ? 2.25 : 1) *
+        (g.skin === water && rush > 2.85
+          ? 0.35
+          : g.skin === club
+            ? 1 + 0.24 * Math.sin(this.time * 6 + g.seed)
+            : g.skin === 12 && rush > 3
+              ? 2.25
+              : 1) *
         (g.dazed > 0
           ? 0
           : u[spice] && d < 95 + u[spice] * 18
@@ -676,9 +685,11 @@ export class Shift {
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);
       const a =
         Math.atan2(p.y - g.y, p.x - g.x) +
-        (g.kind === 3 || g.skin === 9
+        (g.kind === 3 || g.skin === 9 || g.skin === club
           ? 0.8 * Math.sin(this.time * 4 + g.seed)
           : 0);
+      g.step =
+        (g.step + Math.min(dt * 10, speed / (g.kind === 4 ? 12 : 7))) % 4;
       g.x += speed * Math.cos(a);
       g.y += speed * Math.sin(a);
       const key = Math.floor(g.y / 32) * 64 + Math.floor(g.x / 32);
