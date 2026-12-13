@@ -10,7 +10,13 @@ type Line = {
   width: number;
   charged?: boolean;
 };
-type Pool = Point & { life: number; r: number; hot: boolean };
+type Pool = Point & {
+  age: number;
+  angle: number;
+  life: number;
+  r: number;
+  hot: boolean;
+};
 const point = ({ x, y }: Point) => ({ x, y });
 function nearest(p: Point, list: Guest[], limit: number, skip?: Set<Guest>) {
   let result: Guest | undefined;
@@ -94,7 +100,10 @@ export class Specials {
       }
     }
     if (u[wine]) {
-      this.pools = this.pools.filter((q) => (q.life -= dt) > 0);
+      this.pools = this.pools.filter((q) => {
+        q.age += dt;
+        return (q.life -= dt) > 0;
+      });
       const last = this.pools[this.pools.length - 1];
       if (
         this.timers[2] <= 0 &&
@@ -102,6 +111,10 @@ export class Specials {
       ) {
         this.pools.push({
           ...p,
+          age: 0,
+          angle:
+            (last ? Math.atan2(p.y - last.y, p.x - last.x) : 0) +
+            0.35 * Math.sin(s.time * 17),
           r: 20 + 4 * u[wine] + (u[spice] ? 12 : 0),
           hot: !!u[spice],
           life: 2.2 + 0.35 * u[wine],
@@ -125,32 +138,85 @@ export class Specials {
     }
   }
 }
-export function drawWine(c: CanvasRenderingContext2D, m: Specials) {
+export function drawWine(
+  c: CanvasRenderingContext2D,
+  m: Specials,
+  reduce = false,
+) {
+  if (!m.pools.length) return;
   c.save();
-  for (const q of m.pools) {
-    c.globalAlpha = Math.min(0.76, q.life);
+  // A single fill keeps overlapping spills translucent, even on a tight turn.
+  for (const inner of [false, true]) {
     c.beginPath();
-    c.ellipse(q.x, q.y, q.r, q.r * 0.88, q.x, 0, Math.PI * 2);
-    c.fillStyle = "#a10450";
-    c.fill();
-    c.strokeStyle = q.hot ? "#ffad37" : "#5e113f";
-    c.lineWidth = 1.5;
-    c.stroke();
-    if (q.hot) {
-      c.fillStyle = "#ffdc82";
-      for (let i = 0; i < 3; i++)
-        c.fillRect(
-          q.x - 13 + i * 12,
-          q.y - ((q.life * 32 + i * 13) % 40),
-          3,
-          5,
-        );
+    for (const q of m.pools) {
+      const r =
+        q.r *
+        Math.min(1, q.life * 2, reduce ? 1 : 0.58 + q.age * 2.7) *
+        (inner ? 0.72 : 1);
+      c.save();
+      c.translate(q.x, q.y);
+      c.scale(1, 0.82);
+      c.rotate(q.angle);
+      const ripple = Math.sin(q.x * 0.231 + q.y * 0.273);
+      c.scale(1.08, 0.91 + 0.28 * ripple);
+      c.moveTo(r, 0);
+      c.bezierCurveTo(r, -0.48 * r, 0.45 * r, -0.74 * r, 0.1 * r, -0.69 * r);
+      c.bezierCurveTo(-0.4 * r, -0.62 * r, -0.52 * r, -r, -0.77 * r, -0.52 * r);
+      c.bezierCurveTo(
+        -1.35 * r,
+        0.12 * r,
+        -0.9 * r,
+        0.55 * r,
+        -0.48 * r,
+        0.6 * r,
+      );
+      c.bezierCurveTo(-0.12 * r, 0.67 * r, 0.26 * r, r, 0.51 * r, 0.58 * r);
+      c.bezierCurveTo(0.68 * r, 0.37 * r, r, 0.48 * r, r, 0);
+      c.closePath();
+      c.restore();
     }
-    c.fillStyle = "#ff9cc0";
-    c.fillRect(q.x - 7, q.y - 10, 9, 2);
-    c.fillRect(q.x - 11, q.y - 8, 4, 3);
-    c.fillStyle = "#801342";
-    c.fillRect(q.x + q.r, q.y + 7, 5, 5);
+    c.fillStyle = inner ? "#690c2788" : "#a90d32a6";
+    c.fill();
+  }
+  for (const q of m.pools) {
+    const t = reduce ? 1 : Math.min(1, q.age * 3.6);
+    c.save();
+    c.globalAlpha = Math.min(1, q.life * 2);
+    c.translate(q.x, q.y);
+    const radius = q.r * (0.58 + 0.42 * Math.min(1, t * 1.8));
+    c.beginPath();
+    const phase = q.x * 0.159 + q.y * 0.207;
+    const start = 4.3 + 0.7 * Math.sin(phase);
+    c.ellipse(
+      0,
+      0,
+      radius * 0.68,
+      radius * 0.46,
+      0,
+      start,
+      start + 0.31 + 0.23 * Math.cos(phase),
+    );
+    c.strokeStyle = q.hot ? "#ffb054" : "#f3918f";
+    c.lineWidth = 1.6;
+    c.stroke();
+    for (let i = 0; i < 5; i++) {
+      const a = q.angle + phase + i * 2.4,
+        reach = radius * (0.89 + 0.11 * (i % 4)) * t;
+      const x = Math.cos(a) * reach,
+        y = Math.sin(a) * reach * 0.8 - 52 * t * (1 - t);
+      c.fillStyle = "#850f2e";
+      c.beginPath();
+      c.ellipse(x, y, 1.6 + (i % 2), t < 1 ? 3.5 : 1.3, a, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#ffd3a7";
+      c.fillRect(x - 1, y - 1, 1, 1);
+    }
+    if (q.hot)
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = "#ffbd5f";
+        c.fillRect(i * 9 - 9, -((q.age * 26 + i * 13) % 32), 2, 3);
+      }
+    c.restore();
   }
   c.restore();
 }

@@ -6,12 +6,21 @@ import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
 import { Marquee } from "./Marquee";
+import { Treasure } from "./Treasure";
 import css from "./game.module.css";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
   [Math.floor(n / 60), Math.floor(n % 60)]
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
+function preview() {
+  return process.env.NODE_ENV === "development"
+    ? new URLSearchParams(location.search).get("preview")
+    : null;
+}
+function demo() {
+  return preview() === "showtime" || preview() === "vault";
+}
 function read() {
   try {
     const a = JSON.parse(localStorage.getItem(key) || "{}");
@@ -22,6 +31,7 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    prizes: g.vault.prizes,
     choices: [...g.choices],
     redraws: g.redraws,
     canRedraw: g.canRedraw,
@@ -94,10 +104,15 @@ export default function Game({ en }: { en: boolean }) {
       record.owned,
       street,
     );
-    if (
-      process.env.NODE_ENV === "development" &&
-      new URLSearchParams(location.search).get("preview") === "showtime"
-    ) {
+    if (preview() === "vault") {
+      const g = game.current;
+      g.upgrades[11] = 1;
+      g.need = 30;
+      g.boss = 1;
+      g.spawn = 3;
+      g.add(4, 0);
+      Object.assign(g.guests[0], { x: g.p.x + 115, y: g.p.y, hp: 1 });
+    } else if (preview() === "showtime") {
       const g = game.current;
       g.upgrades[diva] = 1;
       g.drinks.show = 7;
@@ -105,6 +120,13 @@ export default function Game({ en }: { en: boolean }) {
     }
     setMode("loading");
   };
+  const getAudio = useCallback(() => audio.current, []);
+  const resumeLoot = useCallback(() => {
+    const g = game.current;
+    if (g?.mode !== "loot") return;
+    g.vault.resume(g);
+    setMode("play");
+  }, []);
   const pause = () => {
     const g = game.current;
     if (!g) return;
@@ -127,10 +149,7 @@ export default function Game({ en }: { en: boolean }) {
       g.pick(id);
       if (
         (session.current.book | g.discoveries) !== session.current.book &&
-        !(
-          process.env.NODE_ENV === "development" &&
-          new URLSearchParams(location.search).get("preview") === "showtime"
-        )
+        !demo()
       )
         save({
           ...session.current,
@@ -177,6 +196,13 @@ export default function Game({ en }: { en: boolean }) {
     function keydown(e: KeyboardEvent) {
       const k = e.key.toLowerCase();
       if (e.repeat) return;
+      if (game.current?.mode === "loot") {
+        if (k === " " || k === "enter") {
+          e.preventDefault();
+          resumeLoot();
+        }
+        return;
+      }
       if (k === "escape" || k === "p") {
         if (frame) pause();
         return;
@@ -235,11 +261,7 @@ export default function Game({ en }: { en: boolean }) {
               clear();
               show(summary(g));
               setMode(g.mode);
-              if (!(
-                process.env.NODE_ENV === "development" &&
-                new URLSearchParams(location.search).get("preview") ===
-                  "showtime"
-              )) {
+              if (!demo()) {
                 const r = session.current,
                   book = r.book | g.discoveries;
                 if (g.mode === "win" || g.mode === "lost")
@@ -285,7 +307,7 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [active, en, pick, save]);
+  }, [active, en, pick, save, resumeLoot]);
   const title = !active;
   return (
     <main className={css.shell} onContextMenu={(e) => e.preventDefault()}>
@@ -489,7 +511,15 @@ export default function Game({ en }: { en: boolean }) {
             </span>
           </div>
           {mode === "loading" && <div className={css.overlay}>OPENING…</div>}
-          {s && !playing && mode !== "loading" && (
+          {s && mode === "loot" && (
+            <Treasure
+              prizes={s.prizes}
+              en={en}
+              resume={resumeLoot}
+              audio={getAudio}
+            />
+          )}
+          {s && !playing && mode !== "loot" && mode !== "loading" && (
             <section className={css.overlay}>
               <article>
                 <label>LAST CALL　 /　 LV {s.level}</label>

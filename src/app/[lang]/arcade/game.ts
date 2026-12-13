@@ -1,3 +1,4 @@
+import { Vault } from "./vault";
 import { water, club } from "./walk";
 import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
@@ -218,6 +219,9 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const orbit = (t: number, i: number, n: number) =>
   t * 3.2 + (i * 2 * Math.PI) / n;
 export class Shift {
+  vault = new Vault();
+  volley = 0;
+  windowEnd = 0;
   drinks = new Drinks();
   night = new Night();
   debuted = false;
@@ -258,7 +262,7 @@ export class Shift {
   throwing = 0;
   moving = false;
   shake = 0;
-  mode: "play" | "pause" | "pick" | "win" | "lost" = "play";
+  mode: "loot" | "play" | "pause" | "pick" | "win" | "lost" = "play";
   guests: Guest[] = [];
   shots: Bottle[] = [];
   drops: (Point & { value: number })[] = [];
@@ -287,7 +291,8 @@ export class Shift {
       this.hero.power *
       (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
       (1 + this.upgrades[2] * 0.35) *
-      (1 + 0.04 * this.rank)
+      (1 + 0.04 * this.rank) *
+      (1 + 0.05 * this.vault.bonus)
     );
   }
   get tips() {
@@ -356,6 +361,22 @@ export class Shift {
     }
     const elite = g.kind === 4;
     this.kills++;
+    if (this.time >= this.windowEnd) {
+      this.volley = 0;
+      this.windowEnd = this.time + 0.55;
+    }
+    this.volley++;
+    if ([5, 12, 25].includes(this.volley)) {
+      this.fx(
+        this.p,
+        48 + this.volley * 2,
+        "#ffda62",
+        this.volley + " K.O.!",
+        0.54,
+      );
+      this.sound("zing");
+      this.shake = Math.max(this.shake, 0.065);
+    }
     this.chain++;
     this.peak = Math.max(this.peak, this.chain);
     this.comboTime = 2.5;
@@ -374,6 +395,7 @@ export class Shift {
     if (elite) {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.shake = 0.24;
+      this.vault.drop(g, this.time);
       this.redraws++;
       this.fx(g, 70, "#64fff6", "REDRAW +1", 1);
     }
@@ -449,6 +471,12 @@ export class Shift {
   }
   pick(i: number) {
     if (this.mode !== "pick" || !this.choices.includes(i)) return;
+    this.upgrade(i);
+    this.mode = "play";
+    this.cool = 0;
+    this.fx(this.p, 65, "#51fff4");
+  }
+  upgrade(i: number) {
     if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
     else this.upgrades[i]++;
     for (const { base, partner, name } of recipes) {
@@ -465,9 +493,6 @@ export class Shift {
     }
     this.specials.reset(i);
     this.drinks.reset(this, i);
-    this.mode = "play";
-    this.cool = 0;
-    this.fx(this.p, 65, "#51fff4");
   }
   tick(dt: number, x: number, y: number) {
     if (this.mode !== "play") return;
@@ -741,6 +766,7 @@ export class Shift {
       }
     }
     this.guests = this.guests.filter((g) => g.hp > 0);
+    if (this.vault.collect(this, dt)) return;
     this.drops = this.drops.filter((g) => {
       const d = dist(g, p);
       if (d < 14) {
@@ -748,13 +774,20 @@ export class Shift {
         this.sound("xp");
         return false;
       }
-      if (d < 138 + u[7] * 42 || this.fever || this.night.beats) {
+      if (
+        d < 138 + u[7] * 42 ||
+        this.fever ||
+        this.night.beats ||
+        this.vault.magnet
+      ) {
         const t = Math.min(1, (dt * 320) / d);
         g.x += (p.x - g.x) * t;
         g.y += (p.y - g.y) * t;
       }
       return true;
     });
+    // Bank XP through the chest flight and the opening volley.
+    if (this.vault.drops.length || this.vault.magnet > 0.5) return;
     if (this.time >= 300 && !this.debuted && !u[diva] && this.xp < this.need) {
       this.offer();
       return;

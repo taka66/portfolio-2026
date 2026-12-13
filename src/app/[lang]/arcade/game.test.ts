@@ -78,6 +78,7 @@ it("makes standing still risky and allows a moving build to finish", () => {
     for (const moving of [false, true]) {
       const g = new Shift();
       for (let i = 0; i < 36002; i++) {
+        if (g.mode === "loot") g.vault.resume(g);
         if (g.mode === "pick")
           g.pick(
             [
@@ -316,4 +317,59 @@ it("uses the appropriate alternate poses for the entire crowd", async () => {
   }
   for (const id of [16, 17])
     expect(new Set([0, 1, 2, 3].map((f) => walkCell(id, f))).size).toBe(4);
+});
+it.each([
+  [0, 3],
+  [0.5, 4],
+  [0.85, 5],
+])("opens a VIP chest once with roll %f", (roll, count) => {
+  const g = new Shift();
+  g.vault.drop(g.p, 0, roll);
+  g.time = 0.4;
+  g.spawn = 100;
+  g.xp = g.need;
+  run(g, 1);
+  expect(g.mode).toBe("play");
+  run(g, 5);
+  expect(g.mode).toBe("loot");
+  expect(g.vault.prizes).toHaveLength(count);
+  expect(new Set(g.vault.prizes.map((p) => p.id)).size).toBe(count);
+  expect(g.upgrades.reduce((a, b) => a + b, 0)).toBe(count);
+  expect(g.upgrades.slice(14, 16)).toEqual([0, 0]);
+  expect(g.upgrades[18]).toBe(0);
+  const time = g.time;
+  run(g, 120);
+  expect(g.time).toBe(time);
+  g.vault.resume(g);
+  g.vault.resume(g);
+  expect(g.shots.length).toBe(count * 6);
+  run(g, 36);
+  expect(g.mode).toBe("play");
+  run(g, 10);
+  expect(g.mode).toBe("pick");
+});
+it("rewards capped builds and never duplicates the drop", () => {
+  const g = new Shift();
+  g.boss = 1;
+  g.add(4);
+  const a = g.guests[0];
+  g.damage(a, 99999);
+  g.damage(a, 99999);
+  expect(g.vault.drops).toHaveLength(1);
+  g.upgrades = caps.map((x) => (Number.isFinite(x) ? x : 0));
+  const power = g.power;
+  g.time = 2;
+  expect(g.vault.collect(g, 1 / 60)).toBe(true);
+  expect(g.vault.bonus).toBeGreaterThanOrEqual(3);
+  expect(g.power).toBeGreaterThan(power);
+});
+it("spills in the direction of movement and clears old wine", () => {
+  const g = new Shift();
+  g.upgrades[11] = 1;
+  g.specials.tick(g, 0.01);
+  g.p.y += 35;
+  g.specials.tick(g, 0.2);
+  expect(g.specials.pools[1].angle).toBeCloseTo(Math.PI / 2);
+  g.specials.tick(g, 3);
+  expect(g.specials.pools.length).toBe(1);
 });

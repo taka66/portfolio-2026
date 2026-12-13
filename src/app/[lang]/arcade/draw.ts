@@ -1,3 +1,4 @@
+import { drawChest } from "./vault";
 import { walkCell, jersey } from "./walk";
 import { street } from "./street";
 import { booth, regulars } from "./night";
@@ -110,7 +111,7 @@ export function draw(
     booth.y + 5,
     ready ? mint : gold,
   );
-  drawWine(c, s.specials);
+  drawWine(c, s.specials, reduce);
   if (s.upgrades[spice]) {
     const r = 95 + s.upgrades[spice] * 18;
     circle(s.p.x, s.p.y, r, "#48833780", 1);
@@ -348,6 +349,7 @@ export function draw(
     rect(-5, -10, 10, 2, "#615272");
     c.restore();
   }
+  for (const b of s.vault.drops) drawChest(c, b, s.time, reduce);
   for (const f of s.effects) {
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;

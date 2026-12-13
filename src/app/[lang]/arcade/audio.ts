@@ -4,6 +4,15 @@ export class Mixer {
   enabled = false;
   last = new Map<string, number>();
   beat = -1;
+  streak = 0;
+  reward(index: number, last: boolean) {
+    const f = [523, 659, 784, 1046, 1318][index];
+    this.note(f, 0.32, 0.09, "triangle");
+    this.note(f * 2, 0.24, 0.035, "sine", 0.025);
+    if (last)
+      for (const n of [523, 659, 784, 1046])
+        this.note(n, 0.7, 0.045, "sine", 0.11);
+  }
   toggle(on: boolean) {
     this.enabled = on;
     if (on && window.AudioContext) {
@@ -38,6 +47,9 @@ export class Mixer {
     if (!this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime;
     if (t - (this.last.get(id) ?? -1) < 0.065) return;
+    if (id === "xp")
+      this.streak =
+        t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
     if (id === "bass") {
       this.note(190, 0.4, 0.18, "sine", 0, 42);
@@ -62,7 +74,10 @@ export class Mixer {
       for (let i = 0; i < 5; i++)
         this.note(950 + i * 530, 0.14, 0.018, "triangle", i * 0.04, 400);
     }
-    if (id === "xp") this.note(880, 0.1, 0.036, "sine", 0, 1320);
+    if (id === "xp") {
+      const f = [660, 784, 880, 988, 1175, 1320, 1568, 1760][this.streak];
+      this.note(f, 0.13, 0.036, "sine", 0, f * 1.25);
+    }
     if (id === "hurt" || id === "boss")
       this.note(170, 0.32, 0.11, "sawtooth", 0, 43);
     if (id === "throw") this.note(480, 0.13, 0.05, "triangle", 0, 108);

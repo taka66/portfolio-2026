@@ -1,0 +1,223 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: radial-gradient(ellipse at center, #51153cf2, #110920f5 78%);
+  touch-action: pan-y;
+  padding: 16px;
+  isolation: isolate;
+}
+.rays {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.rays:before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  background: repeating-conic-gradient(
+    #ffb73820 0deg 8deg,
+    transparent 8deg 20deg
+  );
+  animation: spin 35s linear infinite;
+}
+@keyframes spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+.panel {
+  position: relative;
+  width: min(820px, 100%);
+  text-align: center;
+  font-family: var(--hum);
+}
+.kicker {
+  letter-spacing: 0.24em;
+  font-size: 12px;
+  color: #ffe792;
+}
+.panel h2 {
+  color: #ffdb57;
+  font-size: clamp(42px, 9vw, 86px);
+  line-height: 1;
+  margin: 8px 0;
+  font-weight: 1000;
+  letter-spacing: -0.06em;
+  text-shadow:
+    0 4px #c64a30,
+    0 7px #611535;
+  transform: skew(-10deg) rotate(-3deg);
+}
+.chest {
+  width: clamp(100px, 21vh, 184px);
+  margin: 12px auto;
+  display: block;
+  filter: drop-shadow(0 0 18px #ffc33a90);
+  animation: pop 0.4s both;
+}
+.lid {
+  transform-origin: 40px 26px;
+  animation: open 0.33s 0.25s both;
+}
+.light {
+  animation: pop 0.38s 0.32s both;
+  transform-origin: center;
+}
+@keyframes open {
+  from {
+    transform: translateY(1px);
+  }
+  to {
+    transform: translateY(-5px) rotate(-6deg);
+  }
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.5);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.list {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+}
+.list > div {
+  border: 2px solid #ffcc67;
+  box-shadow:
+    0 4px #ac5528,
+    inset 0 1px #ffedba;
+  flex: 1;
+  max-width: 158px;
+  display: grid;
+  place-items: center;
+  padding: 10px 4px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #632b59, #1e1233 70%);
+  animation: pop 0.26s both;
+}
+.list span {
+  font-size: 34px;
+  color: #fff4a0;
+}
+.list strong {
+  font-size: 14px;
+}
+.list em {
+  color: #5dffdf;
+  font-size: 18px;
+  font-weight: 900;
+}
+.panel p {
+  margin: 22px 0 10px;
+  font-size: 13px;
+}
+.panel button {
+  font-weight: 900;
+  background: #ffdf6e;
+  color: #201127;
+  padding: 12px 36px;
+  box-shadow: 0 4px #ac5528;
+  transform: skew(-6deg);
+  border-radius: 4px;
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .list {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .list > div {
+    max-width: none;
+    grid-template-columns: 42px 1fr 60px;
+    padding: 5px 8px;
+  }
+  .list strong {
+    justify-self: start;
+  }
+  .list span {
+    font-size: 24px;
+  }
+  .chest {
+    width: 100px;
+  }
+  .panel p {
+    font-size: 12px;
+  }
+}
+@media (max-height: 480px) {
+  .chest {
+    width: 70px;
+    margin: 5px auto;
+  }
+  .panel h2 {
+    font-size: 34px;
+  }
+  .list span {
+    font-size: 21px;
+  }
+  .list strong {
+    font-size: 11px;
+  }
+  .list > div {
+    padding: 4px;
+  }
+  .panel p {
+    margin: 10px 0 6px;
+  }
+  .panel button {
+    padding: 8px 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rays:before,
+  .list > div,
+  .chest,
+  .lid,
+  .light {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rays i {
+    position: absolute;
+    top: -15px;
+    width: 6px;
+    height: 11px;
+    animation: toast 2.3s ease-in both;
+  }
+  .rays i:nth-child(even) {
+    animation-duration: 1.8s;
+    animation-timing-function: linear;
+  }
+  @keyframes toast {
+    0% {
+      transform: translateX(-4vw) rotate(0);
+    }
+    45% {
+      transform: translate(3vw, 40dvh) rotate(270deg) scaleY(0.35);
+    }
+    100% {
+      transform: translate(-2vw, 110dvh) rotate(720deg);
+    }
+  }
+}
