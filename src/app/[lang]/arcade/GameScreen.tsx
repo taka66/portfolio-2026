@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
+import { balance, buy, fittings, restore, type Ledger } from "./ledger";
+import { Marquee } from "./Marquee";
 import css from "./game.module.css";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
@@ -13,9 +15,9 @@ const clock = (n: number) =>
 function read() {
   try {
     const a = JSON.parse(localStorage.getItem(key) || "{}");
-    return { best: Number(a.best) || 0, tips: Number(a.tips) || 0 };
+    return restore(a);
   } catch {
-    return { best: 0, tips: 0 };
+    return restore(null);
   }
 }
 function summary(g: Shift) {
@@ -40,7 +42,10 @@ export default function Game({ en }: { en: boolean }) {
   const [mode, setMode] = useState<
     Shift["mode"] | "title" | "loading" | "error"
   >("title");
-  const [record, setRecord] = useState({ best: 0, tips: 0 }),
+  const [shop, setShop] = useState(false),
+    [street, setStreet] = useState(false),
+    [unsaved, setUnsaved] = useState(false);
+  const [record, setRecord] = useState(restore(null)),
     [sound, setSound] = useState(true);
   const [hud, setHud] = useState({
     seconds: 600,
@@ -54,13 +59,41 @@ export default function Game({ en }: { en: boolean }) {
     hype: 0,
     drinks: 0,
   });
+  const session = useRef(record);
+  const save = useCallback((a: Ledger) => {
+    const persisted = read(),
+      prev = session.current;
+    a = {
+      best: Math.max(persisted.best, a.best),
+      tips: Math.max(prev.tips, persisted.tips) + (a.tips - prev.tips),
+      book: persisted.book | a.book,
+      owned: persisted.owned | a.owned,
+    };
+    if (balance(a) < 0) {
+      a.owned = persisted.owned;
+    }
+    session.current = a;
+    setRecord(a);
+    try {
+      localStorage.setItem(key, JSON.stringify(a));
+      setUnsaved(false);
+    } catch {
+      setUnsaved(true);
+    }
+  }, []);
   const rank = Math.min(10, Math.floor(record.tips / 30));
   const playing = mode === "play";
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
   const start = () => {
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
-    game.current = new Shift(rank, "manager", audio.current.fx);
+    game.current = new Shift(
+      rank,
+      "manager",
+      audio.current.fx,
+      record.owned,
+      street,
+    );
     if (
       process.env.NODE_ENV === "development" &&
       new URLSearchParams(location.search).get("preview") === "showtime"
@@ -87,12 +120,31 @@ export default function Game({ en }: { en: boolean }) {
     g.redraw();
     show(summary(g));
   };
-  const pick = (id: number) => {
-    game.current?.pick(id);
-    setMode(game.current!.mode);
-  };
+  const pick = useCallback(
+    (id: number) => {
+      const g = game.current;
+      if (!g) return;
+      g.pick(id);
+      if (
+        (session.current.book | g.discoveries) !== session.current.book &&
+        !(
+          process.env.NODE_ENV === "development" &&
+          new URLSearchParams(location.search).get("preview") === "showtime"
+        )
+      )
+        save({
+          ...session.current,
+          book: session.current.book | g.discoveries,
+        });
+      setMode(g.mode);
+    },
+    [save],
+  );
   useEffect(() => {
-    const init = requestAnimationFrame(() => setRecord(read()));
+    const init = requestAnimationFrame(() => {
+      session.current = read();
+      setRecord(session.current);
+    });
     return () => {
       cancelAnimationFrame(init);
       void audio.current?.ctx?.close();
@@ -183,23 +235,21 @@ export default function Game({ en }: { en: boolean }) {
               clear();
               show(summary(g));
               setMode(g.mode);
-              if (
-                (g.mode === "win" || g.mode === "lost") &&
-                !(
-                  process.env.NODE_ENV === "development" &&
-                  new URLSearchParams(location.search).get("preview") ===
-                    "showtime"
-                )
-              ) {
-                const r = read(),
-                  result = {
+              if (!(
+                process.env.NODE_ENV === "development" &&
+                new URLSearchParams(location.search).get("preview") ===
+                  "showtime"
+              )) {
+                const r = session.current,
+                  book = r.book | g.discoveries;
+                if (g.mode === "win" || g.mode === "lost")
+                  save({
+                    ...r,
+                    book,
                     tips: r.tips + g.tips,
                     best: Math.max(g.kills, r.best),
-                  };
-                setRecord(result);
-                try {
-                  localStorage.setItem(key, JSON.stringify(result));
-                } catch {}
+                  });
+                else if (book !== r.book) save({ ...r, book });
               }
             }
             if (now >= next || g.mode !== "play") {
@@ -218,7 +268,7 @@ export default function Game({ en }: { en: boolean }) {
               });
             }
           } else acc = 0;
-          draw(c, g, images, stick.current, reduced);
+          draw(c, g, images, stick.current, reduced, en);
           frame = requestAnimationFrame(run);
         }
         frame = requestAnimationFrame(run);
@@ -235,7 +285,7 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [active]);
+  }, [active, en, pick, save]);
   const title = !active;
   return (
     <main className={css.shell} onContextMenu={(e) => e.preventDefault()}>
@@ -251,6 +301,11 @@ export default function Game({ en }: { en: boolean }) {
         >
           {sound ? "♫ ON" : "♫ OFF"}
         </button>
+        {title && !shop && (
+          <button onClick={() => setShop(true)}>
+            {t("店舗・図鑑", "SHOP")}
+          </button>
+        )}
         {playing && (
           <button aria-label={t("一時停止", "Pause")} onClick={pause}>
             Ⅱ
@@ -259,42 +314,109 @@ export default function Game({ en }: { en: boolean }) {
       </div>
       {title ? (
         <section className={css.title}>
-          <div className={css.brand}>
-            <span>✦</span> MIDNIGHT ARCADE
-          </div>
-          <div className={css.copy}>
-            <div className={css.tag}>BAR SURVIVAL</div>
-            <h1>
-              LAST
-              <br />
-              <em>CALL</em>
-            </h1>
-            <p>
-              {t("閉店まで、あと10分。", "Ten minutes to closing.")}
-              <br />
-              {t(
-                "酔っ払いの波を、ひとりでさばけ。",
-                "One bartender against the whole bar.",
-              )}
-            </p>
-            <button className={css.start} onClick={start}>
-              ▶　{t("営業開始", "OPEN BAR")}
-            </button>
-            <small>
-              {t(
-                "ドラッグ / WASD / 矢印で移動　攻撃は自動",
-                "Drag / WASD / arrows to move · Auto fire",
-              )}
-            </small>
-            {mode === "error" && (
-              <p role="alert">
+          <Marquee />
+          {!shop && (
+            <div className={css.brand}>
+              <span>✦</span> MIDNIGHT ARCADE
+            </div>
+          )}
+          {shop ? (
+            <div className={css.overlay}>
+              <article className={css.ledger}>
+                <label>LAST CALL　/　BACK OFFICE</label>
+                <h3>
+                  {t("店舗設備", "Equipment")}　·　{balance(record)} TIPS
+                </h3>
+                <p>
+                  {t(
+                    "購入した設備は次の営業から有効。累計ランクは下がりません。",
+                    "Permanent upgrades apply next shift. Spending keeps your rank.",
+                  )}
+                </p>
+                {fittings.map((f, i) => {
+                  const installed = !!(record.owned & (1 << i));
+                  return (
+                    <button
+                      key={f.en}
+                      disabled={installed || balance(record) < f.price}
+                      onClick={() => save(buy(record, i))}
+                    >
+                      <strong>{t(f.ja, f.en)}</strong>
+                      <span>
+                        {installed
+                          ? t("導入済", "INSTALLED")
+                          : f.price + " TIPS"}
+                      </span>
+                      <small>{f.detail[+en]}</small>
+                    </button>
+                  );
+                })}
+                <h3>
+                  {t("裏メニュー図鑑", "Recipe book")}　·　
+                  {recipes.filter((_, i) => record.book & (1 << i)).length}/3
+                </h3>
+                {recipes.map((r, i) => (
+                  <p key={r.base}>
+                    {record.book & (1 << i) ? "✦ " + r.name[+en] : "？？？"}
+                    　·　{menu[r.base][+en]} ＋ {menu[r.partner][+en]}
+                  </p>
+                ))}
+                {unsaved && (
+                  <p role="alert">
+                    {t(
+                      "この端末に保存できませんでした",
+                      "Could not save on this device",
+                    )}
+                  </p>
+                )}
+                <button className={css.back} onClick={() => setShop(false)}>
+                  {t("戻る", "BACK")}
+                </button>
+              </article>
+            </div>
+          ) : (
+            <div className={css.copy}>
+              <div className={css.tag}>BAR SURVIVAL</div>
+              <h1>
+                LAST
+                <br />
+                <em>CALL</em>
+              </h1>
+              <p>
+                {t("閉店まで、あと10分。", "Ten minutes to closing.")}
+                <br />
                 {t(
-                  "画像を読み込めませんでした。もう一度お試しください。",
-                  "Art failed to load. Please retry.",
+                  "酔っ払いの波を、ひとりでさばけ。",
+                  "One bartender against the whole bar.",
                 )}
               </p>
-            )}
-          </div>
+              <div className={css.venues}>
+                <button aria-pressed={!street} onClick={() => setStreet(false)}>
+                  {t("店内", "BAR")}
+                </button>
+                <button aria-pressed={street} onClick={() => setStreet(true)}>
+                  {t("駅前横丁", "ALLEY")}
+                </button>
+              </div>
+              <button className={css.start} onClick={start}>
+                <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
+              </button>
+              <small>
+                {t(
+                  "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                  "Drag / WASD / arrows to move · Auto fire",
+                )}
+              </small>
+              {mode === "error" && (
+                <p role="alert">
+                  {t(
+                    "画像を読み込めませんでした。もう一度お試しください。",
+                    "Art failed to load. Please retry.",
+                  )}
+                </p>
+              )}
+            </div>
+          )}
           <footer>
             BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
             {record.tips}　 /　 RANK　{rank}
@@ -316,7 +438,7 @@ export default function Game({ en }: { en: boolean }) {
                 <b
                   style={{
                     background: "#ffbd3f",
-                    width: (hud.fever ? (hud.fever / 7) * 100 : hud.hype) + "%",
+                    width: (hud.fever ? (hud.fever / 4) * 100 : hud.hype) + "%",
                   }}
                 />
               </i>
@@ -373,7 +495,9 @@ export default function Game({ en }: { en: boolean }) {
                 <label>LAST CALL　 /　 LV {s.level}</label>
                 <h2>
                   {mode === "pick"
-                    ? "LEVEL UP!"
+                    ? s.choices.includes(diva) && !s.upgrades[diva]
+                      ? "SHOW TIME!"
+                      : "LEVEL UP!"
                     : mode === "pause"
                       ? "PAUSE"
                       : mode === "win"
@@ -459,8 +583,8 @@ export default function Game({ en }: { en: boolean }) {
                       <>
                         <p>
                           {t(
-                            "緑の宝石を拾ってレベルアップ。連続撃破でフィーバー！",
-                            "Collect gems to level up. Chain KOs for Fever!",
+                            "緑の宝石で強化。右上のDJサークルで全体攻撃。残り5分で変身解禁。",
+                            "Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
                           )}
                         </p>
                         <section className={css.book}>
@@ -512,12 +636,24 @@ export default function Game({ en }: { en: boolean }) {
                           )}
                         </p>
                         <button
+                          className={css.back}
+                          onClick={() => {
+                            game.current = null;
+                            setMode("title");
+                            setShop(true);
+                          }}
+                        >
+                          {t("店舗・図鑑", "SHOP")}
+                        </button>
+                        <button
                           className={css.start}
                           onClick={() => {
                             game.current = new Shift(
                               rank,
                               "manager",
                               audio.current!.fx,
+                              record.owned,
+                              street,
                             );
                             setMode("play");
                           }}

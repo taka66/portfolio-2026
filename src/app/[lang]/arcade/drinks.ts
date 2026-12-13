@@ -13,6 +13,7 @@ export class Drinks {
   nextKick = 0;
   nextStar = 0;
   show = 0;
+  nextShow = Infinity;
   sip = 0;
   glasses: (Point & { age: number })[] = [];
   getLook(s: Shift) {
@@ -31,12 +32,14 @@ export class Drinks {
   }
   transform(s: Shift) {
     this.show = 7;
+    this.nextShow = s.time + 24;
     this.nextStar = 0;
     s.fx(s.p, 100, "#ffda41", "SHOW TIME!", 0.95);
     s.sound("level");
   }
   tick(s: Shift, dt: number) {
     const { p, upgrades: u, time } = s;
+    if (u[diva] && time >= this.nextShow) this.transform(s);
     this.show = Math.max(0, this.show - dt);
     this.sip = Math.max(0, this.sip - dt);
     if (this.glasses.length)

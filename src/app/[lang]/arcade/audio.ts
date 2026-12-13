@@ -39,6 +39,10 @@ export class Mixer {
     const t = this.ctx.currentTime;
     if (t - (this.last.get(id) ?? -1) < 0.065) return;
     this.last.set(id, t);
+    if (id === "bass") {
+      this.note(190, 0.4, 0.18, "sine", 0, 42);
+      this.note(440, 0.21, 0.045, "triangle", 0.06, 110);
+    }
     if (id === "glass" || id === "hit") {
       this.note(1760, 0.1, 0.05, "triangle", 0, 900);
       this.note(2820, 0.15, 0.026, "sine", 0.025, 1800);

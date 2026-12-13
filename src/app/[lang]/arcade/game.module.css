@@ -37,9 +37,13 @@
   position: relative;
   display: flex;
   align-items: center;
-  background: #0b041b url(/arcade/last-call.webp) 65% center/cover no-repeat;
+  background: #0b041b;
+  container-type: size;
+  isolation: isolate;
 }
 .title:before {
+  z-index: -1;
+  pointer-events: none;
   content: "";
   position: absolute;
   inset: 0;
@@ -286,8 +290,6 @@
 @media (max-aspect-ratio: 1/1) {
   .title {
     align-items: end;
-    background-size: auto 65%;
-    background-position: 85% top;
   }
   .title:before {
     background:
@@ -458,5 +460,279 @@
   .book div {
     margin: 4px 0;
     padding-top: 4px;
+  }
+}
+.venues {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.venues button {
+  border-radius: 4px;
+  background: #150e27df;
+  border: 1px solid #fff5;
+  padding: 6px 14px;
+  font: 700 13px var(--hum);
+}
+.venues button[aria-pressed="true"] {
+  background: var(--mint);
+  color: #151028;
+}
+.overlay .ledger {
+  width: min(470px, 100%);
+  padding: 18px;
+  background: #150e27f5;
+  border: 1px solid #b286c566;
+  border-radius: 15px;
+  font-family: var(--hum);
+}
+.ledger h3 {
+  font-size: 18px;
+  color: #ffdc7e;
+  margin: 10px 0;
+}
+.ledger p {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.ledger button:not(.back) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  text-align: left;
+  padding: 9px 13px;
+  background: #342345;
+  margin: 5px auto;
+  border-radius: 6px;
+  border: 1px solid var(--mint);
+}
+.ledger button:disabled {
+  cursor: default;
+  border-color: #ffffff30;
+}
+.ledger span {
+  color: var(--mint);
+  font-size: 13px;
+}
+.ledger small {
+  grid-column: 1/-1;
+  color: #d9cfe3;
+  font-size: 12px;
+}
+.ledger .back {
+  margin-top: 12px;
+  min-width: 140px;
+}
+.shell .choices .recipe {
+  height: auto;
+  background: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .venues {
+    justify-content: center;
+  }
+  .brand {
+    display: none;
+  }
+}
+@media (max-height: 420px) {
+  .copy p {
+    margin: 4px 0;
+  }
+  .venues {
+    margin: 0;
+  }
+  .copy h1 {
+    font-size: 14vh;
+  }
+}
+.scene {
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  width: max(100cqw, 177.6833cqh);
+  aspect-ratio: 1672/941;
+  left: 65%;
+  top: 50%;
+  transform: translate(-65%, -50%);
+  background: url(/arcade/last-call.webp) center/100% 100% no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  .scene {
+    width: 115.494cqh;
+    left: 85%;
+    top: 0;
+    transform: translateX(-85%);
+  }
+}
+.scene div {
+  position: absolute;
+  pointer-events: none;
+}
+.lamp {
+  left: 43%;
+  top: -6%;
+  width: 21.6%;
+  aspect-ratio: 1;
+  background: radial-gradient(#ffffddaa, #ffad345c 30%, transparent 70%);
+  animation: warm 5.3s ease-in-out infinite;
+}
+.fridge {
+  right: 0;
+  top: 16%;
+  height: 47%;
+  width: 17%;
+  background: radial-gradient(ellipse at right, #2bd9ff69, transparent 72%);
+  animation: warm 3.4s ease-in-out infinite reverse;
+}
+.reflection {
+  left: 42%;
+  bottom: 0;
+  width: 22%;
+  height: 15%;
+  background: radial-gradient(ellipse at bottom, #ffbd5c77, transparent 68%);
+  animation: warm 5.3s ease-in-out infinite;
+}
+
+.scene svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.blink {
+  animation: blink 6.9s steps(1, end) infinite;
+}
+@keyframes blink {
+  0%,
+  36%,
+  38%,
+  83%,
+  85%,
+  100% {
+    opacity: 0;
+  }
+  36.4%,
+  83.6% {
+    opacity: 1;
+  }
+}
+.dew {
+  animation: drip 3.8s steps(1, end) infinite;
+}
+@keyframes drip {
+  0%,
+  55%,
+  74%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  56% {
+    opacity: 0.55;
+  }
+  61% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+  64% {
+    transform: translateY(12px);
+  }
+  66% {
+    transform: translateY(21px);
+  }
+  68% {
+    transform: translateY(34px);
+  }
+  70% {
+    transform: translateY(51px);
+  }
+  72% {
+    transform: translateY(73px);
+    opacity: 0.8;
+  }
+}
+.crystal {
+  animation: crystal 4.8s steps(5, end) infinite;
+}
+@keyframes crystal {
+  0%,
+  38%,
+  72%,
+  100% {
+    opacity: 0.04;
+  }
+  54% {
+    opacity: 0.76;
+  }
+  63% {
+    opacity: 0.3;
+  }
+}
+.shimmer {
+  animation: glow 5.3s steps(6, end) infinite;
+}
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.03;
+  }
+  44%,
+  65% {
+    opacity: 0.48;
+  }
+  51% {
+    opacity: 0.19;
+  }
+}
+@keyframes warm {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  43%,
+  54%,
+  70% {
+    opacity: 0.58;
+  }
+  48% {
+    opacity: 0.38;
+  }
+}
+.copy em {
+  animation: neon 7.5s steps(3, end) infinite;
+}
+@keyframes neon {
+  0%,
+  68%,
+  75%,
+  100% {
+    color: var(--rose);
+  }
+  70%,
+  73% {
+    color: #ff658d;
+  }
+  72% {
+    color: #e53673;
+  }
+}
+.copy .start span {
+  display: inline-block;
+  animation: credit 1.6s steps(2, end) infinite;
+}
+@keyframes credit {
+  50% {
+    opacity: 0.35;
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene div,
+  .copy em,
+  .copy .start span {
+    animation: none;
+  }
+  .scene svg {
+    display: none;
   }
 }

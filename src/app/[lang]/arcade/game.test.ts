@@ -1,3 +1,5 @@
+import { balance, buy, restore } from "./ledger";
+import { booth } from "./night";
 import { expect, it, vi } from "vitest";
 import { Shift, duration, caps } from "./game";
 const run = (g: Shift, n: number, x = 0) => {
@@ -38,7 +40,7 @@ it("rewards a combo and ends fever", () => {
     g.add(0);
     g.damage(g.guests[i], 999);
   }
-  expect(g.fever).toBe(7);
+  expect(g.fever).toBe(4);
   g.fever = 0.01;
   run(g, 1);
   expect(g.fever).toBe(0);
@@ -109,6 +111,9 @@ it("keeps the dress on during Showtime and restores permanent layers afterwards"
   g.hype = 99;
   g.add(0);
   g.damage(g.guests[0], 999);
+  expect(g.drinks.getLook(g)).toBe(2);
+  g.time = 24;
+  run(g, 1);
   expect(g.drinks.getLook(g)).toBe(3);
 });
 it("boosts damage and sways while moving without idle drift", () => {
@@ -208,4 +213,83 @@ it("does not triple hit at the base of a fan and traps guests in spiced wine", (
   g.upgrades[11] = g.upgrades[17] = 1;
   g.specials.tick(g, 1 / 60);
   expect(a.dazed).toBeGreaterThan(0);
+});
+it("opens with projectiles and locks Showtime even on redraw until halfway", () => {
+  const g = new Shift();
+  g.level = 2;
+  g.offer();
+  expect(g.choices).toEqual([0, 1, 3]);
+  g.redraw();
+  expect(g.choices).not.toContain(15);
+  g.pick(g.choices[0]);
+  g.time = 299.99;
+  g.boss = 2;
+  g.night.nextWave = 3;
+  expect(g.available([])).not.toContain(15);
+  run(g, 1);
+  expect(g.choices[0]).toBe(15);
+  g.pick(15);
+  expect(g.drinks.show).toBe(7);
+});
+it("keeps lifetime tips, prevents double spending and applies equipment on opening", () => {
+  const a = restore({ tips: 45, best: 120 });
+  const b = buy(buy(a, 0), 1);
+  expect(balance(b)).toBe(0);
+  expect(b.tips).toBe(45);
+  expect(buy(b, 2)).toBe(b);
+  expect(buy(b, 0)).toBe(b);
+  const g = new Shift(1, "manager", undefined, b.owned);
+  expect(g.upgrades[0] + g.upgrades[4]).toBe(2);
+  g.upgrades[9] = g.upgrades[12] = 1;
+  expect(g.discoveries).toBe(1);
+});
+it("pulses eight times on the half-beat and stops during pause", () => {
+  const g = new Shift(0, "manager", undefined, 4);
+  g.p = { ...booth };
+  g.time = 20;
+  g.spawn = 20;
+  const sound = vi.fn();
+  g.sound = sound;
+  run(g, 1);
+  expect(g.night.djReady).toBeCloseTo(50, 1);
+  g.mode = "pause";
+  run(g, 120);
+  expect(g.night.beats).toBe(8);
+  g.mode = "play";
+  run(g, 250);
+  expect(sound.mock.calls.filter((a) => a[0] === "bass")).toHaveLength(8);
+});
+it("runs scheduled crowds and a late three-drink burst", () => {
+  const g = new Shift();
+  g.time = 59.99;
+  g.spawn = 9;
+  run(g, 1);
+  expect(g.night.nextWave).toBe(1);
+  expect(g.guests.length).toBe(12);
+  g.upgrades[18] = 3;
+  g.time = 299.99;
+  run(g, 1);
+  expect(g.night.rushUntil).toBeCloseTo(306, 1);
+});
+it("keeps the halfway menu at three even at an early level", () => {
+  const g = new Shift();
+  g.level = 4;
+  g.time = 300;
+  g.offer();
+  expect(g.choices).toHaveLength(3);
+  expect(g.choices[0]).toBe(15);
+});
+it("telegraphs a different formation for each regular", () => {
+  const layouts = new Set<string>();
+  for (let i = 1; i <= 5; i++) {
+    const g = new Shift();
+    g.boss = i;
+    g.add(4);
+    g.nextMic = 0;
+    g.time = 1;
+    g.spawn = 10;
+    run(g, 1);
+    layouts.add(JSON.stringify(g.hazards.map((h) => [h.x, h.y])));
+  }
+  expect(layouts.size).toBe(5);
 });

@@ -1,3 +1,5 @@
+import { street } from "./street";
+import { booth, regulars } from "./night";
 import { pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
@@ -38,6 +40,7 @@ export function draw(
   images: HTMLImageElement[],
   stick: Stick | null,
   reduce: boolean,
+  en = false,
 ) {
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
@@ -79,7 +82,31 @@ export function draw(
     -top + shake * Math.cos(s.time * 173),
   );
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
-  c.drawImage(images[0], -150, -173, W + 300, H + 246);
+  c.imageSmoothingEnabled = !s.street;
+  c.drawImage(s.street ? street() : images[0], -150, -173, W + 300, H + 246);
+  c.imageSmoothingEnabled = true;
+  const n = s.night,
+    ready = s.time >= n.djReady;
+  if (n.beats) {
+    rect(left, top, vw, vh, n.beats % 2 ? "#09bda422" : "#9837ff22");
+    for (let i = 0; i < 24; i++)
+      rect(
+        left + (i * vw) / 24,
+        top + vh,
+        vw / 26,
+        -(9 + Math.sin(i * 3 + s.time * 12) * 7),
+        i % 2 ? pink : mint,
+      );
+  }
+  circle(booth.x, booth.y, 52, ready ? mint : "#39264577", 3);
+  circle(booth.x, booth.y, 26, ink, 14);
+  circle(booth.x, booth.y, 25, ready ? mint : gold, 1);
+  text(
+    ready ? "♫ DJ" : "DJ " + Math.ceil(n.djReady - s.time),
+    booth.x,
+    booth.y + 5,
+    ready ? mint : gold,
+  );
   drawWine(c, s.specials);
   if (s.upgrades[spice]) {
     const r = 95 + s.upgrades[spice] * 18;
@@ -211,7 +238,13 @@ export function draw(
         3,
         big ? gold : pink,
       );
-      if (big) text("VIP", g.x, g.y - size * 0.64 - 15, gold);
+      if (big)
+        text(
+          regulars[g.regular ?? -1]?.[+en] ?? "VIP",
+          g.x,
+          g.y - size * 0.64 - 15,
+          gold,
+        );
     }
   }
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -312,6 +345,23 @@ export function draw(
     }
     if (f.text)
       text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+  }
+  c.restore();
+  c.save();
+  c.scale(zoom, zoom);
+  if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  if (
+    ready &&
+    (booth.x > left + vw - 45 || booth.x < left + 45 || booth.y < top + 25)
+  ) {
+    text(
+      "DJ " +
+        (booth.x > left + vw - 45 ? "↗" : booth.x < left + 45 ? "↖" : "↑"),
+      clamp(booth.x - left, 35, vw - 35),
+      clamp(booth.y - top, 22, vh - 20),
+      mint,
+      16,
+    );
   }
   c.restore();
   if (stick) {

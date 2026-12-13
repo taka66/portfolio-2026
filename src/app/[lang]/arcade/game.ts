@@ -1,3 +1,4 @@
+import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
 export { W, H, clamp } from "./field";
 import { Drinks, shot, tea, shirt, diva, mule, spice, round } from "./drinks";
@@ -102,8 +103,8 @@ export const menu = [
   [
     "ショータイム",
     "Showtime",
-    "今とフィーバー時に金髪に変身。全方向に星を放つ",
-    "Go blonde and fire stars now and every Fever",
+    "24秒ごとに7秒間変身し、全方向に星を放つ",
+    "Fire stars for 7s now and every 24s",
     "💄",
   ],
   [
@@ -123,8 +124,8 @@ export const menu = [
   [
     "店長も一杯",
     "One for me",
-    "一杯ごとに攻撃力＋25%。移動中にふらつく",
-    "Gain 25% power per drink but stagger when moving",
+    "一杯ごとに攻撃力＋25%。ふらつく。3杯で後半に泥酔覚醒",
+    "Gain 25% power per drink and sway. 3 drinks unlock late Overdrive",
     "🍺",
   ],
 ] as const;
@@ -178,6 +179,7 @@ export const caps = [
 export const duration = 600;
 export type Point = { x: number; y: number };
 export type Guest = Point & {
+  regular?: number;
   skin: number;
   kind: number;
   hp: number;
@@ -198,6 +200,7 @@ type Fx = Point & {
   text: string;
 };
 export type Sound =
+  | "bass"
   | "hit"
   | "glass"
   | "xp"
@@ -214,6 +217,18 @@ export const orbit = (t: number, i: number, n: number) =>
   t * 3.2 + (i * 2 * Math.PI) / n;
 export class Shift {
   drinks = new Drinks();
+  night = new Night();
+  debuted = false;
+  get discoveries() {
+    return recipes.reduce(
+      (mask, r, i) =>
+        this.upgrades[r.base] && this.upgrades[r.partner]
+          ? mask | (1 << i)
+          : mask,
+      0,
+    );
+  }
+
   specials = new Specials();
   hero: typeof crew.manager;
   p = { x: W / 2, y: 140 };
@@ -253,8 +268,13 @@ export class Shift {
     public rank = 0,
     id: keyof typeof crew = "manager",
     public sound: (s: Sound) => void = () => {},
+    public owned = 0,
+    public street = false,
   ) {
     this.hero = crew[id];
+    if (owned & 1) this.upgrades[0] = 1;
+    if (owned & 2) this.upgrades[4] = 1;
+    if (owned & 8) this.redraws += 2;
     this.hp = this.maxHp;
   }
   get maxHp() {
@@ -299,6 +319,7 @@ export class Shift {
     this.guests.push({
       ...pos,
       skin,
+      regular: elite ? this.boss - 1 : undefined,
       kind,
       hp,
       max: hp,
@@ -341,8 +362,8 @@ export class Shift {
       this.hype += (this.chain >= 6 ? 7 : 4) / (1 + this.time / 115);
     if (this.hype >= 100) {
       this.hype = 0;
-      this.fever = 7;
-      if (this.upgrades[diva]) this.drinks.transform(this);
+      this.fever = 4;
+
       this.shake = 0.22;
       this.sound("fever");
       this.fx(this.p, 120, "#ff4182", "FEVER!", 1);
@@ -367,6 +388,8 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
+          (i !== diva || this.time >= 300) &&
+          (i !== shirt || this.time >= 120) &&
           this.upgrades[i] < caps[i] &&
           (i !== 8 || this.hp < this.maxHp),
       );
@@ -385,13 +408,25 @@ export class Shift {
     this.mode = "pick";
     this.sound("level");
     const featured: Record<number, number[]> = {
-      2: [lemon, fizz, wine],
-      3: [shot, tea, shirt],
-      4: [diva, mule, spice],
-      5: [round, shirt, 0],
+      2: [0, 1, 3],
+      3: [0, lemon, fizz],
+      4: [1, 3, wine],
+      5: [0, 2, 4],
+      6: [shot, tea, round],
+      7: [1, mule, spice],
     };
     this.choices = [];
+    if (
+      this.time >= 300 &&
+      !this.debuted &&
+      !exclude.length &&
+      pool.includes(diva)
+    ) {
+      this.debuted = true;
+      this.choices.push(...pool.splice(pool.indexOf(diva), 1));
+    }
     for (const id of exclude.length ? [] : (featured[this.level] ?? [])) {
+      if (this.choices.length >= 3) break;
       const at = pool.indexOf(id);
       if (at >= 0) this.choices.push(...pool.splice(at, 1));
     }
@@ -451,7 +486,10 @@ export class Shift {
     const speed =
       (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt) /
       Math.max(1, Math.hypot(x, y));
-    const sway = u[round] * 0.145 * Math.sin(this.time * 4.3);
+    const sway =
+      (this.night.rushUntil > this.time ? 0 : u[round]) *
+      0.145 *
+      Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
     p.x = clamp(p.x + (x * forward - y * side) * speed, 15, W - 15);
@@ -459,6 +497,7 @@ export class Shift {
     this.moving = !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
+    this.night.tick(this);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
@@ -483,21 +522,51 @@ export class Shift {
       this.boss++;
       this.add(4);
       this.sound("boss");
-      this.fx(p, 0, "#ffb64c", "VIP!", 1);
+      this.night.announce(this, regulars[this.boss - 1]);
+      this.nextMic = this.time;
     }
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
     if (this.time >= this.nextMic) {
       const singer =
-        this.guests.find((g) => g.kind === 4) ??
-        this.guests.find((g) => g.skin === 14);
+        this.guests.find((g) => g.hp > 0 && g.kind === 4) ??
+        this.guests.find((g) => g.hp > 0 && g.skin === 14);
       if (singer) {
         const vip = singer.kind === 4;
         this.nextMic =
           this.time + (vip ? 2.6 : Math.max(3, 6 - this.time / 140));
-        for (const offset of vip ? [-95, 0, 95] : [0])
+        const pattern = [
+          [
+            [0, 0],
+            [-95, 0],
+            [95, 0],
+          ],
+          [
+            [0, 0],
+            [0, -95],
+            [0, 95],
+          ],
+          [
+            [0, 0],
+            [-85, 85],
+            [85, -85],
+          ],
+          [
+            [0, 0],
+            [-82, -82],
+            [82, 82],
+          ],
+          [
+            [0, 0],
+            [-110, 0],
+            [110, 0],
+            [0, -110],
+            [0, 110],
+          ],
+        ];
+        for (const [dx, dy] of pattern[singer.regular ?? -1] ?? [[0, 0]])
           this.hazards.push({
-            x: p.x + offset,
-            y: p.y,
+            x: p.x + dx,
+            y: p.y + dy,
             from: { x: singer.x, y: singer.y },
             age: 0,
             r: vip ? 46 : 35,
@@ -526,13 +595,27 @@ export class Shift {
     this.cool -= dt;
     this.bell -= dt;
     if (
+      this.night.rushUntil > this.time &&
+      Math.floor(this.time * 3) !== Math.floor((this.time - dt) * 3)
+    ) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6 + this.time;
+        this.shots.push({
+          ...p,
+          vx: Math.cos(a) * 380,
+          vy: Math.sin(a) * 380,
+          life: 0.72,
+        });
+      }
+    }
+    if (
       this.cool <= 0 &&
       this.guests.some((g) => g.hp > 0 && dist(g, p) < 220)
     ) {
       const targets = this.guests
         .filter((g) => g.hp > 0)
         .sort((a, b) => dist(a, p) - dist(b, p));
-      const count = 1 + u[0] + (this.fever ? 2 : 0);
+      const count = 1 + u[0] + (this.fever ? 1 : 0);
       for (let i = 0; i < count; i++) {
         const g = targets[i % targets.length],
           a = Math.atan2(g.y - p.y, g.x - p.x);
@@ -546,7 +629,8 @@ export class Shift {
       }
       this.sound("throw");
       this.throwing = 0.16;
-      this.cool = this.hero.delay * 0.85 ** u[1] * (this.fever ? 0.45 : 1);
+      this.cool =
+        this.hero.delay * 0.92 * 0.85 ** u[1] * (this.fever ? 0.76 : 1);
     }
     if (u[5] && this.bell <= 0) {
       const radius = 95 + u[5] * 23;
@@ -653,13 +737,17 @@ export class Shift {
         this.sound("xp");
         return false;
       }
-      if (d < 108 + u[7] * 42 || this.fever) {
+      if (d < 138 + u[7] * 42 || this.fever || this.night.beats) {
         const t = Math.min(1, (dt * 320) / d);
         g.x += (p.x - g.x) * t;
         g.y += (p.y - g.y) * t;
       }
       return true;
     });
+    if (this.time >= 300 && !this.debuted && !u[diva] && this.xp < this.need) {
+      this.offer();
+      return;
+    }
     if (this.xp >= this.need) {
       this.xp -= this.need;
       this.level++;
