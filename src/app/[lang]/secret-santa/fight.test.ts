@@ -17,6 +17,16 @@ it("all 16 fighters can play to a score or timeout on all fields", () => {
     expect(snapshot(s)).toBe(true);
   }
 });
+it("freezes both sides during a pause", () => {
+  const s = initial();
+  s.time = 13;
+  s.pausedBy = 1;
+  const before = structuredClone(s);
+  step(s, [17, 32], 1 / 60, ["cat", "snow"]);
+  expect(s).toEqual(before);
+  expect(snapshot(s)).toBe(true);
+  expect(snapshot({ ...s, pausedBy: 2 })).toBe(false);
+});
 it("handles spread, single hits, protection and invalid snapshots", () => {
   const s = initial();
   s.time = 0;
@@ -249,7 +259,14 @@ it("pauses the bartender at three hits, then enters last orders just once", () =
   expect(player.score).toBe(3);
   expect(boss.x).toBe(364);
   expect(boss.volleys).toBe(0);
-  for (let n = 0; n < 120; n++) tick();
+  const frozen = structuredClone(s);
+  s.pausedBy = 0;
+  tick(17);
+  s.pausedBy = -1;
+  expect(s).toEqual(frozen);
+  while (s.drink) tick(17);
+  expect(s.time).toBe(frozen.time);
+  for (let n = 0; n < 24; n++) tick();
   expect(s.raging).toBe(true);
   expect(s.drink).toBe(0);
   tick(16);

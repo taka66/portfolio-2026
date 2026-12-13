@@ -1,10 +1,11 @@
 import { scenery } from "./scenery";
-import { bartender, jaeger } from "./bartender";
+import { lastOrders, bartender, jaeger } from "./bartender";
 import { runner } from "./skaters";
 import { moves, award, type Fighter } from "./skills";
 import { portraits } from "@/lib/santa/avatars";
 import { wind, theme, blocked, fields, shelter } from "./field";
 import {
+  lastCallSeconds,
   duration,
   dashRest,
   refillSeconds,
@@ -80,6 +81,10 @@ export function rink(
       oldMask = mask;
     }
     c.putImageData(bg, 0, 0);
+    if (s.drink) {
+      lastOrders(c, lastCallSeconds - s.drink, reduce.matches, en);
+      return;
+    }
     const clock = reduce.matches ? 0 : t;
     if (map === 2) {
       const breeze = wind(layout, s.time);
@@ -308,7 +313,7 @@ export function rink(
           m.phase,
           m.thrown > t && !(boss && s.drink),
           hurt,
-          boss ? s.drink / 1.6 : 0,
+          0,
           boss ? s.raging : !!p.boost,
           s.time < 0,
         );
@@ -544,10 +549,6 @@ export function rink(
       c.fillStyle = "#76ffdf";
       c.fillText("CLOSE! DASH OK", x, y);
       c.restore();
-    }
-    if (s.drink && !over(s)) {
-      box(134, 26, 132, 20, ink);
-      label(s.drink > 0.45 ? "JÄGER TIME!" : "LAST ORDER!", 41, gold);
     }
     if (preview) return;
     if (replay) {

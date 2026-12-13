@@ -35,6 +35,8 @@ export function useMusic() {
     source: AudioBufferSourceNode;
     gain: GainNode;
   } | null>(null);
+  const held = useRef(false),
+    refresh = useRef(() => {});
   const serial = useRef(0);
   const cache = useRef(new Map<number, AudioBuffer>());
   useEffect(() => {
@@ -43,7 +45,7 @@ export function useMusic() {
       if (!wanted.current) return;
       const el = native.current;
       if (el) {
-        if (document.hidden) el.pause();
+        if (document.hidden || held.current) el.pause();
         else if (el.paused) {
           const ticket = serial.current;
           void el
@@ -52,7 +54,11 @@ export function useMusic() {
               if (ticket === serial.current) setPlaying(true);
             })
             .catch(() => {
-              if (ticket === serial.current && !document.hidden) {
+              if (
+                ticket === serial.current &&
+                !document.hidden &&
+                !held.current
+              ) {
                 wanted.current = false;
                 setFailed(true);
                 setPlaying(false);
@@ -61,12 +67,14 @@ export function useMusic() {
             });
         }
       } else if (ctx.current) {
-        const act = document.hidden
-          ? ctx.current.suspend()
-          : ctx.current.resume();
+        const act =
+          document.hidden || held.current
+            ? ctx.current.suspend()
+            : ctx.current.resume();
         void act.catch(() => {});
       }
     };
+    refresh.current = visibility;
     document.addEventListener("visibilitychange", visibility);
     return () => {
       document.removeEventListener("visibilitychange", visibility);
@@ -147,7 +155,10 @@ export function useMusic() {
       current.current = { source, gain };
     } catch {
       if (ticket === serial.current) {
-        if (document.hidden && native.current) return;
+        if ((document.hidden || held.current) && native.current) {
+          native.current.pause();
+          return;
+        }
         wanted.current = false;
         native.current?.pause();
         fade();
@@ -170,6 +181,12 @@ export function useMusic() {
     } else void start(arena ?? track);
   }
   return {
+    hold(value: boolean) {
+      if (value !== held.current) {
+        held.current = value;
+        refresh.current();
+      }
+    },
     game: (stage: number | null) => {
       const index = stage === null ? null : stage + 2;
       if (arena === index) return;

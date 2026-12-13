@@ -8,6 +8,7 @@ import {
   shelter,
   fields,
 } from "./field";
+export const lastCallSeconds = 4.2;
 export const capacity = 6;
 export const refillSeconds = 0.55;
 export const duration = 60;
@@ -22,6 +23,7 @@ export type Gift = {
 export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
+    pausedBy: -1,
     hp: fields[map].map(() => 5),
     sudden: false,
     gift: null as Gift | null,
@@ -90,7 +92,26 @@ export function step(
   cast: Fighter[],
   taps: ThrowTap[] = [],
 ) {
-  if (over(s)) return;
+  if (over(s) || s.pausedBy >= 0) return;
+  if (s.boss && s.players[0].score >= 3 && !s.raging) {
+    if (!s.drink) {
+      s.drink = lastCallSeconds;
+      for (const p of s.players) p.dash = p.hit = 0;
+    }
+    taps.length = 0;
+    s.balls.length = 0;
+    s.drink = Math.max(0, s.drink - dt);
+    if (!s.drink) {
+      s.raging = true;
+      Object.assign(s.players[1], {
+        rest: 0,
+        ammo: capacity,
+        cool: 0.35,
+        volleys: 0,
+      });
+    }
+    return;
+  }
   s.time += dt;
   if (s.time < 0) return;
   if (s.time >= duration && !s.sudden) {
@@ -123,23 +144,6 @@ export function step(
         expires: s.time + 10,
       };
   }
-  if (s.boss && s.players[0].score >= 3 && !s.raging) {
-    if (!s.drink) {
-      s.drink = 1.6;
-      s.players[1].dash = 0;
-      s.balls = [];
-    }
-    s.drink = Math.max(0, s.drink - dt);
-    if (!s.drink) {
-      s.raging = true;
-      Object.assign(s.players[1], {
-        rest: 0,
-        ammo: capacity,
-        cool: 0.35,
-        volleys: 0,
-      });
-    }
-  }
   s.players.forEach((p, i) => {
     p.guard = Math.max(0, p.guard - dt);
     p.rapid = Math.max(0, p.rapid - dt);
@@ -147,7 +151,7 @@ export function step(
     p.twin = Math.max(0, p.twin - dt);
     p.boost = Math.max(0, p.boost - dt);
     const wild = i === 1 && s.raging;
-    const k = i === 1 && s.drink ? 0 : keys[i],
+    const k = keys[i],
       moveX = Number(!!(k & 2)) - Number(!!(k & 1)),
       moveY = Number(!!(k & 8)) - Number(!!(k & 4));
     if (moveX || moveY) p.facing = Math.atan2(moveY, moveX);
@@ -183,8 +187,7 @@ export function step(
       walkable(s, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
     const oldX = p.x,
       oldY = p.y;
-    const glide =
-      stage === 1 && !fast && !(i === 1 && s.drink) ? Math.exp(-dt * 7) : 0;
+    const glide = stage === 1 && !fast ? Math.exp(-dt * 7) : 0;
     p.vx = dx ? (dx * speed) / dt : p.vx * glide;
     p.vy = dy ? (dy * speed) / dt : p.vy * glide;
     if (Math.abs(p.vx) < 1) p.vx = 0;
@@ -218,7 +221,7 @@ export function step(
   });
   s.players.forEach((p, i) => {
     const other = s.players[1 - i];
-    if (i === 1 && s.drink) return;
+
     const covered = shelter(s, p, other);
     if (covered) p.cover += dt;
     // Holding throw on empty shouldn't spend the first refill immediately.
@@ -454,7 +457,7 @@ export function step(
     const distance = Math.hypot(b.x - target.x, b.y - target.y);
     const contact = (b.flight ? 15 : 8) + ballRadius(who, b);
     if (target.guard && distance < contact) return false;
-    if (s.drink && b.side === 0 && distance < contact) return false;
+
     if (distance < contact) {
       if (!target.hit) {
         target.hit =
@@ -508,6 +511,7 @@ export function snapshot(v: Fight) {
         [v.gift.x, v.gift.y, v.gift.expires].every(Number.isFinite) &&
         ["speed", "twin"].includes(v.gift.type))) &&
     v.boss === false &&
+    [-1, 0, 1].includes(v.pausedBy) &&
     v.drink === 0 &&
     v.raging === false &&
     Array.isArray(v.players) &&

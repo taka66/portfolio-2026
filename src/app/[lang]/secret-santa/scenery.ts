@@ -70,17 +70,17 @@ export function scenery(
   }
   if (boss) {
     // Warm brick, enamel shelves and the blue refrigerator at the end of the bar.
-    r(0, 0, 400, 240, "#725143");
+    r(0, 0, 400, 240, "#b1b1af");
     for (let y = 0; y < 66; y += 6)
       for (let x = -(y % 12 ? 9 : 0); x < 400; x += 19) {
-        r(x, y, 18, 5, rand() > 0.5 ? "#dac2a5" : "#ccb394");
-        r(x, y, 18, 1, "#ffe6c799");
+        r(x, y, 18, 5, rand() > 0.5 ? "#f5f3ec" : "#ecebe7");
+        r(x, y, 18, 1, "#ffffff99");
       }
     for (let y = 66; y < 240; y += 22)
       for (let x = -(y % 44 ? 25 : 0); x < 400; x += 51) {
-        r(x, y, 50, 21, rand() > 0.5 ? "#aa8c7c" : "#ac9080");
-        r(x, y, 50, 1, "#f3d5a657");
-        r(x, y + 20, 50, 1, "#674a4240");
+        r(x, y, 50, 21, rand() > 0.5 ? "#d1cfca" : "#d6d5d0");
+        r(x, y, 50, 1, "#ffffff99");
+        r(x, y + 20, 50, 1, "#56607140");
       }
     for (let i = 0; i < 750; i++)
       r(
@@ -91,8 +91,8 @@ export function scenery(
         i % 2 ? "#ffd9a334" : "#5123291c",
       );
     for (const x of [49, 277]) {
-      r(x, 46, 76, 5, "#674632");
-      r(x - 2, 45, 80, 3, "#fff2d6");
+      r(x, 46, 76, 5, "#8d909a");
+      r(x - 2, 45, 80, 3, "#fffefa");
       for (let n = 0; n < 10; n++) {
         const bx = x + 2 + n * 7,
           h = 6 + Math.round(rand() * 6),
@@ -130,9 +130,18 @@ export function scenery(
       r(174, 40 + 3 * j, 14 + rand() * 20, 1, "#fdf0db99");
       r(215, 40 + 3 * j, 11, 1, "#fdf0db99");
     }
-    r(46, 55, 342, 8, "#49322e");
-    r(44, 54, 346, 2, "#fff1d3");
-    r(46, 61, 342, 3, "#885338");
+    r(46, 55, 342, 8, "#a8b6c0");
+    r(44, 54, 346, 2, "#ffffff");
+    r(46, 61, 342, 3, "#566374");
+    for (let j = 0; j < 24; j++)
+      r(
+        46 + ((j * 81) % 310),
+        56 + (j % 5),
+        11 + (j % 20),
+        1,
+        j % 2 ? "#ffffff99" : "#40526944",
+      );
+    r(45, 60, 344, 1, "#fff");
     for (const x of [141, 256, 375]) {
       r(x, 0, 1, 31, "#4f332b");
       r(x - 3, 29, 7, 3, ink);
@@ -452,13 +461,22 @@ export function scenery(
       continue;
     }
     if (boss) {
-      r(x + 3, y + 4, w, h + 2, "#69433588");
-      r(x, y - 6, w, h + 8, "#53332b");
-      r(x + 1, y - 6, w - 2, h + 5, "#904827");
-      r(x, y - 8, w, h, "#693c31");
-      r(x + 1, y - 7, w - 2, h - 2, "#d78e50");
-      r(x + 2, y - 7, w - 4, h - 5, "#ffd4a1");
-      r(x + 2, y - 9, w - 3, 4, snow);
+      r(x + 3, y + 4, w, h + 2, "#44556266");
+      r(x, y - 6, w, h + 8, "#465663");
+      r(x + 1, y - 6, w - 2, h + 5, "#fefbf4");
+      r(x, y - 8, w, h, "#5b6a77");
+      r(x + 1, y - 7, w - 2, h - 2, "#a1b1bb");
+      r(x + 2, y - 7, w - 4, h - 5, "#dce4ea");
+      r(x + 1, y - 8, w - 2, 1, "#ffffff");
+      r(x + 1, y + h - 9, w - 2, 1, "#ffffff");
+      for (let j = 0; j < 5; j++)
+        r(
+          x + 2 + ((j * 7) % (w - 11)),
+          y - 6 + ((j * 3) % (h - 4)),
+          9,
+          1,
+          j % 2 ? "#ffffff" : "#78869866",
+        );
       r(x + 4, y - 5, 7, 2, "#207a90");
       r(x + 6, y - 7, 3, 6, "#207a90");
       continue;

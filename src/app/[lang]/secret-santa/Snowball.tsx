@@ -23,6 +23,7 @@ import { traits } from "./traits";
 import { features, maps, blocked, theme, fields, shuffleBanks } from "./field";
 import { createCpu } from "./snowCpu";
 import {
+  lastCallSeconds,
   chargeMs,
   initial,
   step,
@@ -167,6 +168,11 @@ export default function Snowball({
       new URLSearchParams(window.location.search).get("preview") ===
         "bartender",
   );
+  const [previewCounter] = useState(
+    () =>
+      previewBoss &&
+      new URLSearchParams(window.location.search).get("show") === "counter",
+  );
   const lastTap = useRef({ direction: 0, time: 0 });
   const dash = useRef<(() => void) | null>(null),
     dashButton = useRef<HTMLButtonElement>(null);
@@ -280,7 +286,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick7", hero, map, Number(real)].join(":"));
+            channel.send(["pick8", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -294,7 +300,7 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick7" ||
+            tag !== "pick8" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
@@ -320,6 +326,9 @@ export default function Snowball({
       lost,
     );
   }
+  const [paused, setPaused] = useState(-1);
+  const togglePause = useRef(() => {});
+  const holdMusic = useEffectEvent((value: boolean) => player.hold(value));
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
@@ -334,7 +343,13 @@ export default function Snowball({
       match?.round === 3,
     );
     if (state.boss) state.time = -3.6;
-    if (previewBoss && state.boss) state.players[0].score = 2;
+    if (previewBoss && state.boss) {
+      state.players[0].score = 2;
+      if (previewCounter) {
+        state.time = 0;
+        state.players[0].score = 3;
+      }
+    }
     const side = match?.side ?? 0,
       channel = match?.channel;
     draw(state, side, 0, !match);
@@ -349,6 +364,8 @@ export default function Snowball({
     const taps: ThrowTap[] = [];
     fire.current = (tap) => {
       if (
+        state.pausedBy >= 0 ||
+        state.drink ||
         state.time < 0 ||
         over(state) ||
         (tap === "special"
@@ -385,7 +402,14 @@ export default function Snowball({
       drank = false;
     const volleys = [0, 0];
     dash.current = () => {
-      if (state.time < 0 || over(state) || state.players[side].rest) return;
+      if (
+        state.pausedBy >= 0 ||
+        state.drink ||
+        state.time < 0 ||
+        over(state) ||
+        state.players[side].rest
+      )
+        return;
       if (side === 0) burst = 32 | ((keys | touch.current) & 15);
       else if (channel?.readyState === "open")
         channel.send(JSON.stringify({ dash: (keys | touch.current) & 15 }));
@@ -407,7 +431,31 @@ export default function Snowball({
       keys = 0;
       touch.current = 0;
     };
+    // Host owns the clock. Only the participant who stopped it can restart it.
+    function syncPause(owner: number) {
+      clear();
+      otherBurst = remote = 0;
+      taps.length = 0;
+      state.pausedBy = owner;
+      last = performance.now();
+      acc = sent = 0;
+      setPaused(owner);
+      holdMusic(owner >= 0);
+    }
+    togglePause.current = () => {
+      if (over(state) || (state.pausedBy >= 0 && state.pausedBy !== side))
+        return;
+      const stop = state.pausedBy < 0;
+      if (!side) syncPause(stop ? 0 : -1);
+      else if (channel?.readyState === "open")
+        channel.send(JSON.stringify({ pause: stop }));
+    };
     const key = (e: KeyboardEvent) => {
+      if (e.code === "KeyP" && !e.altKey && !e.metaKey && !e.ctrlKey) {
+        if (e.type === "keydown" && !e.repeat) togglePause.current();
+        return;
+      }
+      if (state.pausedBy >= 0) return;
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
         if (e.type === "keydown" && !e.repeat) dash.current?.();
         return;
@@ -476,7 +524,7 @@ export default function Snowball({
         return;
       }
       mine = true;
-      channel.send("again7");
+      channel.send("again8");
       reply("sent");
       restart();
     };
@@ -485,7 +533,7 @@ export default function Snowball({
     };
     channel?.addEventListener("close", gone);
     const listen = ({ data }: MessageEvent) => {
-      if (data === "again7" && finished.current) {
+      if (data === "again8" && finished.current) {
         theirs = true;
         reply("asked");
         restart();
@@ -493,9 +541,19 @@ export default function Snowball({
       }
       if (finished.current) return;
       if (typeof data !== "string" || data.length > 10000) return;
-      if (data.startsWith("pick7:")) return;
+      if (data.startsWith("pick8:")) return;
       try {
         const v = JSON.parse(data);
+        if (side === 0 && typeof v?.pause === "boolean") {
+          if (v.pause && state.pausedBy === -1) syncPause(1);
+          else if (!v.pause && state.pausedBy === 1) syncPause(-1);
+          heard = performance.now();
+          return;
+        }
+        if (side === 0 && state.pausedBy >= 0) {
+          if (v === 0) heard = performance.now();
+          return;
+        }
         if (
           side === 1 &&
           snapshot(v) &&
@@ -504,6 +562,7 @@ export default function Snowball({
           v.time >= received
         ) {
           received = v.time;
+          if (v.pausedBy !== state.pausedBy) syncPause(v.pausedBy);
           state = v;
           if (over(state)) finished.current = true;
         } else if (
@@ -542,6 +601,7 @@ export default function Snowball({
     };
     channel?.addEventListener("message", listen);
     let started = false,
+      shirtOff = false,
       secondPhase = false,
       uses = 0;
     const recent: Fight[] = [];
@@ -568,6 +628,18 @@ export default function Snowball({
         lost();
         return;
       }
+      if (state.pausedBy >= 0) {
+        if (
+          channel?.readyState === "open" &&
+          now - sent > 400 &&
+          channel.bufferedAmount < 32000
+        ) {
+          channel.send(JSON.stringify(side ? 0 : state));
+          sent = now;
+        }
+        frame = requestAnimationFrame(run);
+        return;
+      }
       acc += Math.min(0.1, (now - last) / 1000);
       last = now;
       if (!channel || side === 0) {
@@ -589,7 +661,9 @@ export default function Snowball({
                 ? otherBurst
                   ? otherBurst | (remote & 16)
                   : remote
-                : cpu(state),
+                : state.drink
+                  ? 0
+                  : cpu(state),
             ],
             1 / 60,
             cast,
@@ -608,7 +682,16 @@ export default function Snowball({
         sent = now;
       }
       const own = state.players[side];
-      if (state.drink && !secondPhase) {
+      if (state.drink && !shirtOff && state.drink <= lastCallSeconds - 1.2) {
+        shirtOff = true;
+        play("paper");
+      }
+      if (
+        state.drink &&
+        !secondPhase &&
+        state.drink <= lastCallSeconds - 2.05
+      ) {
+        play("glass");
         secondPhase = true;
         setEncore(true);
       }
@@ -708,6 +791,9 @@ export default function Snowball({
     }
     frame = requestAnimationFrame(run);
     return () => {
+      togglePause.current = () => {};
+      holdMusic(false);
+      setPaused(-1);
       dash.current = null;
       fire.current = null;
       el.removeEventListener("pointerdown", throwAt);
@@ -720,7 +806,19 @@ export default function Snowball({
       requestAgain.current = () => {};
       clear();
     };
-  }, [match, hero, opponent, lost, bot, map, real, en, previewBoss, level]);
+  }, [
+    match,
+    hero,
+    opponent,
+    lost,
+    bot,
+    map,
+    real,
+    en,
+    previewBoss,
+    previewCounter,
+    level,
+  ]);
   const inGame = !!match && !done;
   const switchMusic = useEffectEvent((stage: number | null) =>
     player.game(stage),
@@ -783,6 +881,22 @@ export default function Snowball({
                 (match.real ? " · REAL" : "")
               : "❄ SNOWBALL CLUB"}
           </b>
+          {inGame && (
+            <button
+              className={s.pause}
+              disabled={paused >= 0 && paused !== match.side}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause.current();
+              }}
+              aria-label={
+                paused < 0 ? t("一時停止", "Pause") : t("再開", "Resume")
+              }
+              title="P"
+            >
+              {paused < 0 ? "Ⅱ" : "▶"}
+            </button>
+          )}
           <button
             className={s.effects}
             aria-label={t("効果音", "Sound effects")}
@@ -795,6 +909,7 @@ export default function Snowball({
             SE {sound ? "ON" : "OFF"}
           </button>
           <button
+            disabled={paused >= 0}
             className={s.music}
             title={player.title}
             aria-label={t("BGM", "Music")}
@@ -873,6 +988,23 @@ export default function Snowball({
             ref={canvas}
             aria-label={t("雪合戦のフィールド", "Snowball arena")}
           />
+          {paused >= 0 && match && (
+            <div className={s.stopped} role="status">
+              <strong>PAUSE</strong>
+              {paused === match.side ? (
+                <button
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    togglePause.current();
+                  }}
+                >
+                  ▶ {t("再開", "Resume")} · P
+                </button>
+              ) : (
+                t("相手が一時停止中です", "Waiting for opponent")
+              )}
+            </div>
+          )}
         </div>
         <div className={s.options}>
           {seat && !inGame && (
@@ -932,6 +1064,7 @@ export default function Snowball({
                 </div>
               ) : (
                 <div
+                  inert={paused >= 0}
                   className={s.pad}
                   data-flip={pads.flip}
                   data-swap={pads.swap}
@@ -1399,10 +1532,14 @@ export default function Snowball({
                   ? t("対戦スタート", "Start match")
                   : t(
                       previewBoss
-                        ? "店長戦を試す（2点から）"
+                        ? previewCounter
+                          ? "店長の変身を試す"
+                          : "店長戦を試す（2点から）"
                         : "1P スタート ・ 第3戦はボス！",
                       previewBoss
-                        ? "Preview boss · start with 2 points"
+                        ? previewCounter
+                          ? "Preview transformation"
+                          : "Preview boss · start with 2 points"
                         : "1P Start · Boss in round 3",
                     )}
               </button>
