@@ -131,7 +131,7 @@ export function paint(
       }),
     );
   }
-  const linen = ["#78687a", "#b8a7a1", "#f8e8ce", "#fffcf1"];
+  const linen = ["#111932", "#475d83", "#21365c", "#6a82a2"];
   const cream = ["#9689a2", "#d6c6ca", "#fff0d1", white],
     brown = ["#562c36", "#944532", "#c57948", "#ffc077"],
     bread = ["#dc8041", "#ffa952", "#ffcf82", "#ffedb1"],
@@ -807,14 +807,16 @@ export function paint(
     );
     for (const d of [-1, 1]) {
       const x = d * 5 - 1;
-      r(x - 2, 14, 5, 1, ink);
-      r(x + 2 * d, 13, 2, 1, ink);
+      r(x - 2, 13, 5, 2, ink);
+      r(x + d * 2 - 1, 12, 2, 2, ink);
       if (!hit && !lose) {
-        r(x - 2, 18, 5, 1, ink);
-        if (sipStep < 6 && !win && !(move === "idle" && f === 3)) {
-          r(x - 2, 19, 5, 1, "#fff1c5");
-          r(x, 18, 2, 2, ink);
-          r(x - 1, 20, 3, 1, "#d4775f");
+        if (sipStep >= 6 || win) {
+          r(x - 2, 18, 5, 1, ink);
+        } else {
+          r(x - 2, 17, 5, 3, "#fff1d8");
+          r(x - 1, 16, 3, 5, ink);
+          dot(x - 1, 17, white);
+          r(x - 1, 21, 3, 1, "#d4775f");
         }
       }
     }
@@ -824,9 +826,9 @@ export function paint(
       -5,
       23,
       [
-        "...hh.hh...",
-        "..h.....h..",
-        ".h..mmm..h.",
+        "..hhhhhhh..",
+        ".hhhh.hhhh.",
+        "....mmm....",
         "...mmmmm...",
         "...........",
         "...hhhhh...",

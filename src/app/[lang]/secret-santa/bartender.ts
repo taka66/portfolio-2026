@@ -332,14 +332,14 @@ export function lastOrders(c: Pen, t: number, still: boolean, en: boolean) {
     const fabric = new Path2D(
       "M-17 -25 Q0 -5 17 -25 L47 -10 36 11 26 6 27 25 -27 25 -26 6 -36 11 -47 -10Z",
     );
-    c.fillStyle = "#fff1d3";
+    c.fillStyle = "#21365c";
     c.fill(fabric);
     c.strokeStyle = ink;
     c.lineWidth = 3;
     c.stroke(fabric);
-    c.fillStyle = "#ac948b";
+    c.fillStyle = "#475d83";
     c.fill(new Path2D("M-17 -25 L0 -9 17 -25 12 -6 0 1 -12 -6Z"));
-    for (let j = 0; j < 3; j++) rect(-2, 3 + j * 7, 4, 4, "#836e77");
+    for (let j = 0; j < 3; j++) rect(-2, 3 + j * 7, 4, 4, cream);
     c.restore();
   }
   if (t > 2.25 && t < 3.75)
