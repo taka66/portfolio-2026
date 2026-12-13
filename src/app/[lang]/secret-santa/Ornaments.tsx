@@ -16,6 +16,8 @@ export default function Ornaments({
   en: boolean;
 }) {
   const [active, setActive] = useState("");
+  const [toss, setToss] = useState<{ from: number; to: number; key: number }>();
+  const serial = useRef(0);
   const last = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,6 +43,11 @@ export default function Ornaments({
     const stop = window.setTimeout(() => setActive(""), 1570);
     return () => clearTimeout(stop);
   }, [active]);
+  const count = people.length;
+  const hit =
+    toss && count > 1 && toss.from < count && toss.to < count && !celebrate;
+  const start = hit ? placement(toss.from, count) : null;
+  const target = hit ? placement(toss.to, count) : null;
   return (
     <div
       className={s.ornaments}
@@ -48,6 +55,26 @@ export default function Ornaments({
       data-dense={people.length > 8}
       data-show={celebrate}
     >
+      {start && target && toss && (
+        <span
+          key={toss.key}
+          aria-hidden
+          className={s.ball}
+          style={
+            {
+              left: start.x + "%",
+              top: start.y + "%",
+              "--endX": target.x + "%",
+              "--endY": target.y + "%",
+            } as CSSProperties
+          }
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) setToss(undefined);
+          }}
+        >
+          <i />
+        </span>
+      )}
       {people.map((person, i) => {
         const { x, y, size } = placement(i, people.length),
           id = person.avatar ?? fallback(i);
@@ -63,6 +90,8 @@ export default function Ornaments({
             type="button"
             key={person.id}
             data-play={active === person.id}
+            data-hit={hit && i === toss.to}
+            data-role={id}
             className={s.bauble}
             data-right={x > 50}
             style={
@@ -82,11 +111,42 @@ export default function Ornaments({
             onPointerEnter={(e) => {
               if (e.pointerType === "mouse") react();
             }}
-            onClick={react}
+            onClick={() => {
+              react();
+              if (
+                count < 2 ||
+                matchMedia("(prefers-reduced-motion: reduce)").matches
+              )
+                return;
+              // Rotate through the other ornaments, independent of draw results.
+              const key = ++serial.current;
+              setToss({
+                from: i,
+                to: (i + 1 + ((key - 1) % (count - 1))) % count,
+                key,
+              });
+            }}
           >
             <span className={s.glass}>
               <Avatar id={id} />
             </span>
+            {hit && i === toss.to && (
+              <span key={toss.key} className={s.splat} aria-hidden>
+                {id === "pigeon"
+                  ? "Zzz"
+                  : id === "shrimp"
+                    ? en
+                      ? "Meeting!"
+                      : "会議中！"
+                    : id === "capy"
+                      ? "♨"
+                      : id === "alien"
+                        ? "?!"
+                        : id === "pudding"
+                          ? "〰"
+                          : "✦"}
+              </span>
+            )}
             <span className={s.tag}>{person.name}</span>
           </button>
         );

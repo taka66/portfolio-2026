@@ -408,14 +408,14 @@ function Face({ id }: { id: AvatarId }) {
 
 export function Avatar({ id }: { id: AvatarId }) {
   return (
-    <svg
-      className={s.icon}
-      viewBox="0 0 64 64"
-      aria-hidden="true"
-      fill={ink}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
+    <svg className={s.icon} viewBox="0 0 64 64" aria-hidden="true">
+      <Artwork id={id} />
+    </svg>
+  );
+}
+export function Artwork({ id }: { id: AvatarId }) {
+  return (
+    <g fill={ink} strokeLinecap="round" strokeLinejoin="round">
       <circle cx="32" cy="32" r="32" fill={portraits[id][2]} />
       <path
         d="M7 29l1 2 2 1-2 1-1 2-1-2-2-1 2-1ZM54 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"
@@ -439,7 +439,7 @@ export function Avatar({ id }: { id: AvatarId }) {
           </g>
         )}
       </g>
-    </svg>
+    </g>
   );
 }
 

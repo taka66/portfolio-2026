@@ -1,0 +1,123 @@
+.enter {
+  align-self: center;
+  cursor: pointer;
+  color: #f4cf92;
+  font-size: 13px;
+  min-height: 40px;
+  letter-spacing: 0.06em;
+}
+.room {
+  margin: auto;
+  padding: 0;
+  inset: 0;
+  position: fixed;
+  max-width: 96vw;
+  width: min(800px, 112dvh);
+  color: #ffe5b3;
+  background: #10182b;
+  border: 1px solid #ffc26466;
+  border-radius: 18px;
+}
+.room::backdrop {
+  background: #010612e8;
+}
+.stage {
+  position: relative;
+  container-type: inline-size;
+}
+.paint {
+  display: block;
+  width: 100%;
+}
+.top {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  padding: 0 4%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: clamp(11px, 3cqw, 16px) var(--mono);
+}
+.stage button {
+  cursor: pointer;
+  min-height: 42px;
+}
+.stage p {
+  position: absolute;
+  bottom: 4%;
+  margin: 0;
+  width: 100%;
+  text-align: center;
+  font: clamp(10px, 2.6cqw, 17px) var(--hum);
+  letter-spacing: 0;
+  color: #fff4da;
+}
+.globe,
+.music,
+.hearth,
+.box {
+  position: absolute;
+  border-radius: 50%;
+}
+.globe {
+  width: 48%;
+  aspect-ratio: 1;
+  left: 26%;
+  top: 22%;
+  touch-action: none;
+}
+.music {
+  left: 2%;
+  width: 23%;
+  top: 64%;
+  height: 23%;
+}
+.box {
+  right: 4%;
+  width: 18%;
+  top: 63%;
+  height: 23%;
+}
+.hearth {
+  right: 1%;
+  width: 20%;
+  top: 32%;
+  height: 30%;
+}
+.stage button:focus-visible {
+  outline: 2px solid #ffcc6b;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fire {
+    transform-origin: 715px 382px;
+    animation: flicker 0.65s ease-in-out infinite alternate;
+  }
+  .flake {
+    animation: flurry 2s both;
+  }
+  .spin {
+    animation: turn 2s linear infinite;
+  }
+}
+@keyframes flicker {
+  35% {
+    transform: scale(0.95, 1.1) skew(-3deg);
+  }
+  100% {
+    transform: scale(1.04, 0.84);
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes flurry {
+  23% {
+    transform: translate(var(--x), var(--y));
+  }
+  60% {
+    transform: translate(calc(-0.3 * var(--x)), calc(0.35 * var(--y)));
+  }
+}

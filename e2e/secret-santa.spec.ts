@@ -34,6 +34,23 @@ test("three independent browsers join and open their own letters", async ({
     await host.getByLabel("Your name").fill("Mio");
     await host.getByRole("button", { name: /Create invitation/ }).click();
     await expect(host.getByText("1 / 30")).toBeVisible();
+    await host.getByRole("button", { name: "Invite by QR code" }).click();
+    const qr = host.getByRole("dialog", { name: "Invite by QR code" });
+    await expect(qr.locator("canvas")).toBeVisible();
+    await expect
+      .poll(() =>
+        qr
+          .locator("canvas")
+          .evaluate(
+            (el) =>
+              (el as HTMLCanvasElement)
+                .getContext("2d")!
+                .getImageData(0, 0, 1, 1).data[3],
+          ),
+      )
+      .toBe(255);
+    await host.keyboard.press("Escape");
+    await expect(qr).not.toBeVisible();
     for (const [i, guest] of guests.entries()) {
       await guest.goto(host.url());
       await guest.getByRole("button", { name: /Choose your avatar/ }).click();
@@ -45,6 +62,16 @@ test("three independent browsers join and open their own letters", async ({
       await expect(guest.getByText(/My recovery key/)).toBeVisible();
     }
     await host.getByRole("button", { name: /Refresh/ }).click();
+    await host.getByRole("button", { name: /Group portrait/ }).click();
+    const photo = host.getByRole("dialog", { name: "Group portrait" });
+    await expect(photo.getByRole("img")).not.toContainText(
+      /Ren|Mio|Yui|secret-santa#/,
+    );
+    await photo.getByRole("button", { name: "New pose" }).click();
+    const downloading = host.waitForEvent("download");
+    await photo.getByRole("button", { name: "Save PNG" }).click();
+    expect((await downloading).suggestedFilename()).toBe("secret-santa.png");
+    await photo.getByRole("button", { name: "Close" }).click();
     host.once("dialog", (dialog) => dialog.accept());
     await host.getByRole("button", { name: /Draw names/ }).click();
     await expect(
@@ -92,4 +119,22 @@ test("ornament preview works with reduced motion and no WebGL", async ({
   await expect(page.locator("canvas:visible")).toHaveCount(1);
   await page.getByRole("button", { name: "Peek inside the presents" }).click();
   await expect(page.getByLabel("Your name")).toHaveValue("Holly");
+});
+
+test("workshop is optional and keeps the host draft", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/secret-santa");
+  await page.getByLabel("あなたの呼び名").fill("ユキ");
+  await page.getByRole("button", { name: /サンタの仕事部屋/ }).click();
+  const dialog = page.getByRole("dialog", { name: "サンタの仕事部屋" });
+  await dialog.getByRole("button", { name: "暖炉" }).click();
+  await expect(dialog.getByRole("button", { name: "暖炉" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await dialog.getByRole("button", { name: "スノードームを振る" }).click();
+  await dialog.getByRole("button", { name: "プレゼントを開く" }).click();
+  await expect(dialog.getByText(/終電/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("あなたの呼び名")).toHaveValue("ユキ");
 });

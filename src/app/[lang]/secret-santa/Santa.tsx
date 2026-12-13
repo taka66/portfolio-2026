@@ -5,6 +5,9 @@ import { Ceremony, Letter } from "./Delivery";
 import { Avatar, Picker } from "./Avatar";
 import { avatars, fallback, type AvatarId } from "@/lib/santa/avatars";
 import { play, quiet, toggleSound } from "./sound";
+import { Invitation } from "./Stardust";
+import { Postcard } from "./Postcard";
+import { Workshop } from "./Workshop";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -137,7 +140,7 @@ export default function Santa({ en }: { en: boolean }) {
         const data = await request(id, "view");
         if (alive) {
           setView(data);
-          setInvite(location.href);
+          setInvite(location.origin + home + "#" + id);
         }
       } catch (e) {
         if (alive) setError((e as Error).message);
@@ -152,7 +155,7 @@ export default function Santa({ en }: { en: boolean }) {
       alive = false;
       window.removeEventListener("hashchange", reload);
     };
-  }, []);
+  }, [home]);
   async function act(
     op: string,
     fields: Record<string, unknown> = {},
@@ -177,7 +180,7 @@ export default function Santa({ en }: { en: boolean }) {
       if (!room) {
         history.replaceState(null, "", "#" + id);
         setRoom(id);
-        setInvite(location.href);
+        setInvite(location.origin + home + "#" + id);
       }
 
       if (
@@ -239,7 +242,7 @@ export default function Santa({ en }: { en: boolean }) {
       const next = await request(id, "view");
       history.replaceState(null, "", "#" + id);
       setRoom(id);
-      setInvite(location.href);
+      setInvite(location.origin + home + "#" + id);
       window.scrollTo({ top: 0, behavior: "instant" });
       setView(next);
     } catch (e) {
@@ -327,6 +330,14 @@ export default function Santa({ en }: { en: boolean }) {
           </h1>
           <p>{t("今年は、誰のサンタになる？", "Whose Santa will you be?")}</p>
           {!showDraw && <Tree en={en} people={branches} />}
+          {!showDraw && (
+            <Workshop
+              en={en}
+              date={view?.date ?? ""}
+              sound={sound}
+              toggle={() => setSound(toggleSound())}
+            />
+          )}
         </section>
         <section className={s.panel} aria-busy={busy}>
           {error && (
@@ -455,6 +466,7 @@ export default function Santa({ en }: { en: boolean }) {
                     <button className={s.gold} onClick={() => copy(invite)}>
                       {t("招待リンクをコピー", "Copy invitation")} ↗
                     </button>
+                    <Invitation en={en} url={invite} />
                     <button
                       onClick={async () => {
                         if (!navigator.share) return copy(invite);
@@ -688,6 +700,15 @@ export default function Santa({ en }: { en: boolean }) {
                     <button disabled={busy}>{t("復旧する", "Restore")}</button>
                   </form>
                 </details>
+              )}
+              {mine && view.people.length >= 3 && (
+                <Postcard
+                  cast={view.people.map(
+                    (person, i) => person.avatar ?? fallback(i),
+                  )}
+                  en={en}
+                  date={view.date}
+                />
               )}
               <p>
                 {t("保存期限 ", "Expires ")}

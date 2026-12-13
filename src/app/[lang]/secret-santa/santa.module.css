@@ -43,7 +43,7 @@
   letter-spacing: -0.035em;
   word-spacing: 0.055em;
 }
-.sky p {
+.sky > p {
   font-size: clamp(15px, 1.35vw, 23px);
   letter-spacing: 0.08em;
   margin-top: 12px;
@@ -157,6 +157,9 @@
   gap: 16px;
   justify-content: space-between;
 }
+.row:has(dialog) {
+  flex-wrap: wrap;
+}
 .row {
   align-items: baseline;
 }
@@ -209,7 +212,7 @@
   .sky h1 {
     font-size: clamp(42px, 12.5vw, 78px);
   }
-  .sky p {
+  .sky > p {
     font-size: 13px;
     margin-top: 5px;
   }
@@ -244,7 +247,7 @@
   .panel label {
     margin-top: 17px;
   }
-  .sky p {
+  .sky > p {
     margin-top: 6px;
   }
 }
@@ -639,7 +642,7 @@
 }
 @media (max-width: 820px) {
   .sky {
-    height: clamp(312px, 47svh, 490px);
+    height: clamp(352px, calc(47svh + 40px), 530px);
   }
 }
 .identity {
@@ -913,14 +916,42 @@
   }
 }
 .post b {
-  width: min(58vw, 320px);
-  animation: deliver 1.62s 3.8s both;
+  top: 50%;
+  width: min(75vw, 54dvh, 478px);
+  background: linear-gradient(145deg, #df5441, #861528);
+  animation: deliver 1.66s 3.72s both;
+}
+.post b:before {
+  background: linear-gradient(#ff8c64, #b72326);
+}
+.post b:after {
+  background: radial-gradient(
+    circle,
+    #ca3528 42%,
+    #ffcd75 44%,
+    #872019 52%,
+    #ef5730 68%
+  );
+  animation: stamp 0.44s 4.1s both;
+}
+@keyframes stamp {
+  from {
+    scale: 2;
+    opacity: 0;
+  }
+  70% {
+    scale: 0.8;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
 }
 @keyframes deliver {
   0% {
     opacity: 0;
-    scale: 0.03;
-    rotate: -35deg;
+    scale: 1;
+    rotate: 0deg;
   }
   36% {
     opacity: 1;
@@ -932,7 +963,7 @@
   }
   100% {
     top: 50%;
-    scale: 1.14;
+    scale: 0.94;
     rotate: 0deg;
   }
 }

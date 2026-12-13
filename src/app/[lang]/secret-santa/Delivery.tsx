@@ -4,6 +4,7 @@ import type { Person } from "@/lib/santa/game";
 import { Avatar } from "./Avatar";
 import type { AvatarId } from "@/lib/santa/avatars";
 import { play } from "./sound";
+import { Stardust } from "./Stardust";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -52,6 +53,7 @@ export function Ceremony({
               }
             />
           ))}
+          <Stardust />
           <b />
         </div>
         <p>{en ? "Your letters are ready." : "みんなの手紙ができました。"}</p>
