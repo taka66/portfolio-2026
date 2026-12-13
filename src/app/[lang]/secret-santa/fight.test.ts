@@ -3,7 +3,7 @@ import { avatars } from "@/lib/santa/avatars";
 import { initial, step, over, snapshot } from "./fight";
 it("all 16 fighters can play to a score or timeout on all fields", () => {
   for (const [i, id] of avatars.entries()) {
-    const s = initial(i % 3, i % 2 === 0),
+    const s = initial(i % maps.length, i % 2 === 0),
       cpu = createCpu();
     for (let n = 0; n < 3800 && !over(s); n++) {
       step(s, [16 | 2 | (n % 100 < 50 ? 4 : 8), cpu(s)], 1 / 60, [
@@ -30,7 +30,7 @@ it("handles spread, single hits, protection and invalid snapshots", () => {
   expect(snapshot({ ...s, time: Infinity })).toBe(false);
 });
 import { createCpu } from "./snowCpu";
-import { blocked, shelter, walkable, fields } from "./field";
+import { blocked, shelter, walkable, fields, maps } from "./field";
 it("crosses midfield and uses the full open lane", () => {
   const s = initial();
   s.time = 0;
@@ -268,9 +268,66 @@ it("keeps keyboard speed and scales stick movement on both sides", () => {
 it("signals a passing snowball once without counting a hit", () => {
   const s = initial();
   s.time = 0;
+  s.players[0].rest = 2;
   s.balls.push({ side: 1, x: 45, y: 161, dx: -180, dy: 0, age: 0 });
   for (let n = 0; n < 8; n++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+  expect(s.players[0].rest).toBe(0);
   expect(s.players[0].near).toBeGreaterThan(0);
   expect(s.players[1].score).toBe(0);
   expect(s.balls[0].skimmed).toBe(true);
+});
+it("lobs land beyond cover at the original target and hang longer over the lake", () => {
+  const toss = (map: number, move = false) => {
+    const s = initial(map);
+    s.time = 0;
+    step(s, [0, 0], 1 / 60, ["cat", "cat"], ["lob"]);
+    const flight = s.balls[0].flight!;
+    if (move) s.players[1].y += 39;
+    for (let n = 0; n < 280; n++) step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+    expect(s.players[0].score).toBe(move ? 0 : 1);
+    return flight;
+  };
+  expect(toss(3)).toBeGreaterThan(toss(0));
+  toss(0, true);
+});
+it("fast throws cost one ball and glide only carries momentum on ice", () => {
+  for (const map of [0, 1]) {
+    const s = initial(map);
+    s.time = 0;
+    const p = s.players[0];
+    step(s, [2, 0], 1 / 60, ["cat", "cat"], ["fast"]);
+    expect(s.balls[0].dx).toBeCloseTo(186 * 1.6);
+    expect(p.ammo).toBe(5);
+    const x = p.x;
+    step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+    expect(p.x > x).toBe(map === 1);
+  }
+});
+it("places reachable gifts across all layouts and consumes them once", () => {
+  for (const map of fields.keys()) {
+    const s = initial(map);
+    s.time = 12;
+    const tick = () => step(s, [0, 0], 1 / 60, ["cat", "cat"]);
+    tick();
+    expect(s.gift).toBeTruthy();
+    const { x, y } = s.gift!;
+    expect(walkable(map, { x, y })).toBe(true);
+    const p = s.players[0];
+    p.x = x;
+    p.y = y;
+    tick();
+    expect(s.gift).toBeNull();
+    expect(p.twin).toBe(7);
+    step(s, [0, 0], 1 / 60, ["cat", "cat"], ["auto"]);
+    expect(p.ammo).toBe(5);
+    expect(s.balls).toHaveLength(2);
+    s.time = 30;
+    p.x = 36;
+    p.y = 147;
+    tick();
+    expect(s.gift?.type).toBe("speed");
+    s.time = 41;
+    tick();
+    expect(s.gift).toBeNull();
+  }
 });

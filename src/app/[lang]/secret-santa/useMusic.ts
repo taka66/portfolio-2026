@@ -1,9 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 
-const tracks = ["snowfall", "afterhours", "flurry"] as const;
-const titles = ["Snowfall Waltz", "After Hours", "Flurry Rush"];
+const tracks = [
+  "snowfall",
+  "afterhours",
+  "flurry",
+  "prism",
+  "timber",
+  "polar",
+  "lantern",
+] as const;
+const titles = [
+  "Snowfall Waltz",
+  "After Hours",
+  "Flurry Rush",
+  "Prism Skates",
+  "Timber Swing",
+  "Polar Lights",
+  "Lantern Hop",
+];
 export function useMusic() {
-  const [gameMode, setGameMode] = useState(false);
+  const [arena, setArena] = useState<number | null>(null);
   const [track, setTrack] = useState(0);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -42,7 +58,7 @@ export function useMusic() {
   async function start(index: number) {
     const ticket = ++serial.current;
     setFailed(false);
-    if (index !== 2) setTrack(index);
+    if (index < 2) setTrack(index);
     setPlaying(true);
     try {
       const audio = (ctx.current ??= new AudioContext());
@@ -52,6 +68,11 @@ export function useMusic() {
         const res = await fetch("/secret-santa/" + tracks[index] + ".mp3");
         if (!res.ok) throw Error();
         buffer = await audio.decodeAudioData(await res.arrayBuffer());
+        if (ticket !== serial.current || audio !== ctx.current) return;
+        // Keep one decoded battle track alongside the two Santa tracks.
+        if (index >= 2)
+          for (const key of cache.current.keys())
+            if (key >= 2) cache.current.delete(key);
         cache.current.set(index, buffer);
       }
       if (ticket !== serial.current || audio !== ctx.current) return;
@@ -78,15 +99,16 @@ export function useMusic() {
       serial.current++;
       fade();
       setPlaying(false);
-    } else void start(gameMode ? 2 : track);
+    } else void start(arena ?? track);
   }
   return {
-    game: (active: boolean) => {
-      if (gameMode === active) return;
-      setGameMode(active);
-      if (playing) void start(active ? 2 : track);
+    game: (stage: number | null) => {
+      const index = stage === null ? null : stage + 2;
+      if (arena === index) return;
+      setArena(index);
+      if (playing) void start(index ?? track);
     },
-    title: titles[gameMode ? 2 : track],
+    title: titles[arena ?? track],
     failed,
     playing,
     toggle,

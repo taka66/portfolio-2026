@@ -1,18 +1,31 @@
 import type { Character } from "@/lib/santa/avatars";
-import { blocked, walkable, shelter, fields } from "./field";
+import { theme, wind, blocked, walkable, shelter, fields } from "./field";
 export const capacity = 6;
 export const refillSeconds = 0.55;
 export const duration = 60;
 export const dashRest = 3;
+export const chargeMs = 650;
+export type Gift = {
+  x: number;
+  y: number;
+  type: "twin" | "speed";
+  expires: number;
+};
 export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
+    gift: null as Gift | null,
+    nextGift: 12,
     boss,
     drink: 0,
     raging: false,
     map,
     real,
     players: [36, 364].map((x, i) => ({
+      vx: 0,
+      vy: 0,
+      twin: 0,
+      boost: 0,
       facing: i === 0 ? 0 : Math.PI,
       waitForRelease: false,
       x,
@@ -37,6 +50,8 @@ export function initial(map = 0, real = false, boss = false) {
       side: number;
       age: number;
       skimmed?: boolean;
+      flight?: number;
+      fast?: boolean;
     }[],
   };
 }
@@ -45,7 +60,7 @@ export const over = (s: Fight) =>
   s.time >= duration || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
-export type ThrowTap = number | "auto" | undefined;
+export type ThrowTap = number | "auto" | "lob" | "fast" | undefined;
 export function step(
   s: Fight,
   keys: number[],
@@ -56,6 +71,26 @@ export function step(
   if (over(s)) return;
   s.time += dt;
   if (s.time < 0) return;
+  const stage = theme(s.map);
+  if (s.gift && s.time >= s.gift.expires) s.gift = null;
+  if (s.time >= s.nextGift) {
+    const n = (s.nextGift - 12) / 18;
+    s.nextGift += 18;
+    const spots = [
+      { x: 200, y: 147 },
+      { x: 200, y: 78 },
+      { x: 200, y: 216 },
+      { x: 146, y: 147 },
+      { x: 254, y: 147 },
+    ].filter((q) => walkable(s.map, q) && !blocked(s.map, q, q, 14));
+    const spot = spots[(n + s.map) % spots.length];
+    if (spot)
+      s.gift = {
+        ...spot,
+        type: n % 2 ? "speed" : "twin",
+        expires: s.time + 10,
+      };
+  }
   if (s.boss && s.players[0].score >= 3 && !s.raging) {
     if (!s.drink) {
       s.drink = 1.6;
@@ -74,6 +109,8 @@ export function step(
     }
   }
   s.players.forEach((p, i) => {
+    p.twin = Math.max(0, p.twin - dt);
+    p.boost = Math.max(0, p.boost - dt);
     const wild = i === 1 && s.raging;
     const k = i === 1 && s.drink ? 0 : keys[i],
       moveX = Number(!!(k & 2)) - Number(!!(k & 1)),
@@ -92,6 +129,7 @@ export function step(
     const who = cast[i];
     const speed =
       dt *
+      (p.boost && !fast ? 1.3 : 1) *
       (dx && dy ? Math.SQRT1_2 : 1) *
       (fast ? 238 : wild ? 96 : (76 * ((k >> 6) & 31 || 31)) / 31) *
       (fast
@@ -110,8 +148,16 @@ export function step(
       walkable(s.map, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
     const oldX = p.x,
       oldY = p.y;
-    if (can(p.x + dx * speed, p.y)) p.x += dx * speed;
-    if (can(p.x, p.y + dy * speed)) p.y += dy * speed;
+    const glide =
+      stage === 1 && !fast && !(i === 1 && s.drink) ? Math.exp(-dt * 7) : 0;
+    p.vx = dx ? (dx * speed) / dt : p.vx * glide;
+    p.vy = dy ? (dy * speed) / dt : p.vy * glide;
+    if (Math.abs(p.vx) < 1) p.vx = 0;
+    if (Math.abs(p.vy) < 1) p.vy = 0;
+    if (can(p.x + p.vx * dt, p.y)) p.x += p.vx * dt;
+    else p.vx = 0;
+    if (can(p.x, p.y + p.vy * dt)) p.y += p.vy * dt;
+    else p.vy = 0;
     // Keep sliding along an edge, with a small assist near exposed corners.
     if (!fast && p.x === oldX && p.y === oldY && !!dx !== !!dy) {
       for (const side of [-1, 1]) {
@@ -127,6 +173,11 @@ export function step(
         }
       }
     }
+    if (s.gift && Math.hypot(s.gift.x - p.x, s.gift.y - p.y) < 16) {
+      if (s.gift.type === "twin") p.twin = 7;
+      else p.boost = 7;
+      s.gift = null;
+    }
     p.hit = Math.max(0, p.hit - dt);
     p.cool = Math.max(0, p.cool - dt);
   });
@@ -140,6 +191,7 @@ export function step(
     if (p.ammo < capacity && covered) {
       p.refill +=
         dt *
+        (stage === 4 ? 1.5 : 1) *
         (s.boss && i === 1
           ? 1.6
           : cast[i] === "shrimp"
@@ -176,7 +228,7 @@ export function step(
       p.volleys++;
       p.throwAngle = aim;
       taps[i] = undefined;
-      const speed = king
+      const normalSpeed = king
         ? s.raging
           ? 225
           : 190
@@ -189,37 +241,47 @@ export function step(
               : who === "toast"
                 ? 180
                 : 186;
-      const angles = king
-        ? s.raging
-          ? p.volleys % 2
-            ? [0, -0.16, 0.16, -0.32, 0.32]
-            : [0, -0.1, 0.1]
-          : p.volleys % 3 === 1
-            ? [-0.34, -0.17, 0, 0.17, 0.34]
-            : [0]
-        : who === "shrimp"
-          ? p.ammo >= 3
-            ? [-0.155, 0, 0.155]
-            : p.ammo === 2
-              ? [-0.11, 0.11]
+      const lob = tap === "lob";
+      const distance = freeAim ? 150 : Math.hypot(p.x - other.x, p.y - other.y);
+      const flight = Math.max(0.65, distance / (stage === 3 ? 96 : 126));
+      const speed = lob
+        ? distance / flight
+        : normalSpeed * (tap === "fast" ? 1.6 : 1);
+      const angles = lob
+        ? [0]
+        : king
+          ? s.raging
+            ? p.volleys % 2
+              ? [0, -0.16, 0.16, -0.32, 0.32]
+              : [0, -0.1, 0.1]
+            : p.volleys % 3 === 1
+              ? [-0.34, -0.17, 0, 0.17, 0.34]
               : [0]
-          : who === "sushi"
-            ? [0, Math.sin(s.time * 4) > 0 ? 0.16 : -0.16]
-            : who === "santa"
-              ? [-0.035, 0.035]
-              : who === "fox"
-                ? [
-                    0,
-                    freeAim
-                      ? p.y > 147
-                        ? 0.5
-                        : -0.5
-                      : Math.atan2(
-                          2 * (p.y > 147 ? 225 : 68) - other.y - p.y,
-                          other.x - p.x,
-                        ) - aim,
-                  ]
-                : [0];
+          : who === "shrimp"
+            ? p.ammo >= 3
+              ? [-0.155, 0, 0.155]
+              : p.ammo === 2
+                ? [-0.11, 0.11]
+                : [0]
+            : who === "sushi"
+              ? [0, Math.sin(s.time * 4) > 0 ? 0.16 : -0.16]
+              : who === "santa"
+                ? [-0.035, 0.035]
+                : who === "fox"
+                  ? [
+                      0,
+                      freeAim
+                        ? p.y > 147
+                          ? 0.5
+                          : -0.5
+                        : Math.atan2(
+                            2 * (p.y > 147 ? 225 : 68) - other.y - p.y,
+                            other.x - p.x,
+                          ) - aim,
+                    ]
+                  : [0];
+      const cost = who === "shrimp" ? angles.length : 1;
+      if (p.twin && !king) angles.push(angles.length === 1 ? 0.13 : -0.1);
       for (const offset of angles) {
         const angle = aim + offset;
         s.balls.push({
@@ -229,29 +291,33 @@ export function step(
           dy: Math.sin(angle) * speed,
           side: i,
           age: 0,
+          ...(lob ? { flight } : {}),
+          ...(tap === "fast" ? { fast: true } : {}),
         });
       }
-      p.ammo -= who === "shrimp" ? angles.length : 1;
-      p.cool = king
-        ? s.raging
-          ? 0.65
-          : angles.length > 1
-            ? 1.35
-            : 0.72
-        : who === "cat"
-          ? 0.45
-          : who === "shrimp"
-            ? 1.24
+      p.ammo -= cost;
+      p.cool = lob
+        ? 1.05
+        : king
+          ? s.raging
+            ? 0.65
             : angles.length > 1
-              ? 0.8
-              : 0.64;
+              ? 1.35
+              : 0.72
+          : who === "cat"
+            ? 0.45
+            : who === "shrimp"
+              ? 1.24
+              : angles.length > 1
+                ? 0.8
+                : 0.64;
     }
   });
   s.balls = s.balls.filter((b) => {
     const who = cast[b.side];
     b.age += dt;
     const target = s.players[1 - b.side];
-    if (who === "alien" && !blocked(s.map, b, target, 2)) {
+    if (!b.flight && who === "alien" && !blocked(s.map, b, target, 2)) {
       const heading = Math.atan2(b.dy, b.dx),
         delta = Math.atan2(target.y - b.y, target.x - b.x) - heading;
       const angle =
@@ -261,29 +327,40 @@ export function step(
           -0.75 * dt,
           0.75 * dt,
         );
-      b.dx = Math.cos(angle) * 186;
-      b.dy = Math.sin(angle) * 186;
+      const speed = Math.hypot(b.dx, b.dy);
+      b.dx = Math.cos(angle) * speed;
+      b.dy = Math.sin(angle) * speed;
     }
-    if (who === "toast") {
+    if (!b.flight && who === "toast") {
       b.dx *= 1 + 0.68 * dt;
       b.dy *= 1 + 0.68 * dt;
     }
     const from = { x: b.x, y: b.y };
-    const wave = who === "pudding" ? 0.4 * Math.cos(b.age * 18) : 0;
-    b.x += (b.dx - b.dy * wave) * dt;
+    const wave =
+      !b.flight && who === "pudding" ? 0.4 * Math.cos(b.age * 18) : 0;
+    const drift = wind(s.map, s.time);
+    b.x += (b.dx - b.dy * wave + drift) * dt;
     b.y += (b.dy + b.dx * wave) * dt;
+    if (b.flight) {
+      if (b.age < b.flight) return true;
+      if (blocked(s.map, b, b, 1)) return false;
+    }
     // Use the core for banks and the full snow plume for players.
-    if (blocked(s.map, from, b, 4)) {
+    if (!b.flight && blocked(s.map, from, b, 4)) {
       if (wave) {
         b.x = from.x + b.dx * dt;
         b.y = from.y + b.dy * dt;
       }
       if (blocked(s.map, from, b, 4)) return false;
     }
-    if (who === "fox" && ((b.y < 68 && b.dy < 0) || (b.y > 225 && b.dy > 0)))
+    if (
+      !b.flight &&
+      who === "fox" &&
+      ((b.y < 61 && b.dy < 0) || (b.y > 233 && b.dy > 0))
+    )
       b.dy *= -1;
     const distance = Math.hypot(b.x - target.x, b.y - target.y);
-    const contact = 8 + radius(who);
+    const contact = (b.flight ? 15 : 8) + radius(who);
     if (s.drink && b.side === 0 && distance < contact) return false;
     if (distance < contact) {
       if (!target.hit) {
@@ -303,9 +380,14 @@ export function step(
       !blocked(s.map, b, target)
     ) {
       b.skimmed = true;
-      if (s.time - target.near > 0.45) target.near = s.time;
+      if (s.time - target.near > 0.45) {
+        target.near = s.time;
+        target.rest = 0;
+      }
     }
-    return b.age < 3 && b.x > 0 && b.x < 400 && b.y > 60 && b.y < 234;
+    return (
+      !b.flight && b.age < 3 && b.x > -20 && b.x < 420 && b.y > 54 && b.y < 243
+    );
   });
 }
 // Only a bounded snapshot of the arena is accepted from the other tab.
@@ -318,6 +400,10 @@ export function snapshot(v: Fight) {
     Number.isFinite(v.time) &&
     v.time >= -2 &&
     v.time <= duration + 0.1 &&
+    (v.gift === null ||
+      (v.gift &&
+        [v.gift.x, v.gift.y, v.gift.expires].every(Number.isFinite) &&
+        ["speed", "twin"].includes(v.gift.type))) &&
     v.boss === false &&
     v.drink === 0 &&
     v.raging === false &&
@@ -328,6 +414,10 @@ export function snapshot(v: Fight) {
         p &&
         [
           p.x,
+          p.vx,
+          p.vy,
+          p.boost,
+          p.twin,
           p.y,
           p.hit,
           p.cool,
@@ -349,11 +439,13 @@ export function snapshot(v: Fight) {
         p.score <= 5,
     ) &&
     Array.isArray(v.balls) &&
-    v.balls.length < 24 &&
+    v.balls.length <= 40 &&
     v.balls.every(
       (b) =>
         b &&
         [b.x, b.y, b.dx, b.dy, b.age].every(Number.isFinite) &&
+        (b.flight === undefined ||
+          (Number.isFinite(b.flight) && b.flight >= 0.6 && b.flight < 6)) &&
         (b.side === 0 || b.side === 1),
     )
   );

@@ -4,8 +4,19 @@ export const maps = [
   ["月夜の広場", "Moonlit plaza"],
   ["氷の回廊", "Ice arcade"],
   ["もみの木峠", "Fir pass"],
+  ["オーロラ湖", "Aurora Lake"],
+  ["雪見温泉", "Snowfall Springs"],
 ] as const;
-export const bounds = { left: 14, right: 386, top: 71, bottom: 222 };
+export const features = [
+  ["風のない基本ステージ", "Calm air and firm snow"],
+  ["足を止めても少し滑る", "Glide on ice after stopping"],
+  ["横風で球が流れる", "Crosswinds bend throws"],
+  ["山なり球が高く、長く浮く", "Higher, slower lobs"],
+  ["雪棚での補充が1.5倍速い", "Refill 50% faster behind banks"],
+] as const;
+export const bounds = { left: -6, right: 406, top: 64, bottom: 230 };
+export const wind = (map: number, time: number) =>
+  theme(map) === 2 ? Math.sin((time * Math.PI) / 5) * 36 : 0;
 function mirror(...pieces: number[][]): Wall[] {
   return pieces.flatMap(([x, y, w, h]) => [
     { x, y, w, h },
@@ -21,6 +32,8 @@ const layouts = [
     [170, 91, 18, 31],
     [253, 93, 15, 26],
   ),
+  mirror([78, 103, 19, 49], [133, 178, 48, 15], [180, 99, 26, 20]),
+  mirror([70, 154, 45, 16], [115, 92, 17, 43], [159, 132, 22, 30]),
 ];
 // Stable layout ids let both peers reconstruct the exact same banks.
 export const fields = [...layouts];

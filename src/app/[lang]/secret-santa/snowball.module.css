@@ -285,7 +285,9 @@
   .game[data-wide="true"] .pad [data-throw] {
     width: clamp(64px, 9vw, 84px);
   }
-  .game[data-wide="true"] .pad > button:not([data-throw], [data-dash]) {
+  .game[data-wide="true"]
+    .pad
+    > button:not([data-throw], [data-dash], [data-lob]) {
     position: absolute;
     left: 0;
     bottom: 120%;
@@ -307,7 +309,7 @@
   }
   .game:has(.pad) .lineup,
   .game:has(.pad) p,
-  .pad > button:not([data-throw], [data-dash]) {
+  .pad > button:not([data-throw], [data-dash], [data-lob]) {
     display: none;
   }
   .pad {
@@ -471,7 +473,7 @@
   .pad [data-throw] {
     width: 65px;
   }
-  .pad > button:not([data-dash], [data-throw]) {
+  .pad > button:not([data-dash], [data-throw], [data-lob]) {
     padding: 3px;
     font-size: 11px;
   }
@@ -499,5 +501,47 @@
     bottom: 115%;
     height: 58px;
     width: 58px;
+  }
+}
+.difficulty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #bfeaff;
+  font: bold 13px monospace;
+  margin: 8px 0;
+}
+.pad [data-lob] {
+  width: clamp(48px, 14vw, 62px);
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 12px;
+  border-radius: 50%;
+  background: #2755ad;
+  border: 2px solid #94dbff;
+  box-shadow: 0 4px #10285c;
+  touch-action: none;
+}
+@media (max-width: 480px) {
+  .pad > button:not([data-throw], [data-dash], [data-lob]) {
+    display: none;
+  }
+  .stage .pad {
+    gap: 3px;
+    justify-content: space-between;
+  }
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  .game[data-wide="true"] .pad [data-lob] {
+    position: absolute;
+    right: clamp(78px, 11vw, 102px);
+    bottom: 0;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .game .pad [data-lob] {
+    position: absolute;
+    right: 90px;
+    bottom: 0;
   }
 }

@@ -1,8 +1,8 @@
 import { scenery } from "./scenery";
 import { bartender, jaeger } from "./bartender";
 import { runner } from "./skaters";
-import type { Character } from "@/lib/santa/avatars";
-import { theme, blocked, fields, shelter } from "./field";
+import { portraits, type Character } from "@/lib/santa/avatars";
+import { wind, theme, blocked, fields, shelter } from "./field";
 import {
   duration,
   dashRest,
@@ -62,8 +62,57 @@ export function rink(
     rnd() * 240,
     rnd(),
   ]);
-  return (s: Fight, local: number, t: number, preview = false) => {
+  return (s: Fight, local: number, t: number, preview = false, charge = 0) => {
     c.putImageData(bg, 0, 0);
+    const clock = reduce.matches ? 0 : t;
+    if (map === 2) {
+      const breeze = wind(layout, s.time);
+      box(169, 26, 62, 12, ink);
+      box(199, 28, 2, 8, snow);
+      box(200, 31, breeze * 0.75, 2, gold);
+      if (!reduce.matches)
+        for (let j = 0; j < 16; j++)
+          box(
+            ((j * 83 - 130 * Math.cos((s.time * Math.PI) / 5) + 440) % 440) -
+              20,
+            68 + j * 11,
+            breeze * 0.38,
+            1,
+            "#ffffffaa",
+          );
+    }
+    if (map === 4)
+      for (let j = 0; j < 18; j++) {
+        const f = (j * 0.44 + clock * 0.47) % 1;
+        c.fillStyle = "rgba(255,255,255," + 0.5 * (1 - f) + ")";
+        c.beginPath();
+        c.arc(
+          (j % 2 ? 401 : -1) + Math.sin(j + f * 5) * 9,
+          [101, 174, 226][j % 3] - f * 32,
+          4 + f * 8,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+    if (s.gift) {
+      const { x, y, type } = s.gift;
+      const h = y - 7 + Math.sin(clock * 5) * 2;
+      const col = type === "speed" ? "#00a38e" : red;
+      box(x - 10, y + 5, 20, 3, "#464d9955");
+      box(x - 9, h - 8, 18, 17, ink);
+      box(x - 8, h - 7, 16, 15, col);
+      box(x - 10, h - 8, 20, 4, gold);
+      box(x - 2, h - 10, 4, 18, gold);
+      for (const sign of [-1, 1]) box(x + sign * 4 - 2, h - 12, 5, 4, gold);
+      box(x - 15, h - 26, 30, 12, ink);
+      c.textAlign = "center";
+      c.fillStyle = snow;
+      c.font = "bold 10px monospace";
+      c.fillText(type === "speed" ? "SPD" : "×2", x, h - 17);
+      box(x - 15, h - 15, 3 * (s.gift.expires - s.time), 1, gold);
+    }
+
     const own = s.players[local],
       enemy = s.players[1 - local];
     const hidden =
@@ -228,7 +277,8 @@ export function rink(
       c.restore();
     });
     for (const b of s.balls) {
-      if (hidden && b.side !== local && blocked(s.map, own, b)) continue;
+      if (!b.flight && hidden && b.side !== local && blocked(s.map, own, b))
+        continue;
       box(b.x - 4, b.y + 6, 9, 3, "#7caddb");
       if (s.boss && b.side === 1) {
         c.save();
@@ -238,14 +288,53 @@ export function rink(
         c.restore();
         continue;
       }
+      let height = 0;
+      if (b.flight) {
+        const f = b.age / b.flight,
+          left = b.flight - b.age;
+        height = 4 * f * (1 - f) * (map === 3 ? 54 : 36);
+        const drift =
+          map === 2
+            ? (180 / Math.PI) *
+              (Math.cos((s.time * Math.PI) / 5) -
+                Math.cos(((s.time + left) * Math.PI) / 5))
+            : 0;
+        const x = b.x + b.dx * left + drift,
+          y = b.y + b.dy * left;
+        c.save();
+        c.strokeStyle = b.side === local ? ink : "#bc1533";
+        c.lineWidth = 1.5;
+        c.setLineDash([4, 3]);
+        c.beginPath();
+        c.ellipse(x, y, 18, 11, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+        box(x - 3, y, 7, 1, ink);
+        box(x, y - 3, 1, 7, ink);
+      }
+      if (b.fast)
+        for (let j = 1; j <= 5; j++)
+          box(
+            b.x - b.dx * 0.014 * j - 2,
+            b.y - b.dy * 0.014 * j - 5,
+            5,
+            5,
+            j > 2 ? gold : "#ff6840",
+          );
       const r = radius(cast[b.side]);
       for (let k = -r; k <= r; k++) {
         const w = Math.round(Math.sqrt(r * r - k * k));
-        box(b.x - w - 1, b.y - 3 + k, 2 * w + 3, 1, b.side ? blue : red);
+        box(
+          b.x - w - 1,
+          b.y - 3 - height + k,
+          2 * w + 3,
+          1,
+          b.side ? blue : red,
+        );
         if (Math.abs(k) !== r)
           box(
             b.x - w,
-            b.y - 3 + k,
+            b.y - 3 - height + k,
             2 * w + 1,
             1,
             k > r * 0.4 ? "#a0c9ef" : snow,
@@ -355,39 +444,100 @@ export function rink(
       c.fillText(text, 200, 41);
       c.restore();
     }
-    if (!over(s) && s.time - own.near < 0.36 && !own.hit) {
+    if (own.boost || own.twin) {
+      box(95, 24, 71, 12, ink);
+      c.font = "bold 10px monospace";
+      c.fillStyle = gold;
+      c.textAlign = "center";
+      c.fillText(
+        (own.twin ? "×2 " : "SPD ") + Math.ceil(own.twin || own.boost) + "s",
+        130,
+        33,
+      );
+    }
+    if (charge && own.ammo && !over(s)) {
+      const x = Math.max(0, Math.min(400, own.x));
+      box(x - 15, own.y + 12, 30, 6, ink);
+      box(x - 14, own.y + 13, 28 * charge, 4, charge >= 1 ? gold : "#61f8ee");
+      if (charge >= 1) {
+        box(x - 18, own.y + 13, 2, 4, snow);
+        box(x + 16, own.y + 13, 2, 4, snow);
+      }
+    }
+    if (!over(s) && s.time - own.near < 0.58 && !own.hit) {
       c.save();
       c.textAlign = "center";
       c.font = "bold 10px monospace";
-      const x = Math.max(21, Math.min(379, own.x)),
+      const x = Math.max(40, Math.min(360, own.x)),
         y = own.y - 40;
-      box(x - 19, y - 10, 38, 12, ink);
+      box(x - 49, y - 10, 98, 12, ink);
       c.fillStyle = "#76ffdf";
-      c.fillText("CLOSE!", x, y);
+      c.fillText("CLOSE! DASH OK", x, y);
       c.restore();
     }
     if (s.drink && !over(s)) {
       box(134, 26, 132, 20, ink);
       label(s.drink > 0.45 ? "JÄGER TIME!" : "LAST ORDER!", 41, gold);
     }
-    if (!preview && (s.time < 0.42 || over(s))) {
+    if (preview) return;
+    if (over(s)) {
+      const diff = own.score - enemy.score;
       box(143, 118, 114, 25, ink);
-      const diff = s.players[local].score - s.players[1 - local].score;
-      label(
-        s.time < 0.42
-          ? s.time < 0
-            ? s.boss
-              ? "BAR MASTER"
-              : "READY?"
-            : "GO!"
-          : diff === 0
-            ? "DRAW"
-            : diff > 0
-              ? "YOU WIN!"
-              : "YOU LOSE",
-        135,
-        gold,
-      );
+      label(!diff ? "DRAW" : diff > 0 ? "YOU WIN!" : "YOU LOSE", 135, gold);
+    } else if (s.time < -0.72) {
+      const slide = reduce.matches
+        ? 0
+        : Math.max(0, 1 - (s.time + 2) * 3, -(s.time + 0.92) * -5) ** 2 * 190;
+      box(-20, -12, 440, 264, "#11132a77");
+      for (const i of [0, 1]) {
+        const x = i ? 301 + slide : 99 - slide;
+        box(x - 79, 77, 158, 100, ink);
+        box(x - 76, 80, 152, 73, i ? blue : red);
+        for (let j = 0; j < 6; j++)
+          box(x - 76, 83 + j * 5, 152, 2, "#ffffff20");
+        c.save();
+        c.translate(x, 133);
+        c.scale(i ? -2 : 2, 2);
+        if (i && s.boss) bartender(c, 0, false, false, 0, false, true);
+        else runner(c, sheet, cast[i], 0, false, false, true, false);
+        c.restore();
+        c.fillStyle = snow;
+        c.font = "bold 11px sans-serif";
+        c.textAlign = "center";
+        c.fillText(
+          i && s.boss
+            ? en
+              ? "Bar Master"
+              : "とあるbarの店長"
+            : portraits[cast[i]][Number(en)],
+          x,
+          169,
+          146,
+        );
+      }
+      box(180, 108, 40, 29, ink);
+      label("VS", 127, gold);
+    } else if (s.time < 0.42) {
+      if (s.time >= 0 && !reduce.matches)
+        for (let j = 0; j < 42; j++) {
+          const rad = (70 + (j % 5) * 18) * s.time * 3;
+          box(
+            200 + rad * Math.cos(j * 2.4),
+            120 + 0.7 * rad * Math.sin(j * 2.4),
+            4,
+            3,
+            [gold, snow, red][j % 3],
+          );
+        }
+      c.save();
+      c.translate(200, 120);
+      const scale = reduce.matches ? 1 : s.time < 0 ? 1 : 1.6 - s.time;
+      c.scale(scale, scale);
+      c.translate(-200, -120);
+      box(154, 106, 92, 26, ink);
+      box(154, 131, 92, 2, gold);
+      label(s.time < 0 ? "READY?" : "GO!", 124, gold);
+      c.restore();
     }
   };
 }

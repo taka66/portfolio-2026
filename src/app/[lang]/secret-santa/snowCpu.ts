@@ -62,7 +62,9 @@ function waypoint(
   }
   return target;
 }
-export function createCpu(beginner = false) {
+export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
+  const beginner = level === "easy",
+    hard = level === "hard";
   let waypointTarget: Point | undefined;
   let next = 0,
     move = 0,
@@ -71,7 +73,7 @@ export function createCpu(beginner = false) {
     seenAt = -1;
   return (s: Fight) => {
     if (s.time < next) return move;
-    next = s.time + (s.boss ? 0.08 : 0.1);
+    next = s.time + (beginner ? 0.21 : hard ? 0.05 : s.boss ? 0.08 : 0.1);
     const [other, p] = s.players,
       map = s.map;
     const hidden = blocked(map, p, other);
@@ -112,6 +114,7 @@ export function createCpu(beginner = false) {
       };
     }
     // React only to approaching snowballs that are visible from here.
+    let escape = false;
     if (!refill && !beginner)
       for (const b of s.balls) {
         if (b.side || blocked(map, p, b)) continue;
@@ -119,7 +122,7 @@ export function createCpu(beginner = false) {
           ((p.x - b.x) * b.dx + (p.y - b.y) * b.dy) /
           (b.dx * b.dx + b.dy * b.dy);
         if (
-          t < 0.08 ||
+          t < (hard ? 0.035 : 0.08) ||
           t > 0.4 ||
           Math.hypot(p.x - b.x - t * b.dx, p.y - b.y - t * b.dy) > 18
         )
@@ -132,6 +135,7 @@ export function createCpu(beginner = false) {
           .find((q) => walkable(map, q) && !blocked(map, p, q, 9));
         if (dodge) {
           goal = dodge;
+          escape = hard && t < 0.23;
           break;
         }
       }
@@ -154,7 +158,12 @@ export function createCpu(beginner = false) {
       (!refill || d < 80)
     )
       move |= 16;
-    if (s.boss && !p.rest && move & 15 && (refill || d > 160)) move |= 32;
+    if (
+      !p.rest &&
+      move & 15 &&
+      (escape || (s.boss && !beginner && (refill || d > 160)))
+    )
+      move |= 32;
     return move;
   };
 }
