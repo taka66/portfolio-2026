@@ -1,5 +1,26 @@
 let audio: AudioContext | undefined;
 let enabled = false;
+let room: ConvolverNode | undefined;
+function hall(ctx: AudioContext) {
+  if (room) return room;
+  const impulse = ctx.createBuffer(
+    2,
+    Math.round(ctx.sampleRate * 1.7),
+    ctx.sampleRate,
+  );
+  for (let ch = 0; ch < 2; ch++) {
+    const samples = impulse.getChannelData(ch);
+    for (let i = 900; i < samples.length; i++)
+      samples[i] =
+        (Math.random() * 2 - 1) * Math.exp((-4 * i) / ctx.sampleRate);
+  }
+  room = ctx.createConvolver();
+  room.buffer = impulse;
+  const wet = ctx.createGain();
+  wet.gain.value = 0.28;
+  room.connect(wet).connect(ctx.destination);
+  return room;
+}
 export function toggleSound() {
   if (enabled) {
     quiet();
@@ -18,6 +39,7 @@ export function toggleSound() {
 export function quiet() {
   enabled = false;
   void audio?.close();
+  room = undefined;
   audio = undefined;
 }
 export function play(
@@ -44,29 +66,76 @@ export function play(
     filter.frequency.value = 2240;
     src.buffer = buf;
     src.connect(filter).connect(ctx.destination);
+    filter.connect(hall(ctx));
     src.start();
     return;
   }
   const notes = {
-    glass: [[784, 880, 988, 1175, 1319][index % 5]],
-    join: [659, 988],
-    draw: [392, 494, 587, 784, 988, 1175, 1319, 1568],
-    open: [784, 988, 1175, 1568],
+    glass: [[587.33, 659.26, 739.99, 880, 987.77][index % 5]],
+    join: [440, 659, 880],
+    draw: [293.66, 370, 440, 554, 659, 740, 880, 1108, 1318, 1175],
+    open: [440, 554, 659, 880, 1175],
   }[kind];
   const start = ctx.currentTime + (kind === "open" ? 0.93 : 0);
   notes.forEach((note, i) => {
     const at = start + i * (kind === "draw" ? 0.33 : 0.13);
-    for (const partial of [1, 2.01, 3.98]) {
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (i % 2 ? 1 : -1) * 0.19;
+    pan.connect(ctx.destination);
+    pan.connect(hall(ctx));
+    for (const partial of [1, 1.002, 2.005, 3.01, 5.41]) {
       const osc = ctx.createOscillator(),
         gain = ctx.createGain(),
-        duration = 1.25 / Math.sqrt(partial);
+        duration = 2.8 / partial ** 0.86;
       osc.frequency.value = note * partial;
       gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.046 / partial, at + 0.009);
+      gain.gain.exponentialRampToValueAtTime(
+        partial === 1
+          ? 0.032
+          : partial === 1.002
+            ? 0.013
+            : 0.036 / partial ** 1.85,
+        at + 0.012,
+      );
       gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(pan);
       osc.start(at);
       osc.stop(at + duration + 0.02);
     }
   });
+}
+
+// Low glowing coals with short, independent crackles. The loop is only
+// connected while the fireplace is visible and effects have been enabled.
+export function fireplace() {
+  const ctx = audio;
+  if (!enabled || !ctx) return;
+  const b = ctx.createBuffer(2, ctx.sampleRate * 9, ctx.sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const channel = b.getChannelData(side);
+    let ember = 0,
+      crackle = 0;
+    for (let i = 0; i < channel.length; i++) {
+      const noise = Math.random() * 2 - 1;
+      ember = ember * 0.973 + noise * 0.027;
+      if (Math.random() < 3 / ctx.sampleRate)
+        crackle = 0.09 + Math.random() * 0.3;
+      crackle *= 0.994;
+      channel[i] =
+        (ember + noise * crackle) *
+        Math.min(1, i / 1600, (channel.length - i) / 1600);
+    }
+  }
+  const source = ctx.createBufferSource(),
+    gain = ctx.createGain();
+  source.buffer = b;
+  source.loop = true;
+  gain.gain.value = 0.13;
+  source.connect(gain).connect(ctx.destination);
+  source.start();
+  return () => {
+    if (ctx.state === "closed") return;
+    gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+    source.stop(ctx.currentTime + 0.25);
+  };
 }

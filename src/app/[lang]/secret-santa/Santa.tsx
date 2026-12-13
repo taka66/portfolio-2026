@@ -7,6 +7,7 @@ import { avatars, fallback, type AvatarId } from "@/lib/santa/avatars";
 import { play, quiet, toggleSound } from "./sound";
 import { Invitation } from "./Stardust";
 import { Postcard } from "./Postcard";
+import { useMusic } from "./useMusic";
 import { Workshop } from "./Workshop";
 import Tree from "./Tree";
 import s from "./santa.module.css";
@@ -100,6 +101,7 @@ export default function Santa({ en }: { en: boolean }) {
     [copied, setCopied] = useState(""),
     [invite, setInvite] = useState("");
   const [pair, setPair] = useState(["", ""]);
+  const player = useMusic();
   const [sound, setSound] = useState(false);
   useEffect(() => quiet, []);
   const [showDraw, setShowDraw] = useState(false);
@@ -288,6 +290,14 @@ export default function Santa({ en }: { en: boolean }) {
         <a href={en ? "/en" : "/"}>✦　takahirofujii.dev</a>
         <div className={s.controls}>
           <button
+            aria-label={t("BGM", "Music")}
+            title={player.title}
+            aria-pressed={player.playing}
+            onClick={player.toggle}
+          >
+            ♫ {player.failed ? "!" : "BGM"}
+          </button>
+          <button
             aria-label={t("効果音", "Sound")}
             aria-pressed={sound}
             onClick={() => setSound(toggleSound())}
@@ -335,7 +345,8 @@ export default function Santa({ en }: { en: boolean }) {
               en={en}
               date={view?.date ?? ""}
               sound={sound}
-              toggle={() => setSound(toggleSound())}
+              player={player}
+              cast={branches.map((p, i) => p.avatar ?? fallback(i))}
             />
           )}
         </section>

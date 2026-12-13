@@ -71,6 +71,15 @@ test("three independent browsers join and open their own letters", async ({
     const downloading = host.waitForEvent("download");
     await photo.getByRole("button", { name: "Save PNG" }).click();
     expect((await downloading).suggestedFilename()).toBe("secret-santa.png");
+    await photo.getByRole("button", { name: "Party photo" }).click();
+    await expect(
+      photo.getByRole("img", { name: "Christmas party" }),
+    ).toHaveAttribute("width", "1500");
+    const partyDownload = host.waitForEvent("download");
+    await photo.getByRole("button", { name: "Save PNG" }).click();
+    expect((await partyDownload).suggestedFilename()).toBe(
+      "secret-santa-party.png",
+    );
     await photo.getByRole("button", { name: "Close" }).click();
     host.once("dialog", (dialog) => dialog.accept());
     await host.getByRole("button", { name: /Draw names/ }).click();
@@ -135,6 +144,14 @@ test("workshop is optional and keeps the host draft", async ({ page }) => {
   await dialog.getByRole("button", { name: "スノードームを振る" }).click();
   await dialog.getByRole("button", { name: "プレゼントを開く" }).click();
   await expect(dialog.getByText(/終電/)).toBeVisible();
+  await dialog.getByRole("button", { name: /会話をのぞく/ }).click();
+  await expect(dialog.getByText(/2 \/ 7/)).toBeVisible();
+  await dialog.getByRole("button", { name: /一時停止/ }).click();
+  for (let i = 0; i < 4; i++)
+    await dialog.getByRole("button", { name: /つづき/ }).click();
+  await dialog.getByRole("button", { name: "ケーキを渡す" }).click();
+  await expect(dialog.getByRole("button", { name: /次のお話/ })).toBeVisible();
+  await dialog.getByRole("button", { name: /仕事部屋に戻る/ }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("あなたの呼び名")).toHaveValue("ユキ");
 });

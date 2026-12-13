@@ -996,3 +996,15 @@ html:has(.page) {
 .page dialog[open] {
   overscroll-behavior: contain;
 }
+@media (max-width: 420px) {
+  .page > header {
+    padding-inline: 3.5vw;
+    gap: 4px;
+  }
+  .controls {
+    gap: 8px;
+  }
+  .controls button {
+    font-size: 11px;
+  }
+}

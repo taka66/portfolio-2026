@@ -43,52 +43,115 @@ export function atmosphere(canvas: HTMLCanvasElement) {
     c.lineTo(x - 1.4, y - 1.4);
     c.fill();
   }
-  // Turbulent rising heat, evaluated at low resolution then interpolated.
+  // A rising flow field shears each tongue at a different speed. The
+  // foreground logs occlude the roots, leaving the embers in the plate.
+  const lattice = Float32Array.from(
+    { length: 256 * 256 },
+    () => random() * 2 - 1,
+  );
+  function noise(x: number, y: number) {
+    const i = Math.floor(x),
+      j = Math.floor(y);
+    let a = x - i,
+      b = y - j;
+    a *= a * (3 - 2 * a);
+    b *= b * (3 - 2 * b);
+    const l = i & 255,
+      r = (i + 1) & 255,
+      v = (j & 255) << 8,
+      w = ((j + 1) & 255) << 8;
+    return (
+      (lattice[v + l] * (1 - a) + lattice[v + r] * a) * (1 - b) +
+      (lattice[w + l] * (1 - a) + lattice[w + r] * a) * b
+    );
+  }
+  const W = 144,
+    H = 112;
   const flame = document.createElement("canvas");
-  flame.width = 112;
-  flame.height = 88;
+  flame.width = W;
+  flame.height = H;
   const fire = flame.getContext("2d")!;
-  const pixels = fire.createImageData(112, 88);
+  const pixels = fire.createImageData(W, H);
+  const fuel = Float32Array.from({ length: W }, (_, i) => {
+    const x = i / W;
+    return (
+      0.45 +
+      0.27 * Math.exp(-(((x - 0.32) * 11) ** 2)) +
+      0.39 * Math.exp(-(((x - 0.55) * 10) ** 2)) +
+      0.24 * Math.exp(-(((x - 0.76) * 14) ** 2))
+    );
+  });
+  let warmth = 0.8;
   function hearth(t: number) {
-    const flicker = 0.82 + 0.1 * sin(10 * t) + 0.08 * sin(17 * t);
-    for (let j = 0; j < 88; j++) {
-      const h = 1 - j / 88,
-        v = h * 12 - t * 5;
-      const drift = sin(v) * h * 0.14 + 0.04 * cos(v * 2.6);
-      for (let i = 0; i < 112; i++) {
-        const x = i / 56 - 1 + drift;
+    let energy = 0;
+    const draft = noise(t * 0.77, 7) * 0.15;
+    for (let j = 0; j < H; j++) {
+      const h = 1 - j / H;
+      const v = 3 * h - 2.5 * t;
+      for (let i = 0; i < W; i++) {
+        const u = i / W;
+        const curl =
+          noise(u * 4 + t * 0.22, v) * 0.11 +
+          noise(u * 10, 2.25 * v + 24) * 0.038;
+        const x = u + (draft + curl) * h + 0.017 * noise(18 * u, 4 * v);
+        const plume =
+          noise(x * 13 + curl, 1.24 * v) +
+          noise(x * 27, 2.5 * v) * 0.46 +
+          noise(x * 55, 5.1 * v) * 0.18;
+        const edge = 2 * x - 1;
         const heat =
-          1 -
-          Math.abs(x) ** 2 * 1.38 -
-          h * 1.45 +
-          (0.08 + 0.24 * h) *
-            (sin(17 * x + sin(v)) +
-              sin(x * 29 + v * 0.8) +
-              0.6 * cos(47 * x - v * 1.6)) +
-          0.07 * sin(9 * x + t * 7);
-        const k = (j * 112 + i) * 4;
-        pixels.data[k] = heat * 750;
-        pixels.data[k + 1] = heat * 350 - 46;
-        pixels.data[k + 2] = heat * 270 - 105;
-        pixels.data[k + 3] = Math.min(214, heat * 690, (88 - j) * 21, j * 28);
+          fuel[Math.max(0, Math.min(W - 1, Math.floor(x * W)))] -
+          0.78 * edge * edge -
+          h * 1.18 +
+          plume * 0.31 +
+          0.09 * noise(8 * x, t * 3);
+        const root =
+          0.072 +
+          0.16 * Math.max(0, 1 - Math.abs(u - 0.73) * 5) +
+          0.06 * Math.max(0, 1 - Math.abs(u - 0.31) * 6) +
+          0.018 * noise(u * 26, 0);
+        const veil = Math.min(
+          1,
+          Math.max(0, (h - root) * 26),
+          j / 12,
+          i / 10,
+          (W - i) / 10,
+        );
+        const k = (j * W + i) * 4;
+        const a = Math.max(0, heat);
+        pixels.data[k] = 255;
+        pixels.data[k + 1] = Math.min(240, 33 + 365 * a);
+        pixels.data[k + 2] = Math.max(0, (a - 0.29) * 315);
+        pixels.data[k + 3] = veil * Math.min(236, a * 740);
+        energy += veil * a;
       }
     }
+    warmth = 0.79 * warmth + 0.21 * Math.min(1, energy / 680);
     fire.putImageData(pixels, 0, 0);
-    glow(1364, 549, 356, 310, 0.62 * flicker);
-    glow(1365, 607, 217, 47, 0.53 * flicker);
-    glow(1358, 911, 256, 68, 0.27 * flicker);
-    c.globalAlpha = 0.95;
-    c.drawImage(flame, 1237, 395, 249, 191);
-    for (let i = 0; i < 32; i++) {
+    glow(1366, 523, 293, 249, 0.48 * warmth);
+    glow(1373, 553, 168, 78, 0.54 * warmth);
+    c.globalAlpha = 0.92;
+    c.drawImage(flame, 1233, 369, 260, 220);
+    // Soft spill is tied to the area burning this frame, not a global blink.
+    c.save();
+    c.translate(1365, 485);
+    c.scale(1, 0.82);
+    const bounce = c.createRadialGradient(0, 0, 55, 0, 0, 242);
+    bounce.addColorStop(0, "#ff682600");
+    bounce.addColorStop(0.4, "#ff671c39");
+    bounce.addColorStop(1, "#ed441000");
+    c.globalAlpha = warmth;
+    c.fillStyle = bounce;
+    c.fillRect(-242, -242, 484, 484);
+    c.restore();
+    glow(1358, 617, 228, 26, 0.36 * warmth);
+    glow(1417, 836, 188, 40, 0.22 * warmth);
+    glow(1348, 910, 190, 63, 0.17 * warmth);
+    for (let i = 0; i < 17; i++) {
       const p = motes[i],
-        u = (p.y + t * (0.46 + p.z * 0.35)) % 1;
-      glow(
-        1362 + (p.x - 0.5) * 178 + 12 * sin(t * 4 + p.a + u * 6),
-        575 - 202 * u,
-        3,
-        9,
-        (1 - u) * 0.9,
-      );
+        u = (p.y + t * (0.44 + 0.38 * p.z)) % 1;
+      const x = 1365 + (p.x - 0.5) * 151 + 24 * noise(p.a, u * 2 + t);
+      glow(x, 563 - u * 186, 2.7, 6 + p.z * 4, (1 - u) ** 2 * 0.86);
     }
   }
   let request = 0,

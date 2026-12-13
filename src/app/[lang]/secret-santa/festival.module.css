@@ -51,8 +51,8 @@
   filter: drop-shadow(0 0 6px #ff9d3e);
 }
 .art {
-  width: min(76vw, 50dvh, 420px);
-  height: auto;
+  width: 80%;
+  height: 100%;
   border-radius: 12px;
   box-shadow: 0 8px 36px #0007;
 }
@@ -75,4 +75,77 @@
 .portrait {
   color: #ffcd7c;
   font-weight: 500;
+}
+.photo,
+.duet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #14101a;
+}
+.duet {
+  width: min(64dvh, 92vw, 540px);
+  margin: auto;
+}
+.photo canvas,
+.duet canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.duet span,
+.photo span {
+  position: absolute;
+  inset: 45% 0;
+  text-align: center;
+}
+.album {
+  --side: min(82vw, clamp(246px, calc(92dvh - 222px), 500px));
+  width: min(93vw, calc(var(--side) + 52px));
+  padding: clamp(14px, 3vh, 26px) 0;
+  gap: clamp(10px, 2vh, 18px);
+}
+.frame {
+  width: var(--side);
+  height: var(--side);
+  display: grid;
+  place-items: center;
+}
+.album p {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.album .actions {
+  width: 100%;
+  align-items: center;
+  gap: clamp(6px, 3vw, 18px);
+}
+.album .actions button {
+  font-size: 14px;
+}
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: min(296px, 88%);
+  border: 1px solid #edc17740;
+  border-radius: 28px;
+  padding: 3px;
+}
+.album .modes button {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 8px;
+  line-height: 1.35;
+  white-space: nowrap;
+  font-size: 13px;
+  min-height: 42px;
+  border-radius: 24px;
+}
+.album .modes button[aria-pressed="true"] {
+  background: #ffe1a4;
+  color: #281f16;
 }
