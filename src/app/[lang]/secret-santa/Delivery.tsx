@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, type CSSProperties } from "react";
 import type { Person } from "@/lib/santa/game";
+import { Avatar } from "./Avatar";
+import type { AvatarId } from "@/lib/santa/avatars";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -70,6 +72,7 @@ export function Letter({
   en,
   name,
   recipient,
+  portrait,
   busy,
   open,
   close,
@@ -77,6 +80,7 @@ export function Letter({
   en: boolean;
   name: string;
   recipient?: string;
+  portrait?: AvatarId;
   busy: boolean;
   open: () => void;
   close: () => void;
@@ -93,7 +97,13 @@ export function Letter({
         </div>
         {recipient && (
           <article className={s.card} aria-live="polite">
-            <div aria-hidden="true">✧　✦　✧</div>
+            {portrait ? (
+              <span className={s.recipientAvatar}>
+                <Avatar id={portrait} />
+              </span>
+            ) : (
+              <div aria-hidden="true">✧　✦　✧</div>
+            )}
             <small>{en ? "Your gift goes to" : "あなたが贈る相手は"}</small>
             <h2 data-long={Array.from(recipient).length > 10}>{recipient}</h2>
             <i>Merry Christmas</i>

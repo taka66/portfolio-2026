@@ -1,7 +1,9 @@
 import { createHash, randomInt } from "node:crypto";
 
+import { fallback, isAvatar, type AvatarId } from "./avatars";
+
 export type Pair = [string, string];
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; avatar?: AvatarId };
 export type EventData = {
   title: string;
   budget: string;
@@ -103,6 +105,10 @@ export function transition(
       (/^\d{4}-\d{2}-\d{2}$/.test(g.date) && Date.parse(g.date) < g.expires),
     "date",
   );
+  // Rooms created before avatar support retain their original draw and expiry.
+  g.people.forEach((person, index) => {
+    person.avatar ??= fallback(index);
+  });
   let i = g.credentials.indexOf(credential);
   let recipient: string | undefined;
   if (op === "reveal") {
@@ -119,8 +125,14 @@ export function transition(
         "duplicate",
       );
       i = g.people.length;
-      g.people.push({ name, id });
+      const avatar = input.avatar === undefined ? fallback(i) : input.avatar;
+      check(isAvatar(avatar));
+      g.people.push({ name, id, avatar });
       g.credentials.push(credential);
+    } else if (op === "avatar") {
+      check(i >= 0 && input.id === g.people[i].id, "denied");
+      check(isAvatar(input.avatar));
+      g.people[i].avatar = input.avatar;
     } else {
       check(i === 0, "denied");
       check(input.revision === g.revision, "conflict");

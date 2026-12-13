@@ -170,13 +170,13 @@
 .guest {
   justify-content: flex-start;
   border-bottom: 1px solid var(--rule);
-  min-height: 48px;
+  min-height: 56px;
 }
 .guest small {
   margin-left: auto;
   color: #bdc7d2;
 }
-.guest button {
+.guest > button {
   font-size: 21px;
   width: 44px;
   flex-shrink: 0;
@@ -648,4 +648,68 @@
   .sky {
     height: clamp(312px, 47svh, 490px);
   }
+}
+.identity {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+.identity > button[aria-haspopup] {
+  padding: 0;
+  height: 60px;
+  min-height: 0;
+  width: 60px;
+}
+.panel .identity label {
+  margin: 0;
+}
+.guest .portrait,
+.guest button[aria-haspopup] {
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  flex: none;
+  padding: 0;
+}
+.guest .portrait + span,
+.guest dialog + span {
+  min-width: 0;
+}
+.guest small {
+  flex: none;
+}
+.recipientAvatar {
+  width: 15cqw;
+  aspect-ratio: 1;
+  flex: none;
+  animation: ink 0.55s 1.15s both;
+}
+.card:has(.recipientAvatar) {
+  gap: 1cqw;
+  padding-block: 3cqw;
+}
+.panel .card:has(.recipientAvatar) h2 {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .guest {
+    gap: 10px;
+  }
+  .guest > button[aria-label] {
+    flex-shrink: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recipientAvatar {
+    animation: none;
+  }
+}
+
+.panel .card:has(h2[data-long="true"]) .recipientAvatar {
+  width: 12cqw;
+}
+.panel .card:has(h2[data-long="true"]) i {
+  display: none;
 }

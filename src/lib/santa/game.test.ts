@@ -70,3 +70,43 @@ it("matches 3–30 unique recipients without self or either forbidden direction"
     }
   }
 });
+it("lets a participant choose and edit only their own avatar before the draw", () => {
+  const g = act(start(3), "join", 3, { name: "Mio", avatar: "cat" }).game;
+  const id = g.people[3].id;
+  expect(g.people[3].avatar).toBe("cat");
+  const next = act(g, "avatar", 3, { id, avatar: "fox" }).game;
+  expect(act(next, "view", 0).view.people[3].avatar).toBe("fox");
+  expect(next.expires).toBe(g.expires);
+  for (const i of [0, 1, 9])
+    expect(() => act(g, "avatar", i, { id, avatar: "fox" })).toThrow("denied");
+  expect(() =>
+    act(act(next, "draw").game, "avatar", 3, { id, avatar: "bear" }),
+  ).toThrow("closed");
+});
+it("rejects unlisted avatars and handles legacy draws without rewriting them", () => {
+  const g = start(3);
+  for (const avatar of [
+    "constructor",
+    "__proto__",
+    "https://example.test/photo",
+    {},
+    null,
+    12,
+  ]) {
+    expect(() => act(g, "join", 5, { name: "Mio", avatar })).toThrow("invalid");
+    expect(() => act(g, "avatar", 1, { id: g.people[1].id, avatar })).toThrow(
+      "invalid",
+    );
+  }
+  const legacy = act(g, "draw").game;
+  legacy.people.forEach((p) => delete p.avatar);
+  const seen = act(legacy, "reveal");
+  expect(seen.changed).toBe(false);
+  expect(seen.view.people.map((p) => p.avatar)).toEqual([
+    "santa",
+    "deer",
+    "snow",
+  ]);
+  expect(seen.view.recipient).toBe(legacy.people[legacy.assignment![0]].name);
+  expect(legacy.people[0].avatar).toBeUndefined();
+});

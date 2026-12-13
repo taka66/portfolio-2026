@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback, type FormEvent } from "react";
 import type { View, Person } from "@/lib/santa/game";
 import { Ceremony, Letter } from "./Delivery";
+import { Avatar, Picker } from "./Avatar";
+import { avatars, fallback, type AvatarId } from "@/lib/santa/avatars";
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
@@ -100,6 +102,11 @@ export default function Santa({ en }: { en: boolean }) {
   }, []);
   const [backup, setBackup] = useState("");
 
+  const [choice, setChoice] = useState<AvatarId>();
+  const selected =
+    choice ??
+    avatars.find((a) => !view?.people.some((p) => p.avatar === a)) ??
+    fallback(view?.people.length ?? 0);
   const host = !!view?.me && view.me === view.people[0].id;
   const mine = view?.people.find((p) => p.id === view.me);
   const other = en ? "/secret-santa" : "/en/secret-santa";
@@ -196,13 +203,22 @@ export default function Santa({ en }: { en: boolean }) {
       const id = random(16);
       await request(id, "create", {
         name: "Haru",
+        avatar: choice ?? "pigeon",
         title: t("冬の交換会", "Winter party"),
         date: "",
         budget: "3,000円",
         note: t("当日まで内緒で！", "Keep it a secret!"),
       });
-      for (const guest of ["Yui", "Ren", "Mio", "Sora", "Kai"]) {
-        await request(id, "join", { name: guest }, random(32));
+      for (const [i, guest] of ["Yui", "Ren", "Mio", "Sora", "Kai"].entries()) {
+        await request(
+          id,
+          "join",
+          {
+            name: guest,
+            avatar: ["capy", "deer", "shrimp", "toast", "rabbit"][i],
+          },
+          random(32),
+        );
       }
       const next = await request(id, "view");
       history.replaceState(null, "", "#" + id);
@@ -229,16 +245,19 @@ export default function Santa({ en }: { en: boolean }) {
     "Return in this browser. Open in Safari or Chrome before joining from a messaging app.",
   );
   const yourName = (
-    <label>
-      {t("あなたの呼び名", "Your name")}
-      <input
-        required
-        maxLength={24}
-        name="name"
-        autoComplete="off"
-        placeholder={t("みんなが分かる名前", "A name everyone knows")}
-      />
-    </label>
+    <div className={s.identity}>
+      <Picker en={en} id={selected} choose={setChoice} busy={busy} />
+      <label>
+        {t("あなたの呼び名", "Your name")}
+        <input
+          required
+          maxLength={24}
+          name="name"
+          autoComplete="off"
+          placeholder={t("みんなが分かる名前", "A name everyone knows")}
+        />
+      </label>
+    </div>
   );
   return (
     <main className={s.page}>
@@ -347,6 +366,12 @@ export default function Santa({ en }: { en: boolean }) {
                       en={en}
                       name={mine.name}
                       recipient={view.recipient}
+                      portrait={
+                        view.recipient
+                          ? view.people.find((p) => p.name === view.recipient)
+                              ?.avatar
+                          : undefined
+                      }
                       busy={busy}
                       open={() => act("reveal")}
                       close={() => setView({ ...view, recipient: undefined })}
@@ -425,7 +450,21 @@ export default function Santa({ en }: { en: boolean }) {
                   </div>
                   {view.people.map((p, i) => (
                     <div key={p.id} className={s.guest}>
-                      <b>{String(i + 1).padStart(2, "0")}</b>
+                      {p.id === view.me ? (
+                        <Picker
+                          compact
+                          en={en}
+                          busy={busy}
+                          id={p.avatar ?? fallback(i)}
+                          choose={(avatar) =>
+                            void act("avatar", { id: p.id, avatar })
+                          }
+                        />
+                      ) : (
+                        <span className={s.portrait}>
+                          <Avatar id={p.avatar ?? fallback(i)} />
+                        </span>
+                      )}
                       <span>
                         {p.name}
                         {p.id === view.me ? t("（あなた）", " (you)") : ""}

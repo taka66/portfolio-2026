@@ -4,6 +4,15 @@ test("Santa renders in Japanese and English", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /Create invitation/ }),
   ).toBeVisible();
+  await page.getByRole("button", { name: /Choose your avatar/ }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.locator("button[aria-pressed]")).toHaveCount(16);
+  await picker.getByRole("button", { name: "Office party pigeon" }).click();
+  await expect(
+    page.getByRole("button", {
+      name: /Choose your avatar · Office party pigeon/,
+    }),
+  ).toBeVisible();
   await page.getByRole("link", { name: /日本語/ }).click();
   await expect(
     page.getByRole("button", { name: /招待リンクを作る/ }),
@@ -27,6 +36,10 @@ test("three independent browsers join and open their own letters", async ({
     await expect(host.getByText("1 / 30")).toBeVisible();
     for (const [i, guest] of guests.entries()) {
       await guest.goto(host.url());
+      await guest.getByRole("button", { name: /Choose your avatar/ }).click();
+      await guest
+        .getByRole("button", { name: ["Spa capybara", "Zen tuna sushi"][i] })
+        .click();
       await guest.getByLabel("Your name").fill(["Ren", "Yui"][i]);
       await guest.getByRole("button", { name: /Join the exchange/ }).click();
       await expect(guest.getByText(/My recovery key/)).toBeVisible();
