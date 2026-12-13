@@ -12,6 +12,7 @@ export function initial(map = 0, real = false) {
       waitForRelease: false,
       x,
       y: 147,
+      throwAngle: 0,
       ammo: capacity,
       refill: 0,
       hit: 0,
@@ -33,7 +34,13 @@ export const over = (s: Fight) =>
   s.time >= 45 || s.players.some((p) => p.score >= 5);
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
-export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
+export function step(
+  s: Fight,
+  keys: number[],
+  dt: number,
+  cast: Character[],
+  taps: (number | undefined)[] = [],
+) {
   if (over(s)) return;
   s.time += dt;
   if (s.time < 0) return;
@@ -76,11 +83,23 @@ export function step(s: Fight, keys: number[], dt: number, cast: Character[]) {
         p.refill = 0;
       }
     } else p.refill = 0;
-    if (!p.ammo || p.waitForRelease) return;
-    if (keys[i] & 16 && !p.cool && p.hit < (cast[i] === "snow" ? 1.07 : 0.48)) {
+    const tap = taps[i];
+    if (!p.ammo) {
+      taps[i] = undefined;
+      return;
+    }
+    if (p.waitForRelease && tap === undefined) return;
+    if (
+      (tap !== undefined || keys[i] & 16) &&
+      !p.cool &&
+      p.hit < (cast[i] === "snow" ? 1.07 : 0.48)
+    ) {
       const who = cast[i];
-      const freeAim = blocked(s.map, p, other);
-      const aim = freeAim ? p.facing : Math.atan2(other.y - p.y, other.x - p.x);
+      const freeAim = tap !== undefined || (s.real && blocked(s.map, p, other));
+      const aim =
+        tap ?? (freeAim ? p.facing : Math.atan2(other.y - p.y, other.x - p.x));
+      p.throwAngle = aim;
+      taps[i] = undefined;
       const speed =
         who === "radish"
           ? 232
@@ -179,6 +198,7 @@ export function snapshot(v: Fight) {
         [p.x, p.y, p.hit, p.cool, p.score, p.refill, p.facing].every(
           Number.isFinite,
         ) &&
+        (p.throwAngle === undefined || Number.isFinite(p.throwAngle)) &&
         Number.isInteger(p.ammo) &&
         p.ammo >= 0 &&
         p.ammo <= capacity &&

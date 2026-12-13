@@ -109,3 +109,31 @@ it("refills from empty even when throw is held, then allows a fresh throw", () =
   step(s, [16, 0], 1 / 60, ["shrimp", "deer"]);
   expect(a.ammo).toBe(3);
 });
+it("uses auto-aim through visible cover in classic mode and facing in real mode", () => {
+  for (const real of [false, true]) {
+    const s = initial(0, real);
+    s.time = 0;
+    step(s, [20, 0], 1 / 60, ["pigeon", "snow"]);
+    const ball = s.balls[0];
+    if (real) {
+      expect(ball.dx).toBeCloseTo(0);
+      expect(ball.dy).toBeLessThan(0);
+    } else {
+      expect(ball.dx).toBeGreaterThan(180);
+      expect(ball.dy).toBeGreaterThan(0);
+    }
+  }
+});
+it("both players can tap to override aim once, even at zero radians", () => {
+  for (const real of [false, true]) {
+    const s = initial(0, real);
+    s.time = 0;
+    const taps = [0, Math.PI / 2];
+    step(s, [4, 0], 1 / 60, ["pigeon", "snow"], taps);
+    expect(s.balls[0].dy).toBeCloseTo(0);
+    expect(s.balls[1].dy).toBeGreaterThan(180);
+    for (let n = 0; n < 60; n++)
+      step(s, [0, 0], 1 / 60, ["pigeon", "snow"], taps);
+    expect(s.players.map((p) => p.ammo)).toEqual([5, 5]);
+  }
+});

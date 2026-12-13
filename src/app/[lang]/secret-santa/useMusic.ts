@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
-const tracks = ["snowfall", "afterhours"] as const;
-const titles = ["Snowfall Waltz", "After Hours"];
+const tracks = ["snowfall", "afterhours", "flurry"] as const;
+const titles = ["Snowfall Waltz", "After Hours", "Flurry Rush"];
 export function useMusic() {
+  const [gameMode, setGameMode] = useState(false);
   const [track, setTrack] = useState(0);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -41,7 +42,7 @@ export function useMusic() {
   async function start(index: number) {
     const ticket = ++serial.current;
     setFailed(false);
-    setTrack(index);
+    if (index !== 2) setTrack(index);
     setPlaying(true);
     try {
       const audio = (ctx.current ??= new AudioContext());
@@ -77,13 +78,18 @@ export function useMusic() {
       serial.current++;
       fade();
       setPlaying(false);
-    } else void start(track);
+    } else void start(gameMode ? 2 : track);
   }
   return {
-    title: titles[track],
+    game: (active: boolean) => {
+      if (gameMode === active) return;
+      setGameMode(active);
+      if (playing) void start(active ? 2 : track);
+    },
+    title: titles[gameMode ? 2 : track],
     failed,
     playing,
     toggle,
-    next: () => void start((track + 1) % tracks.length),
+    next: () => void start((track + 1) % 2),
   };
 }

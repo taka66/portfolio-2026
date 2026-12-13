@@ -307,6 +307,7 @@ export default function Santa({ en }: { en: boolean }) {
       <Snowfall storm={storm} />
       {arena && (
         <Snowball
+          player={player}
           en={en}
           view={mine ? view : null}
           close={() => setArena(false)}

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { useMusic } from "./useMusic";
+import {
+  useEffectEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { View, Person } from "@/lib/santa/game";
 import {
   avatars,
@@ -39,11 +46,13 @@ export default function Snowball({
   view,
   close,
   sync,
+  player,
 }: {
   en: boolean;
   view: View | null;
   close: () => void;
   sync: Sync;
+  player: ReturnType<typeof useMusic>;
 }) {
   const t = (ja: string, enText: string) => (en ? enText : ja);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -175,34 +184,32 @@ export default function Snowball({
     const el = canvas.current;
     if (!el) return;
     const cast = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
-    const faces = Array.from(
-      dialog.current!.querySelectorAll("[data-face] svg"),
-      (svg) => {
-        const image = new Image();
-        const clone = svg.cloneNode(true) as SVGElement;
-        clone.setAttribute("width", "64");
-        clone.setAttribute("height", "64");
-        image.src =
-          "data:image/svg+xml;charset=utf-8," +
-          encodeURIComponent(new XMLSerializer().serializeToString(clone));
-        return image;
-      },
-    );
-    const draw = rink(el, cast, faces, en);
+    const draw = rink(el, cast, match?.map ?? map, en);
     const cpu = createCpu();
     let state = initial(match?.map ?? map, match?.real ?? real);
     const side = match?.side ?? 0,
       channel = match?.channel;
-    draw(state, side, 0);
-    if (!match) {
-      faces.forEach((img) => {
-        img.onload = () => draw(state, side, 0);
-      });
-      return () =>
-        faces.forEach((img) => {
-          img.onload = null;
-        });
+    draw(state, side, 0, !match);
+    if (!match) return;
+    const taps: (number | undefined)[] = [];
+    function throwAt(e: PointerEvent) {
+      if (e.button !== 0 || state.time < 0 || over(state)) return;
+      const p = state.players[side];
+      if (!p.ammo) return;
+      const rect = el!.getBoundingClientRect();
+      const dx =
+        ((e.clientX - rect.left - el!.clientLeft) * 400) / el!.clientWidth -
+        p.x;
+      const dy =
+        ((e.clientY - rect.top - el!.clientTop) * 240) / el!.clientHeight - p.y;
+      if (Math.hypot(dx, dy) < 4) return;
+      const angle = Math.atan2(dy, dx);
+      if (side === 1) {
+        if (channel?.readyState === "open")
+          channel.send(JSON.stringify({ tap: angle }));
+      } else taps[0] = angle;
     }
+    el.addEventListener("pointerdown", throwAt);
     let keys = 0,
       remote = 0,
       last = performance.now(),
@@ -213,6 +220,7 @@ export default function Snowball({
       total = 0,
       received = -3;
     const clear = () => {
+      taps[0] = undefined;
       keys = 0;
       touch.current = 0;
     };
@@ -252,6 +260,14 @@ export default function Snowball({
         ) {
           received = v.time;
           state = v;
+        } else if (
+          side === 0 &&
+          Number.isFinite(v?.tap) &&
+          Math.abs(v.tap) <= Math.PI &&
+          state.time >= 0 &&
+          state.players[1].ammo
+        ) {
+          taps[1] = v.tap;
         } else if (side === 0 && Number.isInteger(v) && v >= 0 && v <= 31)
           remote = v;
         else return;
@@ -271,7 +287,13 @@ export default function Snowball({
       last = now;
       if (!channel || side === 0) {
         while (acc >= 1 / 60) {
-          step(state, [input, channel ? remote : cpu(state)], 1 / 60, cast);
+          step(
+            state,
+            [input, channel ? remote : cpu(state)],
+            1 / 60,
+            cast,
+            taps,
+          );
           acc -= 1 / 60;
         }
       }
@@ -303,6 +325,7 @@ export default function Snowball({
     }
     frame = requestAnimationFrame(run);
     return () => {
+      el.removeEventListener("pointerdown", throwAt);
       cancelAnimationFrame(frame);
       window.removeEventListener("blur", clear);
       window.removeEventListener("keydown", key);
@@ -311,6 +334,15 @@ export default function Snowball({
       clear();
     };
   }, [match, hero, opponent, lost, bot, map, real, en]);
+  const inGame = !!match && !done;
+  const switchMusic = useEffectEvent((enabled: boolean) =>
+    player.game(enabled),
+  );
+  useEffect(() => {
+    if (!inGame) return;
+    switchMusic(true);
+    return () => switchMusic(false);
+  }, [inGame]);
   const lineup = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
   const side = match?.side ?? 0;
   return (
@@ -328,6 +360,18 @@ export default function Snowball({
               ? maps[match.map][Number(en)] + (match.real ? " · REAL" : "")
               : "❄ SNOWBALL CLUB"}
           </b>
+          <button
+            className={s.music}
+            title={player.title}
+            aria-label={t("BGM", "Music")}
+            aria-pressed={player.playing}
+            onClick={(e) => {
+              player.toggle();
+              e.currentTarget.blur();
+            }}
+          >
+            ♫ {player.failed ? "!" : player.playing ? "ON" : "OFF"}
+          </button>
           <button
             aria-pressed={wide}
             onClick={(e) => {
@@ -419,8 +463,8 @@ export default function Snowball({
             <>
               <p>
                 {t(
-                  "45秒で5点先取。左パッドか矢印で移動、右ボタンかスペースで投げる。相手が雪壁の裏にいるときは移動方向に投げます。雪壁の陰で補充。",
-                  "Five points or 45s. Pad or arrows to move, Fire or Space to throw. Throw along your movement when sight is blocked. Refill behind a snowbank.",
+                  "45秒で5点先取。左パッドか矢印で移動。右ボタンかスペースで自動照準、相手が見えないときは進行方向へ。画面をタップするとその方向に投げます。",
+                  "First to 5 in 45s. Pad or arrows to move. Fire or Space aims at visible rivals, otherwise straight ahead. Tap the field to aim manually.",
                 )}
               </p>
               {controlsMap ? (

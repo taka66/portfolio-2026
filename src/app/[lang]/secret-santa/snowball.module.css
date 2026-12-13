@@ -364,3 +364,45 @@
     );
   }
 }
+.stage[data-playing="true"] canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+.game button.music[aria-pressed="true"] {
+  color: #ffdc7a;
+  border-color: #ffdc7a;
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  .game[data-wide="true"] .stage[data-playing="true"] .top .music {
+    position: absolute;
+    top: 42px;
+    left: 0;
+  }
+}
+@media (max-width: 425px) {
+  .top {
+    gap: 4px;
+  }
+  .top b {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .top button {
+    font-size: 11px;
+    padding: 4px;
+  }
+}
+@media (min-width: 900px) and (max-height: 900px) {
+  .game[data-wide="false"]:has(.stage[data-playing="false"]) {
+    width: min(94vw, 1050px);
+  }
+  .game[data-wide="false"] .stage[data-playing="false"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    align-items: center;
+    column-gap: 22px;
+  }
+  .game[data-wide="false"] .stage[data-playing="false"] .top {
+    grid-column: 1/-1;
+  }
+}
