@@ -63,7 +63,7 @@ export function sceneryEvents(c: Pen, s: Fight, quiet: boolean, en: boolean) {
               (i + j + Math.floor(t * 5)) % 3 ? snow : "#48c2dc",
             );
     }
-    patrons(c, s, quiet, en);
+    if (s.guests) patrons(c, s, quiet, en);
   } else if (map === 1) {
     const { start, age } = eventClock(time);
     for (const { x, y } of holes) {

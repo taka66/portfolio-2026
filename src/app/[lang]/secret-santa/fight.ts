@@ -16,6 +16,7 @@ import {
   shelter,
   fields,
 } from "./field";
+export const barGuestsEnabled = false;
 export const lastCallSeconds = 4.2;
 export const capacity = 6;
 export const refillSeconds = 0.55;
@@ -32,6 +33,7 @@ export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
     pausedBy: -1,
+    guests: Boolean(boss && barGuestsEnabled),
     nextRound: 4,
     rounds: 0,
     guestBall: null as null | {
@@ -535,7 +537,7 @@ export function step(
       !b.flight && b.age < 3 && b.x > -20 && b.x < 420 && b.y > 54 && b.y < 243
     );
   });
-  if (!over(s)) guestLanding(s, cast);
+  if (s.guests && !over(s)) guestLanding(s, cast);
 }
 // Only a bounded snapshot of the arena is accepted from the other tab.
 export function snapshot(v: Fight) {

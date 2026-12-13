@@ -114,7 +114,7 @@ export function stageTick(s: Fight, dt: number) {
     return;
   }
   if (s.boss) {
-    if (s.time >= s.nextRound) {
+    if (s.guests && s.time >= s.nextRound) {
       const n = s.rounds++,
         seat = guestSeats[n % 2],
         aim = s.players[n % 2];

@@ -542,11 +542,20 @@ import { canEnter } from "./events";
 function idleFrames(s: ReturnType<typeof initial>, count = 1) {
   for (let i = 0; i < count; i++) step(s, [0, 0], 1 / 60, ["cat", "snow"]);
 }
+it("keeps the regulars out of the default boss match, including the final seconds", () => {
+  const s = initial(0, false, true);
+  s.time = 0;
+  idleFrames(s, 59 * 60);
+  expect(s.rounds).toBe(0);
+  expect(s.guestBall).toBeNull();
+  expect(s.players.map((p) => p.score)).toEqual([0, 0]);
+});
 it.each([0, 1])(
   "regular %i throws a distinct prop that can hit either side",
   (n) => {
     for (const swap of [false, true]) {
       const s = initial(0, false, true);
+      s.guests = true;
       s.time = 3.99;
       s.rounds = n;
       idleFrames(s);
@@ -571,6 +580,7 @@ it.each(["guard", "dodge", "tie", "transition"])(
   "guest landing respects %s",
   (mode) => {
     const s = initial(0, false, true);
+    s.guests = true;
     s.time = 3.99;
     idleFrames(s);
     if (mode === "guard") s.players[0].guard = 2;

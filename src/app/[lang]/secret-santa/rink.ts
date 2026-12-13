@@ -89,7 +89,7 @@ export function rink(
       lastOrders(c, lastCallSeconds - s.drink, reduce.matches, en);
       return;
     }
-    if (s.boss && s.time < -3.6) {
+    if (s.guests && s.time < -3.6) {
       patrons(c, s, reduce.matches, en);
       return;
     }
@@ -356,7 +356,7 @@ export function rink(
         );
       c.restore();
     });
-    guestShot(c, s, reduce.matches);
+    if (s.guests) guestShot(c, s, reduce.matches);
     for (const [i, p] of s.players.entries())
       if (p.effectTime > 0 && (i === local || !hidden)) {
         const x = Math.max(22, Math.min(378, p.x));

@@ -29,6 +29,7 @@ import {
   initial,
   step,
   snapshot,
+  barGuestsEnabled,
   over,
   type ThrowTap,
 } from "./fight";
@@ -378,7 +379,7 @@ export default function Snowball({
       match?.real ?? real,
       match?.round === 3,
     );
-    if (state.boss) state.time = -6.4;
+    if (state.boss) state.time = state.guests ? -6.4 : -3.6;
     if (previewBoss && state.boss) {
       state.players[0].score = 2;
       if (previewCounter) {
@@ -753,7 +754,7 @@ export default function Snowball({
         !state.boss && theme(state.map) === 5 && warning(state.time);
       if (alert && !warned) play("glass", 1);
       warned = alert;
-      if (state.rounds > lastRound) {
+      if (state.guests && state.rounds > lastRound) {
         play("throw");
         lastRound = state.rounds;
       }
@@ -1431,10 +1432,15 @@ export default function Snowball({
               <p>
                 {traits[lineup[0]][Number(en)]}　/　
                 {king
-                  ? t(
-                      "マイクとボールは両方に当たる！ 店長は3失点で大暴れ。",
-                      "The mic and basketball can hit either side! The boss goes wild after three hits.",
-                    )
+                  ? barGuestsEnabled
+                    ? t(
+                        "マイクとボールは両方に当たる！ 店長は3失点で大暴れ。",
+                        "The mic and basketball can hit either side! The boss goes wild after three hits.",
+                      )
+                    : t(
+                        "店長は3点取られると一杯飲んで大暴れ！",
+                        "The bartender goes wild after three hits!",
+                      )
                   : traits[lineup[1]][Number(en)]}
               </p>
             </>
