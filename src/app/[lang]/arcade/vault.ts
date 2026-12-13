@@ -92,7 +92,7 @@ export function drawChest(
         Math.sin(Math.min(1, age / 0.42) * Math.PI) *
         44,
     );
-  c.scale(2, 2);
+  c.scale(1.5, 1.5);
   const block = (x: number, y: number, w: number, h: number, col: string) => {
     c.fillStyle = col;
     c.fillRect(x, y, w, h);

@@ -179,9 +179,15 @@ export const caps = [
   4,
 ];
 export const duration = 600;
+export const bottleEvolution = {
+  name: ["ボトル・カスケード", "Bottle Cascade"],
+  requires: [0, 3],
+  level: 3,
+} as const;
 export type Point = { x: number; y: number };
 export type Guest = Point & {
   regular?: number;
+  rush?: boolean;
   skin: number;
   kind: number;
   hp: number;
@@ -194,8 +200,15 @@ export type Guest = Point & {
   seed: number;
   step: number;
 };
-type Bottle = Point & { star?: boolean; vx: number; vy: number; life: number };
+type Bottle = Point & {
+  star?: boolean;
+  cascade?: boolean;
+  vx: number;
+  vy: number;
+  life: number;
+};
 type Fx = Point & {
+  from?: Point;
   age: number;
   life: number;
   color: string;
@@ -221,6 +234,17 @@ export const orbit = (t: number, i: number, n: number) =>
 export class Shift {
   vault = new Vault();
   volley = 0;
+  hitStop = 0;
+  rareChoice: number | null = null;
+  volleys = 0;
+  get cascade() {
+    return bottleEvolution.requires.every(
+      (id) => this.upgrades[id] >= bottleEvolution.level,
+    );
+  }
+  get lastRound() {
+    return this.time >= 510;
+  }
   windowEnd = 0;
   drinks = new Drinks();
   night = new Night();
@@ -367,6 +391,7 @@ export class Shift {
     }
     this.volley++;
     if ([5, 12, 25].includes(this.volley)) {
+      if (this.volley >= 12) this.hitStop = this.volley >= 25 ? 0.085 : 0.045;
       this.fx(
         this.p,
         48 + this.volley * 2,
@@ -375,7 +400,7 @@ export class Shift {
         0.54,
       );
       this.sound("zing");
-      this.shake = Math.max(this.shake, 0.065);
+      this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;
     this.peak = Math.max(this.peak, this.chain);
@@ -399,7 +424,7 @@ export class Shift {
       this.redraws++;
       this.fx(g, 70, "#64fff6", "REDRAW +1", 1);
     }
-    const value = elite ? 22 : g.kind === 2 ? 3 : 1;
+    const value = elite ? 22 : g.rush ? 3 : g.kind === 2 ? 3 : 1;
     if (this.drops.length >= 300) this.drops[0].value += value;
     else this.drops.push({ x: g.x, y: g.y, value });
   }
@@ -467,16 +492,33 @@ export class Shift {
       this.choices.push(
         ...pool.splice(Math.floor(Math.random() * pool.length), 1),
       );
+    this.rareChoice = null;
+    if (this.level >= 5 && Math.random() < 0.12) {
+      const eligible = this.choices.filter(
+        (id) =>
+          (id < 8 || id === lemon || id === fizz || id === wine) &&
+          this.upgrades[id] + 2 <= caps[id],
+      );
+      this.rareChoice =
+        eligible[Math.floor(Math.random() * eligible.length)] ?? null;
+    }
     return true;
   }
   pick(i: number) {
     if (this.mode !== "pick" || !this.choices.includes(i)) return;
     this.upgrade(i);
+    if (i === this.rareChoice && this.upgrades[i] < caps[i]) {
+      this.upgrade(i);
+      this.fx(this.p, 125, "#ffd862", "DOUBLE UP!", 0.9);
+      this.sound("zing");
+    }
+    this.rareChoice = null;
     this.mode = "play";
     this.cool = 0;
     this.fx(this.p, 65, "#51fff4");
   }
   upgrade(i: number) {
+    const hadCascade = this.cascade;
     if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
     else this.upgrades[i]++;
     for (const { base, partner, name } of recipes) {
@@ -491,12 +533,17 @@ export class Shift {
         this.sound("fever");
       }
     }
+    if (!hadCascade && this.cascade) {
+      this.fx(this.p, 145, "#ffc047", bottleEvolution.name[1], 1.25);
+      this.sound("fever");
+    }
     this.specials.reset(i);
     this.drinks.reset(this, i);
   }
-  tick(dt: number, x: number, y: number) {
+  tick(dt: number, x: number, y: number, reduce = false) {
     if (this.mode !== "play") return;
-    this.time += dt;
+    const clockStep = dt;
+    this.time += clockStep;
     if (this.time >= duration) {
       this.time = duration;
       this.mode = "win";
@@ -508,6 +555,10 @@ export class Shift {
     this.throwing = Math.max(0, this.throwing - dt);
     this.shake = Math.max(0, this.shake - dt);
     this.fever = Math.max(0, this.fever - dt);
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      if (!reduce) dt *= 0.26;
+    }
     this.comboTime -= dt;
     if (this.comboTime <= 0) this.chain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
@@ -525,7 +576,7 @@ export class Shift {
     this.moving = !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
-    this.night.tick(this);
+    this.night.tick(this, clockStep);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
@@ -644,6 +695,18 @@ export class Shift {
         .filter((g) => g.hp > 0)
         .sort((a, b) => dist(a, p) - dist(b, p));
       const count = 1 + u[0] + (this.fever ? 1 : 0);
+      this.volleys++;
+      const bonus = this.lastRound && this.volleys % 4 === 0 ? 8 : 0;
+      for (let i = 0; i < bonus; i++) {
+        const angle = (i * Math.PI * 2) / bonus + this.time;
+        this.shots.push({
+          ...p,
+          vx: 450 * Math.cos(angle),
+          vy: 450 * Math.sin(angle),
+          life: 0.76,
+          cascade: true,
+        });
+      }
       for (let i = 0; i < count; i++) {
         const g = targets[i % targets.length],
           a = Math.atan2(g.y - p.y, g.x - p.x);
@@ -652,13 +715,18 @@ export class Shift {
           vx: Math.cos(a) * 400,
           vy: Math.sin(a) * 400,
           life: 0.78,
+          cascade: this.cascade,
         });
         if (!i) this.face = g.x > p.x ? 1 : -1;
       }
       this.sound("throw");
       this.throwing = 0.16;
       this.cool =
-        this.hero.delay * 0.92 * 0.85 ** u[1] * (this.fever ? 0.76 : 1);
+        this.hero.delay *
+        0.92 *
+        0.85 ** u[1] *
+        (this.fever ? 0.76 : 1) *
+        (this.lastRound ? 0.65 : 1);
     }
     if (u[5] && this.bell <= 0) {
       const radius = 95 + u[5] * 23;
@@ -680,6 +748,31 @@ export class Shift {
         this.fx(b, r, "#38ffc4", "", 0.22);
         for (const g of this.guests)
           if (g !== hit && dist(g, b) < r) this.damage(g, this.power * 0.65);
+      }
+      if (b.cascade) {
+        let from = hit;
+        const struck = new Set([hit]);
+        for (let jump = 0; jump < 3; jump++) {
+          const target = this.guests.find(
+            (g) => g.hp > 0 && !struck.has(g) && dist(g, from) < 104,
+          );
+          if (!target) break;
+          if (this.effects.length < 170) {
+            this.effects.push({
+              x: target.x,
+              y: target.y,
+              from: { x: from.x, y: from.y },
+              age: 0,
+              life: 0.19,
+              color: "#ffb746",
+              r: 32,
+              text: "",
+            });
+          }
+          this.damage(target, this.power * 0.9);
+          struck.add(target);
+          from = target;
+        }
       }
       return false;
     });

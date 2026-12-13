@@ -16,6 +16,9 @@ export const waves = [
 ];
 export class Night {
   nextWave = 0;
+  waveRemaining = 0;
+  waveKind = 0;
+  nextCohort = 0;
   djReady = 20;
   beats = 0;
   nextBeat = 0;
@@ -27,15 +30,29 @@ export class Night {
     this.banner = [...title];
     this.until = s.time + 2.4;
   }
-  tick(s: Shift) {
+  tick(s: Shift, dt: number) {
     const { time: t, p } = s;
     const wave = waves[this.nextWave];
     if (wave && t >= wave.time) {
       this.nextWave++;
       this.announce(s, wave.title);
-      for (let i = 0; i < 12 && s.guests.length < 160; i++)
-        s.add(wave.kind, (i * Math.PI) / 6);
+      this.waveKind = wave.kind;
+      this.waveRemaining = 24 + this.nextWave * 12;
+      this.nextCohort = t;
       s.sound("bell");
+    }
+    if (this.waveRemaining && t >= this.nextCohort) {
+      const count = Math.min(12, this.waveRemaining);
+      for (let i = 0; i < count && s.guests.length < 156; i++) {
+        s.add(this.waveKind, (i * Math.PI * 2) / count + this.waveRemaining);
+        s.guests[s.guests.length - 1].rush = true;
+      }
+      this.waveRemaining -= count;
+      this.nextCohort = t + 1.6;
+    }
+    if (t - dt < 510 && s.lastRound) {
+      this.announce(s, ["ラストオーダー", "LAST ORDERS"]);
+      s.sound("boss");
     }
     if (t >= this.djReady && Math.hypot(p.x - booth.x, p.y - booth.y) <= 52) {
       this.djReady = t + (s.owned & 4 ? 30 : 45);

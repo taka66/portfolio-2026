@@ -373,3 +373,37 @@ it("spills in the direction of movement and clears old wine", () => {
   g.specials.tick(g, 3);
   expect(g.specials.pools.length).toBe(1);
 });
+
+it("evolves bottles once both skills reach level three, even through a rare pick", () => {
+  const g = new Shift();
+  g.upgrades[0] = 3;
+  g.upgrades[3] = 1;
+  g.choices = [3, 1, 2];
+  g.rareChoice = 3;
+  g.mode = "pick";
+  g.pick(3);
+  expect(g.upgrades[3]).toBe(3);
+  expect(g.cascade).toBe(true);
+  expect(g.rareChoice).toBeNull();
+  g.spawn = 100;
+  g.time = 30;
+  g.add(2);
+  Object.assign(g.guests[0], { x: g.p.x + 150, y: g.p.y });
+  run(g, 1);
+  expect(g.shots).toHaveLength(4);
+  expect(g.shots.every((b) => b.cascade)).toBe(true);
+});
+
+it("launches the closing volley independently of fever or an evolved weapon", () => {
+  const g = new Shift();
+  g.time = 510;
+  g.boss = 4;
+  g.night.nextWave = 4;
+  g.volleys = 3;
+  g.spawn = 100;
+  g.add(2);
+  Object.assign(g.guests[0], { x: g.p.x + 150, y: g.p.y });
+  run(g, 1);
+  expect(g.shots).toHaveLength(9);
+  expect(g.shots.filter((b) => b.cascade)).toHaveLength(8);
+});

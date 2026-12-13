@@ -62,10 +62,10 @@
   transform: skew(-10deg) rotate(-3deg);
 }
 .chest {
-  width: clamp(100px, 21vh, 184px);
+  width: clamp(68px, 15vh, 120px);
   margin: 12px auto;
   display: block;
-  filter: drop-shadow(0 0 18px #ffc33a90);
+  filter: drop-shadow(4px 4px #351623);
   animation: pop 0.4s both;
 }
 .lid {
@@ -112,9 +112,9 @@
   display: grid;
   place-items: center;
   padding: 10px 4px;
-  border-radius: 8px;
-  background: linear-gradient(160deg, #632b59, #1e1233 70%);
-  animation: pop 0.26s both;
+  border-radius: 0;
+  background: #341b43;
+  animation: pop 0.26s steps(6, end) both;
 }
 .list span {
   font-size: 34px;
@@ -158,7 +158,7 @@
     font-size: 24px;
   }
   .chest {
-    width: 100px;
+    width: 74px;
   }
   .panel p {
     font-size: 12px;
@@ -166,7 +166,7 @@
 }
 @media (max-height: 480px) {
   .chest {
-    width: 70px;
+    width: 55px;
     margin: 5px auto;
   }
   .panel h2 {
@@ -202,12 +202,12 @@
     position: absolute;
     top: -15px;
     width: 6px;
-    height: 11px;
-    animation: toast 2.3s ease-in both;
+    height: 6px;
+    animation: toast 2.3s steps(24, end) both;
   }
   .rays i:nth-child(even) {
     animation-duration: 1.8s;
-    animation-timing-function: linear;
+    animation-timing-function: steps(18, end);
   }
   @keyframes toast {
     0% {

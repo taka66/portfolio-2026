@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { shirt, diva, round } from "./drinks";
-import { Shift, menu, duration, recipes } from "./game";
+import { Shift, menu, duration, recipes, bottleEvolution } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
@@ -19,7 +19,9 @@ function preview() {
     : null;
 }
 function demo() {
-  return preview() === "showtime" || preview() === "vault";
+  return (
+    preview() === "showtime" || preview() === "vault" || preview() === "rush"
+  );
 }
 function read() {
   try {
@@ -31,6 +33,7 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    rareChoice: g.rareChoice,
     prizes: g.vault.prizes,
     choices: [...g.choices],
     redraws: g.redraws,
@@ -112,6 +115,16 @@ export default function Game({ en }: { en: boolean }) {
       g.spawn = 3;
       g.add(4, 0);
       Object.assign(g.guests[0], { x: g.p.x + 115, y: g.p.y, hp: 1 });
+    } else if (preview() === "rush") {
+      const g = game.current;
+      g.time = 509.5;
+      g.debuted = true;
+      g.boss = 4;
+      g.night.nextWave = 4;
+      g.upgrades[0] = 3;
+      g.upgrades[1] = 3;
+      g.upgrades[2] = 3;
+      g.upgrades[3] = 3;
     } else if (preview() === "showtime") {
       const g = game.current;
       g.upgrades[diva] = 1;
@@ -231,11 +244,7 @@ export default function Game({ en }: { en: boolean }) {
           const g = game.current;
           if (!g || dead) return;
           const canvas = c.canvas,
-            k = Math.min(
-              2,
-              devicePixelRatio,
-              1800 / Math.max(1, canvas.clientWidth, canvas.clientHeight),
-            );
+            k = Math.min(0.64, 660 / Math.max(1, canvas.clientWidth));
           const w = Math.max(1, Math.round(canvas.clientWidth * k)),
             h = Math.max(1, Math.round(canvas.clientHeight * k));
           if (canvas.width !== w || canvas.height !== h) {
@@ -253,7 +262,7 @@ export default function Game({ en }: { en: boolean }) {
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
             while (acc >= 1 / 60) {
-              g.tick(1 / 60, x, y);
+              g.tick(1 / 60, x, y, reduced);
               acc -= 1 / 60;
             }
             audio.current?.music(g.time, !!g.fever);
@@ -538,7 +547,11 @@ export default function Game({ en }: { en: boolean }) {
                   <>
                     <div className={css.choices}>
                       {s.choices.map((id, i) => (
-                        <button key={id} onClick={() => pick(id)}>
+                        <button
+                          key={id}
+                          onClick={() => pick(id)}
+                          className={id === s.rareChoice ? css.rare : undefined}
+                        >
                           {id === diva || id === shirt ? (
                             <span
                               className={css.preview}
@@ -567,9 +580,27 @@ export default function Game({ en }: { en: boolean }) {
                                 ? t("上裸になる", "Shirt off")
                                 : t("タンクトップ 66", "Tank top 66")
                               : menu[id][en ? 1 : 0]}{" "}
-                            {id === 8 ? "" : "Lv." + (s.upgrades[id] + 1)}
+                            {id === 8
+                              ? ""
+                              : "Lv." +
+                                (s.upgrades[id] +
+                                  (id === s.rareChoice ? 2 : 1))}
                           </strong>
                           <small>{menu[id][en ? 3 : 2]}</small>
+                          {id === s.rareChoice && (
+                            <b className={css.recipe}>
+                              ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}
+                            </b>
+                          )}
+                          {(id === 0 || id === 3) &&
+                            s.upgrades[id] < bottleEvolution.level && (
+                              <b className={css.recipe}>
+                                {t(
+                                  "連投と炭酸割りがLv.3で連鎖攻撃",
+                                  "Both bottle skills at Lv.3 enable chain hits",
+                                )}
+                              </b>
+                            )}
                           {recipes.map(({ base, partner, name, effect }) => {
                             if (
                               s.upgrades[id] ||

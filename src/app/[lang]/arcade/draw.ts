@@ -86,9 +86,9 @@ export function draw(
     -top + shake * Math.cos(s.time * 173),
   );
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
-  c.imageSmoothingEnabled = !s.street;
+  c.imageSmoothingEnabled = false;
   c.drawImage(s.street ? street() : images[0], -150, -173, W + 300, H + 246);
-  c.imageSmoothingEnabled = true;
+  c.imageSmoothingEnabled = false;
   const n = s.night,
     ready = s.time >= n.djReady;
   if (n.beats) {
@@ -321,12 +321,12 @@ export function draw(
         -b.vy * 0.014 * i - 2,
         6 - i,
         6 - i,
-        s.fever ? pink : "#13ae9b",
+        b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     c.rotate(s.time * 16);
     rect(-5, -6, 10, 16, ink);
     rect(-3, -12, 6, 9, ink);
-    rect(-4, -5, 8, 14, "#087552");
+    rect(-4, -5, 8, 14, b.cascade ? "#ba5819" : "#087552");
     rect(-2, -10, 4, 8, "#13bb78");
     rect(-3, -12, 6, 3, gold);
     rect(-4, -1, 8, 7, "#ffe6a2");
@@ -353,8 +353,34 @@ export function draw(
   for (const f of s.effects) {
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;
+    if (f.from) {
+      const dx = f.x - f.from.x,
+        dy = f.y - f.from.y;
+      const steps = Math.ceil(Math.hypot(dx, dy) / 5);
+      for (let i = 0; i < steps; i++) {
+        rect(
+          Math.round((f.from.x + (dx * i) / steps) / 4) * 4,
+          Math.round((f.from.y + (dy * i) / steps) / 4) * 4,
+          5,
+          5,
+          i % 3 ? f.color : "#fff2ac",
+        );
+      }
+    }
     if (f.r) {
-      circle(f.x, f.y, f.r * Math.sqrt(t), f.color, 3 * (1 - t));
+      const radius = f.r * Math.sqrt(t);
+      const blocks = f.r >= 65 ? 24 : 12;
+      for (let j = 0; j < blocks; j++) {
+        const a = (j * Math.PI * 2) / blocks;
+        const size = f.r >= 65 ? 6 : 4;
+        rect(
+          Math.round((f.x + Math.cos(a) * radius) / 4) * 4,
+          Math.round((f.y + Math.sin(a) * radius) / 4) * 4,
+          size,
+          size,
+          f.color,
+        );
+      }
       for (let j = 0; j < 9; j++) {
         const a = j * 2.4,
           r = f.r * Math.sqrt(t) * (1 + (j % 3) * 0.17);
@@ -374,6 +400,16 @@ export function draw(
   c.save();
   c.scale(zoom, zoom);
   if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  if (s.volley >= 12 && s.time < s.windowEnd + 0.68) {
+    const count = s.volley;
+    text(
+      count + " K.O.!",
+      vw / 2,
+      vh * 0.22,
+      count >= 25 ? "#ff78ac" : gold,
+      count >= 25 ? 48 : 37,
+    );
+  }
   if (
     ready &&
     (booth.x > left + vw - 45 || booth.x < left + 45 || booth.y < top + 25)
