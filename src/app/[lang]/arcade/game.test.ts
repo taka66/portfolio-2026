@@ -242,7 +242,7 @@ it("keeps lifetime tips, prevents double spending and applies equipment on openi
   const g = new Shift(1, "manager", undefined, b.owned);
   expect(g.upgrades[0] + g.upgrades[4]).toBe(2);
   g.upgrades[9] = g.upgrades[12] = 1;
-  expect(g.discoveries).toBe(1);
+  expect(g.discoveries).toBe(1 | (1 << 5));
 });
 it("pulses eight times on the half-beat and stops during pause", () => {
   const g = new Shift(0, "manager", undefined, 4);
@@ -426,4 +426,67 @@ it("holds combat for the final entrance and awards a jackpot on defeat", () => {
   expect(g.time).toBeGreaterThan(now);
   g.damage(boss, 100000);
   expect(g.vault.drops[0].count).toBe(5);
+});
+it("offers the director after three minutes, holds the scene and calls action once", () => {
+  const g = new Shift();
+  expect(g.available([])).not.toContain(19);
+  g.time = 180;
+  g.offer();
+  expect(g.choices).toContain(19);
+  g.pick(19);
+  g.spawn = 10;
+  g.cool = 10;
+  g.night.nextWave = 2;
+  g.boss = 1;
+  g.encore.nextSpecial = 200;
+  g.encore.nextAssist = 200;
+  g.add(0, 0);
+  const guest = g.guests[0];
+  const x = guest.x;
+  run(g, 100);
+  expect(guest.x).toBe(x);
+  expect(g.totals[19]).toBe(0);
+  run(g, 30);
+  expect(g.encore.cut).toBe(0);
+  expect(g.totals[19]).toBeGreaterThan(0);
+  const total = g.totals[19];
+  run(g, 20);
+  expect(g.totals[19]).toBe(total);
+  g.time = 200.1;
+  run(g, 1);
+  expect(g.encore.cut).toBeGreaterThan(2);
+});
+it("carries only additional tips into overtime", () => {
+  const g = new Shift();
+  g.time = 599.99;
+  run(g, 1);
+  expect(g.mode).toBe("win");
+  const paid = g.tips;
+  g.extend();
+  expect(g.tips).toBe(0);
+  g.kills += 15;
+  g.extend();
+  expect(g.tips).toBe(1);
+  expect(g.paidTips).toBe(paid);
+  run(g, 1);
+  expect(g.time).toBeGreaterThan(600);
+});
+it("keeps all eight recipes and five badges across reload", () => {
+  const g = new Shift();
+  g.upgrades.fill(1);
+  expect(g.discoveries).toBe(255);
+  expect(restore({ book: g.discoveries, badges: 63 })).toMatchObject({
+    book: 255,
+    badges: 31,
+  });
+});
+it("freezes nearby customers with tea on ice", () => {
+  const g = new Shift();
+  g.add(2);
+  Object.assign(g.guests[0], { x: g.p.x + 95, y: g.p.y, hp: 200 });
+  g.upgrade(13);
+  g.upgrade(4);
+  run(g, 1);
+  expect(g.guests[0].dazed).toBeGreaterThan(1);
+  expect(g.totals[13]).toBeGreaterThan(0);
 });

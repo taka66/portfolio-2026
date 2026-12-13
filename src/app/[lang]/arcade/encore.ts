@@ -1,0 +1,203 @@
+import type { Guest, Point, Shift } from "./game";
+import { booth, waves } from "./night";
+export const director = 19;
+export const ranks = ["D", "C", "B", "A", "S", "SS", "SSS"];
+export function grade(n: number) {
+  return ranks[[5, 10, 20, 40, 75, 120].filter((t) => n >= t).length];
+}
+export const roles = [
+  ["終電ダッシュ", "Sprinter"],
+  ["仲間を呼ぶ客", "Host"],
+  ["テキーラおじさん", "Tequila"],
+  ["マイク独占", "Singer"],
+  ["寝落ち", "Sleeper"],
+  ["泣き上戸", "Weeper"],
+  ["自称DJ", "DJ thief"],
+  ["元カノ", "Ex"],
+  ["撮影中", "Streamer"],
+  ["水だけ", "Water only"],
+];
+export const badges = [
+  ["100人撃破", "100 KO"],
+  ["シラフで閉店", "Sober close"],
+  ["SSS達成", "SSS combo"],
+  ["監督デビュー", "Director"],
+  ["大トリ撃破", "Boss down"],
+];
+export function achievements(g: Shift) {
+  return [
+    g.kills >= 100,
+    g.time >= 600 && !g.upgrades[18],
+    g.peak >= 120,
+    g.upgrades[director],
+    g.finale && g.finale.hp <= 0,
+  ].reduce<number>((mask, v, i) => (v ? mask | (1 << i) : mask), 0);
+}
+export function dailySeed() {
+  return Number(
+    new Date(Date.now() + 9 * 3600000)
+      .toISOString()
+      .slice(0, 10)
+      .replaceAll("-", ""),
+  );
+}
+export class Encore {
+  flights: (Point & { skin: number; angle: number; born: number })[] = [];
+  magnet?: Point;
+  cut = 0;
+  offered = false;
+  nextCut = 0;
+  cold = 0;
+  nextAssist = 35;
+  nextHeal = 0;
+  shot?: Point & { born: number };
+  nextSpecial = 42;
+  specialIndex = 0;
+  sway = 0;
+  slow = 0;
+  flash = 0;
+  wet?: Point & { until: number };
+  finish = 0;
+  evolution?: readonly string[];
+  until = 0;
+  nextElite = 640;
+
+  onKO(g: Shift, guest: Guest) {
+    if (this.flights.length < 22)
+      this.flights.push({
+        x: guest.x,
+        y: guest.y,
+        skin: guest.skin,
+        angle: Math.atan2(guest.y - g.p.y, guest.x - g.p.x),
+        born: g.time,
+      });
+    if (g.kills % 65 === 0) this.magnet = { x: guest.x, y: guest.y };
+    if (guest === g.finale) {
+      this.finish = 0.42;
+      g.sound("bass");
+    }
+  }
+  tick(g: Shift, dt: number) {
+    const { time: t, p, upgrades: u } = g;
+    this.flights = this.flights.filter((f) => t - f.born < 0.42);
+    if (
+      this.magnet &&
+      Math.hypot(p.x - this.magnet.x, p.y - this.magnet.y) < 42
+    ) {
+      this.magnet = undefined;
+      g.vault.magnet = 2.8;
+      g.fx(p, 130, "#6cfff5", "ALL IN!", 0.8);
+      g.sound("zing");
+    }
+    if (t >= this.nextElite && g.endless) {
+      this.nextElite = t + 40;
+      g.add(4);
+      g.sound("boss");
+    }
+    if (
+      t >= this.nextSpecial &&
+      !this.cut &&
+      !g.night.waveRemaining &&
+      !waves.some((w) => Math.abs(w.time - t) < 4) &&
+      g.guests.length < 150
+    ) {
+      this.nextSpecial = t + Math.max(6, 17 - t / 60);
+      const role = this.specialIndex++ % roles.length;
+      g.add(1);
+      const a = g.guests[g.guests.length - 1];
+      a.skin = [8, 11, 10, 14, 6, 12, 17, 7, 9, 16][role];
+      a.role = role;
+      a.max = a.hp *= 3;
+      a.speed = role === 0 ? 120 : 55;
+      g.night.announce(g, roles[role]);
+    }
+    if (this.wet && t > this.wet.until) this.wet = undefined;
+    if (this.wet && Math.hypot(this.wet.x - p.x, this.wet.y - p.y) < 60)
+      this.slow = t + 0.18;
+    if (!g.street) {
+      if (t >= this.nextAssist) {
+        this.nextAssist = t + 42;
+        this.shot = { x: 380, y: -56, born: t };
+        if (g.hp < g.maxHp * 0.35)
+          g.night.announce(g, ["何やってんの！", "Pull yourself together!"]);
+      }
+      if (this.shot && t - this.shot.born >= 0.7) {
+        this.shot = undefined;
+        g.fx(p, 180, "#ff984d", "ON THE HOUSE!", 0.7);
+        for (const a of g.guests)
+          if (Math.hypot(a.x - p.x, a.y - p.y) < 180)
+            g.damage(a, g.power * 2, 21);
+      }
+      if (
+        t >= this.nextHeal &&
+        p.y < 52 &&
+        Math.abs(p.x - 380) < 60 &&
+        g.hp < g.maxHp
+      ) {
+        this.nextHeal = t + 30;
+        g.hp = Math.min(g.maxHp, g.hp + 20);
+        g.fx(p, 48, "#65ffac", "STAFF +HP", 0.8);
+        g.sound("xp");
+      }
+    }
+    if (u[director] && t >= this.nextCut && !g.drinks.show) {
+      this.nextCut = t + 20;
+      this.cut = 2.1;
+      g.sound("bell");
+    }
+    if (this.cut > 0) {
+      this.cut = Math.max(0, this.cut - dt);
+      if (!this.cut) {
+        for (const a of g.guests) g.damage(a, g.power * 3, director);
+        g.fx(p, 260, "#fff58c", "ACTION!", 0.9);
+        g.sound("bass");
+      }
+    }
+    if (u[13] && u[4] && t >= this.cold) {
+      this.cold = t + 6;
+      g.fx(p, 150, "#92faff", "ICE!", 0.55);
+      for (const a of g.guests)
+        if (Math.hypot(a.x - p.x, a.y - p.y) < 150) {
+          a.dazed = 1.2;
+          g.damage(a, g.power, 13);
+        }
+    }
+  }
+  act(g: Shift, a: Guest, d: number) {
+    if (a.role === undefined || a.acted || d > 155 || a.dazed > 0 || this.cut)
+      return;
+    const t = g.time;
+    a.acted = true;
+    switch (a.role) {
+      case 1:
+        for (let i = 0; i < 4; i++) g.add(0, i * 1.57);
+        break;
+      case 2:
+        this.sway = t + 3;
+        break;
+      case 3:
+        g.nextMic = t;
+        break;
+      case 4:
+        a.dazed = 7;
+        a.r = 24;
+        break;
+      case 5:
+        this.wet = { x: a.x, y: a.y, until: t + 6 };
+        break;
+      case 6:
+        g.night.djReady = Math.max(g.night.djReady, t + 10);
+        a.x = booth.x;
+        a.y = booth.y;
+        a.dazed = 4;
+        break;
+      case 7:
+        this.slow = t + 0.65;
+        break;
+      case 8:
+        this.flash = t + 0.24;
+        break;
+    }
+    g.fx(a, 34, "#ffbc60", roles[a.role][1], 0.62);
+  }
+}

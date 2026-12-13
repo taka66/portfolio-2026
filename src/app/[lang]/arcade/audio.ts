@@ -77,6 +77,8 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "stop") this.note(480, 0.74, 0.1, "triangle", 0, 38);
+    if (id === "crit") this.note(960, 0.105, 0.068, "square", 0, 100);
     if (id === "bass") {
       this.note(190, 0.4, 0.18, "sine", 0, 42);
       this.note(440, 0.21, 0.045, "triangle", 0.06, 110);
@@ -117,7 +119,7 @@ export class Mixer {
     const key =
       s.finale && s.finale.hp > 0
         ? "boss"
-        : s.lastRound || s.fever || s.night.beats
+        : s.lastRound || s.fever || s.night.beats || s.time < s.encore.until
           ? "rush"
           : s.street
             ? "alley"

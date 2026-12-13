@@ -10,14 +10,21 @@ import { Shift, W, H, clamp, orbit } from "./game";
 export async function art() {
   loadSigns();
   return Promise.all(
-    ["room", "cast", "customers", "manager", "diva", "steps", "bar-crew"].map(
-      async (name) => {
-        const img = new Image();
-        img.src = "/arcade/" + name + ".webp";
-        await img.decode();
-        return img;
-      },
-    ),
+    [
+      "room",
+      "cast",
+      "customers",
+      "manager",
+      "diva",
+      "steps",
+      "bar-crew",
+      "costumes",
+    ].map(async (name) => {
+      const img = new Image();
+      img.src = "/arcade/" + name + ".webp";
+      await img.decode();
+      return img;
+    }),
   );
 }
 export type Stick = {
@@ -105,6 +112,44 @@ export function draw(
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
     );
+  const e = s.encore;
+  if (!s.street) {
+    rect(
+      left,
+      top,
+      vw,
+      vh,
+      s.time < 220 ? "#ffae4815" : s.time < 510 ? "#5314932d" : "#ffd69e35",
+    );
+    for (let i = 0; i < Math.min(20, s.kills / 40); i++) {
+      c.save();
+      c.translate(40 + i * 37, -18);
+      c.rotate(i % 3 ? 1.4 : -0.24);
+      rect(-4, -12, 8, 16, "#305248");
+      rect(-2, -17, 4, 6, "#25423d");
+      rect(-4, -9, 8, 6, "#f5d79e");
+      c.restore();
+    }
+    if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
+  }
+  if (e.wet) {
+    c.fillStyle = "#428eff66";
+    c.beginPath();
+    c.ellipse(e.wet.x, e.wet.y, 60, 49, 0, 0, 7);
+    c.fill();
+  }
+  if (e.magnet) {
+    const { x, y } = e.magnet;
+    circle(x, y, 20, mint, 3);
+    text("XP", x, y + 6, mint, 17);
+  }
+  if (e.shot) {
+    const k = (s.time - e.shot.born) / 0.7;
+    const x = 380 + (s.p.x - 380) * k,
+      y = -56 + (s.p.y + 56) * k - 72 * Math.sin(k * Math.PI);
+    rect(x - 7, y - 10, 14, 18, "white");
+    rect(x - 5, y - 6, 10, 12, "#ff7518");
+  }
   const n = s.night,
     ready = s.time >= n.djReady;
   if (n.beats) {
@@ -192,6 +237,24 @@ export function draw(
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
     const look = id < 4 ? s.drinks.getLook(s) : 0;
+    if (id < 4 && (e.cut || (s.costume && !look))) {
+      const pose = e.cut && !s.moving ? 3 : id;
+      const bounds = e.cut ? [0, 145, 300, 469, 640] : [0, 141, 293, 458, 640];
+      const width = bounds[pose + 1] - bounds[pose];
+      c.drawImage(
+        images[7],
+        bounds[pose],
+        e.cut ? 0 : 160,
+        width,
+        160,
+        (-size * width) / 320,
+        -size * 0.64 - bob,
+        (size * width) / 160,
+        size,
+      );
+      c.restore();
+      return;
+    }
     const cell = id < 4 ? (look === 0 ? id : -1) : walkCell(id, step);
     if (flash) c.globalAlpha = 0.48;
     if (id < 4 && s.moving)
@@ -252,7 +315,22 @@ export function draw(
     c.restore();
   }
   const p = s.p;
+  if (!reduce)
+    for (const f of e.flights) {
+      const t = s.time - f.born;
+      c.save();
+      c.globalAlpha = Math.max(0, 1 - t / 0.42);
+      c.translate(
+        f.x + Math.cos(f.angle) * 320 * t,
+        f.y + Math.sin(f.angle) * 320 * t - 54 * Math.sin(t * 7.48),
+      );
+      c.rotate(t * 12);
+      c.translate(-f.x, -f.y);
+      person(f.skin, f.x, f.y, 1, 50, 0, false);
+      c.restore();
+    }
   for (const g of s.guests) {
+    if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
     const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 65 : 50;
     const step = reduce ? 0 : g.step;
@@ -452,11 +530,43 @@ export function draw(
       }
     }
     if (f.text)
-      text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+      text(
+        f.text,
+        f.x,
+        f.y - 25 - t * 34,
+        f.color,
+        f.critical ? 23 : f.life > 0.5 ? 26 : 15,
+      );
   }
   c.restore();
   c.save();
   c.scale(zoom, zoom);
+  const minutes = (1200 + Math.floor(s.time * 0.9)) % 1440;
+  text(
+    String(Math.floor(minutes / 60)).padStart(2, "0") +
+      ":" +
+      String(minutes % 60).padStart(2, "0"),
+    vw - 48,
+    vh - 18,
+    gold,
+    15,
+  );
+  if (!reduce && e.flash > s.time) rect(0, 0, vw, vh, "#ffffff55");
+  if (e.cut) {
+    rect(0, 0, vw, 32, ink);
+    rect(0, vh - 32, vw, 32, ink);
+    text("● REC   /   CUT!   " + e.cut.toFixed(1), vw / 2, vh - 9, pink, 18);
+    for (const x of [23, vw - 23])
+      for (const y of [56, vh - 56]) {
+        rect(x, y, x < vw / 2 ? 26 : -26, 3, "white");
+        rect(x, y, 3, y < vh / 2 ? 26 : -26, "white");
+      }
+  }
+  if (e.evolution && s.time < e.until) {
+    rect(0, vh * 0.68 - 29, vw, 46, ink);
+    text("NEW  /  " + e.evolution[+en], vw / 2, vh * 0.68, gold, 19);
+  }
+  if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
   const boss = s.finale;
   if (boss && boss.hp > 0) {
     const title = s.headliner[+en];

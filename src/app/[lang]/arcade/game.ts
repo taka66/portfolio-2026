@@ -1,3 +1,4 @@
+import { Encore, director } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
 import { Night, regulars } from "./night";
@@ -130,6 +131,13 @@ export const menu = [
     "Gain 25% power per drink and sway. 3 drinks unlock late Overdrive",
     "🍺",
   ],
+  [
+    "映画監督",
+    "Director",
+    "20秒ごとに客を止め、再開時に全体攻撃",
+    "Freeze the crowd every 20s, then hit everyone",
+    "🎬",
+  ],
 ] as const;
 export const recipes = [
   {
@@ -156,6 +164,42 @@ export const recipes = [
       "Wider pools that trap guests",
     ],
   },
+  {
+    base: tea,
+    partner: 4,
+    name: ["氷結台湾茶", "Iced tea"],
+    effect: [
+      "6秒ごとに氷が砕け、周囲の客が凍る",
+      "Shatter ice and freeze nearby guests every 6s",
+    ],
+  },
+  {
+    base: mule,
+    partner: 2,
+    name: ["ダブル・モスコ", "Double Mule"],
+    effect: [
+      "吹き飛ばした直後にもう一度衝撃波",
+      "A second kick follows the first",
+    ],
+  },
+  {
+    base: shot,
+    partner: 0,
+    name: ["イエガーボム", "Jäger Bomb"],
+    effect: ["配ったショットが弾けて周囲を巻き込む", "Shots burst on contact"],
+  },
+  {
+    base: 3,
+    partner: fizz,
+    name: ["泡の大噴射", "Foam burst"],
+    effect: ["シャンパンを前後に噴射", "Spray champagne in both directions"],
+  },
+  {
+    base: 3,
+    partner: lemon,
+    name: ["追いレモンサワー", "Lemon soda"],
+    effect: ["レモンが弾けてさらに3回跳ねる", "Three extra citrus bounces"],
+  },
 ] as const;
 export const caps = [
   4,
@@ -177,6 +221,7 @@ export const caps = [
   4,
   3,
   4,
+  1,
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -186,6 +231,9 @@ export const bottleEvolution = {
 } as const;
 export type Point = { x: number; y: number };
 export type Guest = Point & {
+  role?: number;
+  acted?: boolean;
+  lastHit?: Fx;
   regular?: number;
   rush?: boolean;
   skin: number;
@@ -208,6 +256,8 @@ type Bottle = Point & {
   life: number;
 };
 type Fx = Point & {
+  total?: number;
+  critical?: boolean;
   accent?: "bell" | "tea" | "kick";
   from?: Point;
   age: number;
@@ -217,6 +267,8 @@ type Fx = Point & {
   text: string;
 };
 export type Sound =
+  | "stop"
+  | "crit"
   | "bass"
   | "hit"
   | "glass"
@@ -233,6 +285,18 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const orbit = (t: number, i: number, n: number) =>
   t * 3.2 + (i * 2 * Math.PI) / n;
 export class Shift {
+  encore = new Encore();
+  costume = false;
+  endless = false;
+  daily = 0;
+  seed = 0;
+  totals = Array(menu.length + 2).fill(0) as number[];
+  random() {
+    if (!this.daily) return Math.random();
+    this.seed = (this.seed * 16807) % 2147483647;
+    return this.seed / 2147483647;
+  }
+
   vault = new Vault();
   volley = 0;
   hitStop = 0;
@@ -327,14 +391,22 @@ export class Shift {
       (1 + 0.05 * this.vault.bonus)
     );
   }
+  extend() {
+    if (this.mode !== "win" || this.endless) return;
+    this.paidTips = this.tips;
+    this.endless = true;
+    this.mode = "play";
+  }
+  paidTips = 0;
   get tips() {
     return (
       Math.floor(this.kills / 15) +
       Math.floor(this.time / 30) +
-      (this.mode === "win" ? 40 : 0)
+      (this.mode === "win" || this.endless ? 40 : 0) -
+      this.paidTips
     );
   }
-  add(kind: number, angle = Math.random() * Math.PI * 2) {
+  add(kind: number, angle = this.random() * Math.PI * 2) {
     const elite = kind === 4;
     const hp = elite
       ? 600 + this.time * 7
@@ -354,7 +426,7 @@ export class Shift {
     ][kind];
     const skin = elite
       ? skins[(this.boss - 1) % skins.length]
-      : skins[Math.floor(Math.random() * skins.length)];
+      : skins[Math.floor(this.random() * skins.length)];
     this.guests.push({
       ...pos,
       skin,
@@ -368,7 +440,7 @@ export class Shift {
       ice: 0,
       dazed: 0,
       step: 0,
-      seed: Math.random() * 6.28,
+      seed: this.random() * 6.28,
     });
   }
   fx(
@@ -391,24 +463,40 @@ export class Shift {
         accent,
       });
   }
-  damage(g: Guest, power: number) {
+  damage(g: Guest, power: number, source = 0) {
     if (g.hp <= 0) return;
-    const crit = Math.random() < 0.12;
+    const crit = this.random() < 0.12;
     const amount = Math.round(power * (crit ? 2 : 1));
+    this.totals[source] += Math.min(g.hp, amount);
     g.hp -= amount;
     g.flash = 0.09;
-    this.fx(
-      g,
-      0,
-      crit ? "#ffcf52" : "#fff",
-      String(amount) + (crit ? "!" : ""),
-    );
+    if (crit) this.sound("crit");
+    let hit = g.lastHit;
+    if (!hit || hit.age > 0.18) {
+      hit = {
+        x: g.x,
+        y: g.y,
+        age: 0,
+        r: 0,
+        life: 0.38,
+        color: "#fff",
+        text: "",
+      };
+      if (this.effects.length < 170) this.effects.push(hit);
+      else hit.age = 1;
+      g.lastHit = hit;
+    }
+    hit.total = (hit.total ?? 0) + amount;
+    hit.critical ||= crit;
+    hit.color = hit.critical ? "#ffdc34" : "#fff";
+    hit.text = hit.total + (hit.critical ? "!" : "");
     if (g.hp > 0) {
       this.sound("hit");
       return;
     }
     const elite = g.kind === 4;
     this.kills++;
+    this.encore.onKO(this, g);
     if (this.time >= this.windowEnd) {
       this.volley = 0;
       this.windowEnd = this.time + 0.55;
@@ -444,7 +532,7 @@ export class Shift {
     if (elite) {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.shake = 0.24;
-      this.vault.drop(g, this.time, g === this.finale ? 1 : undefined);
+      this.vault.drop(g, this.time, g === this.finale ? 1 : this.random());
       if (g === this.finale) {
         this.night.announce(this, ["大トリ撃破！", "BOSS DOWN!"]);
         this.sound("level");
@@ -466,6 +554,7 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
+          (i !== director || this.time >= 180) &&
           (i !== diva || this.time >= 300) &&
           (i !== shirt || this.time >= 120) &&
           this.upgrades[i] < caps[i] &&
@@ -503,6 +592,15 @@ export class Shift {
       this.debuted = true;
       this.choices.push(...pool.splice(pool.indexOf(diva), 1));
     }
+    if (
+      !exclude.length &&
+      this.time >= 180 &&
+      !this.encore.offered &&
+      pool.includes(director)
+    ) {
+      this.encore.offered = true;
+      this.choices.push(...pool.splice(pool.indexOf(director), 1));
+    }
     for (const id of exclude.length ? [] : (featured[this.level] ?? [])) {
       if (this.choices.length >= 3) break;
       const at = pool.indexOf(id);
@@ -512,23 +610,23 @@ export class Shift {
     if (!this.choices.length) {
       const core = pool.filter((i) => i < 4);
       if (core.length) {
-        const id = core[Math.floor(Math.random() * core.length)];
+        const id = core[Math.floor(this.random() * core.length)];
         this.choices.push(...pool.splice(pool.indexOf(id), 1));
       }
     }
     while (pool.length && this.choices.length < 3)
       this.choices.push(
-        ...pool.splice(Math.floor(Math.random() * pool.length), 1),
+        ...pool.splice(Math.floor(this.random() * pool.length), 1),
       );
     this.rareChoice = null;
-    if (this.level >= 5 && Math.random() < 0.12) {
+    if (this.level >= 5 && this.random() < 0.12) {
       const eligible = this.choices.filter(
         (id) =>
           (id < 8 || id === lemon || id === fizz || id === wine) &&
           this.upgrades[id] + 2 <= caps[id],
       );
       this.rareChoice =
-        eligible[Math.floor(Math.random() * eligible.length)] ?? null;
+        eligible[Math.floor(this.random() * eligible.length)] ?? null;
     }
     return true;
   }
@@ -556,7 +654,10 @@ export class Shift {
         this.upgrades[base] &&
         this.upgrades[partner]
       ) {
+        this.encore.evolution = name;
+        this.encore.until = this.time + 1.5;
         this.specials.reset(base);
+        this.specials.reset(partner);
         this.fx(this.p, 115, "#ffcf49", name[1], 1.25);
         this.sound("fever");
       }
@@ -570,13 +671,17 @@ export class Shift {
   }
   tick(dt: number, x: number, y: number, reduce = false) {
     if (this.mode !== "play") return;
+    if (this.encore.finish > 0) {
+      this.encore.finish = Math.max(0, this.encore.finish - dt);
+      return;
+    }
     if (this.intro > 0) {
       this.intro = Math.max(0, this.intro - dt);
       return;
     }
     const clockStep = dt;
     this.time += clockStep;
-    if (this.time >= duration) {
+    if (!this.endless && this.time >= duration) {
       this.time = duration;
       this.mode = "win";
       return;
@@ -594,11 +699,15 @@ export class Shift {
     this.comboTime -= dt;
     if (this.comboTime <= 0) this.chain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
+    this.encore.tick(this, clockStep);
     const speed =
-      (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt) /
+      ((this.time < this.encore.slow ? 0.28 : 1) *
+        (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
     const sway =
-      (this.night.rushUntil > this.time ? 0 : u[round]) *
+      (this.night.rushUntil > this.time
+        ? 0
+        : u[round] + (this.encore.sway > this.time ? 2 : 0)) *
       0.145 *
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
@@ -613,7 +722,7 @@ export class Shift {
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
       const t = this.time,
-        roll = Math.random();
+        roll = this.random();
       this.add(
         t > 45 && roll < 0.18
           ? 2
@@ -647,7 +756,7 @@ export class Shift {
       this.nextMic = this.time;
     }
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
-    if (this.time >= this.nextMic) {
+    if (!this.encore.cut && this.time >= this.nextMic) {
       const singer =
         (this.finale && this.finale.hp > 0 ? this.finale : undefined) ??
         this.guests.find((g) => g.hp > 0 && g.kind === 4) ??
@@ -708,7 +817,7 @@ export class Shift {
       }
     }
     for (const h of this.hazards) {
-      h.age += dt;
+      if (!this.encore.cut) h.age += dt;
       if (h.age < 1.1) continue;
       this.fx(h, h.r, "#e11959");
       if (dist(p, h) < h.r && !this.hurt) {
@@ -717,6 +826,7 @@ export class Shift {
         this.shake = 0.16;
         this.sound("hurt");
         if (!this.hp) {
+          this.sound("stop");
           this.mode = "lost";
           return;
         }
@@ -779,6 +889,7 @@ export class Shift {
         this.hero.delay *
         0.92 *
         0.85 ** u[1] *
+        (this.night.beats ? 0.72 : 1) *
         (this.fever ? 0.76 : 1) *
         (this.lastRound ? 0.65 : 1);
     }
@@ -787,7 +898,8 @@ export class Shift {
       this.fx(p, radius, "#ffc255", "", 0.48, "bell");
       this.sound("bell");
       for (const g of this.guests)
-        if (dist(p, g) < radius) this.damage(g, this.power * (1 + u[5] * 0.45));
+        if (dist(p, g) < radius)
+          this.damage(g, this.power * (1 + u[5] * 0.45), 5);
       this.bell = 5 - u[5] * 0.5;
     }
     this.shots = this.shots.filter((b) => {
@@ -796,12 +908,16 @@ export class Shift {
       b.life -= dt;
       const hit = this.guests.find((g) => g.hp > 0 && dist(b, g) < g.r + 6);
       if (!hit) return b.life > 0;
-      this.damage(hit, this.power);
+      this.damage(
+        hit,
+        this.power * (hit.role === 9 ? 0.45 : 1),
+        b.star ? diva : 0,
+      );
       if (u[3]) {
         const r = 30 + u[3] * 14;
         this.fx(b, r, "#38ffc4", "", 0.22);
         for (const g of this.guests)
-          if (g !== hit && dist(g, b) < r) this.damage(g, this.power * 0.65);
+          if (g !== hit && dist(g, b) < r) this.damage(g, this.power * 0.65, 3);
       }
       if (b.cascade) {
         let from = hit;
@@ -838,6 +954,7 @@ export class Shift {
       g.ice -= dt;
       g.dazed -= dt;
       const d = dist(g, p) || 1;
+      this.encore.act(this, g, d);
       const rush = (this.time + g.seed) % 3.6;
       const speed =
         (g.skin === water && rush > 2.85
@@ -847,7 +964,7 @@ export class Shift {
             : g.skin === 12 && rush > 3
               ? 2.25
               : 1) *
-        (g.dazed > 0
+        (this.encore.cut || g.dazed > 0
           ? 0
           : u[spice] && d < 95 + u[spice] * 18
             ? 0.65 - 0.1 * u[spice]
@@ -868,7 +985,7 @@ export class Shift {
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) {
           const group = cells.get(key + i + j * 64);
-          if (group)
+          if (group && !this.encore.cut)
             for (const other of group) {
               const delta = dist(g, other),
                 overlap = (g.r + other.r) * 0.92 - delta;
@@ -894,19 +1011,21 @@ export class Shift {
             ) <
             g.r + 9
           ) {
-            this.damage(g, this.power * 0.8);
+            this.damage(g, this.power * 0.8, 4);
             g.ice = 0.32;
+            if (this.encore.cut) break;
             g.x -= Math.cos(a) * 13;
             g.y -= Math.sin(a) * 13;
             break;
           }
         }
-      if (g.hp > 0 && !this.hurt && dist(p, g) < g.r + 8) {
+      if (g.hp > 0 && !this.encore.cut && !this.hurt && dist(p, g) < g.r + 8) {
         this.hp = Math.max(0, this.hp - (g.kind === 4 ? 25 : 10));
         this.hurt = 0.78;
         this.shake = 0.15;
         this.sound("hurt");
         if (!this.hp) {
+          this.sound("stop");
           this.mode = "lost";
           return;
         }
@@ -934,7 +1053,12 @@ export class Shift {
       return true;
     });
     // Bank XP through the chest flight and the opening volley.
-    if (this.vault.drops.length || this.vault.magnet > 0.5) return;
+    if (
+      this.encore.finish ||
+      this.vault.drops.length ||
+      this.vault.magnet > 0.5
+    )
+      return;
     if (this.time >= 300 && !this.debuted && !u[diva] && this.xp < this.need) {
       this.offer();
       return;

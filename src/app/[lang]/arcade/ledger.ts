@@ -29,6 +29,7 @@ export type Ledger = {
   tips: number;
   owned: number;
   book: number;
+  badges: number;
 };
 export function restore(value: unknown): Ledger {
   const a = (
@@ -39,7 +40,8 @@ export function restore(value: unknown): Ledger {
     best: valid(a.best),
     tips: valid(a.tips),
     owned: valid(a.owned) & 15,
-    book: valid(a.book) & 7,
+    book: valid(a.book) & 255,
+    badges: valid(a.badges) & 31,
   };
 }
 export const balance = (a: Ledger) =>

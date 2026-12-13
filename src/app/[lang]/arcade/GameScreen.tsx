@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { achievements, badges, dailySeed, grade, director } from "./encore";
 import { shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes, bottleEvolution } from "./game";
 import { art, draw, type Stick } from "./draw";
@@ -21,6 +22,8 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "director" ||
+    preview() === "closing" ||
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
@@ -49,6 +52,7 @@ function summary(g: Shift) {
     kills: g.kills,
     peak: g.peak,
     tips: g.tips,
+    totals: [...g.totals],
   };
 }
 export default function Game({ en }: { en: boolean }) {
@@ -84,6 +88,7 @@ export default function Game({ en }: { en: boolean }) {
     a = {
       best: Math.max(persisted.best, a.best),
       tips: Math.max(prev.tips, persisted.tips) + (a.tips - prev.tips),
+      badges: persisted.badges | a.badges,
       book: persisted.book | a.book,
       owned: persisted.owned | a.owned,
     };
@@ -102,16 +107,38 @@ export default function Game({ en }: { en: boolean }) {
   const rank = Math.min(10, Math.floor(record.tips / 30));
   const playing = mode === "play";
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
-  const start = () => {
+  const [daily, setDaily] = useState(false),
+    [costume, setCostume] = useState(false);
+  const start = (retry = false) => {
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
     game.current = new Shift(
-      rank,
+      daily ? 0 : rank,
       "manager",
       audio.current.fx,
-      record.owned,
+      daily ? 0 : record.owned,
       street,
     );
+    const shift = game.current;
+    shift.costume = costume;
+    if (daily) {
+      const day = dailySeed();
+      shift.daily = shift.seed = day;
+      shift.street = false;
+      shift.upgrades[[1, 3, 4, 5, 9, 10, 11][day % 7]] = 1;
+    }
+    if (preview() === "director") {
+      shift.time = 180;
+      shift.boss = 1;
+      shift.night.nextWave = 2;
+      shift.upgrades[19] = 1;
+      shift.need = 90;
+    }
+    if (preview() === "closing") {
+      shift.hp = 1;
+      shift.add(2);
+      Object.assign(shift.guests[0], shift.p, { hp: 500 });
+    }
     if (preview() === "vault") {
       const g = game.current;
       g.upgrades[11] = 1;
@@ -153,7 +180,7 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    setMode("loading");
+    setMode(retry ? "play" : "loading");
   };
   const getAudio = useCallback(() => audio.current, []);
   const resumeLoot = useCallback(() => {
@@ -299,6 +326,7 @@ export default function Game({ en }: { en: boolean }) {
                   save({
                     ...r,
                     book,
+                    badges: r.badges | achievements(g),
                     tips: r.tips + g.tips,
                     best: Math.max(g.kills, r.best),
                   });
@@ -308,7 +336,7 @@ export default function Game({ en }: { en: boolean }) {
             if (now >= next || g.mode !== "play") {
               next = now + 65;
               setHud({
-                seconds: Math.ceil(duration - g.time),
+                seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
                 max: g.maxHp,
                 level: g.level,
@@ -380,6 +408,31 @@ export default function Game({ en }: { en: boolean }) {
             <div className={css.overlay}>
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
+                <p>
+                  {badges.map((b, i) => (
+                    <span key={i}>
+                      {record.badges & (1 << i) ? "★" : "☆"}
+                      {b[+en]}　
+                    </span>
+                  ))}
+                </p>
+                {(record.badges & 1) !== 0 ? (
+                  <button
+                    className={css.back}
+                    onClick={() => setCostume(!costume)}
+                  >
+                    {costume
+                      ? t("紺ジャケットに戻す", "Wear navy")
+                      : t("スカジャンを着る", "Wear souvenir jacket")}
+                  </button>
+                ) : (
+                  <p>
+                    {t(
+                      "100人撃破でスカジャン解禁",
+                      "100 KO unlocks a souvenir jacket",
+                    )}
+                  </p>
+                )}
                 <h3>
                   {t("店舗設備", "Equipment")}　·　{balance(record)} TIPS
                 </h3>
@@ -409,10 +462,11 @@ export default function Game({ en }: { en: boolean }) {
                 })}
                 <h3>
                   {t("裏メニュー図鑑", "Recipe book")}　·　
-                  {recipes.filter((_, i) => record.book & (1 << i)).length}/3
+                  {recipes.filter((_, i) => record.book & (1 << i)).length}/
+                  {recipes.length}
                 </h3>
                 {recipes.map((r, i) => (
-                  <p key={r.base}>
+                  <p key={i}>
                     {record.book & (1 << i) ? "✦ " + r.name[+en] : "？？？"}
                     　·　{menu[r.base][+en]} ＋ {menu[r.partner][+en]}
                   </p>
@@ -447,14 +501,37 @@ export default function Game({ en }: { en: boolean }) {
                 )}
               </p>
               <div className={css.venues}>
-                <button aria-pressed={!street} onClick={() => setStreet(false)}>
+                <button
+                  aria-pressed={!daily && !street}
+                  onClick={() => {
+                    setDaily(false);
+                    setStreet(false);
+                  }}
+                >
                   {t("店内", "BAR")}
                 </button>
-                <button aria-pressed={street} onClick={() => setStreet(true)}>
+                <button
+                  aria-pressed={!daily && street}
+                  onClick={() => {
+                    setDaily(false);
+                    setStreet(true);
+                  }}
+                >
                   {t("駅前横丁", "ALLEY")}
                 </button>
+                <button aria-pressed={daily} onClick={() => setDaily(true)}>
+                  DAILY
+                </button>
               </div>
-              <button className={css.start} onClick={start}>
+              {daily && (
+                <small>
+                  {t(
+                    "日替わり・店内 / 設備なし / ランク0",
+                    "Daily bar · no gear · rank 0",
+                  )}
+                </small>
+              )}
+              <button className={css.start} onClick={() => start()}>
                 <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
               </button>
               <small>
@@ -540,7 +617,7 @@ export default function Game({ en }: { en: boolean }) {
               {hud.fever
                 ? "FEVER!"
                 : hud.chain > 1
-                  ? hud.chain + " COMBO"
+                  ? grade(hud.chain) + "  " + hud.chain + " COMBO"
                   : "LAST CALL"}
             </span>
           </div>
@@ -577,7 +654,15 @@ export default function Game({ en }: { en: boolean }) {
                           onClick={() => pick(id)}
                           className={id === s.rareChoice ? css.rare : undefined}
                         >
-                          {id === diva || id === shirt ? (
+                          {id === director ? (
+                            <span
+                              className={css.preview}
+                              style={{
+                                background:
+                                  "url(/arcade/costumes.webp) 100% 0 / 400% 200%",
+                              }}
+                            />
+                          ) : id === diva || id === shirt ? (
                             <span
                               className={css.preview}
                               style={{
@@ -634,7 +719,10 @@ export default function Game({ en }: { en: boolean }) {
                               return null;
                             const other = id === base ? partner : base;
                             return (
-                              <b className={css.recipe} key={base}>
+                              <b
+                                className={css.recipe}
+                                key={base + "-" + partner}
+                              >
                                 {s.upgrades[other] ? (
                                   <>
                                     ✦ {name[+en]}
@@ -669,7 +757,7 @@ export default function Game({ en }: { en: boolean }) {
                       <>
                         <p>
                           {t(
-                            "緑の宝石で強化。右上のDJサークルで全体攻撃。残り5分で変身解禁。",
+                            "緑の宝石で強化。右上のDJサークルで全体攻撃。3分で監督、5分で変身解禁。",
                             "Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
                           )}
                         </p>
@@ -681,7 +769,7 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                           </label>
                           {recipes.map(({ base, partner, name, effect }) => (
-                            <div key={base}>
+                            <div key={base + "-" + partner}>
                               <span>
                                 {s.upgrades[base] ? "✓ " : ""}
                                 {menu[base][+en]} ＋{" "}
@@ -713,14 +801,46 @@ export default function Game({ en }: { en: boolean }) {
                       </>
                     ) : (
                       <>
-                        <p>
-                          +{s.tips} TIPS　 ·　 RANK {rank}
-                          <br />
-                          {t(
-                            "累計30チップごとに体力＋5、攻撃力＋4%（最大10段階）",
-                            "Every 30 tips adds 5 HP and 4% power, up to rank 10.",
-                          )}
-                        </p>
+                        {mode === "lost" && <div className={css.dawn} />}
+                        <div className={css.receipt}>
+                          LAST CALL　/　¥
+                          {(s.kills * 500).toLocaleString("ja-JP")}
+                          <hr />
+                          {s.totals
+                            .map((v, i) => ({ v, i }))
+                            .filter((x) => x.v > 0)
+                            .sort((a, b) => b.v - a.v)
+                            .slice(0, 5)
+                            .map(({ v, i }) => (
+                              <div key={i}>
+                                <span>
+                                  {i === 0
+                                    ? t("ボトル", "Bottle")
+                                    : i === 20
+                                      ? "DJ"
+                                      : i === 21
+                                        ? "STAFF"
+                                        : menu[i][+en]}
+                                </span>
+                                {Math.round(v)} DMG
+                              </div>
+                            ))}
+                          <hr />+{s.tips} TIPS　·　RANK {rank}
+                        </div>
+                        {mode === "win" && (
+                          <button
+                            className={css.back}
+                            onClick={() => {
+                              const g = game.current!;
+                              g.extend();
+
+                              g.mode = "play";
+                              setMode("play");
+                            }}
+                          >
+                            {t("延長営業", "ENDLESS")}
+                          </button>
+                        )}
                         <button
                           className={css.back}
                           onClick={() => {
@@ -734,14 +854,7 @@ export default function Game({ en }: { en: boolean }) {
                         <button
                           className={css.start}
                           onClick={() => {
-                            game.current = new Shift(
-                              rank,
-                              "manager",
-                              audio.current!.fx,
-                              record.owned,
-                              street,
-                            );
-                            setMode("play");
+                            start(true);
                           }}
                         >
                           {t("もう一度", "RETRY")}

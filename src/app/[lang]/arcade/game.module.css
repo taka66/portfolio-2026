@@ -794,3 +794,42 @@
     font-size: 15px;
   }
 }
+.dawn {
+  margin: auto;
+  width: min(400px, 100%);
+  height: clamp(110px, 23dvh, 230px);
+  background: center/cover url(/arcade/closing.webp);
+  image-rendering: pixelated;
+}
+.receipt {
+  margin: 8px auto 14px;
+  background: #fff1d6;
+  color: #251637;
+  max-width: 355px;
+  padding: 12px 15px;
+  font-size: 14px;
+  line-height: 1.45;
+  text-shadow: none;
+}
+.receipt div {
+  display: flex;
+  justify-content: space-between;
+}
+.receipt hr {
+  border: none;
+  border-top: 1px dashed;
+  margin: 6px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .receipt {
+    animation: printSlip 0.48s steps(8);
+  }
+}
+@keyframes printSlip {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

@@ -49,7 +49,11 @@ export class Specials {
     if (u[lemon] && this.timers[0] <= 0) {
       const seen = new Set<Guest>();
       let a = point(p);
-      for (let i = 0; i < 2 + u[lemon] + (u[shot] ? 2 : 0); i++) {
+      for (
+        let i = 0;
+        i < 2 + u[lemon] + (u[3] ? 3 : 0) + (u[shot] ? 2 : 0);
+        i++
+      ) {
         const g = nearest(a, guests, i ? 160 : 270, seen);
         if (!g) break;
         seen.add(g);
@@ -62,7 +66,7 @@ export class Specials {
           charged: !!u[shot],
         });
         if (u[shot]) g.dazed = Math.max(g.dazed, 0.65);
-        s.damage(g, s.power * 0.95);
+        s.damage(g, s.power * 0.95, lemon);
         a = b;
       }
       if (seen.size) {
@@ -75,7 +79,9 @@ export class Specials {
       if (target) {
         const angle = Math.atan2(target.y - p.y, target.x - p.x);
         const hit = new Set<Guest>();
-        for (const offset of u[diva] ? [0, -0.55, 0.55] : [0]) {
+        const angles = u[diva] ? [0, -0.55, 0.55] : [0];
+        if (u[3]) angles.push(Math.PI);
+        for (const offset of angles) {
           const dx = Math.cos(angle + offset),
             dy = Math.sin(angle + offset),
             width = 10 + u[fizz] * 4;
@@ -97,7 +103,7 @@ export class Specials {
               Math.abs(x * dy - y * dx) < width + g.r
             ) {
               hit.add(g);
-              s.damage(g, s.power * (1.5 + 0.35 * u[fizz]));
+              s.damage(g, s.power * (1.5 + 0.35 * u[fizz]), fizz);
             }
           }
         }
@@ -138,7 +144,7 @@ export class Specials {
           ) {
             if (u[spice])
               g.dazed = Math.max(g.dazed, g.kind === 4 ? 0.08 : 0.27);
-            s.damage(g, s.power * (0.35 + 0.12 * u[wine]));
+            s.damage(g, s.power * (0.35 + 0.12 * u[wine]), wine);
           }
       }
     }

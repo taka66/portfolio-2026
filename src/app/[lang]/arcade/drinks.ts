@@ -11,6 +11,7 @@ export class Drinks {
   nextShot = 0;
   nextTea = 0;
   nextKick = 0;
+  echo = Infinity;
   nextStar = 0;
   show = 0;
   nextShow = Infinity;
@@ -39,7 +40,7 @@ export class Drinks {
   }
   tick(s: Shift, dt: number) {
     const { p, upgrades: u, time } = s;
-    if (u[diva] && time >= this.nextShow) this.transform(s);
+    if (!s.encore.cut && u[diva] && time >= this.nextShow) this.transform(s);
     this.show = Math.max(0, this.show - dt);
     this.sip = Math.max(0, this.sip - dt);
     if (this.glasses.length)
@@ -71,7 +72,13 @@ export class Drinks {
           continue;
         this.glasses.push({ x: g.x, y: g.y, age: 0 });
         g.dazed = 0.9;
-        s.damage(g, s.power * 2);
+        s.damage(g, s.power * 2, shot);
+        if (u[0]) {
+          s.fx(g, 72, "#ff8433");
+          for (const other of s.guests)
+            if (other !== g && Math.hypot(other.x - g.x, other.y - g.y) < 72)
+              s.damage(other, s.power, shot);
+        }
         count++;
         if (count === 2 + u[shot]) break;
       }
@@ -80,22 +87,25 @@ export class Drinks {
         s.sound("glass");
       }
     }
-    if (u[mule] && time >= this.nextKick) {
-      const r = 86 + 14 * u[mule];
+    const echo = time >= this.echo;
+    if (u[mule] && (echo || time >= this.nextKick)) {
+      if (echo) this.echo = Infinity;
+      const r = 86 + 14 * u[mule] + (echo ? 90 : 0);
       let hit = false;
       for (const g of s.guests) {
         const dx = g.x - p.x,
           dy = g.y - p.y,
           d = Math.hypot(dx, dy);
         if (g.hp <= 0 || d > r) continue;
-        const push = (g.kind === 4 ? 22 : 80) / (d || 1);
+        const push = s.encore.cut ? 0 : (g.kind === 4 ? 22 : 80) / (d || 1);
         g.x = clamp(g.x + dx * push, 12, W - 12);
         g.y = clamp(g.y + dy * push, 12, H - 12);
-        s.damage(g, s.power * 1.3);
+        s.damage(g, s.power * 1.3, mule);
         hit = true;
       }
       if (hit) {
-        this.nextKick = time + 5 - u[mule] * 0.55;
+        if (!echo && u[2]) this.echo = time + 0.32;
+        if (!echo) this.nextKick = time + 5 - u[mule] * 0.55;
         s.fx(p, r, "#ff7131", "KICK!", 0.46, "kick");
         s.sound("pop");
       }

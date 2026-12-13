@@ -57,15 +57,16 @@ export class Night {
     if (t >= this.djReady && Math.hypot(p.x - booth.x, p.y - booth.y) <= 52) {
       this.djReady = t + (s.owned & 4 ? 30 : 45);
       this.beats = 8;
-      this.nextBeat = Math.ceil(t * 2) / 2;
+      this.nextBeat = t + 60 / (s.finale && s.finale.hp > 0 ? 156 : 144);
       this.announce(s, ["DJタイム", "DJ TIME"]);
     }
     if (this.beats && t >= this.nextBeat) {
       this.beats--;
-      this.nextBeat += 0.5;
+      this.nextBeat += 60 / (s.finale && s.finale.hp > 0 ? 156 : 144);
       s.fx(p, 370, this.beats % 2 ? "#36ffda" : "#ff48bb", "", 0.49);
       s.sound("bass");
-      for (const g of s.guests) s.damage(g, s.power * 0.62);
+      for (const g of s.guests)
+        s.damage(g, s.power * (this.beats === 0 ? 2 : 0.62), 20);
     }
     if (t >= 300 && s.upgrades[18] >= 3 && t >= this.nextRush) {
       this.rushUntil = t + 6;

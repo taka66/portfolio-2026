@@ -45,7 +45,7 @@ export class Vault {
         this.prizes.push({ id: -1, level: this.bonus });
         continue;
       }
-      const id = choices[Math.floor(Math.random() * choices.length)];
+      const id = choices[Math.floor(s.random() * choices.length)];
       s.upgrade(id);
       this.prizes.push({ id, level: s.upgrades[id] });
     }
