@@ -16,11 +16,12 @@ import { Postcard } from "./Postcard";
 import { useMusic } from "./useMusic";
 import { Workshop } from "./Workshop";
 import Snowfall from "./Snowfall";
-import Snowball from "./Snowball";
+import dynamic from "next/dynamic";
 
 import Tree from "./Tree";
 import s from "./santa.module.css";
 
+const Snowball = dynamic(() => import("./Snowball"), { ssr: false });
 const empty: Person[] = [];
 const messages: Record<string, [string, string]> = {
   invalid: ["入力内容を確認してください。", "Check your entries."],
@@ -131,7 +132,9 @@ export default function Santa({ en }: { en: boolean }) {
   useEffect(() => {
     if (
       process.env.NODE_ENV === "development" &&
-      new URLSearchParams(location.search).get("preview") === "bartender"
+      ["bartender", "arcade"].includes(
+        new URLSearchParams(location.search).get("preview") ?? "",
+      )
     ) {
       const frame = requestAnimationFrame(() => setArena(true));
       return () => cancelAnimationFrame(frame);

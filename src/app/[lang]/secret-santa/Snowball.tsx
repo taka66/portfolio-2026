@@ -14,6 +14,7 @@ import {
   type Character,
 } from "@/lib/santa/avatars";
 import { Avatar } from "./Avatar";
+import Arcade from "./Arcade";
 import { Cup } from "./Cup";
 import { sit, type Seat } from "./stands";
 import { connect, type Sync } from "./link";
@@ -130,6 +131,9 @@ export default function Snowball({
       /* The viewport layout also works without native fullscreen. */
     }
   }
+  const [help, setHelp] = useState(false);
+  const [setup, setSetup] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [seat, setSeat] = useState<Seat>();
   const [viewer, selectViewer] = useState("");
   const [wins, record] = useState<string[]>([]);
@@ -210,13 +214,13 @@ export default function Snowball({
     finished.current = false;
     touch.current = 0;
     setError(false);
-  }, [setEncore, setEarned]);
+  }, [setEncore, setEarned, pick, setError]);
   const lost = useCallback(() => {
     if (!finished.current) {
       back();
       setError(true);
     }
-  }, [back]);
+  }, [back, setError]);
   function leaveSeat() {
     exitSeat.current();
     streamCanvas.current?.getContext("2d")?.clearRect(0, 0, 440, 264);
@@ -326,12 +330,14 @@ export default function Snowball({
       lost,
     );
   }
+  const title = !match && !waiting && !setup && !seat && !error;
+  const launchRef = useRef<HTMLButtonElement>(null);
   const [paused, setPaused] = useState(-1);
   const togglePause = useRef(() => {});
   const holdMusic = useEffectEvent((value: boolean) => player.hold(value));
   useEffect(() => {
     const el = canvas.current;
-    if (!el) return;
+    if (!el || title) return;
     const cast = match?.cast ?? [hero, character(opponent?.avatar ?? bot)];
     const sheet = new Image();
     sheet.src = "/secret-santa/runners.png";
@@ -817,8 +823,15 @@ export default function Snowball({
     en,
     previewBoss,
     previewCounter,
+    title,
     level,
   ]);
+
+  useEffect(() => {
+    if (title && !selecting) launchRef.current?.focus({ preventScroll: true });
+    dialog.current?.scrollTo(0, 0);
+    stage.current?.scrollTo(0, 0);
+  }, [match, title, waiting, selecting]);
   const inGame = !!match && !done;
   const switchMusic = useEffectEvent((stage: number | null) =>
     player.game(stage),
@@ -846,6 +859,68 @@ export default function Snowball({
       start({ ...match });
     }
   };
+  const selection = (
+    <div className={s.fighters}>
+      {fighters.map((id) => (
+        <button
+          key={id}
+          aria-label={
+            id === "bar" ? t("店長", "Bartender") : portraits[id][Number(en)]
+          }
+          aria-pressed={hero === id}
+          onClick={() => {
+            choose(id);
+            setSelecting(false);
+          }}
+        >
+          {id === "bar" ? (
+            <canvas width={96} height={96} ref={badge} />
+          ) : (
+            <Avatar id={id} />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+  const startButton = (
+    <button
+      disabled={!!seat && (!seat.live || seat.id === opponent?.id)}
+      className={s.go}
+      onClick={battle}
+    >
+      ▶　
+      {opponent
+        ? t("対戦スタート", "Start match")
+        : t(
+            previewBoss
+              ? previewCounter
+                ? "店長の変身を試す"
+                : "店長戦を試す（2点から）"
+              : "1P スタート ・ 第3戦はボス！",
+            previewBoss
+              ? previewCounter
+                ? "Preview transformation"
+                : "Preview boss · start with 2 points"
+              : "1P Start · Boss in round 3",
+          )}
+    </button>
+  );
+  function cycle(delta: number) {
+    choose(
+      fighters[
+        (fighters.indexOf(hero) + delta + fighters.length) % fighters.length
+      ],
+    );
+  }
+  const fighterName =
+    hero === "bar"
+      ? t("とあるbarの店長", "The Bartender")
+      : portraits[hero][Number(en)];
+  function quickStart() {
+    setHelp(false);
+    setSelecting(false);
+    solo(previewBoss ? 3 : 1);
+  }
   return (
     <dialog
       ref={dialog}
@@ -862,7 +937,16 @@ export default function Snowball({
             "--reach": Math.max(pads.stick, pads.action * 2 + 8) + "px",
           } as React.CSSProperties
         }
+        data-title={title}
         data-playing={inGame}
+        data-setup={!title && !match && !waiting && !seat}
+        onKeyDown={(e) => {
+          if (!title || e.altKey || e.metaKey || e.ctrlKey) return;
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            cycle(e.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
         onContextMenu={(e) => {
           if (inGame) e.preventDefault();
         }}
@@ -879,7 +963,9 @@ export default function Snowball({
                   ? t("深夜のカウンター", "After Midnight")
                   : maps[theme(match.map)][Number(en)]) +
                 (match.real ? " · REAL" : "")
-              : "❄ SNOWBALL CLUB"}
+              : title
+                ? "❄ ARCADE"
+                : "❄ SNOWBALL CLUB"}
           </b>
           {inGame && (
             <button
@@ -948,6 +1034,144 @@ export default function Snowball({
           )}
           <button onClick={close}>{t("閉じる", "Close")} ×</button>
         </div>
+        {title && (
+          <>
+            {help ? (
+              <div className={s.manual}>
+                <strong>HOW TO PLAY</strong>
+                {[
+                  [
+                    t("移動", "MOVE"),
+                    t(
+                      "パッドか矢印キーで移動。雪棚に近づくと雪玉を補充。",
+                      "Move with the pad or arrows. Refill near snowbanks.",
+                    ),
+                  ],
+                  [
+                    t("投げる", "FIRE"),
+                    t(
+                      "相手が見えれば自動照準。タップで狙い撃ち。長押しで速球。",
+                      "Auto-aim in sight. Tap to aim or hold Fire for speed.",
+                    ),
+                  ],
+                  [
+                    t("山なり", "LOB"),
+                    t(
+                      "雪棚を越えて投げる。PCではVキー。",
+                      "Throw over cover with Lob or V.",
+                    ),
+                  ],
+                  [
+                    t("ダッシュ", "DASH"),
+                    t(
+                      "方向を2回入力するかShift。ぎりぎりで避けると即回復。",
+                      "Double-tap or Shift. A close dodge restores your dash.",
+                    ),
+                  ],
+                  [
+                    t("必殺技", "SPECIAL"),
+                    t(
+                      "100%で必殺ボタンかBキー。",
+                      "At 100% press Special or B.",
+                    ),
+                  ],
+                ].map(([key, value]) => (
+                  <div key={key}>
+                    <strong>{key}</strong>
+                    {value}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <button
+                className={s.poster}
+                onClick={quickStart}
+                aria-label={t(
+                  "タイトルをタップして1Pスタート",
+                  "Tap title to start solo",
+                )}
+              >
+                <Arcade hero={hero} rival={previewBoss ? "bar" : bot} />
+              </button>
+            )}
+            <div className={s.lobby}>
+              <button
+                ref={launchRef}
+                className={s.startNow}
+                onClick={quickStart}
+              >
+                {previewBoss
+                  ? previewCounter
+                    ? t("店長の変身を試す", "Preview transformation")
+                    : t("店長戦を試す（2点から）", "Preview boss")
+                  : t("▶　1P スタート", "▶　1P START")}
+              </button>
+              <div className={s.pickRow}>
+                <button
+                  aria-label={t("前のキャラ", "Previous fighter")}
+                  onClick={() => cycle(-1)}
+                >
+                  ◀
+                </button>
+                <button
+                  aria-expanded={selecting}
+                  onClick={() => setSelecting(!selecting)}
+                >
+                  <span>
+                    {hero === "bar" ? (
+                      <canvas width={96} height={96} ref={badge} />
+                    ) : (
+                      <Avatar id={hero} />
+                    )}
+                  </span>
+                  <span aria-live="polite">
+                    {fighterName}
+                    <small>
+                      {selecting
+                        ? t("一覧を閉じる", "Hide roster")
+                        : t("キャラ選択 ▾", "Select fighter ▾")}
+                    </small>
+                  </span>
+                </button>
+                <button
+                  aria-label={t("次のキャラ", "Next fighter")}
+                  onClick={() => cycle(1)}
+                >
+                  ▶
+                </button>
+              </div>
+              {selecting && selection}
+              <div className={s.skill}>{traits[hero][Number(en)]}</div>
+              <div className={s.links}>
+                <button
+                  onClick={() => {
+                    setSelecting(false);
+                    setHelp(false);
+                    setSetup(true);
+                  }}
+                >
+                  {me
+                    ? t("対戦・ゲーム設定", "VS & settings")
+                    : t("ステージ・設定", "Stage & settings")}
+                </button>
+                <button
+                  onClick={() => {
+                    setSelecting(false);
+                    setHelp(!help);
+                  }}
+                >
+                  {help ? t("タイトルへ", "Title") : t("遊び方", "How to play")}
+                </button>
+              </div>
+              <small>
+                {t(
+                  "60秒で5点先取　·　第3戦はボス！",
+                  "First to 5 · 60s · Boss in round 3",
+                )}
+              </small>
+            </div>
+          </>
+        )}
         <div className={s.preview} data-watch={seat?.mode === "watch"}>
           <canvas
             className={s.broadcast}
@@ -1003,6 +1227,9 @@ export default function Snowball({
               ) : (
                 t("相手が一時停止中です", "Waiting for opponent")
               )}
+              <button onClick={back}>
+                {t("メニューに戻る", "Quit to menu")}
+              </button>
             </div>
           )}
         </div>
@@ -1183,14 +1410,91 @@ export default function Snowball({
               </p>
               <button onClick={back}>{t("戻る", "Back")}</button>
             </div>
-          ) : (
+          ) : title ? null : (
             <>
-              <p>
-                {t(
-                  "60秒で5点先取。同点なら延長戦。雪棚は5球で壊れます。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 被弾や回避で100%になると必殺技（B）が使えます。",
-                  "First to 5 in 60s. Ties go to overtime. Five regular hits break a bank. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! At 100% press B for your special.",
-                )}
-              </p>
+              {!seat && (
+                <button
+                  className={s.returnTitle}
+                  onClick={() => {
+                    pick(undefined);
+                    setError(false);
+                    setSetup(false);
+                    setHelp(false);
+                  }}
+                >
+                  {t("◀ タイトルへ", "◀ Title")}
+                </button>
+              )}
+              <details className={s.config}>
+                <summary>{t("遊び方", "How to play")}</summary>
+                <p>
+                  {t(
+                    "方向パッドか矢印キーで移動。雪棚のそばで雪玉を補充できます。ⅡボタンかPキーで一時停止。",
+                    "Move with the pad or arrow keys. Refill near a snowbank. Pause with Ⅱ or P.",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "60秒で5点先取。同点なら延長戦。雪棚は5球で壊れます。「投げる」かスペースを長押しして離すと速球。山なり（V / Q）で雪棚越え。タップで狙い撃ち、Fで連投。方向2回かShiftでダッシュ。CLOSEで即回復！ 被弾や回避で100%になると必殺技（B）が使えます。",
+                    "First to 5 in 60s. Ties go to overtime. Five regular hits break a bank. Hold Fire or Space and release for speed. Lob (V / Q) over banks. Tap to aim, F for rapid fire. Double-tap or Shift to dash. Close calls reset dash! At 100% press B for your special.",
+                  )}
+                </p>
+              </details>{" "}
+              {me && (
+                <div className={s.bottom}>
+                  <select
+                    aria-label={t("対戦相手", "Opponent")}
+                    value={opponent?.id ?? ""}
+                    onChange={(e) =>
+                      pick(roster.find((p) => p.id === e.target.value))
+                    }
+                  >
+                    <option value="">{t("1Pモード", "1P mode")}</option>
+                    {roster
+                      .filter((p) => p.id !== me.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    onClick={() => {
+                      setError(false);
+                      sync()
+                        .then((v) => {
+                          if (
+                            v.people.map((p) => p.id).join() !==
+                            roster.map((p) => p.id).join()
+                          )
+                            record([]);
+                          setRoster(v.people);
+                          pick(undefined);
+                        })
+                        .catch(() => setError(true));
+                    }}
+                  >
+                    {t("更新", "Refresh")}
+                  </button>
+                </div>
+              )}
+              {!me && (
+                <small>
+                  {t(
+                    "対人戦は同じ招待リンクから参加した2人で遊べます。",
+                    "Join the same invitation to play a friend.",
+                  )}
+                </small>
+              )}
+              {opponent && (
+                <p>
+                  {t(
+                    "お互いに相手を選んでスタート。直接通信のため相手にIPアドレスが伝わる場合があります。",
+                    "Select each other and start. Direct play may expose your IP address to your opponent.",
+                  )}
+                </p>
+              )}
+              <div className={s.launch}>{startButton}</div>
               {controlsMap ? (
                 <div className={s.settings}>
                   <select
@@ -1312,26 +1616,7 @@ export default function Snowball({
                   </section>
                 </div>
               </details>
-              <div className={s.fighters}>
-                {fighters.map((id) => (
-                  <button
-                    key={id}
-                    aria-label={
-                      id === "bar"
-                        ? t("店長", "Bartender")
-                        : portraits[id][Number(en)]
-                    }
-                    aria-pressed={hero === id}
-                    onClick={() => choose(id)}
-                  >
-                    {id === "bar" ? (
-                      <canvas width={96} height={96} ref={badge} />
-                    ) : (
-                      <Avatar id={id} />
-                    )}
-                  </button>
-                ))}
-              </div>
+              {selection}{" "}
               <div className={s.choose}>
                 <button
                   aria-label={t("前のキャラ", "Previous fighter")}
@@ -1418,60 +1703,6 @@ export default function Snowball({
                   </button>
                 </div>
               )}
-              {me && (
-                <div className={s.bottom}>
-                  <select
-                    aria-label={t("対戦相手", "Opponent")}
-                    value={opponent?.id ?? ""}
-                    onChange={(e) =>
-                      pick(roster.find((p) => p.id === e.target.value))
-                    }
-                  >
-                    <option value="">{t("1Pモード", "1P mode")}</option>
-                    {roster
-                      .filter((p) => p.id !== me.id)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    onClick={() => {
-                      setError(false);
-                      sync()
-                        .then((v) => {
-                          if (
-                            v.people.map((p) => p.id).join() !==
-                            roster.map((p) => p.id).join()
-                          )
-                            record([]);
-                          setRoster(v.people);
-                          pick(undefined);
-                        })
-                        .catch(() => setError(true));
-                    }}
-                  >
-                    {t("更新", "Refresh")}
-                  </button>
-                </div>
-              )}
-              {!me && (
-                <small>
-                  {t(
-                    "対人戦は同じ招待リンクから参加した2人で遊べます。",
-                    "Join the same invitation to play a friend.",
-                  )}
-                </small>
-              )}
-              {opponent && (
-                <p>
-                  {t(
-                    "お互いに相手を選んでスタート。直接通信のため相手にIPアドレスが伝わる場合があります。",
-                    "Select each other and start. Direct play may expose your IP address to your opponent.",
-                  )}
-                </p>
-              )}
               {me && roster.length > 1 && !seat && (
                 <details className={s.config}>
                   <summary>{t("観戦席", "Spectator")}</summary>
@@ -1522,27 +1753,6 @@ export default function Snowball({
                   )}
                 </p>
               )}
-              <button
-                disabled={!!seat && (!seat.live || seat.id === opponent?.id)}
-                className={s.go}
-                onClick={battle}
-              >
-                ▶　
-                {opponent
-                  ? t("対戦スタート", "Start match")
-                  : t(
-                      previewBoss
-                        ? previewCounter
-                          ? "店長の変身を試す"
-                          : "店長戦を試す（2点から）"
-                        : "1P スタート ・ 第3戦はボス！",
-                      previewBoss
-                        ? previewCounter
-                          ? "Preview transformation"
-                          : "Preview boss · start with 2 points"
-                        : "1P Start · Boss in round 3",
-                    )}
-              </button>
             </>
           )}
         </div>

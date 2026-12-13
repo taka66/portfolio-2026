@@ -877,3 +877,250 @@
     top: 83px;
   }
 }
+.game .stage[data-title="true"] .preview,
+.game .stage[data-title="true"] .options {
+  display: none;
+}
+.game .stage[data-title="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  gap: 12px;
+}
+.stage[data-title="true"] .top {
+  grid-column: 1/-1;
+}
+.game .stage button.poster {
+  padding: 0;
+  display: block;
+  width: 100%;
+  border: 2px solid #6685d0;
+  box-shadow: 0 0 0 3px #091331;
+  overflow: hidden;
+  position: relative;
+  border-radius: 10px;
+  min-height: 0;
+}
+.poster canvas {
+  width: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.poster:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0 2px, #11163913 2px 3px);
+  pointer-events: none;
+}
+.lobby {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+.game .lobby .startNow {
+  border: 2px solid #fff6b9;
+  background: linear-gradient(#ffe78d 0 48%, #ffca50 49%);
+  color: #33203c;
+  border-radius: 9px;
+  box-shadow:
+    0 4px #ba6231,
+    0 6px #0c1133;
+  font: bold 18px monospace;
+  letter-spacing: 0.06em;
+  min-height: 51px;
+  margin-bottom: 6px;
+}
+.startNow:hover {
+  filter: brightness(1.05);
+}
+.pickRow,
+.links {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.game .pickRow button {
+  min-width: 44px;
+  padding: 4px;
+  color: #ffdb81;
+  background: #122248;
+  border-color: #455e91;
+}
+.game .pickRow button:nth-child(2) {
+  flex: 1;
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  color: white;
+  font-size: 14px;
+}
+.pickRow span:first-child {
+  width: 42px;
+  flex: none;
+  display: block;
+}
+.pickRow canvas {
+  width: 100%;
+  display: block;
+  border-radius: 50%;
+}
+.pickRow small,
+.lobby > small {
+  display: block;
+  color: #96d8ff;
+  font-size: 11px;
+  font-weight: 500;
+}
+.skill {
+  color: #ffdd91;
+  font-size: 13px;
+}
+.game .links button {
+  flex: 1;
+  padding: 6px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.game .stage .lobby .fighters {
+  width: 100%;
+}
+.game .stage .lobby .fighters button {
+  min-height: 42px;
+}
+.game .returnTitle {
+  margin-top: 8px;
+  width: 100%;
+}
+@media (max-width: 440px) {
+  .stage[data-title="true"] .top b {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (min-width: 540px), (min-width: 900px) {
+  .game:has(.stage[data-title="true"]) {
+    width: min(96vw, 1040px);
+  }
+  .game[data-wide="true"]:has(.stage[data-title="true"]) {
+    width: 100vw;
+  }
+  .game .stage[data-title="true"],
+  .game[data-wide="true"] .stage[data-title="true"],
+  .game[data-wide="false"] .stage[data-title="true"] {
+    grid-template-columns: minmax(0, 1.5fr) minmax(245px, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .game .stage[data-title="true"] {
+    padding-block: 6px;
+    row-gap: 6px;
+  }
+  .lobby {
+    gap: 6px;
+  }
+  .lobby > small {
+    display: none;
+  }
+  .game .stage[data-title="true"] .poster {
+    max-width: calc((87dvh - 56px) * 1.78);
+    margin: auto;
+  }
+}
+.game .lobby {
+  grid-template-columns: minmax(0, 1fr);
+}
+.game .stage .lobby .fighters {
+  min-width: 0;
+  max-height: 205px;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fill, minmax(43px, 1fr));
+  margin: auto;
+}
+.game .stage .lobby .fighters button {
+  width: 100%;
+}
+.game .manual {
+  display: grid;
+  gap: 9px;
+  text-align: left;
+  color: #e2f4ff;
+  background: #0e1839;
+  border: 2px solid #6685d0;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.manual strong {
+  color: #ffda75;
+}
+.manual > strong {
+  text-align: center;
+  font: bold 16px monospace;
+  letter-spacing: 0.15em;
+}
+.manual > div {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+}
+.launch {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #132343;
+}
+.game .launch .go {
+  margin: 4px 0 8px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .game[data-wide="false"]
+    .stage[data-setup="true"]:not(:has(.preview[data-watch="true"])) {
+    display: grid;
+    grid-template-columns: 1fr minmax(244px, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .game .stage[data-setup="true"] .top {
+    grid-column: 1/-1;
+  }
+  .game .stage[data-setup="true"] .options {
+    max-height: calc(93dvh - 82px);
+    overflow: auto;
+    min-width: 0;
+  }
+  .game .stage[data-setup="true"] .preview {
+    min-width: 0;
+  }
+  .game .stage .lobby .fighters {
+    max-height: 134px;
+  }
+}
+
+@media (max-width: 360px), (orientation: landscape) and (max-width: 740px) {
+  .game .pickRow button:nth-child(2) {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .pickRow span:first-child {
+    width: 32px;
+  }
+  .game .pickRow button {
+    padding: 3px;
+  }
+  .pickRow {
+    gap: 4px;
+  }
+  .stage[data-setup="true"] .top b {
+    display: none;
+  }
+}
+.game .stage[data-title="true"] .startNow:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
