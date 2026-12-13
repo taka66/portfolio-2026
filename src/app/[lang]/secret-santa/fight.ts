@@ -1,3 +1,11 @@
+import {
+  stageTick,
+  stageMove,
+  canEnter,
+  guestLanding,
+  train,
+  onTrain,
+} from "./events";
 import { moves, type Fighter } from "./skills";
 import {
   theme,
@@ -24,6 +32,18 @@ export function initial(map = 0, real = false, boss = false) {
   return {
     time: -2,
     pausedBy: -1,
+    nextRound: 4,
+    rounds: 0,
+    guestBall: null as null | {
+      x: number;
+      y: number;
+      prop: "mic" | "basketball";
+      fromX: number;
+      fromY: number;
+      at: number;
+    },
+    falls: [] as { x: number; y: number; at: number }[],
+    charm: null as null | { x: number; y: number },
     hp: fields[map].map(() => 5),
     sudden: false,
     gift: null as Gift | null,
@@ -34,6 +54,11 @@ export function initial(map = 0, real = false, boss = false) {
     map,
     real,
     players: [36, 364].map((x, i) => ({
+      stun: 0,
+      warped: false,
+      soak: 0,
+      effect: "",
+      effectTime: 0,
       vx: 0,
       vy: 0,
       twin: 0,
@@ -85,6 +110,16 @@ export const over = (s: Fight) =>
 const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x));
 export type ThrowTap = number | "auto" | "lob" | "fast" | undefined;
+export function giftSpot(s: Fight, n: number) {
+  const spots = [
+    { x: 200, y: 147 },
+    { x: 200, y: 78 },
+    { x: 200, y: 216 },
+    { x: 146, y: 147 },
+    { x: 254, y: 147 },
+  ].filter((q) => walkable(s, q) && !blocked(s, q, q, 14));
+  return spots[(n + s.map) % spots.length];
+}
 export function step(
   s: Fight,
   keys: number[],
@@ -95,6 +130,8 @@ export function step(
   if (over(s) || s.pausedBy >= 0) return;
   if (s.boss && s.players[0].score >= 3 && !s.raging) {
     if (!s.drink) {
+      s.guestBall = null;
+      s.nextRound = Math.max(s.nextRound, s.time + 2);
       s.drink = lastCallSeconds;
       for (const p of s.players) p.dash = p.hit = 0;
     }
@@ -125,18 +162,12 @@ export function step(
     s.hp.fill(0, 0, Math.min(count, s.hp.length));
   }
   const stage = theme(s.map);
+  stageTick(s, dt);
   if (s.gift && s.time >= s.gift.expires) s.gift = null;
   if (!s.sudden && s.time >= s.nextGift) {
     const n = (s.nextGift - 12) / 18;
     s.nextGift += 18;
-    const spots = [
-      { x: 200, y: 147 },
-      { x: 200, y: 78 },
-      { x: 200, y: 216 },
-      { x: 146, y: 147 },
-      { x: 254, y: 147 },
-    ].filter((q) => walkable(s, q) && !blocked(s, q, q, 14));
-    const spot = spots[(n + s.map) % spots.length];
+    const spot = giftSpot(s, n);
     if (spot)
       s.gift = {
         ...spot,
@@ -151,7 +182,9 @@ export function step(
     p.twin = Math.max(0, p.twin - dt);
     p.boost = Math.max(0, p.boost - dt);
     const wild = i === 1 && s.raging;
-    const k = keys[i],
+    p.stun = Math.max(0, p.stun - dt);
+    p.effectTime = Math.max(0, p.effectTime - dt);
+    const k = p.stun ? 0 : keys[i],
       moveX = Number(!!(k & 2)) - Number(!!(k & 1)),
       moveY = Number(!!(k & 8)) - Number(!!(k & 4));
     if (moveX || moveY) p.facing = Math.atan2(moveY, moveX);
@@ -188,7 +221,9 @@ export function step(
                 : 1);
     const other = s.players[1 - i];
     const can = (x: number, y: number) =>
-      walkable(s, { x, y }) && Math.hypot(x - other.x, y - other.y) > 19;
+      canEnter(s, p, { x, y }) &&
+      walkable(s, { x, y }) &&
+      Math.hypot(x - other.x, y - other.y) > 19;
     const oldX = p.x,
       oldY = p.y;
     const glide = stage === 1 && !fast ? Math.exp(-dt * 7) : 0;
@@ -215,6 +250,7 @@ export function step(
         }
       }
     }
+    stageMove(s, p, other, dt);
     if (s.gift && Math.hypot(s.gift.x - p.x, s.gift.y - p.y) < 16) {
       if (s.gift.type === "twin") p.twin = 7;
       else p.boost = 7;
@@ -294,7 +330,7 @@ export function step(
       }
       return;
     }
-    if (!p.ammo) {
+    if (p.stun || !p.ammo) {
       taps[i] = undefined;
       return;
     }
@@ -405,6 +441,7 @@ export function step(
                   : 0.64;
     }
   });
+  const car = stage === 5 && !s.boss && !s.sudden ? train(s.time) : null;
   s.balls = s.balls.filter((b) => {
     const who = cast[b.side];
     b.age += dt;
@@ -433,6 +470,8 @@ export function step(
     const drift = wind(s.map, s.time);
     b.x += (b.dx - b.dy * wave + drift) * dt;
     b.y += (b.dy + b.dx * wave) * dt;
+    if (car && (!b.flight || b.age >= b.flight) && onTrain(b, car, 3))
+      return false;
     if (b.flight) {
       if (b.age < b.flight) return true;
       const wall = impact(s, b, b, 1);
@@ -496,6 +535,7 @@ export function step(
       !b.flight && b.age < 3 && b.x > -20 && b.x < 420 && b.y > 54 && b.y < 243
     );
   });
+  if (!over(s)) guestLanding(s, cast);
 }
 // Only a bounded snapshot of the arena is accepted from the other tab.
 export function snapshot(v: Fight) {
@@ -516,6 +556,13 @@ export function snapshot(v: Fight) {
         [v.gift.x, v.gift.y, v.gift.expires].every(Number.isFinite) &&
         ["speed", "twin"].includes(v.gift.type))) &&
     v.boss === false &&
+    Number.isFinite(v.nextGift) &&
+    v.guestBall === null &&
+    Array.isArray(v.falls) &&
+    v.falls.length <= 2 &&
+    v.falls.every((f) => f && [f.x, f.y, f.at].every(Number.isFinite)) &&
+    (v.charm === null ||
+      (v.charm && Number.isFinite(v.charm.x) && Number.isFinite(v.charm.y))) &&
     [-1, 0, 1].includes(v.pausedBy) &&
     v.drink === 0 &&
     v.raging === false &&
@@ -525,6 +572,9 @@ export function snapshot(v: Fight) {
       (p) =>
         p &&
         [
+          p.stun,
+          p.effectTime,
+          p.soak,
           p.x,
           p.guard,
           p.flash,
@@ -550,6 +600,10 @@ export function snapshot(v: Fight) {
           p.volleys,
           p.near,
         ].every(Number.isFinite) &&
+        typeof p.warped === "boolean" &&
+        ["", "GUARD", "SPEED", "REFILL", "BONK!", "SPA +5", "WARP"].includes(
+          p.effect,
+        ) &&
         (p.throwAngle === undefined || Number.isFinite(p.throwAngle)) &&
         Number.isFinite(p.meter) &&
         p.meter >= 0 &&

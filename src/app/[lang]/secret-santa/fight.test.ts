@@ -537,3 +537,97 @@ it("keeps boss attacks independent and permits automatic close range lobs on the
   expect(close.balls[0].special).toBe(true);
   expect(snapshot(close)).toBe(true);
 });
+
+import { canEnter } from "./events";
+function idleFrames(s: ReturnType<typeof initial>, count = 1) {
+  for (let i = 0; i < count; i++) step(s, [0, 0], 1 / 60, ["cat", "snow"]);
+}
+it.each([0, 1])(
+  "regular %i throws a distinct prop that can hit either side",
+  (n) => {
+    for (const swap of [false, true]) {
+      const s = initial(0, false, true);
+      s.time = 3.99;
+      s.rounds = n;
+      idleFrames(s);
+      expect(s.guestBall).toMatchObject({
+        prop: n ? "basketball" : "mic",
+        x: s.players[n].x,
+        y: s.players[n].y,
+      });
+      s.pausedBy = 0;
+      idleFrames(s, 80);
+      expect(s.guestBall).toBeTruthy();
+      s.pausedBy = -1;
+      if (swap) s.players.reverse();
+      idleFrames(s, 80);
+      expect(s.guestBall).toBeNull();
+      expect(s.players[swap ? n : 1 - n]).toMatchObject({ score: 1, hits: 0 });
+      expect(s.players[swap ? 1 - n : n].score).toBe(0);
+    }
+  },
+);
+it.each(["guard", "dodge", "tie", "transition"])(
+  "guest landing respects %s",
+  (mode) => {
+    const s = initial(0, false, true);
+    s.time = 3.99;
+    idleFrames(s);
+    if (mode === "guard") s.players[0].guard = 2;
+    if (mode === "dodge") s.guestBall!.x = 200;
+    if (mode === "tie") Object.assign(s.guestBall!, { x: 200, y: 147 });
+    if (mode === "tie")
+      s.players.forEach((p, i) =>
+        Object.assign(p, { x: 185 + 30 * i, y: 147 }),
+      );
+    if (mode === "transition") s.players[0].score = 3;
+    idleFrames(s, 80);
+    expect(s.guestBall).toBeNull();
+    expect(s.players.map((p) => p.score)).toEqual([
+      mode === "transition" ? 3 : 0,
+      0,
+    ]);
+  },
+);
+it("train and ice openings block entry", () => {
+  const s = initial(5);
+  s.time = 7.24;
+  expect(canEnter(s, { x: 200, y: 124 }, { x: 200, y: 126 })).toBe(false);
+  s.balls.push({ x: 200, y: 147, dx: 30, dy: 0, age: 0, side: 0 });
+  idleFrames(s);
+  expect(s.balls).toHaveLength(0);
+  const ice = initial(1);
+  ice.time = 6.5;
+  expect(canEnter(ice, { x: 114, y: 147 }, { x: 116, y: 147 })).toBe(false);
+});
+it("gates latch, springs refill, shrine charms are consumed", () => {
+  const s = initial(3);
+  s.time = 1;
+  Object.assign(s.players[0], { x: 36, y: 90 });
+  idleFrames(s, 2);
+  expect(s.players[0]).toMatchObject({ x: 364, y: 204 });
+  const pool = initial(4);
+  pool.time = 1;
+  Object.assign(pool.players[0], { x: 12, y: 105, ammo: 0 });
+  idleFrames(pool, 40);
+  expect(pool.players[0].meter).toBeGreaterThanOrEqual(5);
+  expect(pool.players[0].ammo).toBeGreaterThan(0);
+  const shrine = initial(6);
+  shrine.time = 5.99;
+  idleFrames(shrine);
+  expect(shrine.charm).toEqual({ x: 200, y: 76 });
+  expect(snapshot(shrine)).toBe(true);
+  Object.assign(shrine.players[0], shrine.charm);
+  idleFrames(shrine);
+  expect(shrine.charm).toBeNull();
+});
+it("fir snow is telegraphed and avoidable", () => {
+  const s = initial(2);
+  s.time = 4.49;
+  idleFrames(s);
+  expect(s.falls).toHaveLength(2);
+  s.players[1].y += 50;
+  idleFrames(s, 92);
+  expect(s.players[0].stun).toBeGreaterThan(0);
+  expect(s.players[1].stun).toBe(0);
+});

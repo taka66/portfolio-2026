@@ -33,6 +33,7 @@ import {
   type ThrowTap,
 } from "./fight";
 import { badge } from "./bartender";
+import { warning } from "./events";
 import { rink } from "./rink";
 import { play } from "./sound";
 import s from "./snowball.module.css";
@@ -315,7 +316,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick10", hero, map, Number(real)].join(":"));
+            channel.send(["pick11", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -329,7 +330,7 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick10" ||
+            tag !== "pick11" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
@@ -377,7 +378,7 @@ export default function Snowball({
       match?.real ?? real,
       match?.round === 3,
     );
-    if (state.boss) state.time = -3.6;
+    if (state.boss) state.time = -6.4;
     if (previewBoss && state.boss) {
       state.players[0].score = 2;
       if (previewCounter) {
@@ -557,7 +558,7 @@ export default function Snowball({
         return;
       }
       mine = true;
-      channel.send("again10");
+      channel.send("again11");
       reply("sent");
       restart();
     };
@@ -566,7 +567,7 @@ export default function Snowball({
     };
     channel?.addEventListener("close", gone);
     const listen = ({ data }: MessageEvent) => {
-      if (data === "again10" && finished.current) {
+      if (data === "again11" && finished.current) {
         theirs = true;
         reply("asked");
         restart();
@@ -574,7 +575,7 @@ export default function Snowball({
       }
       if (finished.current) return;
       if (typeof data !== "string" || data.length > 10000) return;
-      if (data.startsWith("pick10:")) return;
+      if (data.startsWith("pick11:")) return;
       try {
         const v = JSON.parse(data);
         if (side === 0 && typeof v?.pause === "boolean") {
@@ -632,6 +633,8 @@ export default function Snowball({
     channel?.addEventListener("message", listen);
     let started = false,
       shirtOff = false,
+      lastRound = 0,
+      warned = false,
       secondPhase = false,
       uses = 0;
     const recent: Fight[] = [];
@@ -745,6 +748,14 @@ export default function Snowball({
       if (state.players[side].near > near) {
         near = state.players[side].near;
         if (!state.players[side].hit) play("near");
+      }
+      const alert =
+        !state.boss && theme(state.map) === 5 && warning(state.time);
+      if (alert && !warned) play("glass", 1);
+      warned = alert;
+      if (state.rounds > lastRound) {
+        play("throw");
+        lastRound = state.rounds;
       }
       if (state.raging && !drank) {
         drank = true;
@@ -1421,8 +1432,8 @@ export default function Snowball({
                 {traits[lineup[0]][Number(en)]}　/　
                 {king
                   ? t(
-                      "店長は3点取られると一杯飲んで大暴れ！",
-                      "The bartender goes wild after three hits!",
+                      "マイクとボールは両方に当たる！ 店長は3失点で大暴れ。",
+                      "The mic and basketball can hit either side! The boss goes wild after three hits.",
                     )
                   : traits[lineup[1]][Number(en)]}
               </p>

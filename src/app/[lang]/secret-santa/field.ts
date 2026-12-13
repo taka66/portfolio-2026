@@ -10,13 +10,19 @@ export const maps = [
   ["だるま神社", "Daruma Shrine"],
 ] as const;
 export const features = [
-  ["風のない基本ステージ", "Calm air and firm snow"],
-  ["足を止めても少し滑る", "Glide on ice after stopping"],
-  ["横風で球が流れる", "Crosswinds bend throws"],
-  ["山なり球が高く、長く浮く", "Higher, slower lobs"],
-  ["雪棚での補充が1.5倍速い", "Refill 50% faster behind banks"],
-  ["中央の線路では移動速度が1.4倍", "Move 40% faster on the tracks"],
-  ["ダッシュの回復が1.5倍速い", "Dash recharges 50% faster"],
+  ["空からプレゼントが届く", "Watch for falling gifts"],
+  ["滑る氷に穴が開く", "Slippery ice cracks open"],
+  ["横風と落雪に注意", "Crosswinds and falling snow"],
+  ["山なり球が浮き、光の輪でワープ", "High lobs and warp gates"],
+  [
+    "雪棚で高速補充。湯船で雪玉と★回復",
+    "Fast refill. Baths restore snow and ★",
+  ],
+  ["線路で加速。警報が鳴ったら離れて！", "Fast tracks. Watch for trains!"],
+  [
+    "ダッシュの回復が速い。おみくじで強化",
+    "Fast dash recovery and lucky charms",
+  ],
 ] as const;
 export const bounds = { left: -6, right: 406, top: 64, bottom: 230 };
 export const wind = (map: number, time: number) =>

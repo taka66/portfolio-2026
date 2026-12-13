@@ -1,3 +1,5 @@
+import { patrons } from "./barGuests";
+import { sceneryEvents, guestShot } from "./eventArt";
 import { scenery } from "./scenery";
 import { lastOrders, bartender, jaeger } from "./bartender";
 import { runner } from "./skaters";
@@ -8,6 +10,7 @@ import { wind, theme, blocked, fields, shelter } from "./field";
 import {
   lastCallSeconds,
   duration,
+  giftSpot,
   dashRest,
   refillSeconds,
   capacity,
@@ -86,6 +89,11 @@ export function rink(
       lastOrders(c, lastCallSeconds - s.drink, reduce.matches, en);
       return;
     }
+    if (s.boss && s.time < -3.6) {
+      patrons(c, s, reduce.matches, en);
+      return;
+    }
+    sceneryEvents(c, s, reduce.matches, en);
     const clock = reduce.matches ? 0 : t;
     if (map === 2) {
       const breeze = wind(layout, s.time);
@@ -117,6 +125,23 @@ export function rink(
         );
         c.fill();
       }
+    if (
+      !s.boss &&
+      map === 0 &&
+      !s.sudden &&
+      s.nextGift - s.time <= 1.1 &&
+      s.nextGift > s.time &&
+      s.nextGift < 60
+    ) {
+      const f = (s.nextGift - s.time) / 1.1;
+      const n = (s.nextGift - 12) / 18;
+      const spot = giftSpot(s, n) ?? { x: 200, y: 147 };
+      const x = spot.x,
+        y = spot.y - 7 - (spot.y - 31) * f;
+      box(x - 9, y - 7, 18, 16, n % 2 ? "#00a38e" : red);
+      box(x - 2, y - 8, 4, 18, gold);
+      box(x - 10, y - 4, 20, 3, gold);
+    }
     if (s.gift) {
       const { x, y, type } = s.gift;
       const h = y - 7 + Math.sin(clock * 5) * 2;
@@ -331,6 +356,16 @@ export function rink(
         );
       c.restore();
     });
+    guestShot(c, s, reduce.matches);
+    for (const [i, p] of s.players.entries())
+      if (p.effectTime > 0 && (i === local || !hidden)) {
+        const x = Math.max(22, Math.min(378, p.x));
+        box(x - 23, p.y - 47, 46, 12, ink);
+        c.font = "bold 10px monospace";
+        c.textAlign = "center";
+        c.fillStyle = gold;
+        c.fillText(p.effect, x, p.y - 37);
+      }
     for (const b of s.balls) {
       if (!b.flight && hidden && b.side !== local && blocked(s, own, b))
         continue;
@@ -473,7 +508,7 @@ export function rink(
       244,
       17,
     );
-    box(178, 4, 44, 19, ink);
+    box(178, 4, 44, 19, s.time >= 50 && !s.sudden ? red : ink);
     label(
       String(
         Math.max(
