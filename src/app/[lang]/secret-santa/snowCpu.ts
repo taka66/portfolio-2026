@@ -79,19 +79,23 @@ function waypoint(
   }
   return target;
 }
-export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
+export function createCpu(
+  level: "easy" | "normal" | "hard" = "normal",
+  side: 0 | 1 = 1,
+) {
   const beginner = level === "easy",
     hard = level === "hard";
   let waypointTarget: Point | undefined;
   let next = 0,
     move = 0,
     refill = false,
-    lastSeen: Point = { x: 36, y: 147 },
+    lastSeen: Point = { x: side ? 36 : 364, y: 147 },
     seenAt = -1;
   return (s: Fight) => {
     if (s.time < next) return move;
     next = s.time + (beginner ? 0.21 : hard ? 0.05 : s.boss ? 0.08 : 0.1);
-    const [other, p] = s.players,
+    const other = s.players[1 - side],
+      p = s.players[side],
       map = s;
     const hidden = blocked(map, p, other);
     if (!hidden || !s.real) {
@@ -134,7 +138,7 @@ export function createCpu(level: "easy" | "normal" | "hard" = "normal") {
     let escape = false;
     if (!refill && !beginner)
       for (const b of s.balls) {
-        if (b.side || blocked(map, p, b)) continue;
+        if (b.side === side || blocked(map, p, b)) continue;
         const t =
           ((p.x - b.x) * b.dx + (p.y - b.y) * b.dy) /
           (b.dx * b.dx + b.dy * b.dy);

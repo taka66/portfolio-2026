@@ -155,7 +155,10 @@ export function step(
       moveX = Number(!!(k & 2)) - Number(!!(k & 1)),
       moveY = Number(!!(k & 8)) - Number(!!(k & 4));
     if (moveX || moveY) p.facing = Math.atan2(moveY, moveX);
-    p.rest = Math.max(0, p.rest - dt);
+    p.rest = Math.max(
+      0,
+      p.rest - dt * (stage === 6 ? 1.5 : 1) * (cast[i] === "royal" ? 1.25 : 1),
+    );
     if (k & 32 && !p.rest) {
       p.rest = wild ? 1.25 : dashRest;
       p.dash = 0.16;
@@ -168,6 +171,7 @@ export function step(
     const who = cast[i];
     const speed =
       dt *
+      (stage === 5 && !fast && Math.abs(p.y - 147) <= 18 ? 1.4 : 1) *
       (p.boost && !fast ? 1.3 : 1) *
       (dx && dy ? Math.SQRT1_2 : 1) *
       (fast ? 238 : wild ? 96 : (76 * ((k >> 6) & 31 || 31)) / 31) *

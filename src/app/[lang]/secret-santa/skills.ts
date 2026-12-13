@@ -1,7 +1,8 @@
 import type { Character } from "@/lib/santa/avatars";
+import { theme } from "./field";
 import type { Fight } from "./fight";
 
-export type Fighter = Character | "bar";
+export type Fighter = Character | "bar" | "royal";
 type Move = {
   name: [string, string];
   angles?: number[];
@@ -14,6 +15,12 @@ type Move = {
   reload?: number;
 };
 export const moves: Record<Fighter, Move> = {
+  royal: {
+    name: ["皇帝パレード", "Royal parade"],
+    guard: 1.2,
+    boost: 3,
+    refill: true,
+  },
   santa: {
     name: ["空から速達", "Air mail"],
     lob: true,
@@ -108,6 +115,7 @@ export function award(s: Fight, i: number, en: boolean) {
       : `雪のピッチャー · ${p.shots}投`;
 }
 export const descriptions: Record<Fighter, [string, string]> = {
+  royal: ["全補充して加速、短いバリア", "Refill, boost and guard"],
   santa: ["山なり3球", "3 lobs"],
   deer: ["加速と短いバリア", "Sprint + guard"],
   snow: ["2.5秒間バリア", "2.5s guard"],
@@ -129,4 +137,10 @@ export const descriptions: Record<Fighter, [string, string]> = {
 
 export function unlocksBar(s: Fight, preview: boolean) {
   return s.boss && !preview && s.players[0].score > s.players[1].score;
+}
+
+export function rewardForWin(s: Fight, solo: boolean, preview: boolean) {
+  if (!solo || preview || s.players[0].score <= s.players[1].score) return null;
+  if (unlocksBar(s, preview)) return "bar";
+  return [5, 6].includes(theme(s.map)) ? "royal" : null;
 }

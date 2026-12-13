@@ -6,6 +6,8 @@ export const maps = [
   ["もみの木峠", "Fir pass"],
   ["オーロラ湖", "Aurora Lake"],
   ["雪見温泉", "Snowfall Springs"],
+  ["星くず急行", "Starlight Express"],
+  ["だるま神社", "Daruma Shrine"],
 ] as const;
 export const features = [
   ["風のない基本ステージ", "Calm air and firm snow"],
@@ -13,6 +15,8 @@ export const features = [
   ["横風で球が流れる", "Crosswinds bend throws"],
   ["山なり球が高く、長く浮く", "Higher, slower lobs"],
   ["雪棚での補充が1.5倍速い", "Refill 50% faster behind banks"],
+  ["中央の線路では移動速度が1.4倍", "Move 40% faster on the tracks"],
+  ["ダッシュの回復が1.5倍速い", "Dash recharges 50% faster"],
 ] as const;
 export const bounds = { left: -6, right: 406, top: 64, bottom: 230 };
 export const wind = (map: number, time: number) =>
@@ -34,6 +38,8 @@ const layouts = [
   ),
   mirror([78, 103, 19, 49], [133, 178, 48, 15], [180, 99, 26, 20]),
   mirror([70, 154, 45, 16], [115, 92, 17, 43], [159, 132, 22, 30]),
+  mirror([74, 96, 36, 19], [135, 171, 46, 15], [183, 91, 15, 30]),
+  mirror([79, 120, 18, 48], [134, 92, 51, 16], [145, 177, 23, 24]),
 ];
 // Stable layout ids let both peers reconstruct the exact same banks.
 export const fields = [...layouts];

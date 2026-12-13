@@ -166,6 +166,68 @@ export function scenery(
       r(x, 233, 20, 7, "#483438");
       r(x, 232, 19, 2, "#ffdf9b");
     }
+  } else if (map >= 5) {
+    const train = map === 5;
+    r(0, 0, 400, 240, train ? "#141641" : "#9b384d");
+    oval(308, 29, 24, 24, train ? "#ffefb4" : "#ffac65");
+    for (let i = 0; i < 70; i++) r(rand() * 400, rand() * 57, 2, 2, snow);
+    r(0, 65, 400, 175, train ? "#c6ddfb" : "#ffe6cd");
+    for (let i = 0; i < 290; i++)
+      r(rand() * 400, 70 + rand() * 167, rand() * 6, 1, "#ffffff9c");
+    if (train) {
+      for (let i = 0; i < 5; i++) {
+        const x = i * 81;
+        r(x, 31, 79, 31, "#38548a");
+        r(x, 29, 79, 4, snow);
+        r(x, 52, 79, 4, "#ff9e42");
+        for (let j = 0; j < 6; j++) {
+          r(x + 4 + 12 * j, 36, 9, 12, ink);
+          r(x + 5 + 12 * j, 37, 7, 10, j % 3 ? gold : "#ff9e62");
+        }
+        for (const u of [13, 65]) oval(x + u, 62, 5, 5, ink);
+      }
+      r(0, 129, 400, 38, "#95b9ec");
+      for (let x = 0; x < 400; x += 12) r(x, 130, 5, 36, "#799ad3");
+      for (const y of [134, 159]) {
+        r(0, y, 400, 4, "#506caa");
+        r(0, y, 400, 2, snow);
+      }
+      for (let x = 12; x < 400; x += 52)
+        for (const d of [-1, 1])
+          for (const n of [0, 5]) {
+            const a = x + d * n;
+            line(a, 142, a + 5 * d, 147, gold, 2);
+            line(a, 152, a + 5 * d, 147, gold, 2);
+          }
+    } else {
+      for (let x = 0; x < 400; x += 20) pine(x, 69, 28 + rand() * 25, true);
+      for (const x of [55, 200, 345]) {
+        for (const d of [-1, 1]) {
+          r(x + d * 30 - 4, 22, 8, 47, "#e7482c");
+          r(x + d * 30 - 5, 58, 10, 10, ink);
+        }
+        r(x - 47, 19, 94, 7, ink);
+        r(x - 47, 17, 94, 4, snow);
+        r(x - 38, 32, 76, 5, "#e34122");
+        for (const d of [-1, 1]) {
+          oval(x + 13 * d, 46, 7, 9, "#fe5831");
+          glow(x + 13 * d, 46, 16, "#ffdf71ba");
+          r(x + 13 * d - 4, 40, 8, 2, ink);
+        }
+      }
+      for (const x of [9, 390])
+        for (const y of [96, 151, 214]) {
+          oval(x, y, 12, 13, "#db3640");
+          oval(x, y - 3, 9, 6, "#fff1c7");
+          for (const d of [-1, 1]) oval(x + 4 * d, y - 4, 2, 2, ink);
+          r(x - 4, y + 6, 8, 2, gold);
+        }
+      for (let y = 70; y < 240; y += 20)
+        for (let x = 170; x < 230; x += 30) {
+          r(x, y, 29, 19, "#deaea433");
+          r(x, y, 28, 2, snow);
+        }
+    }
   } else if (map < 3) {
     // Draw scenery once at the game's native pixel resolution.
     const sky = town

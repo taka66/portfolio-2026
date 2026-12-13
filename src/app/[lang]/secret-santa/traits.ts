@@ -1,5 +1,9 @@
 import type { Fighter } from "./skills";
 export const traits: Record<Fighter, [string, string]> = {
+  royal: [
+    "皇帝の行進・ダッシュ回復が速い",
+    "Royal march · faster dash recharge",
+  ],
   bar: ["とあるbarの店長・イエガーを投げる", "Bartender · Jäger toss"],
   santa: ["プレゼント便・2球ずつ投げる", "Special delivery · twin shots"],
   deer: ["そりダッシュ・横移動が速い", "Sleigh sprint · fast sideways"],

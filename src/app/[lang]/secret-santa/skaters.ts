@@ -64,13 +64,14 @@ function wince(c: CanvasRenderingContext2D, x: number, y: number) {
 export function runner(
   c: CanvasRenderingContext2D,
   sheet: HTMLImageElement,
-  id: Character,
+  fighter: Character | "royal",
   phase: number,
   moving: boolean,
   throwing: boolean,
   ready: boolean,
   hurt: boolean,
 ) {
+  const id = fighter === "royal" ? "penguin" : fighter;
   const coat = coats[id],
     stride = moving ? Math.sin(phase) : 0;
   const lift = Math.round(Math.abs(stride) * 2);
@@ -162,6 +163,19 @@ export function runner(
     oval(-10, -17, 20, 18, coat);
     rect(-5, -10, 2, 3, ink);
     rect(4, -10, 2, 3, ink);
+  }
+  if (fighter === "royal") {
+    rect(-9, -5, 18, 4, "#bf2442");
+    rect(-3, -5, 6, 5, "#ffcf46");
+    rect(-9, -29, 18, 6, ink);
+    rect(-8, -29, 16, 5, "#ffb528");
+    for (const x of [-7, 0, 7]) {
+      rect(x - 2, -33, 4, 6, ink);
+      rect(x - 1, -33, 2, 7, "#ffdf62");
+      rect(x - 2, -34, 4, 3, "#fff4ac");
+    }
+    rect(-2, -29, 4, 4, "#ff4167");
+    rect(-8, -25, 16, 1, "#fff8b0");
   }
   if (hurt) {
     const [gap, y] = eyes[index];

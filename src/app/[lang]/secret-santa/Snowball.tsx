@@ -14,11 +14,11 @@ import {
   type Character,
 } from "@/lib/santa/avatars";
 import { Avatar } from "./Avatar";
-import Arcade from "./Arcade";
+import { Attract, Portrait, Spotlight, Stages } from "./Cabinet";
 import { Cup } from "./Cup";
 import { sit, type Seat } from "./stands";
 import { connect, type Sync } from "./link";
-import { unlocksBar, moves, descriptions, type Fighter } from "./skills";
+import { rewardForWin, moves, descriptions, type Fighter } from "./skills";
 import type { Fight } from "./fight";
 import { traits } from "./traits";
 import { features, maps, blocked, theme, fields, shuffleBanks } from "./field";
@@ -151,10 +151,36 @@ export default function Snowball({
       return false;
     }
   });
-  const [earned, setEarned] = useState(false);
+  const [royal, setRoyal] = useState(() => {
+    try {
+      return localStorage.getItem("snowball.royal") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [gallery, showGallery] = useState(false);
+  const [earned, setEarned] = useState<"royal" | "bar" | null>(null);
   const [encore, setEncore] = useState(false);
   const special = useRef<HTMLButtonElement>(null);
-  const fighters: Fighter[] = unlocked ? [...avatars, "bar"] : avatars;
+  const fighters: Fighter[] = [...avatars];
+  if (unlocked) fighters.push("bar");
+  if (royal) fighters.push("royal");
+  function label(id: Fighter) {
+    return id === "royal"
+      ? t("皇帝ペンギン", "Emperor Penguin")
+      : id === "bar"
+        ? t("とあるbarの店長", "The Bartender")
+        : portraits[id][Number(en)];
+  }
+  function face(id: Fighter) {
+    return id === "royal" ? (
+      <Portrait id={id} />
+    ) : id === "bar" ? (
+      <canvas width={96} height={96} ref={badge} />
+    ) : (
+      <Avatar id={id} />
+    );
+  }
   const [hero, choose] = useState<Fighter>(character(me?.avatar ?? "pigeon"));
   const [opponent, pick] = useState<Person>(),
     [match, start] = useState<Battle>(),
@@ -209,7 +235,7 @@ export default function Snowball({
     pick(undefined);
     wait(false);
     setEncore(false);
-    setEarned(false);
+    setEarned(null);
     finish("");
     finished.current = false;
     touch.current = 0;
@@ -258,7 +284,7 @@ export default function Snowball({
           ? "snow"
           : pool[Math.floor(Math.random() * pool.length)];
     setEncore(false);
-    setEarned(false);
+    setEarned(null);
     finish("");
     setWon(false);
     finished.current = false;
@@ -290,7 +316,7 @@ export default function Snowball({
         // Repeat the character selection until both views have entered play.
         const announce = () => {
           if (channel.readyState === "open")
-            channel.send(["pick8", hero, map, Number(real)].join(":"));
+            channel.send(["pick9", hero, map, Number(real)].join(":"));
         };
         const timer = setInterval(announce, 250);
         const expiry = setTimeout(lost, 10000);
@@ -304,13 +330,17 @@ export default function Snowball({
           if (typeof event.data !== "string" || event.data.length > 40) return;
           const [tag, id, field, mode] = event.data.split(":");
           if (
-            tag !== "pick8" ||
+            tag !== "pick9" ||
             !fields.some((_, i) => String(i) === field) ||
             !["0", "1"].includes(mode)
           )
             return;
           const other =
-            id === "bar" ? "bar" : avatars.find((name) => name === id);
+            id === "royal"
+              ? "royal"
+              : id === "bar"
+                ? "bar"
+                : avatars.find((name) => name === id);
           if (!other) return;
           clearInterval(timer);
           clearTimeout(expiry);
@@ -365,6 +395,7 @@ export default function Snowball({
         sheet.onload = null;
       };
     }
+    play("start");
     // Preserve a press even when pointerup arrives before the next game tick
     // or the next 32 ms network sample. Keep at most one pending throw.
     const taps: ThrowTap[] = [];
@@ -530,7 +561,7 @@ export default function Snowball({
         return;
       }
       mine = true;
-      channel.send("again8");
+      channel.send("again9");
       reply("sent");
       restart();
     };
@@ -539,7 +570,7 @@ export default function Snowball({
     };
     channel?.addEventListener("close", gone);
     const listen = ({ data }: MessageEvent) => {
-      if (data === "again8" && finished.current) {
+      if (data === "again9" && finished.current) {
         theirs = true;
         reply("asked");
         restart();
@@ -547,7 +578,7 @@ export default function Snowball({
       }
       if (finished.current) return;
       if (typeof data !== "string" || data.length > 10000) return;
-      if (data.startsWith("pick8:")) return;
+      if (data.startsWith("pick9:")) return;
       try {
         const v = JSON.parse(data);
         if (side === 0 && typeof v?.pause === "boolean") {
@@ -615,18 +646,25 @@ export default function Snowball({
     function result() {
       const a = state.players[side].score,
         b = state.players[1 - side].score;
-      if (unlocksBar(state, previewBoss)) {
-        unlock(true);
+      const bonus = rewardForWin(state, !!match?.round, previewBoss);
+      let celebrate = false;
+      if (bonus) {
+        if (bonus === "bar") unlock(true);
+        else setRoyal(true);
+        const key = "snowball." + bonus;
+        let fresh = true;
         try {
-          setEarned(localStorage.getItem("snowball.bar") !== "1");
-          localStorage.setItem("snowball.bar", "1");
-        } catch {
-          setEarned(true);
+          fresh = localStorage.getItem(key) !== "1";
+          localStorage.setItem(key, "1");
+        } catch {}
+        if (fresh) {
+          setEarned(bonus);
+          celebrate = true;
         }
       }
       setWon(a > b);
       finish(a + " – " + b);
-      play("join");
+      play(celebrate ? "unlock" : "join");
     }
     function run(now: number) {
       const input = keys | touch.current;
@@ -831,7 +869,7 @@ export default function Snowball({
     if (title && !selecting) launchRef.current?.focus({ preventScroll: true });
     dialog.current?.scrollTo(0, 0);
     stage.current?.scrollTo(0, 0);
-  }, [match, title, waiting, selecting]);
+  }, [match, title, waiting, selecting, gallery, help]);
   const inGame = !!match && !done;
   const switchMusic = useEffectEvent((stage: number | null) =>
     player.game(stage),
@@ -840,7 +878,9 @@ export default function Snowball({
     ? match.round === 3
       ? maps.length + Number(encore)
       : theme(match.map)
-    : null;
+    : title || (setup && !match)
+      ? maps.length + 2
+      : null;
   useEffect(() => {
     switchMusic(arena);
   }, [arena]);
@@ -852,7 +892,7 @@ export default function Snowball({
   const retry = () => {
     if (match?.round) {
       setEncore(false);
-      setEarned(false);
+      setEarned(null);
       finish("");
       setWon(false);
       finished.current = false;
@@ -864,20 +904,14 @@ export default function Snowball({
       {fighters.map((id) => (
         <button
           key={id}
-          aria-label={
-            id === "bar" ? t("店長", "Bartender") : portraits[id][Number(en)]
-          }
+          aria-label={label(id)}
           aria-pressed={hero === id}
           onClick={() => {
             choose(id);
-            setSelecting(false);
+            play("glass", fighters.indexOf(id));
           }}
         >
-          {id === "bar" ? (
-            <canvas width={96} height={96} ref={badge} />
-          ) : (
-            <Avatar id={id} />
-          )}
+          {face(id)}{" "}
         </button>
       ))}
     </div>
@@ -906,17 +940,20 @@ export default function Snowball({
     </button>
   );
   function cycle(delta: number) {
+    play("glass", fighters.indexOf(hero));
     choose(
       fighters[
         (fighters.indexOf(hero) + delta + fighters.length) % fighters.length
       ],
     );
   }
-  const fighterName =
-    hero === "bar"
-      ? t("とあるbarの店長", "The Bartender")
-      : portraits[hero][Number(en)];
+  const fighterName = label(hero);
+  function changeStage(i: number) {
+    selectMap(i);
+    play("glass", i);
+  }
   function quickStart() {
+    showGallery(false);
     setHelp(false);
     setSelecting(false);
     solo(previewBoss ? 3 : 1);
@@ -1036,7 +1073,11 @@ export default function Snowball({
         </div>
         {title && (
           <>
-            {help ? (
+            {gallery ? (
+              <Stages map={map} en={en} select={changeStage} />
+            ) : selecting ? (
+              <Spotlight id={hero} name={fighterName} en={en} />
+            ) : help ? (
               <div className={s.manual}>
                 <strong>HOW TO PLAY</strong>
                 {[
@@ -1091,7 +1132,12 @@ export default function Snowball({
                   "Tap title to start solo",
                 )}
               >
-                <Arcade hero={hero} rival={previewBoss ? "bar" : bot} />
+                <Attract
+                  hero={hero}
+                  rival={previewBoss ? "bar" : bot}
+                  map={map}
+                  en={en}
+                />
               </button>
             )}
             <div className={s.lobby}>
@@ -1115,15 +1161,13 @@ export default function Snowball({
                 </button>
                 <button
                   aria-expanded={selecting}
-                  onClick={() => setSelecting(!selecting)}
+                  onClick={() => {
+                    setHelp(false);
+                    showGallery(false);
+                    setSelecting(!selecting);
+                  }}
                 >
-                  <span>
-                    {hero === "bar" ? (
-                      <canvas width={96} height={96} ref={badge} />
-                    ) : (
-                      <Avatar id={hero} />
-                    )}
-                  </span>
+                  <span>{face(hero)} </span>
                   <span aria-live="polite">
                     {fighterName}
                     <small>
@@ -1140,23 +1184,53 @@ export default function Snowball({
                   ▶
                 </button>
               </div>
-              {selecting && selection}
+              {selecting && (
+                <>
+                  {selection}
+                  {!royal && (
+                    <small>
+                      {t(
+                        "？ 星くず急行かだるま神社で1P勝利",
+                        "? Win solo on Express or Shrine",
+                      )}
+                    </small>
+                  )}
+                </>
+              )}
               <div className={s.skill}>{traits[hero][Number(en)]}</div>
+              {!previewBoss && (
+                <button
+                  className={s.openStages}
+                  aria-expanded={gallery}
+                  onClick={() => {
+                    setSelecting(false);
+                    setHelp(false);
+                    showGallery(!gallery);
+                  }}
+                >
+                  {gallery
+                    ? t("✓ 決定", "✓ Confirm")
+                    : t("ステージ選択", "Stage select")}
+                  　·　{maps[theme(map)][Number(en)]}
+                </button>
+              )}
               <div className={s.links}>
                 <button
                   onClick={() => {
                     setSelecting(false);
                     setHelp(false);
+                    showGallery(false);
                     setSetup(true);
                   }}
                 >
                   {me
                     ? t("対戦・ゲーム設定", "VS & settings")
-                    : t("ステージ・設定", "Stage & settings")}
+                    : t("ゲーム設定", "Settings")}
                 </button>
                 <button
                   onClick={() => {
                     setSelecting(false);
+                    showGallery(false);
                     setHelp(!help);
                   }}
                 >
@@ -1183,24 +1257,13 @@ export default function Snowball({
           <div className={s.lineup}>
             {lineup.map((id, i) => (
               <div key={i}>
-                <div data-face="">
-                  {(king && i === 1) || id === "bar" ? (
-                    <canvas
-                      aria-hidden="true"
-                      width={96}
-                      height={96}
-                      ref={badge}
-                    />
-                  ) : (
-                    <Avatar id={id} />
-                  )}
-                </div>
+                <div data-face="">{face(king && i === 1 ? "bar" : id)} </div>
                 <span>
                   {i === side ? t("あなた", "YOU") : (opponent?.name ?? "CPU")}
                   <small>
                     {(king && i === 1) || id === "bar"
                       ? t("とあるbarの店長", "the Bartender")
-                      : portraits[id][Number(en)]}
+                      : label(id)}
                   </small>
                 </span>
               </div>
@@ -1247,6 +1310,9 @@ export default function Snowball({
           )}
           {seat?.mode === "watch" ? null : match ? (
             <>
+              {done && earned && (
+                <Spotlight id={earned} name={label(earned)} en={en} unlock />
+              )}
               {done ? (
                 <div className={s.bottom}>
                   <b>
@@ -1280,14 +1346,6 @@ export default function Snowball({
                     </button>
                   )}
                   <button onClick={back}>{t("メニュー", "Menu")}</button>
-                  {earned && (
-                    <strong className={s.unlocked}>
-                      {t(
-                        "★ 店長が仲間入り！ キャラ選択で使えます",
-                        "★ Bartender unlocked! Select him in the menu.",
-                      )}
-                    </strong>
-                  )}
                 </div>
               ) : (
                 <div
@@ -1495,6 +1553,7 @@ export default function Snowball({
                 </p>
               )}
               <div className={s.launch}>{startButton}</div>
+              {controlsMap && <Stages map={map} en={en} select={changeStage} />}
               {controlsMap ? (
                 <div className={s.settings}>
                   <select

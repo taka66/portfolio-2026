@@ -8,8 +8,11 @@ const tracks = [
   "timber",
   "polar",
   "lantern",
+  "express",
+  "shrine",
   "lastcall",
   "overtime",
+  "insertcoin",
 ] as const;
 const titles = [
   "Snowfall Waltz",
@@ -19,8 +22,11 @@ const titles = [
   "Timber Swing",
   "Polar Lights",
   "Lantern Hop",
+  "Starlight Express",
+  "Lucky Seven",
   "Last Call",
   "Overtime!",
+  "Insert Snow",
 ];
 export function useMusic() {
   const [arena, setArena] = useState<number | null>(null);

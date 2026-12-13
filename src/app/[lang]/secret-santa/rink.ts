@@ -673,7 +673,11 @@ export function rink(
             ? en
               ? "Bar Master"
               : "とあるbarの店長"
-            : portraits[id][Number(en)],
+            : id === "royal"
+              ? en
+                ? "Emperor Penguin"
+                : "皇帝ペンギン"
+              : portraits[id][Number(en)],
           x,
           169,
           146,

@@ -464,3 +464,40 @@ it("advances all 3–30 player brackets including byes without duplicate matches
     expect(losers.size).toBe(n - 1);
   }
 });
+
+import { rewardForWin } from "./skills";
+it("only rewards solo victories on new stages, including shuffled banks", () => {
+  for (const map of [5, 6, 5 + maps.length, 6 + maps.length]) {
+    const game = initial(map);
+    expect(rewardForWin(game, true, false)).toBeNull();
+    game.players[0].score = 5;
+    expect(rewardForWin(game, true, false)).toBe("royal");
+    expect(rewardForWin(game, false, false)).toBeNull();
+    expect(rewardForWin(game, true, true)).toBeNull();
+  }
+});
+it("applies the express lane only inside the tracks, and stacks royal and shrine recovery", () => {
+  function frame(map: number, y: number, id: Fighter) {
+    const state = initial(map),
+      p = state.players[0];
+    state.time = 0;
+    p.rest = 3;
+    p.y = y;
+    step(state, [2, 0], 1 / 60, [id, "cat"]);
+    return [p.x - 36, 3 - p.rest];
+  }
+  const [distance, rest] = frame(0, 147, "cat");
+  expect(frame(5, 147, "cat")[0]).toBeCloseTo(distance * 1.4);
+  expect(frame(5, 90, "cat")[0]).toBeCloseTo(distance);
+  expect(frame(6, 147, "royal")[1]).toBeCloseTo(rest * 1.5 * 1.25, 5);
+});
+it("runs both demo players on separate controllers", () => {
+  const s = initial(5),
+    left = createCpu("normal", 0),
+    right = createCpu("hard", 1);
+  s.time = 0;
+  for (let i = 0; i < 720 && !over(s); i++)
+    step(s, [left(s), right(s)], 1 / 60, ["royal", "toast"]);
+  for (const p of s.players) expect(p.shots).toBeGreaterThan(0);
+  expect(snapshot(s)).toBe(true);
+});

@@ -69,11 +69,41 @@ export function quiet() {
   audio = undefined;
 }
 export function play(
-  kind: "near" | "throw" | "glass" | "join" | "draw" | "open" | "paper",
+  kind:
+    | "start"
+    | "unlock"
+    | "near"
+    | "throw"
+    | "glass"
+    | "join"
+    | "draw"
+    | "open"
+    | "paper",
   index = 0,
 ) {
   const ctx = audio;
   if (!enabled || !ctx) return;
+  if (kind === "start" || kind === "unlock") {
+    const phrase =
+      kind === "start" ? [60, 67, 72, 76] : [67, 71, 74, 79, 83, 86];
+    phrase.forEach((n, i) => {
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        at = ctx.currentTime + i * 0.076;
+      osc.type = "triangle";
+      osc.frequency.value = 440 * 2 ** ((n - 69) / 12);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.11, at + 0.007);
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        at + (i === phrase.length - 1 ? 0.55 : 0.18),
+      );
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.6);
+    });
+    return;
+  }
   if (kind === "near") {
     const tone = ctx.createOscillator(),
       gain = ctx.createGain(),
