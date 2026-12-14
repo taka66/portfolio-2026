@@ -286,6 +286,7 @@ type Fx = Point & {
 };
 export type Sound =
   | "stop"
+  | "cheers"
   | "rank"
   | "top"
   | "mix"
@@ -311,7 +312,7 @@ export class Shift {
   endless = false;
   daily = 0;
   seed = 0;
-  totals = Array(menu.length + 2).fill(0) as number[];
+  totals = Array(menu.length + 3).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -536,11 +537,12 @@ export class Shift {
       this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;
+    this.encore.celebrate(this, g);
     this.peak = Math.max(this.peak, this.chain);
     this.comboTime = comboWindow;
     if (milestones.includes(this.chain)) {
       this.encore.rankUntil = this.time + 0.64;
-      this.sound(this.chain >= 40 ? "top" : "rank");
+      if (this.chain !== 120) this.sound(this.chain >= 40 ? "top" : "rank");
     }
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
     this.sound("glass");
@@ -557,7 +559,7 @@ export class Shift {
     if (elite) {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.shake = 0.24;
-      this.vault.drop(g, this.time, g === this.finale ? 1 : this.random());
+      this.vault.drop(g, this.time, g === this.finale ? 0.95 : this.random());
       if (g === this.finale) {
         this.night.announce(this, ["大トリ撃破！", "BOSS DOWN!"]);
         this.sound("level");

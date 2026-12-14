@@ -1,5 +1,6 @@
 import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
+export const toastSource = 22;
 export const director = 19;
 export const ranks = ["D", "C", "B", "A", "S", "SS", "SSS"];
 export const milestones = [5, 10, 20, 40, 75, 120];
@@ -61,6 +62,68 @@ export class Encore {
   wet?: Point & { until: number };
   finish = 0;
   rankUntil = 0;
+  cheersUntil = 0;
+  private toast?: {
+    front: Point[];
+    seen: Set<Guest>;
+    left: number;
+    next: number;
+    radius: number;
+  };
+  celebrate(g: Shift, at: Point) {
+    const grand = g.chain % 120 === 0;
+    if (!grand && g.chain !== 40 && g.chain !== 75) return;
+    this.toast = {
+      front: [{ x: at.x, y: at.y }],
+      seen: new Set(),
+      left: grand ? 36 : g.chain === 75 ? 16 : 8,
+      next: g.time + 0.08,
+      radius: grand ? 165 : 120,
+    };
+    if (grand) {
+      this.cheersUntil = g.time + 1.35;
+      g.sound("cheers");
+      g.vault.magnet = Math.max(g.vault.magnet, 1.35);
+    }
+  }
+  private spread(g: Shift) {
+    const wave = this.toast;
+    if (!wave || g.time < wave.next) return;
+    const front: Point[] = [];
+    for (const from of wave.front) {
+      let branches = 0;
+      for (const a of g.guests) {
+        if (!wave.left || branches === 3) break;
+        if (
+          a.hp <= 0 ||
+          wave.seen.has(a) ||
+          (a.x - from.x) ** 2 + (a.y - from.y) ** 2 > wave.radius ** 2
+        )
+          continue;
+        branches++;
+        wave.left--;
+        wave.seen.add(a);
+        const to = { x: a.x, y: a.y };
+        front.push(to);
+        g.effects.push({
+          ...to,
+          from,
+          age: 0,
+          life: 0.24,
+          r: 22,
+          color: "#ffb631",
+          text: "",
+        });
+        g.damage(a, g.power * 2, toastSource);
+      }
+      if (!wave.left) break;
+    }
+    if (front.length) g.sound("glass");
+    wave.next = g.time + 0.09;
+    wave.front = front;
+    if (this.toast === wave && (!front.length || !wave.left))
+      this.toast = undefined;
+  }
   private queue: (readonly string[])[] = [];
   get evolution() {
     return this.queue[0];
@@ -94,6 +157,7 @@ export class Encore {
   }
   tick(g: Shift, dt: number) {
     const { time: t, p, upgrades: u } = g;
+    this.spread(g);
     if (this.queue.length && t >= this.until) {
       this.queue.shift();
       if (this.queue.length) this.startRecipe(g);

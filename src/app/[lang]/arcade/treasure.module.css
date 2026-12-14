@@ -228,3 +228,38 @@
   font-family: var(--score);
   font-style: normal;
 }
+.stage[data-royal] {
+  background: radial-gradient(ellipse at center, #612787f7, #100e30fa 76%);
+}
+.stage[data-royal] .list > div {
+  border-color: #7cfff4;
+  background: #34195a;
+  box-shadow: 0 3px #37789c;
+}
+.stage[data-royal] .panel h2 {
+  color: #fff7a5;
+  text-shadow:
+    3px 4px #b23185,
+    5px 6px #230c51;
+}
+@media (min-width: 641px) and (max-width: 1000px),
+  (orientation: landscape) and (max-width: 640px) {
+  .stage[data-royal] .list {
+    flex-wrap: wrap;
+  }
+  .stage[data-royal] .list > div {
+    flex: 0 1 22%;
+    padding: 3px;
+  }
+  .stage[data-royal] .list span {
+    font-size: 18px;
+  }
+}
+@media (max-height: 740px) {
+  .stage[data-royal] .list > div {
+    padding: 2px;
+  }
+  .stage[data-royal] .chest {
+    width: 56px;
+  }
+}

@@ -22,6 +22,8 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "sss" ||
+    preview() === "royal" ||
     preview() === "mix" ||
     preview() === "director" ||
     preview() === "closing" ||
@@ -127,6 +129,23 @@ export default function Game({ en }: { en: boolean }) {
       shift.daily = shift.seed = day;
       shift.street = false;
       shift.upgrades[[1, 3, 4, 5, 9, 10, 11][day % 7]] = 1;
+    }
+    if (preview() === "royal") shift.vault.drop(shift.p, 0, 0.98);
+    if (preview() === "sss") {
+      shift.chain = shift.peak = 119;
+      shift.comboTime = 2.5;
+      shift.need = 100;
+      shift.spawn = 3;
+      for (let i = 0; i < 36; i++) {
+        shift.add(0);
+        const angle = (i * Math.PI) / 6,
+          r = 115 + Math.floor(i / 12) * 44;
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + r * Math.cos(angle),
+          y: shift.p.y + r * Math.sin(angle),
+          hp: 1,
+        });
+      }
     }
     if (preview() === "mix") {
       shift.upgrades[9] = shift.upgrades[10] = 1;
@@ -778,8 +797,8 @@ export default function Game({ en }: { en: boolean }) {
                       <>
                         <p>
                           {t(
-                            "緑の宝石で強化。右上のDJサークルで全体攻撃。3分で監督、5分で変身解禁。",
-                            "Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
+                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。右上のDJサークルで全体攻撃。3分で監督、5分で変身解禁。",
+                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
                           )}
                         </p>
                         <section className={css.book}>
@@ -845,7 +864,9 @@ export default function Game({ en }: { en: boolean }) {
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"
-                                        : menu[i][+en]}
+                                        : i === 22
+                                          ? t("乾杯リレー", "Cheers")
+                                          : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>

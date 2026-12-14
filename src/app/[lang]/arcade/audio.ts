@@ -32,7 +32,7 @@ export class Mixer {
   started = 0;
   streak = 0;
   reward(index: number, last: boolean) {
-    const f = [523, 659, 784, 1046, 1318][index];
+    const f = [523, 659, 784, 1046, 1318, 1568, 2093][index];
     this.note(f, 0.32, 0.09, "triangle");
     this.note(f * 2, 0.24, 0.035, "sine", 0.025);
     if (last)
@@ -77,6 +77,13 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "cheers") {
+      [60, 67, 72, 76, 79, 84].forEach((n, i) =>
+        this.note(hz(n), 0.28, 0.065, "triangle", i * 0.066),
+      );
+      this.note(130, 0.38, 0.12, "sine", 0, 48);
+      return;
+    }
     if (id === "rank" || id === "top" || id === "mix") {
       const notes =
         id === "mix"

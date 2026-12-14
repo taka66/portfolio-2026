@@ -11,7 +11,7 @@ export class Vault {
       x: p.x,
       y: p.y,
       born: time,
-      count: roll < 0.5 ? 3 : roll < 0.85 ? 4 : 5,
+      count: roll < 0.5 ? 3 : roll < 0.85 ? 4 : roll < 0.96 ? 5 : 7,
     });
   }
   collect(s: Shift, dt: number) {
@@ -97,13 +97,18 @@ export function drawChest(
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
   };
-  const gold = "#ffc348",
+  const royal = b.count === 7;
+  if (royal) {
+    for (const x of [-8, 0, 8]) block(x - 1, -19, 3, 5, "#ffe375");
+    block(-9, -16, 19, 2, "#fff7ca");
+  }
+  const gold = royal ? "#89fff2" : "#ffc348",
     edge = "#27102a";
   block(-11, -12, 22, 14, edge);
   block(-9, -14, 18, 3, edge);
-  block(-10, -11, 20, 12, "#922435");
+  block(-10, -11, 20, 12, royal ? "#5d2eac" : "#922435");
   block(-9, -13, 18, 3, gold);
-  block(-9, -10, 18, 2, "#ee5c35");
+  block(-9, -10, 18, 2, royal ? "#db79ff" : "#ee5c35");
   block(-10, -6, 20, 2, edge);
   for (const x of [-9, 7]) block(x, -11, 2, 12, gold);
   block(-10, 0, 20, 1, gold);

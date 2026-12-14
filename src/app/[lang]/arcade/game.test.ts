@@ -83,6 +83,7 @@ it("makes standing still risky and allows a moving build to finish", () => {
           g.pick(
             [
               0, 3, 1, 2, 4, 5, 10, 14, 15, 18, 13, 12, 9, 11, 16, 17, 7, 6, 8,
+              19,
             ].find((id) => g.choices.includes(id))!,
           );
         if (g.mode !== "play") break;
@@ -322,6 +323,7 @@ it.each([
   [0, 3],
   [0.5, 4],
   [0.85, 5],
+  [0.96, 7],
 ])("opens a VIP chest once with roll %f", (roll, count) => {
   const g = new Shift();
   g.vault.drop(g.p, 0, roll);
@@ -539,4 +541,50 @@ it("signals S once when crossing forty and clears the chain after inactivity", (
   ).toHaveLength(1);
   run(g, 160);
   expect(g.chain).toBe(0);
+});
+it.each([
+  [40, 8],
+  [75, 16],
+  [120, 36],
+  [240, 36],
+])("caps the cheers relay at combo %i", (threshold, limit) => {
+  const g = new Shift();
+  g.time = 3;
+  g.spawn = 20;
+  g.chain = threshold - 1;
+  g.sound = vi.fn();
+  for (let i = 0; i < 45; i++) {
+    g.add(0, 0);
+    g.guests[i].hp = 1;
+  }
+  g.damage(g.guests[0], 100);
+  g.mode = "pause";
+  run(g, 90);
+  expect(g.kills).toBe(1);
+  g.mode = "play";
+  for (let i = 0; i < 15; i++) {
+    g.time += 0.1;
+    g.encore.tick(g, 0.1);
+  }
+  expect(g.kills).toBe(limit + 1);
+  expect(g.totals[22]).toBe(limit);
+  expect(
+    vi.mocked(g.sound).mock.calls.filter(([id]) => id === "cheers"),
+  ).toHaveLength(threshold >= 120 ? 1 : 0);
+});
+it("cannot relay across an empty floor or hit a guest twice", () => {
+  const g = new Shift();
+  g.chain = 39;
+  g.add(0, 0);
+  g.add(0, 0);
+  g.add(0, Math.PI);
+  g.guests[1].hp = g.guests[2].hp = 1000;
+  g.damage(g.guests[0], 100);
+  for (let i = 0; i < 10; i++) {
+    g.time += 0.1;
+    g.encore.tick(g, 0.1);
+  }
+  expect(g.guests[2].hp).toBe(1000);
+  expect(g.totals[22]).toBeGreaterThan(0);
+  expect(g.effects.filter((f) => f.from)).toHaveLength(1);
 });

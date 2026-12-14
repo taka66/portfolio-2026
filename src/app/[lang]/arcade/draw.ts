@@ -620,6 +620,39 @@ export function draw(
     );
     c.restore();
   }
+  if (e.cheersUntil > s.time && !s.intro && !e.finish) {
+    const remaining = e.cheersUntil - s.time;
+    const y = vh * 0.22,
+      mid = vw / 2;
+    const span = Math.min(135, vw * 0.37);
+    c.save();
+    c.globalAlpha = reduce ? 1 : Math.min(1, remaining * 4);
+    for (let i = -3; i <= 3; i++) {
+      rect(
+        mid - span + i * 4,
+        y + i * 8 - 4,
+        span * 2,
+        8,
+        Math.abs(i) === 3 ? gold : ink,
+      );
+    }
+    for (const sign of [-1, 1]) {
+      const x = mid + sign * (span - 24);
+      for (let j = 0; j < 7; j++) {
+        const k = reduce ? 0.6 : ((1.35 - remaining) * 1.6 + j * 0.13) % 1;
+        rect(
+          x + sign * k * 42,
+          y + (j - 3) * k * 20,
+          5,
+          5,
+          j % 2 ? mint : gold,
+        );
+      }
+    }
+    text("SSS", mid, y + 1, gold, 27);
+    text(en ? "CHEERS!" : "乾杯リレー", mid, y + 17, mint, 13);
+    c.restore();
+  }
   if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
   const boss = s.finale;
   if (boss && boss.hp > 0) {
@@ -663,7 +696,11 @@ export function draw(
     );
     text(title, vw / 2, 24, "white", 17);
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
-  if (s.volley >= 12 && s.time < s.windowEnd + 0.68) {
+  if (
+    e.cheersUntil <= s.time &&
+    s.volley >= 12 &&
+    s.time < s.windowEnd + 0.68
+  ) {
     const count = s.volley;
     text(
       count + " K.O.!",
