@@ -38,6 +38,7 @@ import { events as barEvents } from "./happenings";
 import { lead, stories, voice } from "./story";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
+import { Jukebox } from "./Jukebox";
 import { Ranking, beginRun, type Run } from "./Ranking";
 import { Mixer } from "./audio";
 import {
@@ -192,6 +193,7 @@ export default function Game({ en }: { en: boolean }) {
   const rescue = useRef<HTMLDialogElement>(null);
   const [staffPreview, setStaffPreview] = useState(false);
   const fitting = useRef<HTMLDialogElement>(null);
+  const [jukebox, setJukebox] = useState(false);
   const [shop, setShop] = useState(false),
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
@@ -265,7 +267,14 @@ export default function Game({ en }: { en: boolean }) {
   const [daily, setDaily] = useState(false),
     [costume, setCostume] = useState(false);
   useEffect(() => {
-    if (mode !== "title" || !sound || preview() === "guests") return;
+    if (
+      mode !== "title" ||
+      jukebox ||
+      !sound ||
+      preview() === "guests" ||
+      preview() === "jukebox"
+    )
+      return;
     const mixer = (audio.current ??= new Mixer());
     mixer.onBlocked = setBlocked;
     mixer.enabled = true;
@@ -273,7 +282,7 @@ export default function Game({ en }: { en: boolean }) {
     return () => {
       mixer.onBlocked = undefined;
     };
-  }, [mode, sound]);
+  }, [mode, sound, jukebox]);
   const playTheme = () => {
     if (!sound) return;
     audio.current ??= new Mixer();
@@ -730,6 +739,10 @@ export default function Game({ en }: { en: boolean }) {
       } catch {
         // Private browsing can disable storage.
       }
+      if (preview() === "jukebox") {
+        setJukebox(true);
+        setSound(false);
+      }
       if (preview() === "guests") {
         setPreviewBook(true);
         setShop(true);
@@ -1029,13 +1042,39 @@ export default function Game({ en }: { en: boolean }) {
             {t("店舗・図鑑", "SHOP")}
           </button>
         )}
-        {mode === "title" && !shop && <Ranking en={en} mixer={getAudio} />}
+        {mode === "title" && !shop && !jukebox && (
+          <>
+            <button
+              data-audio-toggle
+              onClick={() => {
+                audio.current?.endOpening();
+                setJukebox(true);
+              }}
+            >
+              {t("楽曲", "MUSIC")}
+            </button>
+            <Ranking en={en} mixer={getAudio} />
+          </>
+        )}
         {playing && (
           <button aria-label={t("一時停止", "Pause")} onClick={pause}>
             Ⅱ
           </button>
         )}
       </div>
+      {jukebox && mode === "title" && (
+        <Jukebox
+          en={en}
+          record={
+            preview() === "jukebox"
+              ? { ...record, unlocked: venues.length - 1 }
+              : record
+          }
+          close={() => {
+            setJukebox(false);
+          }}
+        />
+      )}
       {mode === "opening" ? (
         <Opening
           hero={openingHero}

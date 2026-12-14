@@ -1,0 +1,119 @@
+.box {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  color: #fff5d8;
+  background: #130e25;
+  border: 2px solid var(--mint);
+  box-shadow: 6px 6px #842252;
+  padding: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.box::backdrop {
+  background: #080416e6;
+}
+.box header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  background: #130e25;
+  border-bottom: 2px solid #493463;
+}
+.head,
+.list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.head b {
+  font: 34px var(--score);
+  letter-spacing: 2px;
+  color: #ffcb56;
+  text-shadow: 2px 2px #b21e67;
+}
+.head button {
+  margin-left: auto;
+  border: 1px solid #93709f;
+  background: #241b37;
+  color: white;
+  min-height: 40px;
+  padding: 0 14px;
+}
+.art {
+  margin: 8px 0;
+  aspect-ratio: 3;
+  display: flex;
+  align-items: end;
+  background: url(/arcade/room.webp) center/cover;
+  image-rendering: pixelated;
+}
+.art span {
+  background: #100921ed;
+  padding: 4px 10px;
+  color: #fff0aa;
+  font-size: 15px;
+}
+.box audio {
+  display: block;
+  width: 100%;
+  height: 38px;
+  color-scheme: dark;
+}
+.list {
+  padding: 6px 10px 10px;
+}
+.list button {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ffffff20;
+  text-align: left;
+  color: inherit;
+  padding: 7px;
+  min-height: 46px;
+  font-size: 14px;
+}
+.list b {
+  color: var(--mint);
+  font: 22px var(--score);
+  min-width: 20px;
+}
+.list small,
+.head small {
+  font: 11px monospace;
+  color: #ac9ec6;
+  margin-left: auto;
+  text-align: right;
+}
+.list button[aria-current] {
+  background: #632150;
+  box-shadow: inset 3px 0 #ffcc5d;
+}
+.list button[aria-current] small {
+  color: #ffe498;
+}
+.list button:disabled {
+  color: #ac9ec6;
+  cursor: default;
+}
+.list button:disabled b {
+  color: #82759e;
+}
+@media (max-height: 610px) {
+  .art {
+    display: none;
+  }
+  .head {
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 300px) {
+  .box header {
+    position: static;
+  }
+}

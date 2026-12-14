@@ -1,0 +1,29 @@
+import { it, expect } from "vitest";
+import { existsSync } from "node:fs";
+import { restore } from "./ledger";
+import { jukeboxTracks } from "./jukeboxTracks";
+it("lists playable local files once and plays supers and jackpot only once", () => {
+  const all = jukeboxTracks(restore({ unlocked: 3 }));
+  expect(new Set(all.map((t) => t.file)).size).toBe(13);
+  for (const track of all) {
+    expect(existsSync("public/arcade/" + track.file + ".mp3")).toBe(true);
+    expect(track.lock).toBeFalsy();
+    expect(!!track.short).toBe(
+      track.file.endsWith("-super") || track.file === "royal",
+    );
+  }
+});
+it.each([0, 1, 2, 3])(
+  "follows crew and venue unlocks at stage %i",
+  (unlocked) => {
+    const files = jukeboxTracks(restore({ unlocked }))
+      .filter((t) => !t.lock)
+      .map((t) => t.file);
+    expect(files).toContain("mune");
+    for (const file of ["megu", "megu-super", "alley", "boss", "battle"])
+      expect(files.includes(file)).toBe(unlocked >= 1);
+    expect(files.includes("club")).toBe(unlocked >= 2);
+    for (const file of ["tai", "tai-super"])
+      expect(files.includes(file)).toBe(unlocked >= 3);
+  },
+);
