@@ -39,7 +39,7 @@
 }
 .panel li {
   display: grid;
-  grid-template-columns: 15% 25% 60%;
+  grid-template-columns: 11% 20% 21% 48%;
   align-items: center;
   font: clamp(20px, 3.5vh, 28px) var(--score);
   line-height: 1.18;
@@ -136,5 +136,35 @@
   .panel input {
     font-size: 28px;
     margin: 4px auto;
+  }
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.panel .tabs button {
+  padding: 4px 0;
+  min-height: 40px;
+}
+.panel .tabs button[aria-pressed="true"] {
+  background: var(--mint);
+  color: #171225;
+}
+.panel li small {
+  font: 12px var(--hum);
+  opacity: 0.88;
+}
+@media (max-width: 360px), (max-height: 510px) {
+  .panel li span:last-child {
+    padding-right: 2px;
+  }
+  .panel li small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 510px) and (max-width: 510px) {
+  .panel ol {
+    display: block;
   }
 }

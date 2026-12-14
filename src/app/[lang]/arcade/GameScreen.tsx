@@ -31,7 +31,8 @@ import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
-import { Opening, crewNames } from "./Opening";
+import { crewNames } from "@/lib/sales";
+import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Ranking, beginRun, type Run } from "./Ranking";
 import { Mixer } from "./audio";
@@ -267,8 +268,7 @@ export default function Game({ en }: { en: boolean }) {
     setRewards([]);
     setNewSkills(0);
     setRun(undefined);
-    ticket.current =
-      !daily && !demo() && selected === "bar" ? beginRun() : null;
+
     setVenue(selected);
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
@@ -291,6 +291,10 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    ticket.current =
+      !daily && !demo() && selected === "bar"
+        ? beginRun(shift.isDj ? "dj" : shift.isStaff ? "staff" : "manager")
+        : null;
     shift.anniversary =
       selected === "anniversary" && record.clears > 0 && !demo() && !daily;
     if (!daily && !demo()) shift.mastery = record.mastery;
@@ -758,6 +762,7 @@ export default function Game({ en }: { en: boolean }) {
                 ) {
                   setRun({
                     ticket: ticket.current,
+                    hero: g.isDj ? "dj" : g.isStaff ? "staff" : "manager",
                     result: {
                       kills: g.kills,
                       peak: g.peak,

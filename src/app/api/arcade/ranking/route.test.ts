@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { sales, valid } from "@/lib/sales";
+import { sales, valid, qualifies } from "@/lib/sales";
 const result = { kills: 5, peak: 3, seconds: 1, win: false };
 it("checks clock, combo and closing bonus", () => {
   expect(sales({ ...result, win: true })).toBe(52800);
@@ -53,4 +53,62 @@ it("accepts a timeout without the closing bonus", () => {
   const timeout = { ...result, seconds: 600, win: false };
   expect(valid(timeout)).toBe(true);
   expect(sales(timeout)).toBe(2800);
+});
+it("binds the character on start and ranks a score even outside the overall top ten", async () => {
+  vi.stubEnv("VERCEL", "");
+  vi.resetModules();
+  try {
+    const { GET, POST } = await import("./route");
+    const send = (body: unknown) =>
+      POST(
+        new Request("http://localhost/api/arcade/ranking", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+    for (const hero of [null, "constructor", "bad"])
+      expect((await send({ action: "start", hero })).status).toBe(400);
+    for (let i = 0; i < 11; i++) {
+      const { id } = await (
+        await send({ action: "start", hero: "manager" })
+      ).json();
+      const data = await (
+        await send({
+          action: "submit",
+          hero: "manager",
+          name: "ABC",
+          id,
+          result,
+        })
+      ).json();
+      expect(data.heroRank).toBe(i + 1);
+    }
+    const { id } = await (await send({ action: "start", hero: "dj" })).json();
+    const entry = {
+      action: "submit",
+      id,
+      name: "TAI",
+      hero: "dj",
+      result: { ...result, kills: 3 },
+    };
+    expect((await send({ ...entry, hero: "staff" })).status).toBe(409);
+    expect((await send({ ...entry, hero: undefined })).status).toBe(409);
+    const before = await (await GET()).json();
+    expect(qualifies(before, "dj", sales(entry.result))).toBe(true);
+    expect(qualifies(before, "manager", sales(entry.result))).toBe(false);
+    expect(await (await send(entry)).json()).toMatchObject({
+      rank: 11,
+      heroRank: 1,
+    });
+    expect((await send(entry)).status).toBe(409);
+    const { rows, byHero } = await (await GET()).json();
+    expect(rows).toEqual(before.rows);
+    expect(byHero.manager).toHaveLength(10);
+    expect(byHero.staff).toEqual([]);
+    expect(byHero.dj).toEqual([{ name: "TAI", hero: "dj", score: 1800 }]);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
 });

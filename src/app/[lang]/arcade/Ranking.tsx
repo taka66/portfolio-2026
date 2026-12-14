@@ -1,5 +1,15 @@
 import { useEffect, useState, useRef } from "react";
-import { sales, position, type Row, type Result } from "@/lib/sales";
+import {
+  sales,
+  position,
+  qualifies,
+  crewNames,
+  heroes,
+  type Boards,
+  type Hero,
+  type Row,
+  type Result,
+} from "@/lib/sales";
 import type { Mixer } from "./audio";
 import css from "./ranking.module.css";
 const url = "/api/arcade/ranking";
@@ -13,11 +23,15 @@ async function request(data?: unknown) {
   if (!res.ok) throw Error();
   return res.json();
 }
-export const beginRun = (): Promise<string | null> =>
-  request({ action: "start" })
+export const beginRun = (hero: Hero): Promise<string | null> =>
+  request({ action: "start", hero })
     .then((r) => r.id)
     .catch(() => null);
-export type Run = { ticket: Promise<string | null>; result: Result };
+export type Run = {
+  hero: Hero;
+  ticket: Promise<string | null>;
+  result: Result;
+};
 const yen = (n: number) => "¥" + n.toLocaleString("ja-JP");
 export function Ranking({
   en,
@@ -50,7 +64,10 @@ export function Ranking({
       events.forEach((k) => document.removeEventListener(k, reset));
     };
   }, [run, open]);
-  const [rows, setRows] = useState<Row[]>([]),
+  const [boards, setBoards] = useState<Boards>({
+      rows: [],
+      byHero: { manager: [], staff: [], dj: [] },
+    }),
     [error, setError] = useState(false),
     [entry, setEntry] = useState(false),
     [ready, setReady] = useState(false);
@@ -63,9 +80,9 @@ export function Ranking({
       .then(([data, id]) => {
         if (dead) return;
         setError(false);
-        setRows(data.rows);
+        setBoards(data);
         setReady(true);
-        if (run && !open && score && position(data.rows, score) < 10) {
+        if (run && !open && qualifies(data, run.hero, score)) {
           if (!id) {
             setError(true);
             return;
@@ -105,7 +122,7 @@ export function Ranking({
       )}
       {open && (
         <Panel
-          {...{ en, run, rows, score, error, ready, idle, mixer, close }}
+          {...{ en, run, boards, score, error, ready, idle, mixer, close }}
           entry={entry && !done}
         />
       )}
@@ -115,7 +132,7 @@ export function Ranking({
 function Panel({
   en,
   run,
-  rows,
+  boards,
   score,
   error,
   ready,
@@ -126,7 +143,7 @@ function Panel({
 }: {
   en: boolean;
   run?: Run;
-  rows: Row[];
+  boards: Boards;
   score: number;
   error: boolean;
   ready: boolean;
@@ -140,7 +157,13 @@ function Panel({
     [seconds, setSeconds] = useState(30),
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
-    [posted, setPosted] = useState<{ rank: number; rows: Row[] }>();
+    [posted, setPosted] = useState<{
+      rank: number;
+      rows: Row[];
+      heroRank: number;
+      heroRows: Row[];
+    }>();
+  const [tab, setTab] = useState<Hero | "all">("all");
   const typing = entry && !posted && !failed;
   const exit = useRef(close);
   useEffect(() => {
@@ -150,7 +173,12 @@ function Panel({
     const node = ref.current!;
     node.showModal();
     const timer = idle ? setTimeout(() => exit.current(), 10000) : undefined;
+    const stay = () => clearTimeout(timer);
+    node.addEventListener("pointerdown", stay);
+    node.addEventListener("keydown", stay);
     return () => {
+      node.removeEventListener("pointerdown", stay);
+      node.removeEventListener("keydown", stay);
       node.close();
       clearTimeout(timer);
     };
@@ -167,8 +195,23 @@ function Panel({
   useEffect(() => {
     if (typing && !seconds && !busy) exit.current();
   }, [seconds, busy, typing]);
-  const list = posted?.rows ?? rows;
-  const mine = posted?.rank;
+  const list =
+    tab === "all"
+      ? (posted?.rows ?? boards.rows)
+      : tab === run?.hero && posted
+        ? posted.heroRows
+        : boards.byHero[tab];
+  const mine =
+    tab === "all"
+      ? posted?.rank
+      : tab === run?.hero
+        ? posted?.heroRank
+        : undefined;
+  const overall = en ? "ALL" : "総合";
+  function rankLabel(rows: Row[]) {
+    const rank = position(rows, score) + 1;
+    return rank <= 10 ? "#" + rank : "—";
+  }
   return (
     <dialog
       ref={ref}
@@ -200,9 +243,11 @@ function Panel({
                 id: await run.ticket,
                 name,
                 result: run.result,
+                hero: run.hero,
               });
               setPosted(data);
-              if (data.rank === 1)
+              if (data.heroRank < data.rank) setTab(run.hero);
+              if (data.rank === 1 || data.heroRank === 1)
                 [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) =>
                   mixer()?.note(f, 0.5, 0.075, "triangle", i * 0.115),
                 );
@@ -214,6 +259,10 @@ function Panel({
           }}
         >
           <strong>{yen(score)}</strong>
+          <p>
+            {en ? "Projected" : "暫定"}　{overall} {rankLabel(boards.rows)}　
+            {crewNames[run.hero]} {rankLabel(boards.byHero[run.hero])}
+          </p>
           <label>
             NAME ENTRY　{seconds}s
             <input
@@ -247,18 +296,34 @@ function Panel({
             <p>LOADING…</p>
           ) : (
             <>
+              <div
+                className={css.tabs}
+                role="group"
+                aria-label={en ? "Leaderboard" : "ランキング切替"}
+              >
+                {(["all", ...heroes] as const).map((id) => (
+                  <button
+                    key={id}
+                    aria-pressed={tab === id}
+                    onClick={() => setTab(id)}
+                  >
+                    {id === "all" ? overall : crewNames[id]}
+                  </button>
+                ))}
+              </div>
               {mine === 11 && (
-                <p>
-                  {en ? "Outside top 10" : "順位が変わり、圏外になりました"}
-                </p>
+                <p>{en ? "Outside top 10" : "このランキングでは圏外です"}</p>
               )}
-              <ol>
+              <ol aria-label={tab === "all" ? overall : crewNames[tab]}>
                 {Array.from({ length: 10 }, (_, i) => (
                   <li key={i} className={mine === i + 1 ? css.mine : undefined}>
                     <span>
                       {i === 0 ? "★" : String(i + 1).padStart(2, "0")}
                     </span>
                     <b>{list[i]?.name ?? "---"}</b>
+                    <small>
+                      {list[i]?.hero ? crewNames[list[i].hero] : ""}
+                    </small>
                     <span>{list[i] ? yen(list[i].score) : "—"}</span>
                   </li>
                 ))}

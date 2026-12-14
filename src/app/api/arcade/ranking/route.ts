@@ -1,10 +1,26 @@
 import { randomBytes, createHash } from "node:crypto";
-import { sales, valid, position, type Row } from "@/lib/sales";
+import {
+  sales,
+  valid,
+  position,
+  isHero,
+  heroes,
+  type Hero,
+  type Boards,
+  type Row,
+} from "@/lib/sales";
 const base = "arcade:{bar-v1}:";
 const board = base + "top";
 const local = process.env.NODE_ENV !== "production" && !process.env.VERCEL;
-const cache = new Map<string, number>();
-let rows: Row[] = [];
+const cache = new Map<string, { time: number; hero?: Hero }>();
+const boards: Boards = { rows: [], byHero: { manager: [], staff: [], dj: [] } };
+function place(rows: Row[], item: Row) {
+  const index = position(rows, item.score);
+  rows.splice(index, 0, item);
+  if (rows.length > 10) rows.pop();
+  return index + 1;
+}
+const heroKey = (hero: Hero) => board + ":" + hero;
 async function redis(...args: string[]) {
   const url = process.env.UPSTASH_REDIS_REST_URL,
     token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -32,26 +48,47 @@ function reply(data: unknown, status = 200) {
 }
 export async function GET() {
   try {
+    if (local) return reply(boards);
+    const [all, ...individual] = await redis(
+      "MGET",
+      board,
+      ...heroes.map(heroKey),
+    );
     return reply({
-      rows: local ? rows : JSON.parse((await redis("GET", board)) || "[]"),
+      rows: JSON.parse(all || "[]"),
+      byHero: Object.fromEntries(
+        heroes.map((hero, i) => [hero, JSON.parse(individual[i] || "[]")]),
+      ),
     });
   } catch {
     return reply({}, 503);
   }
 }
-// Check elapsed time, consume the run and insert under one Redis lock.
+// Legacy tickets contain only a timestamp and qualify for the global board only.
 const insert = `
 local started=redis.call('GET',KEYS[1])
-if not started or tonumber(started)>tonumber(ARGV[1]) then return '' end
-local list=cjson.decode(redis.call('GET',KEYS[2]) or '[]')
+if not started then return '' end
+local stamp,hero=string.match(started,'^(%d+):?(%a*)$')
+if not stamp or tonumber(stamp)>tonumber(ARGV[1]) or hero~=ARGV[3] then return '' end
 local item=cjson.decode(ARGV[2])
-local i=1
-while list[i] and list[i].score>=item.score do i=i+1 end
-table.insert(list,i,item)
-list[11]=nil
-redis.call('SET',KEYS[2],cjson.encode(list))
+local function place(key)
+ local list=cjson.decode(redis.call('GET',key) or '[]')
+ local i=1
+ while list[i] and list[i].score>=item.score do i=i+1 end
+ table.insert(list,i,item)
+ list[11]=nil
+ return list,i
+end
+local rows,rank=place(KEYS[2])
+local result={rows=rows,rank=rank}
+if hero~='' then
+ result.heroRows,result.heroRank=place(KEYS[3])
+ redis.call('MSET',KEYS[2],cjson.encode(rows),KEYS[3],cjson.encode(result.heroRows))
+else
+ redis.call('SET',KEYS[2],cjson.encode(rows))
+end
 redis.call('DEL',KEYS[1])
-return cjson.encode({rows=list,rank=i})
+return cjson.encode(result)
 `;
 export async function POST(req: Request) {
   if (
@@ -62,6 +99,8 @@ export async function POST(req: Request) {
     return reply({}, 400);
   const body = await req.json().catch(() => null);
   const now = Date.now();
+  const hero: unknown = body?.hero;
+  if (hero !== undefined && !isHero(hero)) return reply({}, 400);
   try {
     if (body?.action === "start") {
       const id = randomBytes(24).toString("hex");
@@ -76,8 +115,8 @@ export async function POST(req: Request) {
         ":" +
         Math.floor(now / 60000);
       if (local) {
-        for (const [k, v] of cache) if (v < now - 7200000) cache.delete(k);
-        cache.set(base + id, now);
+        for (const [k, v] of cache) if (v.time < now - 7200000) cache.delete(k);
+        cache.set(base + id, { time: now, hero });
       } else {
         const ok = await redis(
           "EVAL",
@@ -85,7 +124,7 @@ export async function POST(req: Request) {
           "2",
           key,
           base + id,
-          String(now),
+          hero ? now + ":" + hero : String(now),
         );
         if (!ok) return reply({}, 429);
       }
@@ -100,27 +139,39 @@ export async function POST(req: Request) {
       !valid(body.result)
     )
       return reply({}, 400);
-    const item = { name: body.name, score: sales(body.result) },
+    const item = { hero, name: body.name, score: sales(body.result) },
       key = base + body.id,
       latest = now - body.result.seconds * 1000 + 1000;
     if (local) {
       const start = cache.get(key);
-      if (start === undefined || start > latest || now - start >= 7200000)
+      if (
+        !start ||
+        start.hero !== hero ||
+        start.time > latest ||
+        now - start.time >= 7200000
+      )
         return reply({}, 409);
       cache.delete(key);
-      const index = position(rows, item.score);
-      rows.splice(index, 0, item);
-      rows = rows.slice(0, 10);
-      return reply({ rows, rank: index + 1 });
+      const rank = place(boards.rows, item);
+      if (!hero) return reply({ rows: boards.rows, rank });
+      const heroRows = boards.byHero[hero];
+      return reply({
+        rows: boards.rows,
+        rank,
+        heroRows,
+        heroRank: place(heroRows, item),
+      });
     }
     const data = await redis(
       "EVAL",
       insert,
-      "2",
+      "3",
       key,
       board,
+      hero ? heroKey(hero) : board,
       String(latest),
       JSON.stringify(item),
+      hero ?? "",
     );
     return data ? reply(JSON.parse(data)) : reply({}, 409);
   } catch {

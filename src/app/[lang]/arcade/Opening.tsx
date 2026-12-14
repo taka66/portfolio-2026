@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Mixer } from "./audio";
 import css from "./opening.module.css";
 
-export const crewNames = { manager: "Mune", staff: "Megu", dj: "Tai" };
+import { crewNames } from "@/lib/sales";
 
 const lines = [
   [

@@ -4,7 +4,21 @@ export type Result = {
   seconds: number;
   win: boolean;
 };
-export type Row = { name: string; score: number };
+export const crewNames = { manager: "Mune", staff: "Megu", dj: "Tai" } as const;
+export type Hero = keyof typeof crewNames;
+export const heroes = Object.keys(crewNames) as Hero[];
+export function isHero(value: unknown): value is Hero {
+  return typeof value === "string" && Object.hasOwn(crewNames, value);
+}
+export type Row = { name: string; score: number; hero?: Hero };
+export type Boards = { rows: Row[]; byHero: Record<Hero, Row[]> };
+export function qualifies(boards: Boards, hero: Hero, score: number) {
+  return (
+    score > 0 &&
+    (position(boards.rows, score) < 10 ||
+      position(boards.byHero[hero], score) < 10)
+  );
+}
 export const sales = (r: Result) =>
   500 * r.kills + 100 * r.peak + (r.win ? 50000 : 0);
 export function valid(r: Result) {
