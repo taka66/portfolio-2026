@@ -1,3 +1,4 @@
+import { equipment } from "./ledger";
 import { SecretSkill, secretSource } from "./secrets";
 import { sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
@@ -240,6 +241,7 @@ export function finishes(levels: readonly number[], id: number, amount = 1) {
 }
 export type Point = { x: number; y: number };
 export type Guest = Point & {
+  vip?: boolean;
   swept?: number;
   role?: number;
   acted?: boolean;
@@ -432,15 +434,27 @@ export class Shift {
     this.mode = "play";
   }
   paidTips = 0;
+  vipKills = 0;
+  get vipBonus() {
+    return this.daily || this.endless ? 0 : this.vipKills * 5000;
+  }
+  get iceCount() {
+    const n = this.upgrades[4];
+    return n && this.owned & equipment.ice ? n + 1 : n;
+  }
+  get djRadius() {
+    return this.owned & equipment.speakers ? 78 : 52;
+  }
   get revenue() {
     return this.daily || this.endless
       ? 0
-      : sales({
-          kills: this.kills,
-          peak: this.peak,
-          seconds: Math.floor(this.time),
-          win: this.mode === "win",
-        });
+      : this.vipBonus +
+          sales({
+            kills: this.kills,
+            peak: this.peak,
+            seconds: Math.floor(this.time),
+            win: this.mode === "win",
+          });
   }
   get tips() {
     return (
@@ -555,6 +569,10 @@ export class Shift {
     }
     const elite = g.kind === 4;
     this.kills++;
+    if (g.vip && !this.endless && !this.daily) {
+      this.vipKills++;
+      this.fx(g, 34, "#ffda72", "VIP +5000", 0.72);
+    }
     this.floor.light(g);
     if (this.floor.bonus.has(5) && ++this.ticketKills % 160 === 0) {
       this.hp = Math.min(this.maxHp, this.hp + 5);
@@ -1105,8 +1123,8 @@ export class Shift {
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(g);
       if (g.ice <= 0 && d < 100)
-        for (let i = 0; i < u[4]; i++) {
-          const angle = orbit(this.time, i, u[4]);
+        for (let i = 0; i < this.iceCount; i++) {
+          const angle = orbit(this.time, i, this.iceCount);
           if (
             Math.hypot(
               p.x + Math.cos(angle) * 64 - g.x,

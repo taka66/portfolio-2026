@@ -1,3 +1,5 @@
+import { drawFixtures, warnings } from "./fixtures";
+import { equipment } from "./ledger";
 import { secrets } from "./secrets";
 import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
@@ -147,6 +149,7 @@ export function draw(
   drawFloor(c, s, reduce, en);
   if (s.hasTables) {
     drawTables(c);
+    if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
     drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
   }
@@ -183,7 +186,7 @@ export function draw(
         i % 2 ? pink : mint,
       );
   }
-  circle(booth.x, booth.y, 52, ready ? mint : "#39264577", 3);
+  circle(booth.x, booth.y, s.djRadius, ready ? mint : "#39264577", 3);
   circle(booth.x, booth.y, 26, ink, 14);
   circle(booth.x, booth.y, 25, ready ? mint : gold, 1);
   text(
@@ -373,6 +376,7 @@ export function draw(
       c.restore();
     }
   for (const g of s.guests) {
+    if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
     const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 68 : 56;
@@ -429,8 +433,8 @@ export function draw(
   );
   rect(p.x - 19, p.y + 28, 38, 6, ink);
   rect(p.x - 18, p.y + 29, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
-  for (let i = 0; i < s.upgrades[4]; i++) {
-    const a = orbit(s.time, i, s.upgrades[4]);
+  for (let i = 0; i < s.iceCount; i++) {
+    const a = orbit(s.time, i, s.iceCount);
     c.save();
     c.translate(p.x + Math.cos(a) * 64, p.y + Math.sin(a) * 64);
     c.rotate(a);
@@ -670,6 +674,25 @@ export function draw(
   c.restore();
   c.save();
   c.scale(zoom, zoom);
+  if (s.owned & equipment.camera) {
+    warnings(s.guests, left, top, vw, vh).forEach((g, i) => {
+      if (!g) return;
+      const x =
+        i === 0 ? 16 : i === 1 ? vw - 16 : clamp(g.x - left, 36, vw - 36);
+      const y =
+        i === 2 ? 60 : i === 3 ? vh - 40 : clamp(g.y - top, 78, vh - 60);
+      c.save();
+      c.translate(x, y);
+      c.rotate([Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]);
+      const col = g.kind === 4 ? pink : gold;
+      for (let j = -3; j <= 3; j++) {
+        const a = 6 - Math.abs(j) * 3;
+        rect(a - 6, j * 3 - 1, 10, 5, ink);
+        rect(a - 4, j * 3, 6, 3, col);
+      }
+      c.restore();
+    });
+  }
   const floor = s.floor;
   if (floor.vibes) {
     rect(8, vh - 34, 102, 28, ink);

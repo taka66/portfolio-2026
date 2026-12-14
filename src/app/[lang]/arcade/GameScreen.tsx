@@ -13,6 +13,7 @@ import {
   balance,
   buy,
   fittings,
+  equipment,
   wardrobe,
   wardrobeMask,
   settle,
@@ -69,6 +70,7 @@ function summary(g: Shift) {
   return {
     rareChoice: g.rareChoice,
     revenue: g.revenue,
+    vipBonus: g.vipBonus,
     overtime: g.endless,
     timedOut: g.mode === "lost" && g.time === duration && !g.endless,
 
@@ -129,6 +131,7 @@ export default function Game({ en }: { en: boolean }) {
       secret: a.secret,
       book: persisted.book | a.book,
       owned: persisted.owned | a.owned,
+      vipOff: a.vipOff,
     };
     if (balance(a) < 0) {
       a.owned = persisted.owned;
@@ -187,7 +190,7 @@ export default function Game({ en }: { en: boolean }) {
       daily ? 0 : rank,
       "manager",
       audio.current.fx,
-      daily ? 0 : record.owned,
+      daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
       selected === "street",
     );
     audio.current.stopBattle(true);
@@ -800,17 +803,31 @@ export default function Game({ en }: { en: boolean }) {
                 </p>
                 {fittings.map((f, i) => {
                   const installed = !!(record.owned & (1 << i));
+                  const toggle = installed && 1 << i === equipment.vip;
                   return (
                     <button
                       key={f.en}
-                      disabled={installed || balance(record) < f.price}
-                      onClick={() => save(buy(record, i))}
+                      aria-pressed={toggle ? !record.vipOff : undefined}
+                      disabled={
+                        !toggle && (installed || balance(record) < f.price)
+                      }
+                      onClick={() =>
+                        save(
+                          toggle
+                            ? { ...record, vipOff: !record.vipOff }
+                            : buy(record, i),
+                        )
+                      }
                     >
                       <strong>{t(f.ja, f.en)}</strong>
                       <span>
-                        {installed
-                          ? t("導入済", "INSTALLED")
-                          : f.price + " TIPS"}
+                        {toggle
+                          ? record.vipOff
+                            ? "OFF"
+                            : "ON"
+                          : installed
+                            ? t("導入済", "INSTALLED")
+                            : f.price + " TIPS"}
                       </span>
                       <small>{f.detail[+en]}</small>
                     </button>
@@ -1254,6 +1271,12 @@ export default function Game({ en }: { en: boolean }) {
                               )
                             : "LAST CALL　/　¥" +
                               s.revenue.toLocaleString("ja-JP")}
+                          {s.vipBonus > 0 && (
+                            <div>
+                              <span>{t("うちVIP加算", "VIP included")}</span>¥
+                              {s.vipBonus.toLocaleString("ja-JP")}
+                            </div>
+                          )}
                           {!s.overtime && (
                             <div>
                               <span>{t("累計売上", "TOTAL")}</span>¥

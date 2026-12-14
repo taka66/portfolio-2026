@@ -1,3 +1,4 @@
+import { equipment } from "./ledger";
 import { beerWave } from "./barEffects";
 import type { Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
@@ -172,12 +173,13 @@ export class Floor {
       );
       s.sound("bell");
     }
-    if (this.start >= 0 && t - this.start >= 1.65 && t - this.start < 3.65) {
+    const age = t - this.start;
+    if (this.start >= 0 && age >= 1.65 && age < this.sweepEnd(s)) {
+      const pass = this.event * 2 + Number(age >= 3.65);
       const front = this.front(t);
       for (const g of s.guests) {
-        if (g.hp <= 0 || g.swept === this.event || !this.inside(g, front))
-          continue;
-        g.swept = this.event;
+        if (g.hp <= 0 || g.swept === pass || !this.inside(g, front)) continue;
+        g.swept = pass;
         g.dazed = 1;
         s.damage(g, s.power * 3, 20);
         s.fx(g, 32, "#ffe976");
@@ -191,8 +193,11 @@ export class Floor {
       }
     }
   }
+  sweepEnd(s: Shift) {
+    return s.hasTables && s.owned & equipment.beer ? 5.65 : 3.65;
+  }
   front(t: number) {
-    const f = (t - this.start - 1.65) / 2;
+    const f = 1 - Math.abs((t - this.start - 3.65) / 2);
     return (this.event % 2 ? f : 1 - f) * (this.club ? H : W);
   }
   inside(p: Point, front: number) {
@@ -243,7 +248,7 @@ export function drawFloor(
         }
   }
   const age = t - f.start;
-  if (age >= 0 && age < 3.65) {
+  if (age >= 0 && age < f.sweepEnd(s)) {
     if (f.club) c.transform(0, 1, 1, 0, 0, 0);
     const y = f.lane,
       w = f.club ? H : W,
@@ -282,7 +287,13 @@ export function drawFloor(
         for (const j of [-19, 12])
           c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
       } else if (!f.club)
-        beerWave(c, x, y, f.event % 2 ? 1 : -1, reduce ? 0 : t);
+        beerWave(
+          c,
+          x,
+          y,
+          Boolean(f.event % 2) !== age >= 3.65 ? 1 : -1,
+          reduce ? 0 : t,
+        );
       else
         for (let i = 0; i < 12; i++) {
           c.fillStyle = i % 2 ? color : "#fff";

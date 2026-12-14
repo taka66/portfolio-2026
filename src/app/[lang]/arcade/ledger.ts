@@ -1,4 +1,12 @@
 import { equipped, type Secret } from "./secrets";
+// Persisted bit positions are append-only.
+export const equipment = {
+  ice: 1 << 4,
+  beer: 1 << 5,
+  speakers: 1 << 6,
+  camera: 1 << 7,
+  vip: 1 << 8,
+} as const;
 export const fittings = [
   {
     price: 15,
@@ -24,6 +32,48 @@ export const fittings = [
     en: "Order rail",
     detail: ["引き直しを2回追加", "Two more redraws per shift"],
   },
+  {
+    price: 65,
+    ja: "製氷機",
+    en: "Ice maker",
+    detail: [
+      "アイス習得時に回転する氷を1個追加",
+      "Gain one extra cube while On ice is active",
+    ],
+  },
+  {
+    price: 80,
+    ja: "業務用ビールサーバー",
+    en: "Beer tap",
+    detail: [
+      "店内のビール噴射が往復。戻りも客に命中",
+      "Bar beer waves sweep back for a second hit",
+    ],
+  },
+  {
+    price: 75,
+    ja: "高級スピーカー",
+    en: "Hi-fi speakers",
+    detail: ["DJの発動エリアの半径が50%拡大", "DJ trigger radius +50%"],
+  },
+  {
+    price: 55,
+    ja: "防犯カメラ",
+    en: "Security camera",
+    detail: [
+      "画面外の強敵や急ぐ客の方向を警告",
+      "Warns of off-screen threats and runners",
+    ],
+  },
+  {
+    price: 100,
+    ja: "VIP席",
+    en: "VIP table",
+    detail: [
+      "店内に毎分3人の強客。1人につき累計売上＋¥5,000（ランキング加算外）。購入後に切替可",
+      "3 tough guests per minute in the bar. +¥5,000 lifetime sales each, excluded from ranking. Toggle after purchase.",
+    ],
+  },
 ] as const;
 export type Ledger = {
   revenue: number;
@@ -32,6 +82,7 @@ export type Ledger = {
   best: number;
   tips: number;
   owned: number;
+  vipOff?: boolean;
   book: number;
   badges: number;
   secret?: Secret;
@@ -48,7 +99,8 @@ export function restore(value: unknown): Ledger {
     unlocked: Math.min(valid(a.unlocked), venues.length - 1),
     best: valid(a.best),
     tips: valid(a.tips),
-    owned: valid(a.owned) & 15,
+    owned: valid(a.owned) & ((1 << fittings.length) - 1),
+    vipOff: a.vipOff === true,
     book: valid(a.book) & 255,
     badges: valid(a.badges) & 31,
     secret: equipped(a.secret, valid(a.badges) & 31),

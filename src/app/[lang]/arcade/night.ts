@@ -1,3 +1,4 @@
+import { equipment } from "./ledger";
 import type { Shift } from "./game";
 export const booth = { x: 755, y: 32 };
 export const regulars = [
@@ -15,6 +16,7 @@ export const waves = [
   { time: 520, title: ["終電逃し", "LAST TRAIN"], kind: 1 },
 ];
 export class Night {
+  nextVip = 45;
   nextWave = 0;
   waveRemaining = 0;
   waveKind = 0;
@@ -32,6 +34,25 @@ export class Night {
   }
   tick(s: Shift, dt: number) {
     const { time: t, p } = s;
+    if (
+      s.hasTables &&
+      !s.daily &&
+      !s.endless &&
+      s.owned & equipment.vip &&
+      t >= this.nextVip
+    ) {
+      this.nextVip = (Math.floor((t - 45) / 60) + 1) * 60 + 45;
+      const angle = s.random() * 2 * Math.PI;
+      for (let i = 0; i < 3; i++) {
+        s.add(2, angle + (i * 2 * Math.PI) / 3);
+        const a = s.guests[s.guests.length - 1];
+        a.vip = true;
+        a.hp = a.max = Math.round(a.max * 1.6);
+        a.speed *= 1.25;
+      }
+      this.announce(s, ["VIP 3名様！", "VIP PARTY ×3"]);
+      s.sound("bell");
+    }
     const wave = waves[this.nextWave];
     if (wave && t >= wave.time) {
       this.nextWave++;
@@ -54,7 +75,10 @@ export class Night {
       this.announce(s, ["ラストオーダー", "LAST ORDERS"]);
       s.sound("boss");
     }
-    if (t >= this.djReady && Math.hypot(p.x - booth.x, p.y - booth.y) <= 52) {
+    if (
+      t >= this.djReady &&
+      Math.hypot(p.x - booth.x, p.y - booth.y) <= s.djRadius
+    ) {
       this.djReady = t + (s.owned & 4 ? 30 : 45);
       this.beats = 8;
       this.nextBeat = t + 60 / (s.finale && s.finale.hp > 0 ? 156 : 144);

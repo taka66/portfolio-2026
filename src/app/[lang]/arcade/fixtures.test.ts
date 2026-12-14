@@ -1,0 +1,109 @@
+import { expect, it } from "vitest";
+import { Shift } from "./game";
+import { equipment, balance, buy, restore, fittings } from "./ledger";
+import { warnings } from "./fixtures";
+import { booth } from "./night";
+
+it("preserves previous installations, charges once and restores all nine bits", () => {
+  const tips = fittings.reduce((n, f) => n + f.price, 0);
+  let a = restore({ owned: 15, tips });
+  expect(balance(a)).toBe(tips - 150);
+  for (let i = 4; i < fittings.length; i++) {
+    a = buy(a, i);
+    expect(buy(a, i)).toBe(a);
+  }
+  expect(balance(a)).toBe(0);
+  expect(restore({ ...a, vipOff: true })).toMatchObject({
+    owned: 511,
+    vipOff: true,
+  });
+  expect(restore({ owned: 1023 }).owned).toBe(511);
+});
+it("adds an orbiting cube only after learning ice", () => {
+  const g = new Shift();
+  g.owned = equipment.ice;
+  expect(g.iceCount).toBe(0);
+  g.upgrades[4] = 2;
+  expect(g.iceCount).toBe(3);
+  g.owned = 0;
+  expect(g.iceCount).toBe(2);
+});
+it("extends DJ activation range and keeps the subwoofer cooldown", () => {
+  const g = new Shift();
+  g.time = 20;
+  g.p = { x: booth.x - 70, y: booth.y };
+  g.night.tick(g, 1 / 60);
+  expect(g.night.beats).toBe(0);
+  g.owned = equipment.speakers | 4;
+  g.night.tick(g, 1 / 60);
+  expect(g.night.beats).toBe(8);
+  expect(g.night.djReady).toBe(50);
+});
+it("hits once each way with the tap and never doubles taxis or lasers", () => {
+  for (const stage of ["bar", "street", "club", "basic"]) {
+    const g = new Shift();
+    g.owned = stage === "basic" ? 0 : equipment.beer;
+    g.street = stage === "street";
+    g.floor.club = stage === "club";
+    g.add(0);
+    const a = g.guests[0];
+    Object.assign(a, { x: 430, y: 275, hp: 10000 });
+    g.p = { x: 430, y: 275 };
+    g.time = 16;
+    g.floor.tick(g);
+    g.time = 18.65;
+    g.floor.tick(g);
+    const hp = a.hp;
+    expect(hp).toBeLessThan(10000);
+    g.floor.tick(g);
+    expect(a.hp).toBe(hp);
+    g.time = 20.65;
+    g.floor.tick(g);
+    const after = a.hp;
+    expect(after < hp).toBe(stage === "bar");
+    g.floor.tick(g);
+    expect(a.hp).toBe(after);
+  }
+});
+it("highlights only the closest offscreen danger per edge", () => {
+  const g = new Shift();
+  for (const x of [105, 133, 180, 450, -35]) {
+    g.add(1);
+    Object.assign(g.guests.at(-1)!, { x, y: 70 });
+  }
+  g.guests[0].dazed = 1;
+  g.guests[2].hp = 0;
+  const list = warnings(g.guests, 0, 0, 100, 100);
+  expect(list[0]).toBe(g.guests[4]);
+  expect(list[1]).toBe(g.guests[1]);
+  expect(warnings(g.guests, -40, 0, 500, 200)).toHaveLength(0);
+});
+it("only awards the extra local sales once per VIP and excludes overtime", () => {
+  const g = new Shift();
+  g.owned = equipment.vip;
+  g.time = 45;
+  g.night.tick(g, 1 / 60);
+  g.night.tick(g, 1 / 60);
+  expect(g.guests.filter((a) => a.vip)).toHaveLength(3);
+  const a = g.guests[0];
+  g.damage(a, 50000);
+  g.damage(a, 50000);
+  expect(g.vipBonus).toBe(5000);
+  expect(g.revenue).toBe(5600);
+  g.endless = true;
+  expect(g.vipBonus).toBe(0);
+  expect(g.revenue).toBe(0);
+});
+it("keeps VIPs out of other venues and regular shifts without a table", () => {
+  for (const mode of ["off", "street", "club", "daily", "endless"]) {
+    const g = new Shift();
+    g.time = 45;
+    g.owned = mode === "off" ? 0 : equipment.vip;
+    g.street = mode === "street";
+    g.floor.club = mode === "club";
+    g.daily = Number(mode === "daily");
+    g.endless = mode === "endless";
+    g.night.tick(g, 1 / 60);
+    expect(g.guests.some((a) => a.vip)).toBe(false);
+  }
+});
