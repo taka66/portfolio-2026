@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
-import { moves } from "./djSet";
+import { moves, floorPose, DjSet } from "./djSet";
 
 function setup() {
   const s = new Shift();
@@ -135,6 +135,7 @@ it("pays out once after the encore and prevents same-frame damage from skipping 
   s.intro = 0;
   s.damage(g, 999999);
   expect(s.kills).toBe(1);
+  expect(s.encore.flights[0]?.dj).toBe(true);
   expect(s.vault.drops).toHaveLength(1);
   expect(s.djSet.active).toBe(false);
 });
@@ -150,4 +151,20 @@ it("keeps the DJ entrance clear of the player", () => {
   const s = boss();
   const dj = s.finale!;
   expect(Math.hypot(dj.x - s.p.x, dj.y - s.p.y)).toBeGreaterThanOrEqual(185);
+});
+it("uses distance for strides and keeps the DJ hatless until the cap returns", () => {
+  const set = new DjSet();
+  expect([0, 1, 2, 3].map((step) => floorPose(set, step))).toEqual([
+    0, 1, 2, 3,
+  ]);
+  expect(floorPose(set, 3, true)).toBe(1);
+  set.move = "cap";
+  expect(
+    [0.9, 1, 3.49, 3.5].map((t) => {
+      set.age = t;
+      return floorPose(set, 2);
+    }),
+  ).toEqual([7, 8, 8, 2]);
+  set.miss = true;
+  expect(floorPose(set, 2)).toBe(9);
 });

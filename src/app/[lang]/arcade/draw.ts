@@ -1,4 +1,4 @@
-import { drawHeadliner, drawSet } from "./djSet";
+import { drawFloorDj, floorPose, drawHeadliner, drawSet } from "./djSet";
 import { drawInfusions } from "./infusions";
 import { drawFixtures, warnings } from "./fixtures";
 import { equipment } from "./ledger";
@@ -30,7 +30,7 @@ export async function art(withClub = false) {
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? ["club", "dj-set", "dj-tap"] : []),
+      ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor"] : []),
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -376,18 +376,37 @@ export function draw(
       );
       c.rotate(t * 12);
       c.translate(-f.x, -f.y);
-      person(f.skin, f.x, f.y, 1, 50, 0, false);
+      if (f.dj) drawFloorDj(c, images, 9, f.x, f.y, 110, 1, false, true);
+      else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
-    const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 68 : 56;
+    const isDj = s.floor.club && g === s.finale;
+    const size = isDj
+      ? 110
+      : g === s.finale
+        ? 128
+        : big
+          ? 94
+          : g.kind === 2
+            ? 68
+            : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
-    if (s.floor.club && g === s.finale)
-      drawHeadliner(c, images, s.djSet, g.x, g.y + 31, 94);
+    if (isDj)
+      drawFloorDj(
+        c,
+        images,
+        floorPose(s.djSet, step, reduce),
+        g.x,
+        g.y,
+        size,
+        g.x < p.x ? 1 : -1,
+        g.flash > 0,
+      );
     else
       person(
         g.skin,
@@ -406,7 +425,7 @@ export function draw(
       (g.x - p.x) ** 2 + (g.y - p.y) ** 2 < radius * radius
     )
       slowMark(c, Math.round(g.x), Math.round(g.y + size * 0.24));
-    if (big || g.hp < g.max) {
+    if (!isDj && (big || g.hp < g.max)) {
       const w = big ? 64 : 25;
       rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);
       rect(
@@ -872,13 +891,13 @@ export function draw(
       c.save();
       c.translate(-left, -top);
       if (s.floor.club)
-        drawHeadliner(
+        drawFloorDj(
           c,
           images,
-          s.djSet,
+          s.djSet.repeat ? 15 : 4,
           left + margin,
-          top + mid + 64,
-          Math.min(144, vw * 0.4),
+          top + mid,
+          Math.min(192, vw * 0.45),
         );
       else person(boss.skin, left + margin, top + mid + 24, 1, 164, 0, false);
       c.restore();
@@ -908,8 +927,18 @@ export function draw(
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
   if (s.floor.club && s.djSet.active) {
     text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));
-    if (s.djSet.pose === 4)
-      drawHeadliner(c, images, s.djSet, vw / 2 - 91, 68, 45);
+    if (boss && s.djSet.move === "shot" && s.djSet.age < 0.7)
+      c.drawImage(
+        images[11],
+        reduce ? 0 : (Math.floor(s.djSet.age * 5) % 2) * 240,
+        0,
+        240,
+        240,
+        vw / 2 - 116,
+        39,
+        56,
+        56,
+      );
   }
   const score = s.burstScore;
   if (

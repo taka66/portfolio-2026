@@ -326,3 +326,62 @@ export function drawSet(
     c.restore();
   }
 }
+
+// Four stride cells followed by three rows of attack poses. Keep the
+// cap off for precisely the flight interval used by the hazard.
+export function floorPose(set: DjSet, step: number, reduce = false) {
+  const t = set.age,
+    walk = reduce ? 1 : Math.floor(step) & 3;
+  if (!set.active) return walk;
+  const beat = t / set.beat;
+  const sway = reduce ? 4 : 4 + (Math.floor(beat) % 2);
+  switch (set.move) {
+    case "cap":
+      return t < 0.72 ? 4 : t < 1 ? 7 : t < 3.5 ? 8 : set.miss ? 9 : walk;
+    case "shot":
+      return t < 1.4 ? 6 : t < 1.85 ? 7 : walk;
+    case "bass":
+      return t < 1.25 || t > 2.65 ? 10 : 11;
+    case "tickets":
+      return t < 1 ? 12 : set.lucky ? 15 : t < 1.6 ? 13 : t < 2.15 ? 14 : walk;
+    case "remix":
+      return t < 1 ? 15 : t < 1.6 ? 13 : t < 2.15 ? 14 : sway;
+    case "drop":
+      return beat < 8 && beat % 1 < 0.55 ? sway : walk;
+  }
+}
+
+export function drawFloorDj(
+  c: CanvasRenderingContext2D,
+  images: HTMLImageElement[],
+  frame: number,
+  x: number,
+  y: number,
+  size: number,
+  facing = 1,
+  flash = false,
+  airborne = false,
+) {
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  c.scale(facing, 1);
+  if (!airborne) {
+    c.fillStyle = "#10082488";
+    c.beginPath();
+    c.ellipse(0, size * 0.414, size * 0.29, size * 0.064, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  if (flash) c.filter = "brightness(1.8)";
+  c.drawImage(
+    images[12],
+    (frame % 4) * 128,
+    Math.floor(frame / 4) * 128,
+    128,
+    128,
+    -size / 2,
+    -size * 0.53,
+    size,
+    size,
+  );
+  c.restore();
+}

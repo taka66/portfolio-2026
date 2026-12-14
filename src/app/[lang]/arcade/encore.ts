@@ -45,7 +45,12 @@ export function dailySeed() {
   );
 }
 export class Encore {
-  flights: (Point & { skin: number; angle: number; born: number })[] = [];
+  flights: (Point & {
+    dj?: boolean;
+    skin: number;
+    angle: number;
+    born: number;
+  })[] = [];
   magnet?: Point;
   cut = 0;
   offered = false;
@@ -152,6 +157,7 @@ export class Encore {
         x: guest.x,
         y: guest.y,
         skin: guest.skin,
+        dj: g.floor.club && guest === g.finale,
         angle: Math.atan2(guest.y - g.p.y, guest.x - g.p.x),
         born: g.time,
       });
