@@ -18,7 +18,7 @@ const lines = [
     "All night, baby!\nMegu, pour me one!",
   ],
   ["staff", 2100, "じゃ、イエガーで乾杯ね！", "Jäger shots it is!"],
-  ["dj", 2200, "……俺、麦茶で。", "…Make mine iced tea."],
+  ["dj", 2200, "……俺、水で。", "…Just water for me."],
   ["manager", 3400, "そんなに飲みてぇなら……", "You wanna drink that bad?"],
 ] as const;
 
