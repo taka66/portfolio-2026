@@ -250,6 +250,8 @@ export function grooves(
   c.stroke();
   c.restore();
 }
+// Serve, smash, then the four seated guitar frames.
+const skillSizes = [88, 80, 78, 78, 59, 59, 59, 59];
 export function drawAsa(
   c: CanvasRenderingContext2D,
   s: Shift,
@@ -271,17 +273,27 @@ export function drawAsa(
     c.save();
     c.translate(Math.round(x), Math.round(y));
     c.scale(face, 1);
-    c.drawImage(
-      sheet,
-      (f % 4) * 64,
-      Math.floor(f / 4) * 64,
-      64,
-      64,
-      -37,
-      -48,
-      74,
-      74,
-    );
+    // The atlas fits each pose to its cell, including the waist-up DJ pose.
+    // Register on the idle feet (row 62) and match the idle head height.
+    if (sheet === img && (f === 6 || f === 7)) {
+      // Keep the standing legs under the glasses gesture and the turntable.
+      c.drawImage(sheet, 0, 64 + 34, 64, 30, -37, -9, 74, 35);
+      if (f === 6) c.drawImage(sheet, 128, 64, 64, 42, -28, -47, 56, 39);
+      else c.drawImage(sheet, 192, 64, 64, 64, -19, -41, 46, 46);
+    } else {
+      const size = sheet === img && f >= 8 ? skillSizes[f - 8] : 74;
+      c.drawImage(
+        sheet,
+        (f % 4) * 64,
+        Math.floor(f / 4) * 64,
+        64,
+        64,
+        -Math.round(size / 2),
+        24 - Math.round((size * 62) / 64),
+        size,
+        size,
+      );
+    }
     c.restore();
   }
   if (t < k.duetEnd)

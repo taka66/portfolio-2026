@@ -41,6 +41,7 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
+    asa: new BattleLoop("asa", 106.44),
     kawa: new BattleLoop("kawa", 94),
     manager: new BattleLoop("mune", 160),
     staff: new BattleLoop("megu", 100),
@@ -51,6 +52,7 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    asa: new BattleLoop("asa-super", 172),
     kawa: new BattleLoop("kawa-super", 158.25),
     manager: new BattleLoop("mune-super", this.loops.manager.bpm),
     staff: new BattleLoop("megu-super", this.loops.staff.bpm),
@@ -490,8 +492,7 @@ export class Mixer {
     this.lastTime = s.time;
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
-    const player = lead(s);
-    const hero = player === "asa" ? "manager" : player;
+    const hero = lead(s);
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     const recipe = superRecipe(s);

@@ -55,6 +55,19 @@ export function jukeboxTracks(record: Ledger) {
       short: true,
       lock: !bar && afterBar,
     },
+    {
+      file: "asa",
+      title: ["曇りガラス", "Fogged Glass"],
+      tag: "ASA · 106",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "asa-super",
+      title: ["深夜の共作", "After-hours duet"],
+      tag: "ASA × KAWA · SUPER",
+      short: true,
+      lock: !bar && afterBar,
+    },
     { file: "fever", title: ["フィーバー", "Fever"], tag: "FEVER" },
     {
       file: "royal",

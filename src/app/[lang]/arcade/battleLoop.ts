@@ -1,6 +1,6 @@
 // Decode once per mixer. Only the live game tick may start playback, so a
 // late response cannot interrupt a pause, fanfare or a change of venue.
-type Theme = "kawa" | "mune" | "megu" | "tai";
+type Theme = "asa" | "kawa" | "mune" | "megu" | "tai";
 export class BattleLoop {
   constructor(
     private readonly file:

@@ -223,12 +223,14 @@ it("retries a blocked title loop on the first gesture and respects mute", async 
 });
 
 it.each([
-  ["manager", "mune", 160],
-  ["staff", "megu", 100],
-  ["dj", "tai", 144],
+  ["manager", "mune", 160, 160],
+  ["staff", "megu", 100, 100],
+  ["dj", "tai", 144, 144],
+  ["kawa", "kawa", 94, 158.25],
+  ["asa", "asa", 106.44, 172],
 ] as const)(
   "plays only %s's bar theme and seeks the super after a pick",
-  async (hero, file, bpm) => {
+  async (hero, file, bpm, superBpm) => {
     const { Shift } = await import("./game");
     const { superRecipe } = await import("./ultimate");
     const g = new Shift(0, hero),
@@ -301,7 +303,7 @@ it.each([
       ctx.currentTime = 11;
       mixer.music(g);
       expect(sources[3].start).toHaveBeenCalledWith(0, 2);
-      expect(mixer.beats).toBeCloseTo((2 * bpm) / 60);
+      expect(mixer.beats).toBeCloseTo((2 * superBpm) / 60);
       g.time = 11;
       ctx.currentTime = 15;
       mixer.music(g);
