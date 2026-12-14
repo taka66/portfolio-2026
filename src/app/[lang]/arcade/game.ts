@@ -1,3 +1,4 @@
+import { Holdout, type Call } from "./holdout";
 import { counts } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature, spotlightSource } from "./spotlight";
@@ -476,6 +477,7 @@ export class Shift {
   bell = 0;
   spawn = 0;
   boss = 0;
+  holdout?: Holdout;
   finale?: Guest;
   intro = 0;
   djSet = new DjSet();
@@ -489,7 +491,8 @@ export class Shift {
       : ["帰らない幹事", "The Holdout"];
   }
   nextMic = 10;
-  hazards: (Point & { from: Point; age: number; r: number })[] = [];
+  hazards: (Point & { from: Point; age: number; r: number; call?: Call })[] =
+    [];
 
   face = 1;
   stride = 0;
@@ -802,6 +805,11 @@ export class Shift {
       this.shake = 0.24;
       this.vault.drop(g, this.time, g === this.finale ? 0.95 : this.random());
       if (g === this.finale) {
+        if (this.holdout) {
+          this.encore.finish = 1.25;
+          this.hazards = this.hazards.filter((h) => !h.call);
+          this.hurt = Math.max(this.hurt, 0.8);
+        }
         this.night.announce(this, ["大トリ撃破！", "BOSS DOWN!"]);
         this.sound("level");
       }
@@ -1012,6 +1020,7 @@ export class Shift {
       this.intro = Math.max(0, this.intro - dt);
       return;
     }
+    if (this.holdout?.change(this, reduce)) return;
     const clockStep = dt;
     this.time += clockStep;
     if (!this.endless && this.time >= duration) {
@@ -1093,6 +1102,7 @@ export class Shift {
       if (this.boss === 5) {
         const boss = this.guests[this.guests.length - 1];
         this.finale = boss;
+        if (this.hasTables) this.holdout = new Holdout();
         boss.skin = this.street ? 15 : 13;
         // Include the 25% encore in the normal 51,000 HP budget.
         boss.hp = boss.max = this.floor.club
@@ -1171,7 +1181,9 @@ export class Shift {
             [0, 110],
           ],
         ];
-        if (singer === this.finale && this.street !== enraged) {
+        const holdout = singer === this.finale ? this.holdout : undefined;
+        if (holdout) pattern[4] = holdout.volley();
+        else if (singer === this.finale && this.street !== enraged) {
           pattern[4] = [
             [0, 0],
             [-78, -78],
@@ -1181,7 +1193,7 @@ export class Shift {
           ];
         }
         // Lock in the approach vector when the warning appears. A turn dodges it.
-        if (singer === this.finale && this.moving) {
+        if (singer === this.finale && this.moving && !holdout) {
           const lead = Math.min(218, (speed / Math.max(dt, 0.0001)) * 1.02);
           const aim = Math.atan2(y, x);
           for (const angle of [aim - 0.34, aim, aim + 0.34]) {
@@ -1204,6 +1216,7 @@ export class Shift {
             from: { x: singer.x, y: singer.y },
             age: 0,
             r: vip ? 46 : 35,
+            call: holdout?.call,
           });
         this.sound("bell");
       }

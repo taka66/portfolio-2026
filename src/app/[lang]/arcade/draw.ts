@@ -1,3 +1,4 @@
+import { calls, drawHoldout } from "./holdout";
 import { drawRelay } from "./relay";
 import { dimRoom, drawHappening, drawEventHud } from "./happenings";
 import { crewNames } from "@/lib/sales";
@@ -49,6 +50,7 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      "holdout",
       "relay",
       "mune-service",
       "awakening",
@@ -247,6 +249,16 @@ export function draw(
   const radius = spiceRadius(s.upgrades[spice]);
   if (radius) aroma(c, s.p.x, s.p.y, radius, reduce ? 0 : s.time);
   for (const h of s.hazards) {
+    if (h.call) {
+      const col = h.call === "cross" ? gold : pink;
+      circle(h.x, h.y, h.r, ink, 5);
+      circle(h.x, h.y, h.r, col, 2);
+      c.fillStyle = h.age > 0.8 ? "#ff174569" : "#72083755";
+      c.fill();
+      circle(h.x, h.y, h.r * (1 - h.age / 1.1), col, 3);
+      text("!", h.x, h.y + 6, "white", 19);
+      continue;
+    }
     circle(h.x, h.y, h.r, "#a80c41", 2);
     c.fillStyle = "#ff205738";
     c.fill();
@@ -469,6 +481,18 @@ export function draw(
             : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
+    if (g === s.finale && s.holdout?.second) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 + (reduce ? 0 : s.time * 2);
+        rect(
+          g.x + Math.round(49 * Math.cos(a)) - 2,
+          g.y - 16 + Math.round(48 * Math.sin(a)),
+          5,
+          8,
+          i % 2 ? pink : gold,
+        );
+      }
+    }
     if (groove && !big) {
       c.save();
       c.translate(g.x, g.y + size * 0.32);
@@ -980,6 +1004,21 @@ export function draw(
     text(en ? "CHEERS!" : "乾杯リレー", mid, y + 17, mint, 13);
     c.restore();
   }
+  if (s.holdout && (s.intro || e.finish)) {
+    drawHoldout(
+      c,
+      images[images.length - (s.isStaff ? 9 : 6)],
+      e.finish ? 2 : s.holdout.second ? 1 : 0,
+      e.finish || s.intro,
+      vw,
+      vh,
+      en,
+      reduce,
+      text,
+    );
+    c.restore();
+    return;
+  }
   if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
   const boss = s.overtime?.boss ?? s.finale;
   if (s.overtime && (!boss || boss.hp <= 0) && n.until <= s.time) {
@@ -1047,7 +1086,31 @@ export function draw(
       6,
       boss.hp > boss.max / 2 ? gold : pink,
     );
-    text(title, vw / 2, 24, "white", 17);
+    text(
+      s.holdout?.second && boss === s.finale
+        ? en
+          ? "The Holdout / SIDE B"
+          : "帰らない幹事・熱唱中"
+        : title,
+      vw / 2,
+      24,
+      "white",
+      17,
+    );
+    if (s.holdout && boss === s.finale) {
+      const call = s.hazards.find((h) => h.call)?.call;
+      if (call) {
+        const width = Math.min(vw - 16, 286);
+        rect((vw - width) / 2, 43, width, 25, ink);
+        text(
+          calls[call][+en],
+          vw / 2,
+          61,
+          call === "cross" ? gold : "#ff92ce",
+          Math.min(15, width / 18),
+        );
+      }
+    }
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
   if (s.floor.club && s.djSet.active) {
     text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));

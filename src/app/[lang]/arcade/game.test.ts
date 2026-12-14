@@ -80,7 +80,8 @@ it("makes standing still risky and allows a moving build to finish", () => {
   try {
     for (const moving of [false, true]) {
       const g = new Shift();
-      for (let i = 0; i < 36200; i++) {
+      // Allow for the entrance, second verse and knockout while the shift clock is frozen.
+      for (let i = 0; i < (duration + 6) * 60; i++) {
         if (g.mode === "loot") g.vault.resume(g);
         if (g.mode === "pick")
           g.pick(
@@ -94,7 +95,10 @@ it("makes standing still risky and allows a moving build to finish", () => {
         g.tick(1 / 60, moving ? Math.cos(a) : 0, moving ? Math.sin(a) : 0);
       }
       expect(g.mode).toBe(moving ? "win" : "lost");
-      if (moving) expect(g.boss).toBe(5);
+      if (moving) {
+        expect(g.boss).toBe(5);
+        expect(g.time).toBe(duration);
+      }
     }
   } finally {
     random.mockRestore();

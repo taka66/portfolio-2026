@@ -121,6 +121,7 @@ function demo() {
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
     preview() === "dj-set" ||
+    preview() === "holdout" ||
     preview() === "boss" ||
     preview() === "lemon"
   );
@@ -621,6 +622,19 @@ export default function Game({ en }: { en: boolean }) {
           y: g.p.y + 125 * Math.sin(i),
         });
       }
+    } else if (preview() === "holdout") {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.boss = 4;
+      shift.time = 559.6;
+      shift.night.nextWave = 5;
+      shift.spawn =
+        shift.encore.nextSpecial =
+        shift.floor.nextEvent =
+        shift.cool =
+          Infinity;
+      shift.need = 999;
+      shift.hurt = 20;
+      shift.debuted = true;
     } else if (preview() === "rush" || preview() === "boss") {
       const g = game.current;
       g.time = preview() === "boss" ? 559.5 : 509.5;
@@ -824,6 +838,7 @@ export default function Game({ en }: { en: boolean }) {
     document.addEventListener("visibilitychange", blur);
     const toast = preview() === "toast";
     const service = preview() === "service" || preview() === "service-tai";
+    const showHoldout = preview() === "holdout";
     const watchDj = preview() === "dj" || toast;
     art(
       !!(
@@ -873,7 +888,20 @@ export default function Game({ en }: { en: boolean }) {
                       ? 30
                       : 6
                     : g.time + 1 / 60;
-              else g.tick(1 / 60, x, y, reduced);
+              else {
+                g.tick(1 / 60, x, y, reduced);
+                if (
+                  showHoldout &&
+                  g.mode === "play" &&
+                  g.finale &&
+                  g.finale.hp > 0 &&
+                  !g.intro
+                ) {
+                  if (g.time >= 570) g.damage(g.finale, g.finale.max);
+                  else if (g.time >= 562.5)
+                    g.finale.hp = Math.min(g.finale.hp, g.finale.max / 2);
+                }
+              }
               acc -= 1 / 60;
             }
             audio.current?.music(g);
