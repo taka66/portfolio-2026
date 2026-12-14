@@ -305,6 +305,19 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "strum" || id === "oldies") {
+      const song = id === "oldies";
+      (song ? [69, 72, 71, 67, 64] : [45, 52, 57, 60, 64, 69]).forEach((n, i) =>
+        this.note(
+          hz(n),
+          song ? 0.24 : 0.38,
+          song ? 0.055 : 0.035,
+          "triangle",
+          i * (song ? 0.135 : 0.021),
+        ),
+      );
+      return;
+    }
     if (id === "slap" || id === "slapEnd") {
       const f = id === "slap" ? 82.41 : 55;
       this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);
@@ -465,7 +478,8 @@ export class Mixer {
     this.lastTime = s.time;
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
-    const hero = lead(s);
+    const player = lead(s);
+    const hero = player === "kawa" ? "manager" : player;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     const recipe = superRecipe(s);

@@ -158,7 +158,8 @@ export class Spotlight {
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (hero === 0) this.burst(g, 10, spotlightSource);
+      if (g.isKawa) g.kawa.roar(g, spotlightSource);
+      else if (hero === 0) this.burst(g, 10, spotlightSource);
       else {
         const range = hero === 1 ? 210 : 310;
         g.fx(g.p, range, hero === 1 ? "#ffb336" : "#f345f9", "", 0.46);
@@ -243,7 +244,9 @@ export function drawSpotlight(
     c.fillRect(9, vh - 37, 108, 28);
     text(
       s.active
-        ? (ultimate?.name ?? labels[hero])[+en]
+        ? (ultimate?.name ?? (g.isKawa ? ["酔っ払い", "Tipsy"] : labels[hero]))[
+            +en
+          ]
         : s.superMove.unlocked
           ? "SUPER " + Math.floor(pct * 100) + "%"
           : [
@@ -319,7 +322,17 @@ export function drawSpotlight(
     }
     text(s.cue === 6 ? "★ ALL CREW ★" : "★ DUO ★", vw / 2, y - 8, stripe, 14);
   } else {
-    c.drawImage(art, 0, s.cue * 204, 612, 204, x, y, width, height);
+    c.drawImage(
+      art,
+      0,
+      (g.isKawa ? 1 : s.cue) * 204,
+      612,
+      204,
+      x,
+      y,
+      width,
+      height,
+    );
   }
   if (ultimate) {
     c.fillStyle = color;
@@ -328,14 +341,15 @@ export function drawSpotlight(
     text("★ SUPER ★", vw / 2, y - 10, color, 15);
   }
   text(
-    (ultimate?.name ?? labels[s.cue])[+en],
+    (ultimate?.name ??
+      (g.isKawa && !team ? ["豹変", "Short fuse"] : labels[s.cue]))[+en],
     vw / 2,
     y + height - 4,
     "#ffdf8b",
     19,
   );
   text(
-    (ultimate?.line ?? lines[s.cue])[+en],
+    (ultimate?.line ?? (g.isKawa && !team ? g.kawa.line : lines[s.cue]))[+en],
     vw / 2,
     y + height + 17,
     "#fff",

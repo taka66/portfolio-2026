@@ -1,3 +1,4 @@
+import { Kawa, kawaMenu, acoustic, karaoke, stomp, hug } from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
 import { counts } from "./guests";
@@ -34,7 +35,9 @@ import {
   round,
 } from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
+export const kawaSource = traitSource + 1;
 export const crew = {
+  kawa: { hp: 96, speed: 148, power: 17, delay: 0.68 },
   staff: { hp: 95, speed: 151, power: 17, delay: 0.67 },
   dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
@@ -148,6 +151,7 @@ export const menu = [
   ...djMenu,
   ...staffMenu,
   ...muneMenu,
+  ...kawaMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -235,6 +239,7 @@ export const caps = [
   ...djMenu.map(() => 3),
   ...staffMenu.map(() => 3),
   ...muneMenu.map(() => 3),
+  ...kawaMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -317,6 +322,8 @@ export type Sound =
   | "phone"
   | "crazy"
   | "checkout"
+  | "oldies"
+  | "strum"
   | "slap"
   | "slapEnd"
   | "stir"
@@ -357,6 +364,10 @@ export class Shift {
   guestKOs = counts();
   secret = new SecretSkill();
   mune = new MuneSkills();
+  kawa = new Kawa();
+  get isKawa() {
+    return this.hero === crew.kawa;
+  }
   djSkills = new DjSkills();
   staff = new Staff();
   mastery = progress();
@@ -369,6 +380,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
+    if (this.isKawa) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -378,7 +390,7 @@ export class Shift {
     return this.hero === crew.staff;
   }
   traits = new Traits();
-  totals = Array(traitSource + 1).fill(0) as number[];
+  totals = Array(kawaSource + kawaMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -794,7 +806,7 @@ export class Shift {
     }
     this.spotlight.gain(
       this.time,
-      this.isDj ? (this.chain >= 10 ? 1 : 0.4) : 0.28,
+      this.isKawa ? 0 : this.isDj ? (this.chain >= 10 ? 1 : 0.4) : 0.28,
     );
     this.secret.onCombo(this.chain);
     this.encore.celebrate(this, g);
@@ -848,6 +860,7 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i >= acoustic) return this.isKawa;
     if (i < sway) return true;
     if (i < toast) return this.isDj;
     if (i < riff) return this.isStaff;
@@ -906,6 +919,12 @@ export class Shift {
     if (this.hero === crew.manager) {
       featured[3] = [0, riff, fizz];
       featured[5] = [0, 2, stir];
+    }
+    if (this.isKawa) {
+      featured[2] = [0, 1, acoustic];
+      featured[3] = [0, karaoke, fizz];
+      featured[4] = [1, 3, stomp];
+      featured[5] = [0, 2, hug];
     }
     if (this.isDj) {
       featured[2] = [0, 1, sway];
@@ -1313,6 +1332,7 @@ export class Shift {
         .sort((a, b) => dist(a, p) - dist(b, p));
       const count = 1 + u[0] + (this.fever ? 1 : 0);
       this.volleys++;
+      if (this.isKawa && this.volleys % 7 === 0) this.kawa.sip(this);
       if (this.isDj && this.volleys % 4 === 0 && !this.cap) {
         const angle = Math.atan2(targets[0].y - p.y, targets[0].x - p.x);
         this.cap = {
@@ -1373,6 +1393,7 @@ export class Shift {
     }
     this.spinCap(dt);
     if (this.isDj) this.djSkills.tick(this, dt);
+    else if (this.isKawa) this.kawa.tick(this, kawaSource);
     else if (!this.isStaff) this.mune.tick(this, dt);
     this.shots = this.shots.filter((b) => {
       b.x += dt * b.vx;
@@ -1383,6 +1404,17 @@ export class Shift {
       const bottle =
         b.source === undefined && this.hero === crew.manager && !b.star;
       if (bottle) this.earned.bottle++;
+      if (
+        this.isKawa &&
+        b.source === undefined &&
+        !b.star &&
+        !b.cascade &&
+        hit.kind !== 4
+      ) {
+        hit.dazed = Math.max(hit.dazed, 0.13);
+        if (this.volleys % 5 === 1)
+          this.fx(hit, 20, "#ffe475", "まずっ！", 0.42);
+      }
       this.damage(
         hit,
         this.power *
@@ -1506,6 +1538,7 @@ export class Shift {
         !this.encore.cut &&
         !this.hurt &&
         !this.staff.riding &&
+        !(this.isKawa && this.kawa.held === g && g.dazed > 0) &&
         dist(p, g) < g.r + 8
       ) {
         if (this.traits.counter(this)) continue;

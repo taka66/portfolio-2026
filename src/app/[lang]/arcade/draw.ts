@@ -9,6 +9,7 @@ import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
+import { corn, drawKawa } from "./kawa";
 import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
@@ -42,6 +43,7 @@ export async function art(
   withClub = false,
   staffLook?: StaffLook,
   bossArt: Shift["bossArt"] = "holdout",
+  kawa = false,
 ) {
   loadSigns();
   return Promise.all(
@@ -59,8 +61,8 @@ export async function art(
       bossArt,
       "team-acts",
       "mune-service",
-      "awakening",
-      "mune-skills",
+      kawa ? "kawa-scenes" : "awakening",
+      kawa ? "kawa" : "mune-skills",
       ...(staffLook
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
@@ -630,13 +632,14 @@ export function draw(
     }
     text(en ? "DRUNKEN FIST" : "酔拳", p.x, p.y - 62, gold, 14);
   }
-  if (!s.isDj && !s.isStaff) drawMuneSkills(c, s, reduce);
+  if (!s.isDj && !s.isStaff && !s.isKawa) drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  if (s.isStaff)
+  if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
+  else if (s.isStaff)
     drawStaff(
       c,
       s,
@@ -744,6 +747,8 @@ export function draw(
       rect(-3, -5, 3, 3, "white");
     } else if (b.source === spotlightSource + 1)
       projectile(c, props, "jager", 34);
+    else if (s.isKawa && !b.cascade && !b.star && b.source === undefined)
+      corn(c, 0, 0);
     else if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);
     else projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();

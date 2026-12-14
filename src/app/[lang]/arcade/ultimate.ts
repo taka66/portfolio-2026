@@ -1,3 +1,4 @@
+import { karaoke, stomp } from "./kawa";
 import type { Shift, Point } from "./game";
 import { riff, stir } from "./mune";
 import { bike, shaker } from "./staff";
@@ -38,9 +39,20 @@ export const ultimates = [
       "Super · Drop the bass and shake the whole room",
     ],
   },
+  {
+    base: karaoke,
+    partner: stomp,
+    level: 2,
+    name: ["朝までリサイタル", "All-night recital"],
+    line: ["もう一曲いくぞ！", "One more song!"],
+    effect: [
+      "超必殺技・足踏みに合わせて歌声を10連発",
+      "Super · Ten room-filling vocal blasts",
+    ],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
-  return ultimates[g.isStaff ? 1 : g.isDj ? 2 : 0];
+  return ultimates[g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0];
 }
 export class Ultimate {
   unlocked = false;
@@ -68,6 +80,10 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isKawa) {
+      g.kawa.roar(g, source, true);
+      return;
+    }
     if (g.isStaff) {
       if (beat === 2) {
         const a = g.staff;
@@ -129,7 +145,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (age >= 6 || age < 1) return;
+  if (g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

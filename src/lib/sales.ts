@@ -4,7 +4,12 @@ export type Result = {
   seconds: number;
   win: boolean;
 };
-export const crewNames = { manager: "Mune", staff: "Megu", dj: "Tai" } as const;
+export const crewNames = {
+  manager: "Mune",
+  staff: "Megu",
+  dj: "Tai",
+  kawa: "Kawa",
+} as const;
 export type Hero = keyof typeof crewNames;
 export const heroes = Object.keys(crewNames) as Hero[];
 export function isHero(value: unknown): value is Hero {

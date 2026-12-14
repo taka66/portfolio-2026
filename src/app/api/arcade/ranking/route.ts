@@ -18,7 +18,7 @@ const overtime: Row[] = [];
 const boards: Boards = {
   overtime,
   rows: [],
-  byHero: { manager: [], staff: [], dj: [] },
+  byHero: { manager: [], staff: [], dj: [], kawa: [] },
 };
 function place(rows: Row[], item: Row) {
   const index = position(rows, item.score);

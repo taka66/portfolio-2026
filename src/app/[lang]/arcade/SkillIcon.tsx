@@ -1,3 +1,4 @@
+import { acoustic } from "./kawa";
 import { riff, stir } from "./mune";
 import { toast, staffIcons } from "./staff";
 import { sway, bass, slips } from "./djSkills";
@@ -5,6 +6,21 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id }: { id: number }) {
+  if (id >= acoustic && id < acoustic + 4) {
+    const f = [8, 12, 13, 15][id - acoustic];
+    return (
+      <i
+        aria-hidden="true"
+        className={css.icon}
+        style={{
+          backgroundImage: "url(/arcade/kawa.webp)",
+          backgroundSize: "400% 400%",
+          backgroundPosition:
+            ((f % 4) * 100) / 3 + "% " + (Math.floor(f / 4) * 100) / 3 + "%",
+        }}
+      />
+    );
+  }
   if (id === riff || id === stir)
     return (
       <i

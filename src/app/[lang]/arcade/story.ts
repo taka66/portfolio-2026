@@ -11,6 +11,47 @@ type Story = {
 };
 
 export const stories = {
+  kawa: {
+    opening: [
+      [
+        "manager",
+        "満席だ。悪い、椅子借りるぞ。",
+        "Full house. Mind if I take that stool?",
+      ],
+      [
+        "kawa",
+        "どうぞどうぞ。僕、立って弾けるんで。",
+        "Of course! I can play standing up.",
+      ],
+      ["staff", "じゃ、空いた手にウィスキー！", "Here, have a whiskey!"],
+      ["dj", "両手ふさがってんじゃん。", "What free hand?"],
+      ["kawa", "じゃあ、一杯だけ。", "All right, just one."],
+    ],
+    shout: ["一曲、いいですか？", "Mind if I play a song?"],
+    encounters: [
+      [
+        ["dj", "マイク、離さないねえ。", "He won’t give up the mic."],
+        ["kawa", "じゃ、僕が伴奏しますよ。", "I’ll play along."],
+      ],
+      [
+        ["manager", "終電、間に合うか？", "Can you make the last train?"],
+        ["kawa", "あと一曲なら。", "Time for one more."],
+      ],
+      [
+        ["staff", "次、何歌う？", "What’s next?"],
+        ["kawa", "ちょっと古い曲、いいですか？", "How about an oldie?"],
+      ],
+      [
+        ["dj", "まだ飲むの？", "Another round?"],
+        ["kawa", "げち楽しい！", "This is a blast!"],
+      ],
+    ],
+    closing: [
+      ["kawa", "昨日、僕なんか言いました？", "Did I say anything last night?"],
+      ["staff", "全部録ってあるよ。", "I got it all on tape."],
+      ["kawa", "……消してもらっていいですか。", "…Could you erase that?"],
+    ],
+  },
   manager: {
     opening: [
       [
@@ -150,11 +191,16 @@ export const stories = {
 
 export const voice = {
   manager: "#ffcf70",
+  kawa: "#ffad55",
   staff: "#63ffe0",
   dj: "#ff879c",
 } as const;
-export function lead(g: { isStaff: boolean; isDj: boolean }): Hero {
-  return g.isStaff ? "staff" : g.isDj ? "dj" : "manager";
+export function lead(g: {
+  isStaff: boolean;
+  isDj: boolean;
+  isKawa?: boolean;
+}): Hero {
+  return g.isKawa ? "kawa" : g.isStaff ? "staff" : g.isDj ? "dj" : "manager";
 }
 
 export class Banter {

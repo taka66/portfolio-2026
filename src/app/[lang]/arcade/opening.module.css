@@ -163,6 +163,7 @@
   }
 }
 
+.cut[data-hero="kawa"],
 .cut[data-hero="staff"],
 .cut[data-hero="dj"] {
   inset: 0;
@@ -172,6 +173,7 @@
   display: grid;
   place-items: center;
 }
+.cut[data-hero="kawa"]::before,
 .cut[data-hero="staff"]::before,
 .cut[data-hero="dj"]::before {
   content: "";
@@ -186,4 +188,8 @@
 }
 .cut[data-hero="dj"]::before {
   background-position: center bottom;
+}
+.cut[data-hero="kawa"]::before {
+  background-image: url(/arcade/kawa-scenes.webp);
+  background-position: center top;
 }

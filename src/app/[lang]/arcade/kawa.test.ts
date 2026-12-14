@@ -1,0 +1,107 @@
+import { it, expect } from "vitest";
+import { Shift, kawaSource } from "./game";
+import { acoustic, karaoke, stomp, hug } from "./kawa";
+import { round } from "./drinks";
+import { lead } from "./story";
+import { spotlightSource } from "./spotlight";
+
+function setup() {
+  const g = new Shift(0, "kawa");
+  g.time = 1;
+  const guests = [-55, 55].map((d, i) => {
+    g.add(0);
+    return Object.assign(g.guests.at(-1)!, {
+      x: g.p.x + d,
+      y: g.p.y,
+      skin: i ? 10 : 7,
+      hp: 5000,
+      max: 5000,
+    });
+  });
+  return { g, guests };
+}
+it("keeps the Kawa songbook exclusive", () => {
+  const { g } = setup();
+  expect(lead(g)).toBe("kawa");
+  for (const id of [acoustic, karaoke, stomp, hug]) {
+    expect(g.available([])).toContain(id);
+    for (const hero of ["manager", "staff", "dj"] as const)
+      expect(new Shift(0, hero).available([])).not.toContain(id);
+  }
+});
+it("changes a seated stun to directional vocals when moving", () => {
+  const {
+    g,
+    guests: [left, right],
+  } = setup();
+  g.upgrades[acoustic] = 1;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.frame).toBe(8);
+  expect(Math.min(left.dazed, right.dazed)).toBeGreaterThan(0);
+  const hp = left.hp;
+  g.moving = true;
+  g.time += 3;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.frame).toBe(10);
+  expect(left.hp).toBe(hp);
+  expect(right.hp).toBeLessThan(5000 - 17);
+});
+it("hugs only eligible guests", () => {
+  const {
+    g,
+    guests: [left, right],
+  } = setup();
+  g.upgrades[hug] = 1;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.held).toBe(right);
+  expect(left.hp).toBe(5000);
+  expect(right.dazed).toBeGreaterThan(1);
+});
+it("counts a round once and cools down after three drinks", () => {
+  const { g } = setup();
+  g.upgrade(round);
+  expect(g.spotlight.charge).toBe(34);
+  g.kawa.sip(g);
+  g.spotlight.tick(g);
+  expect(g.spotlight.active).toBe(false);
+  g.kawa.sip(g);
+  g.spotlight.tick(g);
+  expect(g.spotlight.active).toBe(true);
+  expect(g.totals[spotlightSource]).toBeGreaterThan(0);
+  g.time += 6.1;
+  g.spotlight.tick(g);
+  expect(g.spotlight.active).toBe(false);
+});
+it("plays ten beats of the recital", () => {
+  const { g } = setup();
+  g.upgrades[karaoke] = g.upgrades[stomp] = 2;
+  g.spotlight.tick(g);
+  for (let i = 0; i < 10; i++) {
+    g.time = 2 + i * 0.5;
+    g.spotlight.tick(g);
+    expect(g.spotlight.superMove.beat).toBe(i);
+  }
+  expect(g.totals[spotlightSource]).toBeGreaterThan(0);
+});
+it("lands six distinct stomps", () => {
+  const { g } = setup();
+  g.upgrades[stomp] = 1;
+  g.kawa.tick(g, kawaSource);
+  for (let i = 0; i < 6; i++) {
+    g.time += 0.12;
+    const prev = g.totals[kawaSource + 2];
+    g.kawa.tick(g, kawaSource);
+    expect(g.totals[kawaSource + 2]).toBeGreaterThan(prev);
+  }
+  expect(g.kawa.steps).toBe(0);
+});
+it("charges naturally during live volleys", () => {
+  const { g, guests } = setup();
+  g.mode = "play";
+  g.need = 9999;
+  g.hurt = 60;
+  for (const a of guests) a.speed = 0;
+  for (let i = 0; i < 1200 && !g.spotlight.active; i++) g.tick(1 / 60, 0, 0);
+  expect(g.spotlight.active).toBe(true);
+  expect(g.spotlight.count).toBe(1);
+});

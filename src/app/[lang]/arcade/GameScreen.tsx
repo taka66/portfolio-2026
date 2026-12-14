@@ -1,4 +1,6 @@
 "use client";
+import { acoustic, kawaMenu } from "./kawa";
+import { kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -97,6 +99,7 @@ function bossPreview() {
   return ["holdout", "queen", "tai-boss"].includes(preview() ?? "");
 }
 const losses = {
+  kawa: [100, "……もう一曲だけ。", "…Just one more song."],
   manager: [
     0,
     "あと5分だけ……仕込みは、それから。",
@@ -106,10 +109,13 @@ const losses = {
   dj: [100, "……俺、水で。", "Just water for me…"],
 } as const;
 function lossPreview() {
-  return ["lost-mune", "lost-megu", "lost-tai"].includes(preview() ?? "");
+  return ["lost-kawa", "lost-mune", "lost-megu", "lost-tai"].includes(
+    preview() ?? "",
+  );
 }
 function demo() {
   return (
+    preview() === "kawa" ||
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
     teamPreviews.includes(preview() ?? "") ||
     preview() === "booking" ||
@@ -214,7 +220,7 @@ export default function Game({ en }: { en: boolean }) {
   >("title");
   const [openingHero, setOpeningHero] =
     useState<keyof typeof stories>("manager");
-  const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
+  const [hero, setHero] = useState<keyof typeof stories>("manager");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
   const rescue = useRef<HTMLDialogElement>(null);
@@ -342,24 +348,28 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      storyPreview() === "staff" ||
-        preview() === "lost-megu" ||
-        preview() === "team-water" ||
-        preview() === "super-megu" ||
-        preview() === "service" ||
-        isStaffPreview() ||
-        preview() === "staff-skills" ||
-        (hero === "staff" && staffUnlocked(record) && !daily && !demo())
-        ? "staff"
-        : storyPreview() === "dj" ||
-            preview() === "lost-tai" ||
-            preview() === "super-tai" ||
-            preview() === "service-tai" ||
-            preview() === "dj-skills" ||
-            preview() === "dj-player" ||
-            (hero === "dj" && djUnlocked(record) && !daily && !demo())
-          ? "dj"
-          : "manager",
+      preview() === "kawa" ||
+        preview() === "lost-kawa" ||
+        (hero === "kawa" && staffUnlocked(record) && !daily && !demo())
+        ? "kawa"
+        : storyPreview() === "staff" ||
+            preview() === "lost-megu" ||
+            preview() === "team-water" ||
+            preview() === "super-megu" ||
+            preview() === "service" ||
+            isStaffPreview() ||
+            preview() === "staff-skills" ||
+            (hero === "staff" && staffUnlocked(record) && !daily && !demo())
+          ? "staff"
+          : storyPreview() === "dj" ||
+              preview() === "lost-tai" ||
+              preview() === "super-tai" ||
+              preview() === "service-tai" ||
+              preview() === "dj-skills" ||
+              preview() === "dj-player" ||
+              (hero === "dj" && djUnlocked(record) && !daily && !demo())
+            ? "dj"
+            : "manager",
       audio.current.fx,
       daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
       selected === "street",
@@ -377,7 +387,7 @@ export default function Game({ en }: { en: boolean }) {
     if (!daily && !demo())
       shift.secret.id = equipped(record.secret, record.badges);
     shift.wardrobe =
-      shift.isDj || shift.isStaff
+      shift.isDj || shift.isStaff || shift.isKawa
         ? 0
         : demo()
           ? 15
@@ -421,6 +431,24 @@ export default function Game({ en }: { en: boolean }) {
             angle: 0,
             hot: false,
           });
+    }
+    if (preview() === "kawa") {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.need = 999;
+      shift.hurt = 60;
+      kawaMenu.forEach((_, i) => (shift.upgrades[acoustic + i] = 1));
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        shift.add(0, a);
+        Object.assign(shift.guests.at(-1)!, {
+          skin: 10,
+          hp: 10000,
+          max: 10000,
+          speed: 12,
+          x: shift.p.x + Math.cos(a) * (70 + i * 7),
+          y: shift.p.y + Math.sin(a) * (70 + i * 7),
+        });
+      }
     }
     if (preview() === "items") {
       shift.street =
@@ -960,6 +988,7 @@ export default function Game({ en }: { en: boolean }) {
       ),
       game.current?.isStaff ? look : undefined,
       game.current?.bossArt,
+      game.current?.isKawa,
     )
       .then((images) => {
         if (dead) return;
@@ -1542,6 +1571,12 @@ export default function Game({ en }: { en: boolean }) {
                   >
                     {crewNames.staff}
                   </button>
+                  <button
+                    aria-pressed={hero === "kawa"}
+                    onClick={() => setHero("kawa")}
+                  >
+                    {crewNames.kawa}
+                  </button>
                   {djUnlocked(record) && (
                     <button
                       aria-pressed={hero === "dj"}
@@ -1753,20 +1788,25 @@ export default function Game({ en }: { en: boolean }) {
                 <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
               </button>
               <small>
-                {hero === "staff" && !daily
+                {hero === "kawa" && !daily
                   ? t(
-                      "「てかまず飲もー」で足止め → 全員乾杯！",
-                      "Invite nearby guests, then serve a round!",
+                      "7連投ごとに一杯。3杯で豹変！",
+                      "A drink every 7 volleys. Snap after 3!",
                     )
-                  : hero === "dj" && !daily
+                  : hero === "staff" && !daily
                     ? t(
-                        "4回投げるごとに帽子が往復・貫通",
-                        "Every fourth volley adds a returning cap",
+                        "「てかまず飲もー」で足止め → 全員乾杯！",
+                        "Invite nearby guests, then serve a round!",
                       )
-                    : t(
-                        "ドラッグ / WASD / 矢印で移動　攻撃は自動",
-                        "Drag / WASD / arrows to move · Auto fire",
-                      )}
+                    : hero === "dj" && !daily
+                      ? t(
+                          "4回投げるごとに帽子が往復・貫通",
+                          "Every fourth volley adds a returning cap",
+                        )
+                      : t(
+                          "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                          "Drag / WASD / arrows to move · Auto fire",
+                        )}
               </small>
               {mode === "error" && (
                 <p role="alert">
@@ -2008,17 +2048,22 @@ export default function Game({ en }: { en: boolean }) {
                                     (id === s.rareChoice ? 2 : 1))}
                             </strong>
                             <small>
-                              {s.isStaff && id === 0
+                              {s.who === "Kawa" && id === 0
                                 ? t(
-                                    "一度に配るジョッキが1杯増える",
-                                    "One more mug per throw",
+                                    "一度に投げるコーンウィスキーが1本増える",
+                                    "Throw one more corn whiskey per volley",
                                   )
-                                : s.isStaff && id === 3
+                                : s.isStaff && id === 0
                                   ? t(
-                                      "ジョッキが割れて周囲にもダメージ",
-                                      "Add or expand splash damage",
+                                      "一度に配るジョッキが1杯増える",
+                                      "One more mug per throw",
                                     )
-                                  : menu[id][en ? 3 : 2]}
+                                  : s.isStaff && id === 3
+                                    ? t(
+                                        "ジョッキが割れて周囲にもダメージ",
+                                        "Add or expand splash damage",
+                                      )
+                                    : menu[id][en ? 3 : 2]}
                             </small>
                             {id === s.rareChoice && (
                               <b className={css.recipe}>
@@ -2079,20 +2124,25 @@ export default function Game({ en }: { en: boolean }) {
                       <>
                         <p>
                           {s.who}　
-                          {s.who === "Mune"
+                          {s.who === "Kawa"
                             ? t(
-                                "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
-                                "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
+                                "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。酔いがさめると少しふらつく。",
+                                "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly.",
                               )
-                            : s.who === "Megu"
+                            : s.who === "Mune"
                               ? t(
-                                  "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
-                                  "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+                                  "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
+                                  "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
                                 )
-                              : t(
-                                  "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
-                                  "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
-                                )}
+                              : s.who === "Megu"
+                                ? t(
+                                    "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
+                                    "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+                                  )
+                                : t(
+                                    "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
+                                    "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
+                                  )}
                         </p>
                         <p>
                           {t(
@@ -2216,6 +2266,10 @@ export default function Game({ en }: { en: boolean }) {
                             <div
                               className={css.dawn}
                               style={{
+                                backgroundImage:
+                                  s.who === "Kawa"
+                                    ? "url(/arcade/kawa-scenes.webp)"
+                                    : undefined,
                                 backgroundPosition: "center " + s.loss[0] + "%",
                               }}
                             />
@@ -2347,9 +2401,11 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.isStaff
-                                      ? t("生ビール", "Draft beer")
-                                      : t("ボトル", "Bottle")
+                                    ? s.who === "Kawa"
+                                      ? t("コーンウィスキー", "Corn whiskey")
+                                      : s.isStaff
+                                        ? t("生ビール", "Draft beer")
+                                        : t("ボトル", "Bottle")
                                     : i === 20
                                       ? "DJ"
                                       : i === 21
@@ -2370,25 +2426,27 @@ export default function Game({ en }: { en: boolean }) {
                                                       "フロア支配",
                                                       "Floor control",
                                                     )
-                                              : i >= spotlightSource
-                                                ? [
-                                                    t("覚醒", "Awakening"),
-                                                    t("連携", "Team"),
-                                                    t("合成", "Fusion"),
-                                                  ][i - spotlightSource]
-                                                : i >= muneSource
-                                                  ? muneMenu[i - muneSource][
-                                                      +en
-                                                    ]
-                                                  : i >= staffSource
-                                                    ? staffMenu[
-                                                        i - staffSource
-                                                      ][+en]
-                                                    : i >= djSource
-                                                      ? djMenu[i - djSource][
-                                                          +en
-                                                        ]
-                                                      : menu[i][+en]}
+                                              : i >= kawaSource
+                                                ? kawaMenu[i - kawaSource][+en]
+                                                : i >= spotlightSource
+                                                  ? [
+                                                      t("覚醒", "Awakening"),
+                                                      t("連携", "Team"),
+                                                      t("合成", "Fusion"),
+                                                    ][i - spotlightSource]
+                                                  : i >= muneSource
+                                                    ? muneMenu[i - muneSource][
+                                                        +en
+                                                      ]
+                                                    : i >= staffSource
+                                                      ? staffMenu[
+                                                          i - staffSource
+                                                        ][+en]
+                                                      : i >= djSource
+                                                        ? djMenu[i - djSource][
+                                                            +en
+                                                          ]
+                                                        : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>
@@ -2416,8 +2474,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu参戦！ タイトルで選択できます",
-                                "Megu unlocked! Select on the title screen.",
+                                "MeguとKawaが参戦！ タイトルで選択できます",
+                                "Megu and Kawa unlocked! Select on the title screen.",
                               )}
                             </strong>
                           )}

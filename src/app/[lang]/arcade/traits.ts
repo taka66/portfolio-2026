@@ -26,6 +26,10 @@ export class Traits {
   musicPhase?: () => number | undefined;
 
   sip(s: Shift) {
+    if (s.isKawa) {
+      s.kawa.sip(s);
+      return;
+    }
     if (s.isDj || s.isStaff || s.time < this.until) return;
     if (++this.cups < 3) return;
     this.cups = 0;
