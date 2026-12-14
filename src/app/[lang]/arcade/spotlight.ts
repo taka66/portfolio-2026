@@ -58,10 +58,10 @@ export const labels = [
   ["泥酔店長", "Closing spirit"],
   ["今夜は帰さない", "One more round"],
   ["全盛期の俺", "Back in my prime"],
-  ["もう一軒いこう", "One more bar"],
-  ["生音と電子音", "Live remix"],
-  ["付き合えよ！", "Drink with me!"],
-  ["LAST CALL", "LAST CALL"],
+  ["イエガー飲み放題", "Open Jäger bar"],
+  ["ゲリラライブ", "Pop-up gig"],
+  ["強制乾杯", "Mandatory toast"],
+  ["本日閉店", "LAST CALL"],
 ] as const;
 export const lines = [
   ["今の、誰の分だっけ？", "Whose drink was that?"],
@@ -277,12 +277,46 @@ export function drawSpotlight(
   c.fillRect(x - 2, y - 3, width + 4, height + 29);
   if (team) {
     const row = s.cue - 3;
-    c.drawImage(teamArt, 0, row * 160 + 2, 640, 156, x, y, width, height);
-    const stripe =
-      s.cue === 6 ? "#ffcf52" : s.cue === 4 ? "#ff52af" : "#4bffde";
+    const beats = s.relay.beats(g.time);
+    // Megu and Tai enter from the wings. Mune locks the center on beat two.
+    if (s.cue === 6 && !reduce && beats < 1) {
+      for (const [left, right, delay] of [
+        [0, 208, 0],
+        [425, 640, 0.5],
+      ]) {
+        if (beats < delay) continue;
+        const w = ((right - left) * width) / 640;
+        const top = y + height * Math.max(0, 1 - (beats - delay) * 5);
+        const h = y + height - top;
+        if (h > 0)
+          c.drawImage(
+            teamArt,
+            left,
+            482,
+            right - left,
+            (156 * h) / height,
+            x + (left * width) / 640,
+            top,
+            w,
+            h,
+          );
+      }
+    } else
+      c.drawImage(teamArt, 0, row * 160 + 2, 640, 156, x, y, width, height);
+    const stripe = ["#ffb832", "#4bffde", "#ff52af", "#ffcf52"][row];
     c.fillStyle = stripe;
     c.fillRect(x, y - 3, width, 3);
     c.fillRect(x, y + height + 24, width, 3);
+    if (!reduce) {
+      const pulse = (1 - (beats % 1)) ** 2;
+      for (let i = 0; i < 32; i++) {
+        const h = Math.round(
+          pulse * (3 + 6 * Math.sin(i * 2.7 + Math.floor(beats)) ** 2),
+        );
+        c.fillStyle = i % 3 ? stripe : "#fff";
+        c.fillRect(x + (i * width) / 32, y + height + 27, width / 32 - 2, h);
+      }
+    }
     text(s.cue === 6 ? "★ ALL CREW ★" : "★ DUO ★", vw / 2, y - 8, stripe, 14);
   } else {
     c.drawImage(art, 0, s.cue * 204, 612, 204, x, y, width, height);

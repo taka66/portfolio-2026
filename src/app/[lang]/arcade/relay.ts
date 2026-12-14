@@ -15,12 +15,15 @@ export class Relay {
     this.step = -1;
     this.power = g.power;
   }
+  beats(t: number) {
+    return (t - this.started) / beat;
+  }
   live(t: number) {
     return t - this.started < beat * 5;
   }
   tick(g: Shift, source: number) {
     if (!this.live(g.time)) return;
-    const n = Math.floor((g.time - this.started) / beat);
+    const n = Math.floor(this.beats(g.time));
     if (n <= this.step) return;
     this.step = n;
     const id = this.id,
@@ -84,7 +87,7 @@ export function drawRelay(
 ) {
   const r = g.spotlight.relay;
   if (!r.live(g.time)) return;
-  const age = (g.time - r.started) / beat;
+  const age = r.beats(g.time);
   const t = reduce ? Math.floor(age) : age;
   const n = Math.floor(t),
     f = t - n;

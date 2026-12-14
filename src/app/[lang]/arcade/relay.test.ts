@@ -97,3 +97,30 @@ it("draws four distinct cut-ins inside the atlas and viewport with reduced motio
     drawRelay(ctx, g, atlas, true);
   }
 });
+it("reveals the two wings and then the entire closing panel", () => {
+  const g = setup("dj", 2);
+  g.spotlight.tick(g);
+  const drawImage = vi.fn(),
+    noop = () => {};
+  const ctx = {
+    save: noop,
+    restore: noop,
+    translate: noop,
+    fillRect: noop,
+    drawImage,
+  } as unknown as CanvasRenderingContext2D;
+  const art = {} as HTMLImageElement;
+  for (const [age, starts] of [
+    [0.12, [0]],
+    [0.34, [0, 425]],
+    [0.5, [0]],
+  ] as const) {
+    g.time = 2 + age;
+    drawImage.mockClear();
+    drawSpotlight(ctx, g, art, art, 360, 640, false, false, noop);
+    expect(drawImage.mock.calls.map((call) => call[1])).toEqual(starts);
+    for (const call of drawImage.mock.calls)
+      expect(call[2] + call[4]).toBeLessThanOrEqual(640);
+    if (age === 0.5) expect(drawImage.mock.calls[0][3]).toBe(640);
+  }
+});

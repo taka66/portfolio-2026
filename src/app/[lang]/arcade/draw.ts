@@ -56,7 +56,7 @@ export async function art(
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
       bossArt,
-      "relay",
+      "team-acts",
       "mune-service",
       "awakening",
       "mune-skills",

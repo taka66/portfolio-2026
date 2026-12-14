@@ -96,6 +96,18 @@ const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
 function bossPreview() {
   return ["holdout", "queen", "tai-boss"].includes(preview() ?? "");
 }
+const losses = {
+  manager: [
+    0,
+    "あと5分だけ……仕込みは、それから。",
+    "Five more minutes… then I’ll prep.",
+  ],
+  staff: [50, "替え玉……まだ、いける……", "One more bowl… I’ve got room…"],
+  dj: [100, "……俺、水で。", "Just water for me…"],
+} as const;
+function lossPreview() {
+  return ["lost-mune", "lost-megu", "lost-tai"].includes(preview() ?? "");
+}
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
@@ -119,6 +131,8 @@ function demo() {
     preview() === "guide" ||
     preview() === "mix" ||
     preview() === "director" ||
+    lossPreview() ||
+    preview() === "beer" ||
     preview() === "closing" ||
     preview() === "showtime" ||
     preview() === "vault" ||
@@ -149,6 +163,7 @@ function summary(g: Shift) {
     anniversary: g.anniversary,
     isStaff: g.isStaff,
     who: crewNames[lead(g)],
+    loss: losses[lead(g)],
     events: g.night.events.attempts,
     cleared: g.night.events.cleared,
     guests: g.spotlight.visitors,
@@ -326,6 +341,7 @@ export default function Game({ en }: { en: boolean }) {
     game.current = new Shift(
       daily ? 0 : rank,
       storyPreview() === "staff" ||
+        preview() === "lost-megu" ||
         preview() === "team-water" ||
         preview() === "super-megu" ||
         preview() === "service" ||
@@ -334,6 +350,7 @@ export default function Game({ en }: { en: boolean }) {
         (hero === "staff" && staffUnlocked(record) && !daily && !demo())
         ? "staff"
         : storyPreview() === "dj" ||
+            preview() === "lost-tai" ||
             preview() === "super-tai" ||
             preview() === "service-tai" ||
             preview() === "dj-skills" ||
@@ -402,6 +419,12 @@ export default function Game({ en }: { en: boolean }) {
             angle: 0,
             hot: false,
           });
+    }
+    if (preview() === "beer") {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.floor.nextEvent = 0.3;
+      shift.owned |= equipment.beer;
+      shift.need = 999;
     }
     if (preview() === "aroma") {
       shift.upgrades[spice] = 2;
@@ -551,7 +574,12 @@ export default function Game({ en }: { en: boolean }) {
       shift.upgrades[19] = 1;
       shift.need = 90;
     }
-    if (preview() === "closing" || preview() === "staff-revive") {
+    if (lossPreview()) shift.staff.spent = true;
+    if (
+      lossPreview() ||
+      preview() === "closing" ||
+      preview() === "staff-revive"
+    ) {
       shift.hp = 1;
       shift.add(2);
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
@@ -2158,7 +2186,19 @@ export default function Game({ en }: { en: boolean }) {
                       </>
                     ) : (
                       <>
-                        {mode === "lost" && <div className={css.dawn} />}
+                        {mode === "lost" && (
+                          <figure className={css.afterShift}>
+                            <div
+                              className={css.dawn}
+                              style={{
+                                backgroundPosition: "center " + s.loss[0] + "%",
+                              }}
+                            />
+                            <figcaption>
+                              {s.who}「{t(s.loss[1], s.loss[2])}」
+                            </figcaption>
+                          </figure>
+                        )}
                         {mode === "win" && (
                           <section
                             className={css.closing}
