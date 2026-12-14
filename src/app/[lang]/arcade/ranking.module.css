@@ -1,0 +1,140 @@
+.panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  border: 2px solid var(--mint);
+  background: repeating-linear-gradient(#151028 0 3px, #19132e 3px 5px);
+  color: #fff6de;
+  box-shadow:
+    inset 0 0 0 5px #151028,
+    inset 0 0 0 6px #ff397b77,
+    0 0 30px #54ffdc26;
+  padding: clamp(15px, 3vh, 26px);
+  text-align: center;
+  font: 16px var(--hum);
+}
+.panel::backdrop {
+  background: #09061bd9;
+}
+.panel header {
+  color: var(--mint);
+  letter-spacing: 0.16em;
+  font: 20px var(--score);
+}
+.panel.panel h2 {
+  margin: 10px auto;
+  color: #ffcf60;
+  font: clamp(24px, 6vw, 33px) var(--score);
+  text-shadow: 2px 3px #9e214c;
+  transform: none;
+  width: auto;
+}
+.panel ol {
+  padding: 0;
+  margin: 10px 0;
+}
+.panel li {
+  display: grid;
+  grid-template-columns: 15% 25% 60%;
+  align-items: center;
+  font: clamp(20px, 3.5vh, 28px) var(--score);
+  line-height: 1.18;
+  border-bottom: 1px solid #ffffff18;
+}
+.panel li span:last-child {
+  text-align: right;
+  padding-right: 10px;
+}
+.panel li b {
+  letter-spacing: 0.12em;
+  font-weight: 400;
+}
+.panel li:first-child {
+  color: #ffd258;
+  text-shadow: 0 0 10px #ffbf4799;
+}
+.panel li:nth-child(2) {
+  color: #b7dfff;
+}
+.panel li:nth-child(3) {
+  color: #ff9464;
+}
+.panel .mine {
+  background: #b51758;
+  animation: shine 0.7s steps(2) infinite alternate;
+}
+@keyframes shine {
+  to {
+    background: #641446;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel .mine {
+    animation: none;
+  }
+}
+.panel strong {
+  display: block;
+  font: 44px var(--score);
+  color: var(--mint);
+}
+.panel input {
+  display: block;
+  margin: 12px auto;
+  background: #090621;
+  color: #ffcf60;
+  border: 1px solid #ffcf60;
+  text-align: center;
+  letter-spacing: 0.15em;
+  padding-left: 0.15em;
+  width: 5em;
+  font: 44px var(--score);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.panel.panel p {
+  font: 12px var(--hum);
+  margin: 10px auto;
+}
+.panel button,
+.link {
+  background: #181028;
+  color: var(--mint);
+  border: 1px solid currentColor;
+  padding: 8px 14px;
+  min-height: 38px;
+}
+.panel form button {
+  background: var(--mint);
+  color: #171225;
+  margin-bottom: 9px;
+}
+.panel button:disabled {
+  opacity: 0.45;
+}
+@media (max-height: 510px) {
+  .panel ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(5, 1fr);
+    gap: 2px 14px;
+  }
+  .panel {
+    width: min(94vw, 620px);
+    padding: 12px;
+  }
+  .panel li {
+    font-size: 18px;
+  }
+  .panel strong {
+    font-size: 26px;
+  }
+  .panel input {
+    font-size: 28px;
+    margin: 4px auto;
+  }
+}

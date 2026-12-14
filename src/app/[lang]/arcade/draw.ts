@@ -118,6 +118,7 @@ export function draw(
       !!trip,
       s.time,
       watchDj,
+      en,
     );
   const e = s.encore;
   if (!s.street && !s.floor.club) {

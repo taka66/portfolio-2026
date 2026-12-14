@@ -6,6 +6,8 @@ import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
+import { Ranking, beginRun, type Run } from "./Ranking";
+import { sales } from "@/lib/sales";
 import { Mixer } from "./audio";
 import {
   balance,
@@ -35,6 +37,7 @@ function preview() {
 function demo() {
   return (
     preview() === "aroma" ||
+    preview() === "toast" ||
     preview() === "dj" ||
     preview() === "vibes" ||
     preview() === "skills" ||
@@ -151,10 +154,15 @@ export default function Game({ en }: { en: boolean }) {
     audio.current?.battle();
     setMode("loading");
   }, []);
+  const ticket = useRef<Run["ticket"] | null>(null);
+  const [run, setRun] = useState<Run>();
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false, selected = venue) => {
     setBlocked(false);
     setNewStage(0);
+    setRun(undefined);
+    ticket.current =
+      !daily && !demo() && selected === "bar" ? beginRun() : null;
     setVenue(selected);
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
@@ -183,8 +191,8 @@ export default function Game({ en }: { en: boolean }) {
         });
       }
     }
-    if (preview() === "dj") {
-      shift.time = 6;
+    if (preview() === "dj" || preview() === "toast") {
+      shift.time = preview() === "toast" ? 30 : 6;
       shift.p = { x: 548, y: 154 };
       shift.spawn = Infinity;
       shift.street = shift.floor.club = shift.floor.tour = false;
@@ -409,6 +417,7 @@ export default function Game({ en }: { en: boolean }) {
       }
     }
     function keydown(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       const k = e.key.toLowerCase();
       if (e.repeat) return;
       if (game.current?.mode === "loot") {
@@ -438,7 +447,8 @@ export default function Game({ en }: { en: boolean }) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", blur);
-    const watchDj = preview() === "dj";
+    const toast = preview() === "toast";
+    const watchDj = preview() === "dj" || toast;
     art(!!(game.current?.floor.club || game.current?.floor.tour))
       .then((images) => {
         if (dead) return;
@@ -472,7 +482,13 @@ export default function Game({ en }: { en: boolean }) {
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
             while (acc >= 1 / 60) {
-              if (watchDj) g.time = g.time >= 21 ? 6 : g.time + 1 / 60;
+              if (watchDj)
+                g.time =
+                  g.time >= (toast ? 42 : 21)
+                    ? toast
+                      ? 30
+                      : 6
+                    : g.time + 1 / 60;
               else g.tick(1 / 60, x, y, reduced);
               acc -= 1 / 60;
             }
@@ -482,6 +498,22 @@ export default function Game({ en }: { en: boolean }) {
               show(summary(g));
               setMode(g.mode);
               if (!demo()) {
+                if (
+                  ticket.current &&
+                  !g.endless &&
+                  (g.mode === "win" || g.mode === "lost")
+                ) {
+                  setRun({
+                    ticket: ticket.current,
+                    result: {
+                      kills: g.kills,
+                      peak: g.peak,
+                      seconds: Math.floor(g.time),
+                      win: g.mode === "win",
+                    },
+                  });
+                  ticket.current = null;
+                }
                 const r = session.current,
                   book = r.book | g.discoveries;
                 const unlocked =
@@ -586,6 +618,7 @@ export default function Game({ en }: { en: boolean }) {
             {t("店舗・図鑑", "SHOP")}
           </button>
         )}
+        {mode === "title" && !shop && <Ranking en={en} mixer={getAudio} />}
         {playing && (
           <button aria-label={t("一時停止", "Pause")} onClick={pause}>
             Ⅱ
@@ -1057,7 +1090,10 @@ export default function Game({ en }: { en: boolean }) {
                         {mode === "lost" && <div className={css.dawn} />}
                         <div className={css.receipt}>
                           LAST CALL　/　¥
-                          {(s.kills * 500).toLocaleString("ja-JP")}
+                          {(run
+                            ? sales(run.result)
+                            : s.kills * 500
+                          ).toLocaleString("ja-JP")}
                           <hr />
                           {s.totals
                             .map((v, i) => ({ v, i }))
@@ -1082,6 +1118,7 @@ export default function Game({ en }: { en: boolean }) {
                             ))}
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
+                        {run && <Ranking en={en} run={run} mixer={getAudio} />}
                         {mode === "win" && newStage > 0 && (
                           <button
                             className={css.start}
@@ -1095,6 +1132,7 @@ export default function Game({ en }: { en: boolean }) {
                             className={css.back}
                             onClick={() => {
                               const g = game.current!;
+                              setRun(undefined);
                               g.extend();
 
                               g.mode = "play";

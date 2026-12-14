@@ -1,0 +1,51 @@
+import { it, expect, vi } from "vitest";
+import { sales, valid } from "@/lib/sales";
+const result = { kills: 5, peak: 3, seconds: 1, win: false };
+it("checks clock, combo and closing bonus", () => {
+  expect(sales({ ...result, win: true })).toBe(52800);
+  expect(valid({ ...result, peak: 6 })).toBe(false);
+  expect(valid({ ...result, win: true })).toBe(false);
+  expect(valid({ ...result, kills: 9000 })).toBe(false);
+});
+it("accepts a run once, breaks ties by arrival and trims the 11th row", async () => {
+  vi.stubEnv("VERCEL", "");
+  try {
+    const { POST, GET } = await import("./route");
+    const send = (data: unknown) =>
+      POST(
+        new Request("http://localhost/api/arcade/ranking", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        }),
+      );
+    for (let i = 0; i < 12; i++) {
+      const { id } = await (await send({ action: "start" })).json();
+      const entry = {
+        action: "submit",
+        id,
+        result: { ...result, kills: i === 11 ? 10 : 5 },
+        name: String(i).padStart(3, "0"),
+      };
+      expect((await send({ ...entry, name: "!" })).status).toBe(400);
+      expect(
+        (
+          await send({
+            ...entry,
+            result: { ...result, seconds: 600, win: true },
+          })
+        ).status,
+      ).toBe(409);
+      expect((await (await send(entry)).json()).rank).toBe(
+        i === 11 ? 1 : i + 1,
+      );
+      expect((await send(entry)).status).toBe(409);
+    }
+    const { rows } = await (await GET()).json();
+    expect(rows).toHaveLength(10);
+    expect(rows[0].name).toBe("011");
+    expect(rows[9].name).toBe("008");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

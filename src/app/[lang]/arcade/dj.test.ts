@@ -1,4 +1,4 @@
-import { counterPose } from "./barCrew";
+import { counterPose, toastTime } from "./barCrew";
 import { it, expect } from "vitest";
 import { djTrip, onDrum } from "./dj";
 import { tables, radius } from "./tables";
@@ -42,4 +42,12 @@ it("alternates drinks during the shift and shows both in the preview", () => {
     expect(demo.has(i)).toBe(true);
   }
   for (let i = 28; i < 36; i++) expect(first.has(i)).toBe(true);
+});
+it("keeps joint shots between DJ service trips", () => {
+  expect(toastTime(30, false)).toBe(0);
+  expect(toastTime(42, false)).toBeNull();
+  for (let t = 0; t < 600; t += 0.25) {
+    expect(toastTime(t, true)).toBeNull();
+    if (toastTime(t, false) !== null) expect(djTrip(t, false)).toBeNull();
+  }
 });

@@ -1,0 +1,280 @@
+import { useEffect, useState, useRef } from "react";
+import { sales, position, type Row, type Result } from "@/lib/sales";
+import type { Mixer } from "./audio";
+import css from "./ranking.module.css";
+const url = "/api/arcade/ranking";
+async function request(data?: unknown) {
+  const res = await fetch(url, {
+    method: data ? "POST" : "GET",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw Error();
+  return res.json();
+}
+export const beginRun = (): Promise<string | null> =>
+  request({ action: "start" })
+    .then((r) => r.id)
+    .catch(() => null);
+export type Run = { ticket: Promise<string | null>; result: Result };
+const yen = (n: number) => "¥" + n.toLocaleString("ja-JP");
+export function Ranking({
+  en,
+  run,
+  mixer,
+}: {
+  en: boolean;
+  run?: Run;
+  mixer: () => Mixer | null;
+}) {
+  const [open, setOpen] = useState(false),
+    [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (run || open) return;
+    let timer: number;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!document.hidden) {
+          setIdle(true);
+          setOpen(true);
+        }
+      }, 15000);
+    };
+    const events = ["pointerdown", "keydown", "visibilitychange"];
+    events.forEach((k) => document.addEventListener(k, reset));
+    reset();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((k) => document.removeEventListener(k, reset));
+    };
+  }, [run, open]);
+  const [rows, setRows] = useState<Row[]>([]),
+    [error, setError] = useState(false),
+    [entry, setEntry] = useState(false),
+    [ready, setReady] = useState(false);
+  const [done, setDone] = useState(false);
+  const score = run ? sales(run.result) : 0;
+  useEffect(() => {
+    if (((!run || done) && !open) || (open && entry)) return;
+    let dead = false;
+    Promise.all([request(), run?.ticket])
+      .then(([data, id]) => {
+        if (dead) return;
+        setError(false);
+        setRows(data.rows);
+        setReady(true);
+        if (run && !open && score && position(data.rows, score) < 10) {
+          if (!id) {
+            setError(true);
+            return;
+          }
+          setEntry(true);
+          setOpen(true);
+          [392, 523, 659, 784, 1047].forEach((f, i) =>
+            mixer()?.note(f, 0.32, 0.06, "triangle", i * 0.085),
+          );
+        }
+      })
+      .catch(() => {
+        if (!dead) setError(true);
+      });
+    return () => {
+      dead = true;
+    };
+  }, [run, score, mixer, open, done, entry]);
+
+  const close = () => {
+    setIdle(false);
+    setEntry(false);
+    setOpen(false);
+    setDone(true);
+  };
+  return (
+    <>
+      <button
+        disabled={!!run && !ready && !error}
+        className={css.link}
+        onClick={() => setOpen(true)}
+      >
+        TOP 10
+      </button>
+      {run && error && !open && (
+        <small>{en ? "Ranking offline" : "ランキングに接続できません"}</small>
+      )}
+      {open && (
+        <Panel
+          {...{ en, run, rows, score, error, ready, idle, mixer, close }}
+          entry={entry && !done}
+        />
+      )}
+    </>
+  );
+}
+function Panel({
+  en,
+  run,
+  rows,
+  score,
+  error,
+  ready,
+  idle,
+  mixer,
+  close,
+  entry,
+}: {
+  en: boolean;
+  run?: Run;
+  rows: Row[];
+  score: number;
+  error: boolean;
+  ready: boolean;
+  idle: boolean;
+  mixer: () => Mixer | null;
+  close: () => void;
+  entry: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState(""),
+    [seconds, setSeconds] = useState(30),
+    [busy, setBusy] = useState(false),
+    [failed, setFailed] = useState(false),
+    [posted, setPosted] = useState<{ rank: number; rows: Row[] }>();
+  const typing = entry && !posted && !failed;
+  const exit = useRef(close);
+  useEffect(() => {
+    exit.current = close;
+  });
+  useEffect(() => {
+    const node = ref.current!;
+    node.showModal();
+    const timer = idle ? setTimeout(() => exit.current(), 10000) : undefined;
+    return () => {
+      node.close();
+      clearTimeout(timer);
+    };
+  }, [idle]);
+  useEffect(() => {
+    if (!typing) return;
+    const end = Date.now() + 30000;
+    const timer = setInterval(
+      () => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000))),
+      250,
+    );
+    return () => clearInterval(timer);
+  }, [typing]);
+  useEffect(() => {
+    if (typing && !seconds && !busy) exit.current();
+  }, [seconds, busy, typing]);
+  const list = posted?.rows ?? rows;
+  const mine = posted?.rank;
+  return (
+    <dialog
+      ref={ref}
+      className={css.panel}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <header>LAST CALL　/　BAR ONLY</header>
+      <h2>
+        {typing
+          ? "NEW HIGH SCORE!"
+          : mine === 1
+            ? "★ NO. 1 ★"
+            : en
+              ? "ALL-TIME TOP 10"
+              : "歴代売上 TOP 10"}
+      </h2>
+      {typing && run ? (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busy || !seconds || name.length !== 3) return;
+            setBusy(true);
+            try {
+              const data = await request({
+                action: "submit",
+                id: await run.ticket,
+                name,
+                result: run.result,
+              });
+              setPosted(data);
+              if (data.rank === 1)
+                [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) =>
+                  mixer()?.note(f, 0.5, 0.075, "triangle", i * 0.115),
+                );
+            } catch {
+              setFailed(true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <strong>{yen(score)}</strong>
+          <label>
+            NAME ENTRY　{seconds}s
+            <input
+              aria-label="NAME"
+              value={name}
+              autoComplete="off"
+              autoCapitalize="characters"
+              placeholder="AAA"
+              onChange={(e) =>
+                setName(
+                  e.target.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9]/g, "")
+                    .slice(0, 3),
+                )
+              }
+            />
+          </label>
+          <p>
+            {en ? "3 letters or digits · Public" : "英数字3文字で公開されます"}
+          </p>
+          <button disabled={busy || name.length !== 3}>
+            {busy ? "…" : en ? "REGISTER" : "登録する"}
+          </button>
+        </form>
+      ) : (
+        <>
+          {failed || error ? (
+            <p>{en ? "Ranking unavailable" : "ランキング通信エラー"}</p>
+          ) : !ready ? (
+            <p>LOADING…</p>
+          ) : (
+            <>
+              {mine === 11 && (
+                <p>
+                  {en ? "Outside top 10" : "順位が変わり、圏外になりました"}
+                </p>
+              )}
+              <ol>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <li key={i} className={mine === i + 1 ? css.mine : undefined}>
+                    <span>
+                      {i === 0 ? "★" : String(i + 1).padStart(2, "0")}
+                    </span>
+                    <b>{list[i]?.name ?? "---"}</b>
+                    <span>{list[i] ? yen(list[i].score) : "—"}</span>
+                  </li>
+                ))}
+              </ol>
+              <p>
+                {en
+                  ? "KO × 500 + best combo × 100 + clear 50,000"
+                  : "KO × 500円 ＋ 最大コンボ × 100円 ＋ 完走5万円"}
+              </p>
+            </>
+          )}
+        </>
+      )}
+      <button disabled={busy} onClick={close}>
+        {typing ? "SKIP" : en ? "BACK" : "戻る"}
+      </button>
+    </dialog>
+  );
+}
