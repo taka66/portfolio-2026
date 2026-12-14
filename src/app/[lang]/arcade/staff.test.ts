@@ -1,7 +1,15 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
 import { staffUnlocked, restore, unlockAfter } from "./ledger";
-import { toast, bike, shaker, mine, staffSource } from "./staff";
+import {
+  looks,
+  readLook,
+  toast,
+  bike,
+  shaker,
+  mine,
+  staffSource,
+} from "./staff";
 import { sway } from "./djSkills";
 
 function setup() {
@@ -114,4 +122,10 @@ it("bounces to four distinct guests at shaker level one", () => {
   expect(guests.filter((g) => g.hp < 900)).toHaveLength(4);
   expect(s.totals[staffSource + 2]).toBe(4 * (900 - guests[0].hp));
   expect(s.staff.toss).toBeUndefined();
+});
+
+it("restores only a known staff outfit", () => {
+  for (const [id] of looks) expect(readLook(id)).toBe(id);
+  expect(readLook(null)).toBe("staff-floor");
+  expect(readLook("old-look")).toBe("staff-floor");
 });

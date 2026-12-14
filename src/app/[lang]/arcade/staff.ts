@@ -2,6 +2,16 @@ import type { Guest, Point, Shift } from "./game";
 import { djMenu, djSource, sway } from "./djSkills";
 import { projectile } from "./projectiles";
 
+export const looks = [
+  ["staff-floor", "黒T", "Band tee"],
+  ["staff-denim", "白ワンピ＋デニム", "Dress & jeans"],
+  ["staff-cap", "ブルゾン＋帽子", "Jacket & cap"],
+] as const;
+export type StaffLook = (typeof looks)[number][0];
+export function readLook(value: string | null): StaffLook {
+  return looks.find(([id]) => id === value)?.[0] ?? looks[0][0];
+}
+
 export const toast = sway + djMenu.length,
   bike = toast + 1,
   shaker = toast + 2,

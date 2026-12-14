@@ -15,7 +15,7 @@ export function SkillIcon({ id }: { id: number }) {
         style={{
           backgroundImage:
             staff !== undefined
-              ? "url(/arcade/staff-floor.webp)"
+              ? "var(--staff-atlas, url(/arcade/staff-floor.webp))"
               : "url(/arcade/dj-floor.webp)",
           backgroundSize: staff !== undefined ? "400% 400%" : "400% 600%",
           backgroundPosition:

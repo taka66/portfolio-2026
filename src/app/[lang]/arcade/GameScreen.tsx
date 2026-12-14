@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  looks,
+  readLook,
+  type StaffLook,
   staffMenu,
   staffSource,
   toast as staffToast,
@@ -40,6 +43,7 @@ import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
 import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
+const lookKey = "lastcall.staff.look";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
   [Math.floor(n / 60), Math.floor(n % 60)]
@@ -118,6 +122,9 @@ export default function Game({ en }: { en: boolean }) {
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
   const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
+  const [look, setLook] = useState<StaffLook>(looks[0][0]);
+  const [staffPreview, setStaffPreview] = useState(false);
+  const fitting = useRef<HTMLDialogElement>(null);
   const [shop, setShop] = useState(false),
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
@@ -522,6 +529,15 @@ export default function Game({ en }: { en: boolean }) {
     events.forEach((event) => document.addEventListener(event, wake, true));
     window.addEventListener("pageshow", wake);
     const init = requestAnimationFrame(() => {
+      if (preview() === "staff" || preview() === "staff-skills") {
+        setStaffPreview(true);
+        setHero("staff");
+      }
+      try {
+        setLook(readLook(localStorage.getItem(lookKey)));
+      } catch {
+        // Private browsing can disable storage.
+      }
       session.current = read();
       setRecord(session.current);
     });
@@ -604,7 +620,7 @@ export default function Game({ en }: { en: boolean }) {
         game.current?.floor.club ||
         game.current?.floor.tour
       ),
-      !!game.current?.isStaff,
+      game.current?.isStaff ? look : undefined,
     )
       .then((images) => {
         if (dead) return;
@@ -747,10 +763,15 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [active, en, pick, save, resumeLoot]);
+  }, [active, en, pick, save, resumeLoot, look]);
   const title = !active && mode !== "opening";
   return (
     <main
+      style={
+        {
+          "--staff-atlas": "url(/arcade/" + look + ".webp)",
+        } as React.CSSProperties
+      }
       className={[css.shell, arcadeClasses].join(" ")}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -1047,6 +1068,61 @@ export default function Game({ en }: { en: boolean }) {
                   )}
                 </p>
               )}
+              {hero === "staff" &&
+                !daily &&
+                (staffPreview || staffUnlocked(record)) && (
+                  <div className={css.venues}>
+                    <button
+                      className={css.lookButton}
+                      aria-haspopup="dialog"
+                      onClick={() => fitting.current?.showModal()}
+                    >
+                      <i aria-hidden="true" />
+                      {t("着替える", "Outfit")}　
+                      {looks.find(([id]) => id === look)?.[en ? 2 : 1]} ▸
+                    </button>
+                    <dialog
+                      ref={fitting}
+                      className={css.fitting}
+                      aria-label={t("店員の衣装", "Bartender outfits")}
+                    >
+                      <header>
+                        <span>STAFF / {t("衣装選択", "WARDROBE")}</span>
+                        <button
+                          aria-label={t("閉じる", "Close")}
+                          onClick={() => fitting.current?.close()}
+                        >
+                          ×
+                        </button>
+                      </header>
+                      <div>
+                        {looks.map(([id, ja, english]) => (
+                          <button
+                            key={id}
+                            aria-pressed={look === id}
+                            onClick={() => {
+                              setLook(id);
+                              try {
+                                localStorage.setItem(lookKey, id);
+                              } catch {
+                                // Keep the choice for this session.
+                              }
+                              fitting.current?.close();
+                            }}
+                          >
+                            <i
+                              aria-hidden="true"
+                              style={{
+                                backgroundImage: "url(/arcade/" + id + ".webp)",
+                              }}
+                            />
+                            {t(ja, english)}
+                          </button>
+                        ))}
+                      </div>
+                    </dialog>
+                  </div>
+                )}
               {(record.unlocked > 0 || dailyAvailable) && (
                 <div className={css.venues}>
                   {venues.slice(0, record.unlocked + 1).map((v, i) => (
@@ -1272,9 +1348,15 @@ export default function Game({ en }: { en: boolean }) {
                             </strong>
                             <small>
                               {s.isStaff && id === 0
-                                ? t("一度に配るジョッキが1杯増える", "One more mug per throw")
+                                ? t(
+                                    "一度に配るジョッキが1杯増える",
+                                    "One more mug per throw",
+                                  )
                                 : s.isStaff && id === 3
-                                  ? t("ジョッキが割れて周囲にもダメージ", "Add or expand splash damage")
+                                  ? t(
+                                      "ジョッキが割れて周囲にもダメージ",
+                                      "Add or expand splash damage",
+                                    )
                                   : menu[id][en ? 3 : 2]}
                             </small>
                             {id === s.rareChoice && (

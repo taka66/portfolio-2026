@@ -972,3 +972,62 @@
   opacity: 1;
   background: #241930;
 }
+
+.venues .lookButton {
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 0;
+  color: #ffe19a;
+  border-color: #ffcf6c99;
+}
+.lookButton i,
+.fitting i {
+  display: block;
+  background: var(--staff-atlas) no-repeat 0 33.333% / 400% 400%;
+  image-rendering: pixelated;
+  width: 40px;
+  aspect-ratio: 1;
+}
+.fitting {
+  margin: auto;
+  width: min(94vw, 580px);
+  padding: clamp(8px, 2vw, 18px);
+  background: #180f2b;
+  color: #fff;
+  border: 2px solid var(--mint);
+  box-shadow: 5px 5px #eb3169;
+}
+.fitting::backdrop {
+  background: #09041bdb;
+}
+.fitting header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mint);
+  font: 16px var(--hum);
+  margin-bottom: 12px;
+}
+.fitting header button {
+  font-size: 20px;
+  min-width: 42px;
+}
+.fitting > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.fitting > div button {
+  padding: 0 0 12px;
+  font-size: clamp(10px, 2.85vw, 14px);
+  background: linear-gradient(#231632, #442349);
+}
+.fitting > div button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: currentColor;
+  background: linear-gradient(#141229, #145451);
+}
+.fitting i {
+  margin: 0 auto 12px;
+  width: min(100%, 53dvh);
+}

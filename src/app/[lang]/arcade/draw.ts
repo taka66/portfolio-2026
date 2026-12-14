@@ -1,4 +1,4 @@
-import { drawStaff, tool } from "./staff";
+import { drawStaff, tool, type StaffLook } from "./staff";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -26,7 +26,7 @@ import { booth, regulars } from "./night";
 import { spiceRadius, pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
-export async function art(withClub = false, withStaff = false) {
+export async function art(withClub = false, staffLook?: StaffLook) {
   loadSigns();
   return Promise.all(
     [
@@ -40,7 +40,7 @@ export async function art(withClub = false, withStaff = false) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(withStaff ? ["staff-floor", "staff-tools"] : []),
+      ...(staffLook ? [staffLook, "staff-tools"] : []),
       "throws",
     ].map(async (name) => {
       const img = new Image();
