@@ -1,3 +1,5 @@
+import { drawSpotlight, spotlightSource } from "./spotlight";
+import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
 import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
@@ -41,8 +43,11 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      "mune-service",
+      "awakening",
+      "mune-skills",
       ...(staffLook ? ["staff-revive", staffLook, "staff-tools"] : []),
-      ...(!staffLook ? ["mune-skills"] : []),
+
       "throws",
     ].map(async (name) => {
       const img = new Image();
@@ -140,8 +145,10 @@ export function draw(
       watchDj,
       images[8],
       s.isStaff,
+      s.isDj,
     );
     drawCounterDrinks(c, images[0]);
+    if (s.isStaff || s.isDj) drawServiceMune(c, images, s.time, s.isDj, reduce);
   }
   const e = s.encore;
   if (!s.street && !s.floor.club) {
@@ -167,7 +174,21 @@ export function draw(
   if (s.floor.club && !s.finale)
     drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
-    drawTables(c);
+    drawTables(c, s.toppled);
+    if (s.time >= 180 && !reduce) {
+      c.save();
+      c.globalAlpha = s.time >= 420 ? 0.13 : 0.06;
+      for (let i = 0; i < 3; i++) {
+        const x = 175 + i * 240 + 120 * Math.sin(s.time * 1.2 + i);
+        c.fillStyle = ["#ff4191", "#31dcff", "#a564ff"][i];
+        c.beginPath();
+        c.moveTo(760, -86);
+        c.lineTo(x - 85, 550);
+        c.lineTo(x + 85, 550);
+        c.fill();
+      }
+      c.restore();
+    }
     if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
     if (!s.isDj) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
@@ -568,7 +589,11 @@ export function draw(
         b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     if (!reduce) c.rotate(s.time * 10);
-    if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);
+    if (b.source === spotlightSource + 2 && !s.isStaff) {
+      circle(0, 0, 7, "#f8e490", 2);
+      rect(-3, -5, 3, 3, "white");
+    } else if (s.isStaff && !b.cascade)
+      tool(c, images[images.length - 2], 0, 34);
     else projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();
   }
@@ -1025,6 +1050,16 @@ export function draw(
       16,
     );
   }
+  drawSpotlight(
+    c,
+    s,
+    images[images.length - (s.isStaff ? 6 : 3)],
+    vw,
+    vh,
+    en,
+    reduce,
+    text,
+  );
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();

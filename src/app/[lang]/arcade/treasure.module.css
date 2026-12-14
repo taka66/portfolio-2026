@@ -433,3 +433,25 @@
     --skill-size: 32px;
   }
 }
+.stage[data-royal] .list[data-multi] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 45%), 1fr));
+  gap: 5px;
+}
+.stage[data-royal] .list[data-multi] > div {
+  grid-template-columns: 1fr;
+  padding: 4px;
+  max-width: none;
+}
+.stage[data-royal] .list[data-multi] strong {
+  font-size: 12px;
+}
+.stage[data-royal] .list[data-multi] em {
+  font-size: 15px;
+}
+.stage:has(.list[data-multi]) {
+  align-items: safe center;
+}
+.stage:has(.list[data-multi]) h2 {
+  font-size: clamp(24px, 8vw, 64px);
+}

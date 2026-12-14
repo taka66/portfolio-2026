@@ -84,7 +84,7 @@ export class MuneSkills {
         x: p.x,
         y: p.y,
         start: t,
-        radius: reach,
+        radius: loud && u[riff] >= 2 && u[5] >= 2 ? 1040 : reach,
         loud,
         hit: new Set(),
       });
@@ -95,7 +95,10 @@ export class MuneSkills {
       for (const g of guests) {
         if (g.hp <= 0 || wave.hit.has(g)) continue;
         const d = Math.hypot(g.x - wave.x, g.y - wave.y);
-        if (d <= front + g.r && d >= front - g.r - 16) {
+        if (
+          d <= front + g.r &&
+          d >= front - g.r - Math.max(16, (dt * wave.radius) / 0.28)
+        ) {
           wave.hit.add(g);
           s.damage(
             g,
@@ -110,6 +113,21 @@ export class MuneSkills {
     const w = this.wind;
     if (!w) return;
     const age = t - w.start;
+    if (u[stir] >= 2 && u[17] >= 2) {
+      let distance = 300;
+      let target: Guest | undefined;
+      for (const g of guests) {
+        const d = Math.hypot(g.x - w.x, g.y - w.y);
+        if (g.hp > 0 && d > w.radius * 0.5 && d < distance) {
+          target = g;
+          distance = d;
+        }
+      }
+      if (target) {
+        w.x += ((target.x - w.x) * dt * 100) / distance;
+        w.y += ((target.y - w.y) * dt * 100) / distance;
+      }
+    }
     if (age >= 1.6) {
       this.wind = undefined;
       return;
@@ -125,7 +143,7 @@ export class MuneSkills {
         const pull = Math.min(1, dt * 2.8);
         g.x += (dx - dy * 0.6) * pull;
         g.y += (dy + dx * 0.6) * pull;
-        if (s.hasTables) clearTables(g, g.r);
+        if (s.hasTables) clearTables(g, g.r, s.toppled);
         g.dazed = Math.max(g.dazed, 0.12);
       }
       if (hit) s.damage(g, s.power * (0.23 + u[stir] * 0.14), muneSource + 1);

@@ -8,10 +8,11 @@ export const tables = [
   { x: 696, y: 405 },
   { x: 92, y: 351 },
 ];
+const standing = tables.filter((_, i) => i !== 2);
 export const radius = 22;
-export function clearTables(p: Point, body: number) {
+export function clearTables(p: Point, body: number, fallen = false) {
   const min = radius + body;
-  for (const table of tables) {
+  for (const table of fallen ? standing : tables) {
     const x = p.x - table.x,
       y = p.y - table.y;
     if (Math.abs(x) >= min || Math.abs(y) >= min || x * x + y * y >= min * min)
@@ -28,9 +29,10 @@ export function approach(
   target: Point,
   body: number,
   heading: number,
+  fallen = false,
 ) {
   const r = radius + body + 2;
-  for (const table of tables) {
+  for (const table of fallen ? standing : tables) {
     const x = table.x - p.x,
       y = table.y - p.y;
     if (Math.abs(x) > r + 38 || Math.abs(y) > r + 38) continue;
@@ -94,9 +96,20 @@ export function drawCounterDrinks(
   strip(540, -59, 26, 3);
   strip(540, -56, 35, 10);
 }
-export function drawTables(c: CanvasRenderingContext2D) {
+export function drawTables(c: CanvasRenderingContext2D, fallen = false) {
   for (const [index, t] of tables.entries()) {
     c.save();
+    if (fallen && index === 2) {
+      c.fillStyle = "#79184577";
+      c.beginPath();
+      c.ellipse(t.x, t.y, 46, 22, -0.2, 0, 7);
+      c.fill();
+      c.fillStyle = "#f6a896";
+      c.fillRect(t.x - 19, t.y - 6, 16, 2);
+      c.fillRect(t.x + 6, t.y - 10, 7, 2);
+      c.restore();
+      continue;
+    }
     c.translate(t.x, t.y);
     const box = (x: number, y: number, w: number, h: number, col: string) => {
       c.fillStyle = col;

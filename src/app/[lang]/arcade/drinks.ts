@@ -26,6 +26,7 @@ export class Drinks {
     if (id === tea) this.nextTea = 0;
     if (id === mule) this.nextKick = 0;
     if (id === round) {
+      if (!s.isStaff && !s.isDj) s.spotlight.gain(s.time, 30);
       this.sip = 1.2;
       s.fx(s.p, 50, "#ff9e48", "CHEERS!", 0.9);
       s.sound("pop");
@@ -80,6 +81,7 @@ export class Drinks {
             if (other !== g && Math.hypot(other.x - g.x, other.y - g.y) < 72)
               s.damage(other, s.power, shot);
         }
+        s.spotlight.shots++;
         count++;
         if (count === 2 + u[shot]) break;
       }

@@ -20,6 +20,9 @@ import {
   shaker,
   mine,
 } from "./staff";
+import { saveSlip } from "./slip";
+import { spotlightSource } from "./spotlight";
+import { roles } from "./encore";
 import { muneMenu, muneSource, riff, stir } from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
@@ -73,6 +76,7 @@ function demo() {
     evolutionPreviews.includes(preview() ?? "") ||
     preview() === "aroma" ||
     preview() === "toast" ||
+    ["service", "awake", "jackpot", "service-tai"].includes(preview() ?? "") ||
     preview() === "dj" ||
     preview() === "vibes" ||
     preview() === "skills" ||
@@ -105,7 +109,18 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    anniversary: g.anniversary,
     isStaff: g.isStaff,
+    who: g.isStaff ? "Megu" : g.isDj ? "Tai" : "Mune",
+    guests: g.spotlight.visitors,
+    shots: g.spotlight.shots,
+    awakenings: g.spotlight.count,
+    teams: g.spotlight.team,
+    ending: g.isStaff
+      ? ["ねえ、打ち上げどこ行く？", "Where’s the afterparty?"]
+      : g.isDj
+        ? ["始発？ 俺、タクシーで。", "First train? I’ll take a cab."]
+        : ["……誰が片付けんだよ。", "…Who’s cleaning this up?"],
     earned: { ...g.earned },
     gains: goalIds.filter(
       (id) =>
@@ -183,6 +198,12 @@ export default function Game({ en }: { en: boolean }) {
     const persisted = read(),
       prev = session.current;
     a = {
+      seen: (persisted.seen ?? 0) | (a.seen ?? 0),
+      overtimeBest: Math.max(persisted.overtimeBest ?? 0, a.overtimeBest ?? 0),
+      anniversaryBest: Math.max(
+        persisted.anniversaryBest ?? 0,
+        a.anniversaryBest ?? 0,
+      ),
       mastery: mergeProgress(persisted.mastery, prev.mastery, a.mastery),
       unlocked: Math.max(prev.unlocked, persisted.unlocked, a.unlocked),
       best: Math.max(persisted.best, a.best),
@@ -253,11 +274,13 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      isStaffPreview() ||
+      preview() === "service" ||
+        isStaffPreview() ||
         preview() === "staff-skills" ||
         (hero === "staff" && staffUnlocked(record) && !daily && !demo())
         ? "staff"
-        : preview() === "dj-skills" ||
+        : preview() === "service-tai" ||
+            preview() === "dj-skills" ||
             preview() === "dj-player" ||
             (hero === "dj" && djUnlocked(record) && !daily && !demo())
           ? "dj"
@@ -268,6 +291,8 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    shift.anniversary =
+      selected === "anniversary" && record.clears > 0 && !demo() && !daily;
     if (!daily && !demo()) shift.mastery = record.mastery;
     shift.staff.recovery = recovery;
     shift.staff.outfitRow = looks.findIndex(([id]) => id === look);
@@ -333,6 +358,16 @@ export default function Game({ en }: { en: boolean }) {
         });
       }
     }
+    if (preview() === "awake") {
+      shift.spotlight.charge = 100;
+      shift.add(2);
+      shift.guests[0].hp = 1000;
+    }
+    if (preview() === "jackpot") shift.vault.drop(shift.p, 0, 0.999);
+    if (preview() === "service" || preview() === "service-tai") {
+      shift.p = { x: 590, y: 32 };
+      shift.street = shift.floor.club = shift.floor.tour = false;
+    }
     if (preview() === "dj" || preview() === "toast") {
       shift.time = preview() === "toast" ? 30 : 6;
       shift.p = { x: 548, y: 154 };
@@ -353,7 +388,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.upgrades[[1, 3, 4, 5, 9, 10, 11][day % 7]] = 1;
     }
     if (preview() === "skills") shift.xp = shift.need;
-    if (preview() === "royal") shift.vault.drop(shift.p, 0, 0.98);
+    if (preview() === "royal") shift.vault.drop(shift.p, 0, 0.97);
     if (preview() === "impact") {
       shift.need = 500;
       shift.upgrades[5] = 3;
@@ -657,6 +692,7 @@ export default function Game({ en }: { en: boolean }) {
     window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", blur);
     const toast = preview() === "toast";
+    const service = preview() === "service" || preview() === "service-tai";
     const watchDj = preview() === "dj" || toast;
     art(
       !!(
@@ -698,7 +734,8 @@ export default function Game({ en }: { en: boolean }) {
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
             while (acc >= 1 / 60) {
-              if (watchDj)
+              if (service) g.time += 1 / 60;
+              else if (watchDj)
                 g.time =
                   g.time >= (toast ? 42 : 21)
                     ? toast
@@ -763,13 +800,21 @@ export default function Game({ en }: { en: boolean }) {
                   save({
                     ...r,
                     mastery,
+                    seen: (r.seen ?? 0) | (g.daily ? 0 : g.spotlight.seen),
+                    overtimeBest: Math.max(
+                      r.overtimeBest ?? 0,
+                      g.endless ? Math.floor(g.time - duration) : 0,
+                    ),
                     revenue,
                     clears,
                     unlocked,
                     book,
                     badges: r.badges | achieved,
                     tips: r.tips + g.tips,
-                    best: Math.max(g.kills, r.best),
+                    anniversaryBest: g.anniversary
+                      ? Math.max(g.kills, r.anniversaryBest ?? 0)
+                      : r.anniversaryBest,
+                    best: g.anniversary ? r.best : Math.max(g.kills, r.best),
                   });
                 } else if (book !== r.book) save({ ...r, book });
               }
@@ -1103,6 +1148,22 @@ export default function Game({ en }: { en: boolean }) {
                   );
                 })}
                 <h3>
+                  {t("常連客図鑑", "Regulars")}　
+                  {roles.filter((_, i) => (record.seen ?? 0) & (1 << i)).length}
+                  /{roles.length}
+                </h3>
+                <p>
+                  {roles
+                    .map((role, i) =>
+                      (record.seen ?? 0) & (1 << i) ? role[+en] : "？？",
+                    )
+                    .join(" ・ ")}
+                </p>
+                <p>
+                  {t("延長営業の最長記録", "Best overtime")}　
+                  {clock(record.overtimeBest ?? 0)}
+                </p>
+                <h3>
                   {t("裏メニュー図鑑", "Recipe book")}　·　
                   {recipes.filter((_, i) => record.book & (1 << i)).length}/
                   {recipes.length}
@@ -1325,12 +1386,32 @@ export default function Game({ en }: { en: boolean }) {
                       {labels[i][+en]}
                     </button>
                   ))}
+                  {record.clears > 0 && !demo() && (
+                    <button
+                      aria-pressed={venue === "anniversary"}
+                      onClick={() => {
+                        setDaily(false);
+                        setVenue("anniversary");
+                      }}
+                    >
+                      {t("周年", "ANNIV.")}
+                    </button>
+                  )}
                   {dailyAvailable && (
                     <button aria-pressed={daily} onClick={() => setDaily(true)}>
                       DAILY
                     </button>
                   )}
                 </div>
+              )}
+              {venue === "anniversary" && (
+                <small>
+                  {t(
+                    "周年イベント　敵HP＋25%・出現間隔−22%",
+                    "Anniversary · +25% HP · 22% shorter spawns",
+                  )}
+                  　BEST {record.anniversaryBest ?? 0} KO
+                </small>
               )}
               {!daily && venue === "tour" && (
                 <small>
@@ -1607,6 +1688,29 @@ export default function Game({ en }: { en: boolean }) {
                     </p>
                     {mode === "pause" ? (
                       <>
+                        <p>
+                          {s.who}　
+                          {s.who === "Mune"
+                            ? t(
+                                "自分も一杯で酔い度アップ。覚醒中は連投が加速。",
+                                "Drink to charge a rapid-fire round.",
+                              )
+                            : s.who === "Megu"
+                              ? t(
+                                  "乾杯で酒欲アップ。覚醒すると周りの客が一斉に乾杯。",
+                                  "Serve shots to trigger a mass toast.",
+                                )
+                              : t(
+                                  "10コンボから熱狂が加速。覚醒すると全方向に音波。",
+                                  "Chain 10 hits to build toward a sound blast.",
+                                )}
+                        </p>
+                        <p>
+                          {t(
+                            "180人撃破ごとに40コンボ以上で連携。3回目は全員集合！",
+                            "Chain 40 hits after every 180 KOs. Every third assist brings the whole crew.",
+                          )}
+                        </p>
                         {s.skill && (
                           <p style={{ color: s.skill.color }}>
                             ★ {s.skill.name[+en]} · {s.skill.detail[+en]}
@@ -1732,6 +1836,11 @@ export default function Game({ en }: { en: boolean }) {
                               .join(" / ")}
                           </div>
                         )}
+                        {mode === "win" && (
+                          <p>
+                            {s.who}　{s.ending[+en]}
+                          </p>
+                        )}
                         <div className={css.receipt}>
                           {s.overtime
                             ? t(
@@ -1740,6 +1849,28 @@ export default function Game({ en }: { en: boolean }) {
                               )
                             : "LAST CALL　/　¥" +
                               s.revenue.toLocaleString("ja-JP")}
+                          <div>
+                            <span>{s.who}</span>
+                            {clock(s.time)}
+                          </div>
+                          <div>
+                            <span>{t("来店客", "Guests")}</span>
+                            {s.guests}
+                          </div>
+                          <div>
+                            <span>{t("配ったショット", "Shots served")}</span>
+                            {s.shots}
+                          </div>
+                          <div>
+                            <span>{t("覚醒 / 連携", "Awaken / Team")}</span>
+                            {s.awakenings} / {s.teams}
+                          </div>
+                          {s.overtime && (
+                            <div>
+                              <span>{t("延長記録", "Best overtime")}</span>
+                              {clock(record.overtimeBest ?? 0)}
+                            </div>
+                          )}
                           {s.vipBonus > 0 && (
                             <div>
                               <span>{t("うちVIP加算", "VIP included")}</span>¥
@@ -1773,15 +1904,21 @@ export default function Game({ en }: { en: boolean }) {
                                           ? t("乾杯リレー", "Cheers")
                                           : i === secretSource
                                             ? s.skill?.name[+en]
-                                            : i >= muneSource
-                                              ? muneMenu[i - muneSource][+en]
-                                              : i >= staffSource
-                                                ? staffMenu[i - staffSource][
-                                                    +en
-                                                  ]
-                                                : i >= djSource
-                                                  ? djMenu[i - djSource][+en]
-                                                  : menu[i][+en]}
+                                            : i >= spotlightSource
+                                              ? [
+                                                  t("覚醒", "Awakening"),
+                                                  t("連携", "Team"),
+                                                  t("合成", "Fusion"),
+                                                ][i - spotlightSource]
+                                              : i >= muneSource
+                                                ? muneMenu[i - muneSource][+en]
+                                                : i >= staffSource
+                                                  ? staffMenu[i - staffSource][
+                                                      +en
+                                                    ]
+                                                  : i >= djSource
+                                                    ? djMenu[i - djSource][+en]
+                                                    : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>
@@ -1798,6 +1935,12 @@ export default function Game({ en }: { en: boolean }) {
                             ))}
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
+                        <button
+                          className={css.back}
+                          onClick={() => saveSlip(s, en)}
+                        >
+                          {t("レシートを画像で保存", "Save receipt")}
+                        </button>
                         {run && <Ranking en={en} run={run} mixer={getAudio} />}
                         {mode === "win" &&
                           newStage === venues.indexOf("street") && (

@@ -83,17 +83,39 @@ export function drawBarCrew(
   preview: boolean,
   pair: HTMLImageElement,
   staffPlaying = false,
+  taiPlaying = false,
 ) {
   const step = reduce ? 0 : Math.floor(beats * 4);
   const bar = step % 16;
   const dip = [2, 1, 0, 1][step % 4];
-  const toast = staffPlaying ? null : toastTime(time, reduce);
+  const partyTime = time % 48;
+  const guestDj =
+    staffPlaying && !reduce && partyTime >= 22.5 && partyTime < 30.5;
+  const guestStaff = taiPlaying && !reduce && partyTime >= 23 && partyTime < 31;
+  const toast = guestDj
+    ? (partyTime - 22.5) * 1.5
+    : staffPlaying || away
+      ? null
+      : toastTime(time, reduce);
   const progress =
     toast === null ? 0 : Math.min(1, toast / 2.5, (12 - toast) / 2.5);
   const walk = progress * progress * (3 - 2 * progress);
   const offset = Math.round(12 * walk);
-  const staff =
-    toast !== null
+  const staff = guestStaff
+    ? {
+        x:
+          380 +
+          Math.round(
+            176 * Math.min(1, (partyTime - 23) / 2, (31 - partyTime) / 2),
+          ),
+        frame:
+          partyTime < 25 || partyTime >= 29
+            ? 28 + (Math.floor(partyTime * 9) % 4)
+            : 24 + Math.floor(partyTime - 25),
+        bob: 0,
+        flip: partyTime >= 29,
+      }
+    : toast !== null
       ? {
           frame:
             progress < 1
@@ -147,7 +169,7 @@ export function drawBarCrew(
       size,
     );
   }
-  if (toast !== null && toast >= 6.5 && toast < 8.8 && !away) {
+  if (!guestDj && toast !== null && toast >= 6.5 && toast < 8.8 && !away) {
     const contact = (toast >= 7.1 && toast < 7.52) || toast >= 7.86;
     c.save();
     c.imageSmoothingEnabled = true;
@@ -181,7 +203,8 @@ export function drawBarCrew(
       );
       c.save();
       c.beginPath();
-      c.rect(480, -162, 320, 106);
+      c.rect(guestDj ? 455 : 480, -162, 345, 106);
+      if (guestDj) c.translate(-85 * walk, 0);
       c.clip();
       c.translate(
         Math.round(760 - walk * 185 + offset),
@@ -244,14 +267,14 @@ export function drawBarCrew(
       c.restore();
       if (t > 3.9 && t < 4.5) {
         c.fillStyle = "#fff398";
-        c.fillRect(542 + offset, -93, 2, 7);
-        c.fillRect(539 + offset, -90, 8, 2);
+        c.fillRect((guestDj ? 457 : 542) + offset, -93, 2, 7);
+        c.fillRect((guestDj ? 454 : 539) + offset, -90, 8, 2);
       }
       if (slump > 0.4) {
         for (let i = 0; i < 3; i++) {
           const a = t * 5 + i * 2.094;
           c.fillStyle = "#ffcf42";
-          const x = 580 + offset + 16 * Math.cos(a),
+          const x = (guestDj ? 495 : 580) + offset + 16 * Math.cos(a),
             y = -104 + 4 * Math.sin(a);
           c.fillRect(x - 3, y, 7, 2);
           c.fillRect(x, y - 3, 2, 7);

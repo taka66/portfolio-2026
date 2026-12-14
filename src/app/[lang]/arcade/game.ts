@@ -1,6 +1,7 @@
+import { Spotlight, signature, spotlightSource } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
-import { MuneSkills, muneMenu, muneSource, riff, stir } from "./mune";
+import { MuneSkills, muneMenu, riff, stir } from "./mune";
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
@@ -238,6 +239,7 @@ export const bottleEvolution = {
 export const recipes = [
   ...basicRecipes.map((r) => ({ ...r, level: 1 })),
   ...infusions,
+  ...signature,
 ];
 export const combos = [
   ...recipes,
@@ -280,6 +282,7 @@ export type Guest = Point & {
 };
 type Bottle = Point & {
   star?: boolean;
+  source?: number;
   cascade?: boolean;
   vx: number;
   vy: number;
@@ -328,9 +331,11 @@ export const orbit = (t: number, i: number, n: number) =>
 export class Shift {
   encore = new Encore();
   costume = false;
+  anniversary = false;
   endless = false;
   daily = 0;
   seed = 0;
+  spotlight = new Spotlight();
   secret = new SecretSkill();
   mune = new MuneSkills();
   djSkills = new DjSkills();
@@ -353,7 +358,7 @@ export class Shift {
   get isStaff() {
     return this.hero === crew.staff;
   }
-  totals = Array(muneSource + muneMenu.length).fill(0) as number[];
+  totals = Array(spotlightSource + 3).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -500,6 +505,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.spotlight.active && !this.isStaff && !this.isDj ? 1.35 : 1) *
       (this.floor.bonus.has(2) ? 1.15 : 1) *
       (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
       (1 + this.upgrades[2] * 0.35) *
@@ -544,14 +550,18 @@ export class Shift {
       this.paidTips
     );
   }
+  get toppled() {
+    return this.hasTables && this.time >= 360;
+  }
   get hasTables() {
     return !this.street && !this.floor.club;
   }
   add(kind: number, angle = this.random() * Math.PI * 2) {
     const elite = kind === 4;
-    const hp = elite
+    const baseHp = elite
       ? 600 + this.time * 7
       : [16, 10, 44, 24][kind] * (1 + this.time / 140 + (this.time / 128) ** 2);
+    const hp = this.anniversary ? Math.ceil(baseHp * 1.25) : baseHp;
     const x = this.p.x + Math.cos(angle) * 295,
       y = this.p.y + Math.sin(angle) * 295;
     const pos = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };
@@ -568,7 +578,9 @@ export class Shift {
     const skin = elite
       ? skins[(this.boss - 1) % skins.length]
       : skins[Math.floor(this.random() * skins.length)];
-    if (this.hasTables) clearTables(pos, elite ? 23 : kind === 2 ? 15 : 11);
+    if (this.hasTables)
+      clearTables(pos, elite ? 23 : kind === 2 ? 15 : 11, this.toppled);
+    this.spotlight.visitors++;
     this.guests.push({
       ...pos,
       skin,
@@ -660,6 +672,13 @@ export class Shift {
       }
       this.djSet.end();
     }
+    if (g.role === 11 && !g.acted) {
+      g.acted = true;
+      g.hp = Math.max(1, Math.round(g.max * 0.5));
+      g.speed *= 1.35;
+      this.fx(g, 32, "#ffe668", "ONE MORE!", 0.65);
+      return;
+    }
     const elite = g.kind === 4;
     this.kills++;
     if (this.isStaff) this.earned.ramen++;
@@ -699,6 +718,11 @@ export class Shift {
       this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;
+    if (g.role !== undefined) this.spotlight.seen |= 1 << g.role;
+    this.spotlight.gain(
+      this.time,
+      this.isDj ? (this.chain >= 10 ? 1 : 0.4) : 0.28,
+    );
     this.secret.onCombo(this.chain);
     this.encore.celebrate(this, g);
     this.peak = Math.max(this.peak, this.chain);
@@ -714,7 +738,13 @@ export class Shift {
     if (this.hype >= 100) {
       this.hype = 0;
       const manager = this.hero === crew.manager;
-      if (manager) this.earned.fever++;
+      if (manager) {
+        this.earned.fever++;
+        if (this.upgrades[round]) {
+          this.drinks.sip = 1.2;
+          this.spotlight.gain(this.time, 5);
+        }
+      }
       this.fever = this.feverDuration;
 
       this.shake = 0.22;
@@ -934,9 +964,11 @@ export class Shift {
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
     this.encore.tick(this, clockStep);
     this.secret.tick(this);
+    this.spotlight.tick(this);
     const throttle = this.isStaff ? this.staff.drive(this, !!(x || y)) : 1;
     const speed =
       (throttle *
+        (this.isDj && this.time < this.spotlight.rest ? 0.78 : 1) *
         (this.time < this.encore.slow ? 0.28 : 1) *
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
@@ -950,10 +982,14 @@ export class Shift {
       side = Math.sin(sway);
     p.x = clamp(p.x + (x * forward - y * side) * speed, 15, W - 15);
     p.y = clamp(p.y + (y * forward + x * side) * speed, 15, H - 15);
-    if (this.hasTables) clearTables(p, 13);
+    if (this.hasTables) clearTables(p, 13, this.toppled);
     this.moving = !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
+    if (this.toppled && this.time - clockStep < 360) {
+      this.night.announce(this, ["ドラム缶が倒れた！", "BARREL DOWN!"]);
+      this.sound("smash");
+    }
     this.night.tick(this, clockStep);
     this.floor.tick(this);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
@@ -974,7 +1010,9 @@ export class Shift {
         this.add(0);
         if (t > 240) this.add(1);
       }
-      this.spawn = 1 / (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
+      this.spawn =
+        (this.anniversary ? 0.78 : 1) /
+        (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
     }
     if (this.time >= [90, 210, 360, 480, 560][this.boss]) {
       this.boss++;
@@ -985,7 +1023,11 @@ export class Shift {
         this.finale = boss;
         boss.skin = this.street ? 15 : 13;
         // Include the 25% encore in the normal 51,000 HP budget.
-        boss.hp = boss.max = this.floor.club ? 40800 : 51000;
+        boss.hp = boss.max = this.floor.club
+          ? 40800
+          : this.anniversary
+            ? 63750
+            : 51000;
         if (this.floor.club) {
           boss.x = W / 2;
           boss.y = 90;
@@ -996,7 +1038,7 @@ export class Shift {
           this.hazards.length = 0;
         }
         boss.r = 29;
-        if (this.hasTables) clearTables(boss, boss.r);
+        if (this.hasTables) clearTables(boss, boss.r, this.toppled);
         this.intro = reduce ? 1.2 : 2.1;
         this.nextMic = this.time + 0.65;
         return;
@@ -1177,6 +1219,7 @@ export class Shift {
       this.throwing = 0.16;
       this.cool =
         this.hero.delay *
+        (this.spotlight.active && !this.isStaff && !this.isDj ? 0.52 : 1) *
         (this.floor.percent >= 10 ? 0.92 : 1) *
         (this.floor.bonus.has(0) ? 0.9 : 1) *
         0.92 *
@@ -1203,16 +1246,17 @@ export class Shift {
       b.life -= dt;
       const hit = this.guests.find((g) => g.hp > 0 && dist(b, g) < g.r + 6);
       if (!hit) return b.life > 0;
-      const bottle = this.hero === crew.manager && !b.star;
+      const bottle =
+        b.source === undefined && this.hero === crew.manager && !b.star;
       if (bottle) this.earned.bottle++;
       this.damage(
         hit,
         this.power *
           (hit.role === 9 ? 0.45 : 1) *
           (bottle && unlockedGoal(this.mastery, "bottle") ? 1.1 : 1),
-        b.star ? diva : 0,
+        b.source ?? (b.star ? diva : 0),
       );
-      if (u[3]) {
+      if (u[3] && b.source === undefined) {
         const r = (30 + u[3] * 14) * (this.floor.bonus.has(1) ? 1.35 : 1);
         if (!b.star) this.specials.pop(this, b, r);
         this.fx(b, r, "#38ffc4", "", 0.22);
@@ -1277,7 +1321,7 @@ export class Shift {
         (g.kind === 3 || g.skin === 9 || g.skin === club
           ? 0.8 * Math.sin(this.time * 4 + g.seed)
           : 0);
-      if (this.hasTables) a = approach(g, p, g.r, a);
+      if (this.hasTables) a = approach(g, p, g.r, a, this.toppled);
       g.step =
         (g.step + Math.min(dt * 10, speed / (g.kind === 4 ? 12 : 7))) % 4;
       g.x += speed * Math.cos(a);
@@ -1298,7 +1342,7 @@ export class Shift {
               g.y += dy;
               other.x -= dx;
               other.y -= dy;
-              if (this.hasTables) clearTables(other, other.r);
+              if (this.hasTables) clearTables(other, other.r, this.toppled);
             }
         }
       if (!cells.has(key)) cells.set(key, []);
@@ -1321,7 +1365,7 @@ export class Shift {
             break;
           }
         }
-      if (this.hasTables) clearTables(g, g.r);
+      if (this.hasTables) clearTables(g, g.r, this.toppled);
       if (
         g.hp > 0 &&
         !this.encore.cut &&

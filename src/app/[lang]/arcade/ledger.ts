@@ -77,6 +77,9 @@ export const fittings = [
   },
 ] as const;
 export type Ledger = {
+  anniversaryBest?: number;
+  seen?: number;
+  overtimeBest?: number;
   mastery: Mastery;
   revenue: number;
   clears: number;
@@ -95,6 +98,9 @@ export function restore(value: unknown): Ledger {
   ) as Partial<Ledger>;
   const valid = (n = 0) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
   return {
+    anniversaryBest: valid(a.anniversaryBest),
+    seen: valid(a.seen) & 0xfff,
+    overtimeBest: valid(a.overtimeBest),
     mastery: progress(a.mastery),
     revenue: a.revenue === undefined ? valid(a.best) * 500 : valid(a.revenue),
     clears:
@@ -104,7 +110,7 @@ export function restore(value: unknown): Ledger {
     tips: valid(a.tips),
     owned: valid(a.owned) & ((1 << fittings.length) - 1),
     vipOff: a.vipOff === true,
-    book: valid(a.book) & 0x7ff,
+    book: valid(a.book) & 0xffff,
     badges: valid(a.badges) & 31,
     secret: equipped(a.secret, valid(a.badges) & 31),
   };

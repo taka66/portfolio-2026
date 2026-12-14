@@ -209,7 +209,7 @@ export class Mixer {
     }
   }
   reward(index: number, last: boolean) {
-    const f = [523, 659, 784, 1046, 1318, 1568, 2093][index];
+    const f = [523, 659, 784, 1046, 1318, 1568, 2093][Math.min(6, index)];
     this.note(f, 0.32, 0.09, "triangle");
     this.note(f * 2, 0.24, 0.035, "sine", 0.025);
     if (last)
@@ -413,7 +413,9 @@ export class Mixer {
     this.wasFever = !!s.fever;
     const key = boss
       ? "boss"
-      : s.lastRound || s.time < this.feverUntil
+      : (s.isDj && s.spotlight.active) ||
+          s.lastRound ||
+          s.time < this.feverUntil
         ? "rush"
         : s.floor.club
           ? "club"

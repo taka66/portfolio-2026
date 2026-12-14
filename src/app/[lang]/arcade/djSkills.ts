@@ -127,6 +127,21 @@ export class DjSkills {
       );
       if (near.length >= 3 || near.some((g) => g.kind === 4)) {
         s.earned.bass++;
+        if (level >= 2 && u[slips] >= 2) {
+          const volley = new Map<Guest, number>();
+          for (let i = 0; i < 16; i++) {
+            const a = (i * Math.PI) / 8;
+            this.tickets.push({
+              ...p,
+              vx: 390 * Math.cos(a),
+              vy: 390 * Math.sin(a),
+              age: 0,
+              volley,
+              power: s.power * 1.4,
+              hit: new Set(),
+            });
+          }
+        }
         this.pulse = { ...p, r, age: 0 };
         this.nextBass = time + 6.5 - level * 0.55;
         s.sound("bass");

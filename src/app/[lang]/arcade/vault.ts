@@ -1,7 +1,11 @@
 import type { Point, Shift } from "./game";
 export const royalBeats = [980, 1200, 1400, 1580, 1740, 1880, 2470];
 export const rewardAt = (count: number, i: number) =>
-  count === 7 ? royalBeats[i] : 420 + 180 * i;
+  count > 7
+    ? 980 + Math.round((i * 1490) / (count - 1))
+    : count === 7
+      ? royalBeats[i]
+      : 420 + 180 * i;
 export type Prize = { id: number; level: number };
 type Chest = Point & { born: number; count: number };
 export class Vault {
@@ -14,7 +18,18 @@ export class Vault {
       x: p.x,
       y: p.y,
       born: time,
-      count: roll < 0.5 ? 3 : roll < 0.85 ? 4 : roll < 0.96 ? 5 : 7,
+      count:
+        roll < 0.5
+          ? 3
+          : roll < 0.85
+            ? 4
+            : roll < 0.96
+              ? 5
+              : roll < 0.98
+                ? 7
+                : roll < 0.998
+                  ? 10
+                  : 12,
     });
   }
   collect(s: Shift, dt: number) {
@@ -35,10 +50,26 @@ export class Vault {
     this.drops.shift();
     this.prizes = [];
     // Keep outfit changes and the stagger trade-off in the player's hands.
-    for (let i = 0; i < box.count; i++) {
+    const jackpot = box.count === 12;
+    const owned = s
+      .available([])
+      .filter(
+        (id) =>
+          s.upgrades[id] > 0 &&
+          (id < 14 || id === 16 || id === 17 || id >= 20) &&
+          id !== 8,
+      );
+    const size = jackpot ? Math.max(box.count, owned.length) : box.count;
+    for (let i = 0; i < size; i++) {
       const pool = s
         .available([])
-        .filter((id) => (id !== 8 && id < 14) || id === 16 || id === 17);
+        .filter(
+          (id) =>
+            (id !== 8 && id < 14) ||
+            id === 16 ||
+            id === 17 ||
+            (box.count >= 10 && id >= 20),
+        );
       const unique = pool.filter((id) => !this.prizes.some((p) => p.id === id));
       const options = unique.length ? unique : pool;
       const known = options.filter((id) => s.upgrades[id] || id < 4);
@@ -48,7 +79,9 @@ export class Vault {
         this.prizes.push({ id: -1, level: this.bonus });
         continue;
       }
-      const id = choices[Math.floor(s.random() * choices.length)];
+      const id =
+        (jackpot ? owned[i] : undefined) ??
+        choices[Math.floor(s.random() * choices.length)];
       s.upgrade(id);
       this.prizes.push({ id, level: s.upgrades[id] });
     }
@@ -100,7 +133,7 @@ export function drawChest(
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
   };
-  const royal = b.count === 7;
+  const royal = b.count >= 7 && (b.count === 7 || age > 0.7);
   if (royal) {
     for (let i = 0; i < 5; i++) {
       const h = reduce ? 30 : 22 + Math.floor(16 * Math.sin(age * 14 + i));

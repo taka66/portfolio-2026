@@ -19,6 +19,8 @@ export const roles = [
   ["元カノ", "Ex"],
   ["撮影中", "Streamer"],
   ["水だけ", "Water only"],
+  ["名刺を配る社長", "Business cards"],
+  ["会計を渋る客", "Tab dodger"],
 ];
 export const badges = [
   ["100人撃破", "100 KO"],
@@ -200,12 +202,13 @@ export class Encore {
       const role = this.specialIndex++ % roles.length;
       g.add(1);
       const a = g.guests[g.guests.length - 1];
-      a.skin = [8, 11, 10, 14, 6, 12, 17, 7, 9, 16][role];
+      a.skin = [8, 11, 10, 14, 6, 12, 17, 7, 9, 16, 10, 11][role];
       a.role = role;
       a.max = a.hp *= 3;
       a.speed = role === 0 ? 120 : 55;
       g.night.announce(g, roles[role]);
     }
+    if (g.toppled && Math.hypot(p.x - 345, p.y - 375) < 40) this.sway = t + 0.4;
     if (this.wet && t > this.wet.until) this.wet = undefined;
     if (this.wet && Math.hypot(this.wet.x - p.x, this.wet.y - p.y) < 60)
       this.slow = t + 0.18;
@@ -260,7 +263,14 @@ export class Encore {
     }
   }
   act(g: Shift, a: Guest, d: number) {
-    if (a.role === undefined || a.acted || d > 155 || a.dazed > 0 || this.cut)
+    if (
+      a.role === undefined ||
+      a.role === 11 ||
+      a.acted ||
+      d > 155 ||
+      a.dazed > 0 ||
+      this.cut
+    )
       return;
     const t = g.time;
     a.acted = true;
@@ -289,6 +299,16 @@ export class Encore {
         break;
       case 7:
         this.slow = t + 0.65;
+        break;
+      case 10:
+        for (const offset of [-65, 0, 65])
+          g.hazards.push({
+            x: g.p.x + offset,
+            y: g.p.y,
+            from: { x: a.x, y: a.y },
+            age: 0,
+            r: 26,
+          });
         break;
       case 8:
         this.flash = t + 0.24;
