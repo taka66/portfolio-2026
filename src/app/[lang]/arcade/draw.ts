@@ -1,4 +1,4 @@
-import { drawStaff, tool, type StaffLook } from "./staff";
+import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -40,7 +40,7 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(staffLook ? [staffLook, "staff-tools"] : []),
+      ...(staffLook ? ["staff-revive", staffLook, "staff-tools"] : []),
       "throws",
     ].map(async (name) => {
       const img = new Image();
@@ -1002,6 +1002,23 @@ export function draw(
       mint,
       16,
     );
+  }
+  if (s.staff.remaining > 0) {
+    rect(0, 0, vw, vh, "#100820d9");
+    c.save();
+    c.translate(vw / 2, vh / 2 + 10);
+    const scale = Math.min(2.5, vw / 180, vh / 135);
+    c.scale(scale, scale);
+    drawRecovery(
+      c,
+      s,
+      images[images.length - 4],
+      images[images.length - 3],
+      reduce,
+      en,
+      arcadeFace,
+    );
+    c.restore();
   }
   c.restore();
   if (stick) {

@@ -847,8 +847,27 @@ export class Shift {
     this.specials.reset(i);
     this.drinks.reset(this, i);
   }
+  // A fatal hit interrupts this frame, even when the bartender can recover.
+  takeHit(amount: number, immunity: number, shake: number) {
+    this.hp = Math.max(0, this.hp - amount);
+    this.hurt = immunity;
+    this.shake = shake;
+    this.sound("hurt");
+    if (this.hp) return false;
+    if (this.isStaff && !this.staff.spent) {
+      this.staff.beginRecovery(this);
+    } else {
+      this.sound("stop");
+      this.mode = "lost";
+    }
+    return true;
+  }
   tick(dt: number, x: number, y: number, reduce = false) {
     if (this.mode !== "play") return;
+    if (this.staff.remaining > 0) {
+      this.staff.recover(this, dt);
+      return;
+    }
     if (this.encore.finish > 0) {
       this.encore.finish = Math.max(0, this.encore.finish - dt);
       return;
@@ -952,7 +971,7 @@ export class Shift {
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
     if (this.floor.club) {
       this.djSet.tick(this, dt);
-      if (!this.hp) return;
+      if (!this.hp || this.staff.remaining > 0) return;
     }
     if (
       !(this.floor.club && this.finale) &&
@@ -1049,15 +1068,7 @@ export class Shift {
         this.floor.dodge(this);
       if (dist(p, h) < h.r && !this.hurt) {
         this.floor.chain = 0;
-        this.hp = Math.max(0, this.hp - 17);
-        this.hurt = 0.78;
-        this.shake = 0.16;
-        this.sound("hurt");
-        if (!this.hp) {
-          this.sound("stop");
-          this.mode = "lost";
-          return;
-        }
+        if (this.takeHit(17, 0.78, 0.16)) return;
       }
     }
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
@@ -1277,15 +1288,7 @@ export class Shift {
         !this.staff.riding &&
         dist(p, g) < g.r + 8
       ) {
-        this.hp = Math.max(0, this.hp - (g.kind === 4 ? 25 : 10));
-        this.hurt = 0.78;
-        this.shake = 0.15;
-        this.sound("hurt");
-        if (!this.hp) {
-          this.sound("stop");
-          this.mode = "lost";
-          return;
-        }
+        if (this.takeHit(g.kind === 4 ? 25 : 10, 0.78, 0.15)) return;
       }
     }
     this.guests = this.guests.filter((g) => g.hp > 0);

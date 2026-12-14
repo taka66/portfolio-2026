@@ -129,3 +129,47 @@ it("restores only a known staff outfit", () => {
   expect(readLook(null)).toBe("staff-floor");
   expect(readLook("old-look")).toBe("staff-floor");
 });
+
+it.each(["ramen", "nap"] as const)(
+  "recovers once with %s and freezes the shift during the animation",
+  (recovery) => {
+    const s = setup();
+    s.staff.recovery = recovery;
+    s.hp = 10;
+    s.staff.nextRound = Infinity;
+    const g = target(s, 0);
+    run(s, 1);
+    expect(s.staff.spent).toBe(true);
+    expect(s.mode).toBe("play");
+    const time = s.time,
+      x = s.p.x;
+    run(s, 60, 1);
+    expect(s.time).toBe(time);
+    expect(s.p.x).toBe(x);
+    s.mode = "pause";
+    const remaining = s.staff.remaining;
+    run(s, 30);
+    expect(s.staff.remaining).toBe(remaining);
+    s.mode = "play";
+    run(s, recovery === "ramen" ? 35 : 77);
+    expect(s.hp).toBe(Math.ceil(s.maxHp * (recovery === "ramen" ? 0.5 : 0.8)));
+    expect(s.hurt).toBeCloseTo(recovery === "ramen" ? 3 : 1.2, 0);
+    s.hp = 1;
+    run(s, 5);
+    expect(s.hp).toBe(1);
+    s.hurt = 0;
+    Object.assign(g, s.p);
+    run(s, 1);
+    expect(s.mode).toBe("lost");
+  },
+);
+it("reserves the second chance for lethal hits on staff", () => {
+  const s = setup();
+  s.takeHit(12, 0.9, 0.13);
+  expect(s.staff.spent).toBe(false);
+  for (const hero of ["manager", "dj"] as const) {
+    const other = new Shift(0, hero);
+    other.takeHit(500, 0.9, 0.13);
+    expect(other.mode).toBe("lost");
+  }
+});

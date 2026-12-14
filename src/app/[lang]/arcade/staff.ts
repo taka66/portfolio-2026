@@ -50,7 +50,32 @@ type Toss = Point & {
   remaining: number;
   age: number;
 };
+export type Recovery = "ramen" | "nap";
 export class Staff {
+  recovery: Recovery = "ramen";
+  outfitRow = 0;
+  spent = false;
+  remaining = 0;
+  beginRecovery(s: Shift) {
+    this.spent = true;
+    this.remaining = this.recovery === "ramen" ? 1.55 : 2.25;
+    this.riding = false;
+    this.rideEnd = 0;
+    s.shake = 0;
+    s.hurt = 0;
+    s.sound(this.recovery === "ramen" ? "bell" : "glass");
+  }
+  recover(s: Shift, dt: number) {
+    const before = this.remaining;
+    this.remaining = Math.max(0, before - dt);
+    if (before > 0.4 && this.remaining <= 0.4) {
+      const ramen = this.recovery === "ramen";
+      s.hp = Math.ceil(s.maxHp * (ramen ? 0.5 : 0.8));
+      s.hurt = ramen ? 3 : 1.2;
+      s.sound("level");
+      s.fx(s.p, 96, "#80ffae", "+" + s.hp + " HP", 0.75, "tea");
+    }
+  }
   nextRound = 0;
   invited: Guest[] = [];
   cheersAt = 0;
@@ -225,6 +250,7 @@ export function drawStaff(
 ) {
   const { p, time: t, staff: a } = s,
     delay = t - a.cheersAt;
+  if (a.remaining > 0) return;
   const cheers = a.shotMarks.length && delay >= 0 && delay < 0.44;
   for (const g of a.invited) if (g.hp > 0) tool(c, tools, 0, 28, g.x, g.y - 54);
   if (cheers)
@@ -307,4 +333,57 @@ export function drawStaff(
     c.fillText(line, p.x, p.y - 53);
     c.restore();
   }
+}
+
+export function drawRecovery(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  recoveryArt: HTMLImageElement,
+  atlas: HTMLImageElement,
+  reduce: boolean,
+  en: boolean,
+  font: string,
+) {
+  const a = s.staff;
+
+  const ramen = a.recovery === "ramen",
+    up = a.remaining <= 0.4,
+    sip = !ramen && a.remaining > 1.68,
+    frame = up ? 3 : ramen ? (reduce ? 1 : Math.floor(a.remaining * 5) % 2) : 2;
+  c.save();
+
+  c.textAlign = "center";
+  c.font = "bold 14px " + font;
+  c.lineWidth = 4;
+  c.strokeStyle = "#201632";
+  c.fillStyle = up ? "#67ffe2" : "#ffdf83";
+  const line = up
+    ? en
+      ? "BACK!"
+      : "復活！"
+    : ramen
+      ? en
+        ? "RAMEN!"
+        : "〆のラーメン！"
+      : sip
+        ? en
+          ? "ONE MORE"
+          : "一杯だけ…"
+        : "Z z z";
+  const y = !up && !ramen && !sip ? -24 : -53;
+  c.strokeText(line, 0, y);
+  c.fillText(line, 0, y);
+  c.scale(s.face, 1);
+  c.drawImage(
+    sip ? atlas : recoveryArt,
+    (sip ? 3 : frame) * 128,
+    (sip ? 1 : a.outfitRow) * 128,
+    128,
+    128,
+    -40,
+    -43,
+    80,
+    80,
+  );
+  c.restore();
 }

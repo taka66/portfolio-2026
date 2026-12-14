@@ -217,15 +217,8 @@ export class DjSet {
       })
     )
       return;
-    s.hp = Math.max(0, s.hp - 12);
-    s.hurt = 0.9;
-    s.shake = 0.13;
     s.floor.chain = 0;
-    s.sound("hurt");
-    if (!s.hp) {
-      s.mode = "lost";
-      s.sound("stop");
-    }
+    s.takeHit(12, 0.9, 0.13);
   }
 }
 

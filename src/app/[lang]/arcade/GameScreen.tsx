@@ -4,6 +4,7 @@ import {
   looks,
   readLook,
   type StaffLook,
+  type Recovery,
   staffMenu,
   staffSource,
   toast as staffToast,
@@ -55,6 +56,9 @@ function preview() {
     : null;
 }
 const evolutionPreviews = ["sparkling", "mule", "tea"];
+function isStaffPreview() {
+  return preview() === "staff" || preview() === "staff-revive";
+}
 function demo() {
   return (
     evolutionPreviews.includes(preview() ?? "") ||
@@ -72,7 +76,7 @@ function demo() {
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
-    preview() === "staff" ||
+    isStaffPreview() ||
     preview() === "staff-skills" ||
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
@@ -123,6 +127,8 @@ export default function Game({ en }: { en: boolean }) {
   >("title");
   const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
   const [look, setLook] = useState<StaffLook>(looks[0][0]);
+  const [recovery, setRecovery] = useState<Recovery>("ramen");
+  const rescue = useRef<HTMLDialogElement>(null);
   const [staffPreview, setStaffPreview] = useState(false);
   const fitting = useRef<HTMLDialogElement>(null);
   const [shop, setShop] = useState(false),
@@ -136,6 +142,7 @@ export default function Game({ en }: { en: boolean }) {
     kills: 0,
     chain: 0,
     hp: 100,
+    canRevive: false,
     max: 100,
     xp: 0,
     level: 1,
@@ -216,7 +223,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "staff" ||
+      isStaffPreview() ||
         preview() === "staff-skills" ||
         (hero === "staff" && staffUnlocked(record) && !daily && !demo())
         ? "staff"
@@ -231,6 +238,8 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    shift.staff.recovery = recovery;
+    shift.staff.outfitRow = looks.findIndex(([id]) => id === look);
     if (!daily && !demo())
       shift.secret.id = equipped(record.secret, record.badges);
     shift.wardrobe =
@@ -368,7 +377,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.upgrades[19] = 1;
       shift.need = 90;
     }
-    if (preview() === "closing") {
+    if (preview() === "closing" || preview() === "staff-revive") {
       shift.hp = 1;
       shift.add(2);
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
@@ -529,7 +538,7 @@ export default function Game({ en }: { en: boolean }) {
     events.forEach((event) => document.addEventListener(event, wake, true));
     window.addEventListener("pageshow", wake);
     const init = requestAnimationFrame(() => {
-      if (preview() === "staff" || preview() === "staff-skills") {
+      if (isStaffPreview() || preview() === "staff-skills") {
         setStaffPreview(true);
         setHero("staff");
       }
@@ -726,6 +735,7 @@ export default function Game({ en }: { en: boolean }) {
               setHud({
                 seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
+                canRevive: g.isStaff && !g.staff.spent,
                 max: g.maxHp,
                 level: g.level,
                 kills: g.kills,
@@ -1081,6 +1091,70 @@ export default function Game({ en }: { en: boolean }) {
                       {t("着替える", "Outfit")}　
                       {looks.find(([id]) => id === look)?.[en ? 2 : 1]} ▸
                     </button>
+                    <button
+                      aria-haspopup="dialog"
+                      onClick={() => rescue.current?.showModal()}
+                    >
+                      {t("復活", "Revive")} ·{" "}
+                      {recovery === "ramen"
+                        ? t("ラーメン", "Ramen")
+                        : t("仮眠", "Nap")}{" "}
+                      ▸
+                    </button>
+                    <dialog
+                      ref={rescue}
+                      className={css.fitting}
+                      aria-label={t("復活方法", "Recovery")}
+                    >
+                      <header>
+                        <span>
+                          {t("一度だけ自動復活", "One automatic revive")}
+                        </span>
+                        <button
+                          aria-label={t("閉じる", "Close")}
+                          onClick={() => rescue.current?.close()}
+                        >
+                          ×
+                        </button>
+                      </header>
+                      <div
+                        style={{
+                          gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+                        }}
+                      >
+                        {(["ramen", "nap"] as const).map((id) => (
+                          <button
+                            key={id}
+                            aria-pressed={recovery === id}
+                            onClick={() => {
+                              setRecovery(id);
+                              rescue.current?.close();
+                            }}
+                          >
+                            <i
+                              aria-hidden="true"
+                              style={{
+                                backgroundImage:
+                                  "url(/arcade/staff-revive.webp)",
+                                backgroundSize: "400% 300%",
+                                backgroundPosition:
+                                  (id === "ramen" ? "33.333% " : "66.667% ") +
+                                  looks.findIndex(([v]) => v === look) * 50 +
+                                  "%",
+                                maxWidth: 160,
+                              }}
+                            />
+                            {id === "ramen"
+                              ? t("〆のラーメン", "Last bowl")
+                              : t("一杯飲んで仮眠", "Drink & nap")}
+                            <br />
+                            {id === "ramen"
+                              ? t("HP 50%・無敵3秒", "50% HP · 3s safe")
+                              : t("HP 80%・無敵1.2秒", "80% HP · 1.2s safe")}
+                          </button>
+                        ))}
+                      </div>
+                    </dialog>
                     <dialog
                       ref={fitting}
                       className={css.fitting}
@@ -1199,6 +1273,9 @@ export default function Game({ en }: { en: boolean }) {
           <header className={css.hud}>
             <div>
               HP {hud.hp}
+              {hud.canRevive && (
+                <span style={{ color: "var(--mint)" }}> ♥</span>
+              )}
               <i>
                 <b style={{ width: (hud.hp / hud.max) * 100 + "%" }} />
               </i>
