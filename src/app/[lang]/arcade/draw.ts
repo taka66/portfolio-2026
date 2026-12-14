@@ -24,6 +24,7 @@ export async function art(withClub = false) {
       "steps",
       "night-shift",
       "costumes",
+      "pat",
       ...(withClub ? ["club"] : []),
     ].map(async (name) => {
       const img = new Image();
@@ -100,7 +101,7 @@ export function draw(
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.imageSmoothingEnabled = false;
   c.drawImage(
-    s.street ? street() : s.floor.club ? images[8] : barRoom(images[0]),
+    s.street ? street() : s.floor.club ? images[9] : barRoom(images[0]),
     -150,
     -173,
     W + 300,
@@ -118,6 +119,7 @@ export function draw(
       !!trip,
       s.time,
       watchDj,
+      images[8],
     );
   const e = s.encore;
   if (!s.street && !s.floor.club) {

@@ -81,6 +81,7 @@ export function drawBarCrew(
   away: boolean,
   time: number,
   preview: boolean,
+  pair: HTMLImageElement,
 ) {
   const step = reduce ? 0 : Math.floor(beats * 4);
   const bar = step % 16;
@@ -89,15 +90,6 @@ export function drawBarCrew(
   const progress =
     toast === null ? 0 : Math.min(1, toast / 2.5, (12 - toast) / 2.5);
   const walk = progress * progress * (3 - 2 * progress);
-  const pat = toast !== null && toast >= 6.8 && toast < 8.8;
-  const reach = pat ? Math.min(1, (toast - 6.8) * 4, (8.8 - toast) * 4) : 0;
-  const tap = pat
-    ? Math.max(
-        0,
-        1 - Math.abs(toast - 7.35) * 5,
-        1 - Math.abs(toast - 8.03) * 5,
-      )
-    : 0;
   const staff =
     toast !== null
       ? {
@@ -117,7 +109,7 @@ export function drawBarCrew(
                         : toast < 8.8
                           ? 19
                           : 24,
-          x: Math.round(380 + walk * 140 + reach * 8),
+          x: Math.round(380 + walk * 140),
           bob: 0,
           flip: toast > 9.5,
         }
@@ -153,123 +145,105 @@ export function drawBarCrew(
       size,
     );
   }
-  // Clip the waists against the counter and keep the hands over the decks.
-  c.save();
-  c.beginPath();
-  c.rect(325, -170, 270, staff.frame >= 32 && staff.frame <= 34 ? 121 : 115);
-  c.clip();
-  c.translate(staff.x, 0);
-  if (staff.flip) c.scale(-1, 1);
-  if (pat) {
-    c.beginPath();
-    c.rect(-32, -120, 44, 80);
-    c.clip();
-  }
-  pose(staff.frame, 0, -46, 62, staff.bob);
-  c.restore();
-  if (toast !== null && !away) {
-    if (pat) {
-      // Extend the sleeve pose from the elbow, then land two separate pats.
-      const elbow = staff.x + 10,
-        wrist = elbow + Math.round(9 + 22 * reach);
-      const y = Math.round(-86 + tap * 16);
-      c.save();
-      c.translate(elbow, -70);
-      c.rotate(Math.atan2(y + 70, wrist - elbow));
-      const length = Math.ceil(Math.hypot(y + 70, wrist - elbow));
-      c.fillStyle = "#432033";
-      c.fillRect(-2, -4, length + 5, 8);
-      c.fillStyle = "#d48a5b";
-      c.fillRect(-2, -3, length + 4, 6);
-      c.fillStyle = "#ffcc90";
-      c.fillRect(-2, -3, length + 3, 3);
-      c.restore();
-    }
-    const t = toast;
-    const slump = Math.max(0, Math.min(1, (t - 5.7) / 0.65, (9.4 - t) / 0.75));
+  if (toast !== null && toast >= 6.5 && toast < 8.8 && !away) {
+    const contact = (toast >= 7.1 && toast < 7.52) || toast >= 7.86;
+    c.save();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(pair, contact ? 192 : 0, 40, 192, 126, 501, -107, 92, 60);
+    c.restore();
+  } else {
+    // Clip the waists against the counter and keep the hands over the decks.
     c.save();
     c.beginPath();
-    c.rect(480, -162, 320, 106);
+    c.rect(325, -170, 270, staff.frame >= 32 && staff.frame <= 34 ? 121 : 115);
     c.clip();
-    c.translate(
-      Math.round(760 - walk * 185),
-      -48 + Math.round(10 * slump + 3 * tap),
-    );
-    if (t < 9.5) c.scale(-1, 1);
-    c.rotate(0.36 * slump);
-    if (progress < 1) pose(Math.floor(walk * 16) % 4, 0, 12, 76, 0);
-    else pose(t < 4.5 ? 8 : t < 5.7 ? 11 : 10, 0, 0, 64, 0);
-    if (t >= 3.5 && t < 5.7) {
-      const lift = Math.min(1, Math.max(0, (t - 4.5) * 3));
-      const x = 26 - 17 * lift,
-        y = -32 - 8 * lift;
-      if (lift < 1) {
+    c.translate(staff.x, 0);
+    if (staff.flip) c.scale(-1, 1);
+    pose(staff.frame, 0, -46, 62, staff.bob);
+    c.restore();
+    if (toast !== null && !away) {
+      const t = toast;
+      const slump = Math.max(
+        0,
+        Math.min(1, (t - 5.7) / 0.65, (9.4 - t) / 0.75),
+      );
+      c.save();
+      c.beginPath();
+      c.rect(480, -162, 320, 106);
+      c.clip();
+      c.translate(Math.round(760 - walk * 185), -48 + Math.round(10 * slump));
+      if (t < 9.5) c.scale(-1, 1);
+      c.rotate(0.36 * slump);
+      if (progress < 1) pose(Math.floor(walk * 16) % 4, 0, 12, 76, 0);
+      else {
         c.save();
-        c.translate(13, -19);
-        c.rotate(Math.atan2(y + 21, x - 13));
-        const w = Math.hypot(x - 13, y + 21);
-        c.fillStyle = "#36182b";
-        c.fillRect(-3, -5, w + 4, 10);
-        c.fillStyle = "#a52238";
-        c.fillRect(-3, -4, w + 2, 8);
-        c.fillStyle = "#ec4647";
-        c.fillRect(-2, -4, w - 2, 3);
-        c.fillStyle = "#ffbb80";
-        c.fillRect(w - 3, -3, 6, 6);
+        if (t >= 3.5 && t < 4.5) {
+          c.beginPath();
+          c.rect(-32, -64, 64, 64);
+          c.rect(7, -15, 25, 15);
+          c.clip("evenodd");
+        }
+        pose(t < 4.5 ? 8 : t < 5.7 ? 11 : 10, 0, 0, 64, 0);
         c.restore();
       }
-      c.translate(Math.round(x), Math.round(y));
-      c.rotate(-lift * 1.08);
-      // Flared rim, amber meniscus and a thick cut-glass base.
-      c.fillStyle = "#3a2032";
-      c.fillRect(-4, -5, 8, 6);
-      c.fillRect(-3, 1, 6, 4);
-      c.fillStyle = "#c9d9dc";
-      c.fillRect(-3, -4, 6, 5);
-      c.fillRect(-2, 1, 4, 3);
-      c.fillStyle = "#642411";
-      c.fillRect(-2, -2, 4, 4);
-      c.fillStyle = "#dd781b";
-      c.fillRect(-2, -2, 4, 1);
-      c.fillRect(-1, 1, 2, 1);
-      c.fillStyle = "#ffffef";
-      c.fillRect(-3, -5, 6, 1);
-      c.fillRect(1, -4, 1, 4);
-      c.fillRect(-2, 3, 3, 1);
-      c.fillStyle = "#ffc588";
-      c.fillRect(-4, 0, 3, 2);
-    }
-    c.restore();
-    if (t > 3.9 && t < 4.5) {
-      c.fillStyle = "#fff398";
-      c.fillRect(542, -93, 2, 7);
-      c.fillRect(539, -90, 8, 2);
-    }
-    if (slump > 0.4) {
-      for (let i = 0; i < 3; i++) {
-        const a = t * 5 + i * 2.094;
-        c.fillStyle = "#ffcf42";
-        const x = 580 + 16 * Math.cos(a),
-          y = -104 + 4 * Math.sin(a);
-        c.fillRect(x - 3, y, 7, 2);
-        c.fillRect(x, y - 3, 2, 7);
+      if (t >= 3.5 && t < 5.7) {
+        const lift = Math.min(1, Math.max(0, (t - 4.5) * 3));
+        const x = 26 - 17 * lift,
+          y = -32 - 8 * lift;
+        if (lift < 1) {
+          c.save();
+          c.translate(13, -19);
+          c.rotate(Math.atan2(y + 21, x - 13));
+          const w = Math.hypot(x - 13, y + 21);
+          c.fillStyle = "#36182b";
+          c.fillRect(-3, -5, w + 4, 10);
+          c.fillStyle = "#a52238";
+          c.fillRect(-3, -4, w + 2, 8);
+          c.fillStyle = "#ec4647";
+          c.fillRect(-2, -4, w - 2, 3);
+          c.fillStyle = "#ffbb80";
+          c.fillRect(w - 3, -3, 6, 6);
+          c.restore();
+        }
+        c.translate(Math.round(x), Math.round(y));
+        c.rotate(-lift * 1.08);
+        // Flared rim, amber meniscus and a thick cut-glass base.
+        c.fillStyle = "#3a2032";
+        c.fillRect(-4, -5, 8, 6);
+        c.fillRect(-3, 1, 6, 4);
+        c.fillStyle = "#c9d9dc";
+        c.fillRect(-3, -4, 6, 5);
+        c.fillRect(-2, 1, 4, 3);
+        c.fillStyle = "#642411";
+        c.fillRect(-2, -2, 4, 4);
+        c.fillStyle = "#dd781b";
+        c.fillRect(-2, -2, 4, 1);
+        c.fillRect(-1, 1, 2, 1);
+        c.fillStyle = "#ffffef";
+        c.fillRect(-3, -5, 6, 1);
+        c.fillRect(1, -4, 1, 4);
+        c.fillRect(-2, 3, 3, 1);
+        c.fillStyle = "#ffc588";
+        c.fillRect(-4, 0, 3, 2);
       }
-    }
-    if (pat && reach > 0.97) {
-      const wrist = staff.x + 41,
-        y = Math.round(-86 + tap * 16);
-      c.fillStyle = "#482237";
-      c.fillRect(wrist - 1, y - 4, 10, 6);
-      c.fillStyle = "#ffcb97";
-      c.fillRect(wrist, y - 3, 8, 4);
-      c.fillRect(wrist + 2, y - 5, 3, 3);
-      if (tap > 0.72) {
-        c.fillStyle = "#fff2a6";
-        c.fillRect(wrist + 4, y - 12, 2, 5);
-        c.fillRect(wrist + 10, y - 8, 4, 2);
+      c.restore();
+      if (t > 3.9 && t < 4.5) {
+        c.fillStyle = "#fff398";
+        c.fillRect(542, -93, 2, 7);
+        c.fillRect(539, -90, 8, 2);
       }
-    }
-  } else if (!away) pose(8 + dj, 760, -48, 64, dip);
+      if (slump > 0.4) {
+        for (let i = 0; i < 3; i++) {
+          const a = t * 5 + i * 2.094;
+          c.fillStyle = "#ffcf42";
+          const x = 580 + 16 * Math.cos(a),
+            y = -104 + 4 * Math.sin(a);
+          c.fillRect(x - 3, y, 7, 2);
+          c.fillRect(x, y - 3, 2, 7);
+        }
+      }
+    } else if (!away) pose(8 + dj, 760, -48, 64, dip);
+  }
   if (reduce) return;
   for (let column = 0; column < 4; column++) {
     const level = 1 + ((step + column * 3) % (party ? 5 : 3));
