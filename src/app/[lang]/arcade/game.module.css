@@ -1090,3 +1090,54 @@
 .closing b {
   font: 1.35em var(--score);
 }
+.track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  font: 13px var(--hum);
+  color: #fff6de;
+  margin: 0 auto 14px;
+}
+.track strong,
+.book .pin[aria-pressed="true"] {
+  color: #ffcf60;
+}
+.track span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.track span[data-done="true"] {
+  color: var(--mint);
+}
+.shell .choices button[data-target] {
+  outline: 2px solid #ffd864;
+  outline-offset: 3px;
+}
+.shell .book .pin {
+  color: #d0c6e3;
+  border: 1px solid currentColor;
+  background: #211534;
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 19px;
+  padding: 0;
+}
+.shell .book .pin[aria-pressed="true"] {
+  color: #ffcf60;
+  background: #49301e;
+}
+.book div:has(.pin) {
+  align-items: center;
+}
+@media (max-width: 540px) {
+  .track strong {
+    width: 100%;
+  }
+  .track {
+    font-size: 12px;
+    gap: 3px 8px;
+  }
+}

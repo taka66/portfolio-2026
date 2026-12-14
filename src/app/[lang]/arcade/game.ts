@@ -255,6 +255,12 @@ export const combos = [
     effect: ["瓶が次の客へ連鎖する", "Bottles chain to nearby guests"] as const,
   },
 ];
+export type Recipe = (typeof combos)[number];
+export function remaining(r: Recipe, levels: readonly number[], id: number) {
+  return id === r.base || id === r.partner
+    ? Math.max(0, r.level - levels[id])
+    : 0;
+}
 export function finishes(levels: readonly number[], id: number, amount = 1) {
   return combos.filter(
     ({ base, partner, level }) =>
@@ -516,6 +522,7 @@ export class Shift {
     public street = false,
   ) {
     this.hero = crew[id];
+    this.target = superRecipe(this);
     if (owned & 1) this.upgrades[0] = 1;
     if (owned & 2) this.upgrades[4] = 1;
     if (owned & 8) this.redraws += 2;
@@ -809,18 +816,33 @@ export class Shift {
     if (this.mode !== "pick" || !this.redraws) return;
     if (this.offer(this.choices)) this.redraws--;
   }
+  private canEquip(i: number) {
+    if (i < sway) return true;
+    if (i < toast) return this.isDj;
+    if (i < riff) return this.isStaff;
+    return this.hero === crew.manager;
+  }
+  get recipeBook() {
+    return combos.filter((r) =>
+      [r.base, r.partner].every(
+        (id) =>
+          this.canEquip(id) &&
+          (id !== diva || this.canShow || this.upgrades[id] >= r.level),
+      ),
+    );
+  }
+  target: Recipe | null;
+  track(recipe: Recipe) {
+    if (this.mode !== "pause" || !this.recipeBook.includes(recipe)) return;
+    this.target = this.target === recipe ? null : recipe;
+  }
   available(exclude: number[]) {
     return caps
       .map((_, i) => i)
       .filter(
         (i) =>
           !exclude.includes(i) &&
-          (i < sway ||
-            (i < toast
-              ? this.isDj
-              : i < riff
-                ? this.isStaff
-                : this.hero === crew.manager)) &&
+          this.canEquip(i) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
           (i !== shirt ||

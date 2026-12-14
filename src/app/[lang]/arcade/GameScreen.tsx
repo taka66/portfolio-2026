@@ -31,7 +31,7 @@ import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
-import { Shift, menu, duration, recipes, combos, finishes } from "./game";
+import { Shift, menu, duration, recipes, remaining, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { crewNames } from "@/lib/sales";
 import { events as barEvents } from "./happenings";
@@ -105,6 +105,7 @@ function demo() {
     preview() === "impact" ||
     preview() === "sss" ||
     preview() === "royal" ||
+    preview() === "guide" ||
     preview() === "mix" ||
     preview() === "director" ||
     preview() === "closing" ||
@@ -131,6 +132,8 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    target: g.target,
+    recipeBook: g.recipeBook,
     anniversary: g.anniversary,
     isStaff: g.isStaff,
     who: crewNames[lead(g)],
@@ -468,6 +471,13 @@ export default function Game({ en }: { en: boolean }) {
           hp: 1,
         });
       }
+    }
+    if (preview() === "guide") {
+      const r = superRecipe(shift);
+      shift.level = 2;
+      shift.upgrades[r.base] = 1;
+      shift.upgrades[r.partner] = 2;
+      shift.xp = shift.need;
     }
     if (preview() === "mix") {
       shift.upgrades[9] = shift.upgrades[10] = 1;
@@ -1651,8 +1661,32 @@ export default function Game({ en }: { en: boolean }) {
                 </h2>
                 {mode === "pick" ? (
                   <>
+                    {s.target &&
+                      (remaining(s.target, s.upgrades, s.target.base) > 0 ||
+                        remaining(s.target, s.upgrades, s.target.partner) >
+                          0) && (
+                        <div className={css.track}>
+                          <strong>★ {s.target.name[+en]}</strong>
+                          {[s.target.base, s.target.partner].map((id) => {
+                            const r = s.target!;
+                            const left = remaining(r, s.upgrades, id);
+                            return (
+                              <span key={id} data-done={!left}>
+                                <SkillIcon id={id} /> {menu[id][+en]}{" "}
+                                {left
+                                  ? Math.min(s.upgrades[id], r.level) +
+                                    "/" +
+                                    r.level
+                                  : "✓"}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     <div className={css.choices}>
                       {s.choices.map((id, i) => {
+                        const needed =
+                          s.target && remaining(s.target, s.upgrades, id);
                         const complete = finishes(
                           s.upgrades,
                           id,
@@ -1661,6 +1695,7 @@ export default function Game({ en }: { en: boolean }) {
                         return (
                           <button
                             key={id}
+                            data-target={!!needed || undefined}
                             data-mix={complete.length > 0 || undefined}
                             onClick={() => pick(id)}
                             className={
@@ -1699,6 +1734,7 @@ export default function Game({ en }: { en: boolean }) {
                               </span>
                             )}
                             <strong>
+                              {needed ? "★ " : ""}
                               {i + 1}.{" "}
                               {id === shirt
                                 ? s.upgrades[shirt]
@@ -1743,7 +1779,7 @@ export default function Game({ en }: { en: boolean }) {
                                 ))}
                               </b>
                             ) : (
-                              combos
+                              s.recipeBook
                                 .filter(
                                   (r) =>
                                     (r.base === id || r.partner === id) &&
@@ -1852,9 +1888,39 @@ export default function Game({ en }: { en: boolean }) {
                               "SECRET MENU　/　PAIR TO ACTIVATE",
                             )}
                           </label>
-                          {combos.map(
-                            ({ base, partner, name, effect, level }) => (
-                              <div key={base + "-" + partner}>
+                          <small>
+                            {t(
+                              "★を付けると、必要な強化が選択画面で光ります。",
+                              "Pin a recipe to highlight its ingredients at level up.",
+                            )}
+                          </small>
+                          {s.recipeBook.map((r) => {
+                            const { base, partner, name, effect, level } = r;
+                            const done =
+                              !remaining(r, s.upgrades, base) &&
+                              !remaining(r, s.upgrades, partner);
+                            return (
+                              <div key={name[1]}>
+                                {(!done || s.target === r) && (
+                                  <button
+                                    className={css.pin}
+                                    aria-label={
+                                      name[+en] +
+                                      " " +
+                                      t("を目標にする", "target")
+                                    }
+                                    aria-pressed={s.target === r}
+                                    onClick={() => {
+                                      const g = game.current;
+                                      if (g) {
+                                        g.track(r);
+                                        show(summary(g));
+                                      }
+                                    }}
+                                  >
+                                    {s.target === r ? "★" : "☆"}
+                                  </button>
+                                )}
                                 <span>
                                   {s.upgrades[base] >= level ? "✓ " : ""}
                                   <SkillIcon id={base} /> {menu[base][+en]} ＋{" "}
@@ -1864,19 +1930,14 @@ export default function Game({ en }: { en: boolean }) {
                                   {level > 1 ? " (Lv." + level + " × 2)" : ""}
                                 </span>
                                 <strong
-                                  className={
-                                    s.upgrades[base] >= level &&
-                                    s.upgrades[partner] >= level
-                                      ? css.ready
-                                      : undefined
-                                  }
+                                  className={done ? css.ready : undefined}
                                 >
                                   {name[+en]}
                                 </strong>
                                 <small>{effect[+en]}</small>
                               </div>
-                            ),
-                          )}
+                            );
+                          })}
                           <small>
                             {t(
                               "中ボスを倒すと引き直しが1回増えます",
