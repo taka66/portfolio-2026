@@ -1,8 +1,10 @@
 // Decode once per mixer. Only the live game tick may start playback, so a
 // late response cannot interrupt a pause, fanfare or a change of venue.
+type Theme = "mune" | "megu" | "tai";
 export class BattleLoop {
   constructor(
-    private readonly file: "battle" | "boss" | "alley" | "club" | "fever",
+    private readonly file:
+      Theme | `${Theme}-super` | "boss" | "alley" | "club" | "fever",
     readonly bpm: number,
   ) {}
   private buffer?: AudioBuffer;
@@ -37,7 +39,7 @@ export class BattleLoop {
       }
     }
   }
-  play(ctx: AudioContext, intensity: number, fade = 0.15) {
+  play(ctx: AudioContext, intensity: number, fade = 0.15, cueAge?: number) {
     if (!this.buffer) {
       this.preload(ctx);
       return false;
@@ -47,7 +49,7 @@ export class BattleLoop {
       const source = ctx.createBufferSource(),
         gain = ctx.createGain();
       source.buffer = this.buffer;
-      source.loop = true;
+      source.loop = cueAge === undefined;
       source.connect(gain).connect(ctx.destination);
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + fade);
@@ -55,7 +57,7 @@ export class BattleLoop {
         source.disconnect();
         gain.disconnect();
       };
-      source.start(0, this.offset);
+      source.start(0, cueAge ?? this.offset);
       this.playing = { source, gain, start: ctx.currentTime };
     }
     return true;

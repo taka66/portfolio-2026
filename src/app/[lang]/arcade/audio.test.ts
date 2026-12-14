@@ -133,7 +133,7 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     mixer.music(g);
     expect(stop).toHaveBeenCalledTimes(2);
     expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/alley.mp3");
-    expect(fetchAudio).toHaveBeenCalledWith("/arcade/battle.mp3");
+    expect(fetchAudio).toHaveBeenCalledWith("/arcade/mune.mp3");
     g.add(4);
     g.finale = g.guests[0];
     g.intro = 2;
@@ -236,3 +236,92 @@ it("retries a blocked title loop on the first gesture and respects mute", async 
     vi.unstubAllGlobals();
   }
 });
+
+it.each([
+  ["manager", "mune"],
+  ["staff", "megu"],
+  ["dj", "tai"],
+] as const)(
+  "plays only %s's bar theme and seeks the super after a pick",
+  async (hero, file) => {
+    const { Shift } = await import("./game");
+    const { superRecipe } = await import("./ultimate");
+    const g = new Shift(0, hero),
+      mixer = new Mixer();
+    const sources: {
+      loop: boolean;
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    }[] = [];
+    const ctx = {
+      currentTime: 1,
+      state: "running",
+      decodeAudioData: async () => ({ duration: 30 }),
+      createBufferSource: () => {
+        const source = {
+          loop: false,
+          start: vi.fn(),
+          stop: vi.fn(),
+          connect: (node: GainNode) => node,
+        };
+        sources.push(source);
+        return source;
+      },
+      createGain: () => ({
+        context: ctx,
+        connect: vi.fn(),
+        gain: {
+          setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
+          cancelScheduledValues: vi.fn(),
+          setTargetAtTime: vi.fn(),
+        },
+      }),
+    };
+    const load = vi
+      .fn()
+      .mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(1),
+      });
+    vi.stubGlobal("fetch", load);
+    try {
+      mixer.ctx = ctx as unknown as AudioContext;
+      mixer.enabled = true;
+      vi.spyOn(mixer, "note").mockImplementation(() => {});
+      g.upgrades[superRecipe(g).base] = 1;
+      mixer.music(g);
+      expect(load.mock.calls.map(([url]) => url).sort()).toEqual([
+        "/arcade/" + file + "-super.mp3",
+        "/arcade/" + file + ".mp3",
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      mixer.music(g);
+      expect(sources[0].loop).toBe(true);
+      g.time = 5;
+      ctx.currentTime = 6;
+      g.spotlight.superMove.begin(g);
+      mixer.music(g);
+      mixer.music(g);
+      expect(sources).toHaveLength(2);
+      expect(sources[1].loop).toBe(false);
+      expect(sources[1].start).toHaveBeenCalledWith(0, 0);
+      g.time = 7;
+      ctx.currentTime = 8;
+      g.mode = "pick";
+      mixer.music(g);
+      expect(sources[1].stop).toHaveBeenCalledOnce();
+      expect(sources[2].start).toHaveBeenCalledWith(0, 5);
+      g.mode = "play";
+      ctx.currentTime = 11;
+      mixer.music(g);
+      expect(sources[3].start).toHaveBeenCalledWith(0, 2);
+      g.time = 11;
+      ctx.currentTime = 15;
+      mixer.music(g);
+      expect(sources[4].start).toHaveBeenCalledWith(0, 8);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);

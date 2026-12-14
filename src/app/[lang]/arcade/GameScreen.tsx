@@ -389,6 +389,7 @@ export default function Game({ en }: { en: boolean }) {
       }
     }
     if (["super-mune", "super-megu", "super-tai"].includes(preview() ?? "")) {
+      shift.spotlight.rest = 2; // Let the selected recordings decode before the preview.
       const r = superRecipe(shift);
       shift.upgrades[r.base] = shift.upgrades[r.partner] = 2;
       shift.need = 999;

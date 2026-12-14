@@ -1,3 +1,5 @@
+import { lead } from "./story";
+import { superRecipe } from "./ultimate";
 import { BattleLoop } from "./battleLoop";
 import type { Shift, Sound } from "./game";
 const tracks = {
@@ -34,17 +36,31 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
-    lounge: new BattleLoop("battle", 111.59),
+    manager: new BattleLoop("mune", 116),
+    staff: new BattleLoop("megu", 136),
+    dj: new BattleLoop("tai", 144),
     boss: new BattleLoop("boss", 156.9),
     alley: new BattleLoop("alley", 128.25),
     club: new BattleLoop("club", 142),
     rush: new BattleLoop("fever", 144),
   };
+  private readonly supers = {
+    manager: new BattleLoop("mune-super", 120),
+    staff: new BattleLoop("megu-super", 120),
+    dj: new BattleLoop("tai-super", 120),
+  };
+  private cue?: BattleLoop;
+  private endCue(immediate = false) {
+    this.cue?.stop(true, immediate);
+    this.cue = undefined;
+  }
   private active?: BattleLoop;
   private feverUntil = 0;
   private nextFeverMusic = 0;
   private wasFever = false;
   stopBattle(reset = false, immediate = false) {
+    this.endCue(immediate);
+    this.superStep = -1;
     if (reset) {
       this.feverUntil = this.nextFeverMusic = 0;
       this.wasFever = false;
@@ -405,13 +421,19 @@ export class Mixer {
   }
   music(s: Shift) {
     if (s.floor.club && s.djSet.quiet && s.mode === "play") {
+      this.endCue();
       this.active?.stop(false, false, 0.04);
       return;
     }
     if (s.mode === "pick") {
       // The game clock (and thus the super phrase) freezes during selection.
-      if (this.superStep >= 0 && this.enabled && this.ctx?.state === "running")
+      if (
+        (this.cue || this.superStep >= 0) &&
+        this.enabled &&
+        this.ctx?.state === "running"
+      )
         this.active?.play(this.ctx, this.intensity);
+      this.endCue();
       return;
     }
     if (s.mode !== "play") return this.stopBattle();
@@ -426,14 +448,30 @@ export class Mixer {
     this.lastTime = s.time;
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
+    const hero = lead(s);
+    const ctx =
+      this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
+    const recipe = superRecipe(s);
+    const cue = this.supers[hero];
+    if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
+      cue.preload(ctx);
     if (move.live(s.time) && !s.intro && !s.staff.remaining) {
       if (this.active) {
         this.active.stop(false, false, 0.09);
       }
       this.beats = move.age(s.time) * 2;
-      this.playSuper(s, move.age(s.time));
+      // Seek from the game clock after a pause. Keep the synth for the entire
+      // phrase if its recording was not ready at the first beat.
+      if (
+        ctx &&
+        this.superStep < 0 &&
+        cue.play(ctx, 3, 0.024, move.age(s.time))
+      ) {
+        this.cue = cue;
+      } else if (!this.cue) this.playSuper(s, move.age(s.time));
       return;
     }
+    this.endCue();
     this.superStep = -1;
     const pressure = Math.max(s.chain, s.guests.length * 0.6);
     const target =
@@ -471,7 +509,7 @@ export class Mixer {
           : s.street
             ? "alley"
             : "lounge";
-    const loop = this.loops[key];
+    const loop = this.loops[key === "lounge" ? hero : key];
     if (this.track !== key || s.time < this.started) {
       this.track = key;
       this.started = s.time;
@@ -492,8 +530,6 @@ export class Mixer {
       );
       this.active = loop;
     }
-    const ctx =
-      this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     if (!ctx || s.intro > 0) {
       loop.stop();
       if (ctx) loop.preload(ctx);
