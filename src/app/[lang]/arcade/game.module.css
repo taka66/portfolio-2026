@@ -957,3 +957,18 @@
     grid-template-columns: 1fr;
   }
 }
+.ledger button.secret[aria-pressed="true"] {
+  background: #143b40;
+  box-shadow: inset 4px 0 var(--mint);
+}
+.ledger .secret strong {
+  font-size: 14px;
+}
+.ledger .secret:disabled span {
+  color: #ffd889;
+}
+.ledger .secret:disabled {
+  color: #c4b5d4;
+  opacity: 1;
+  background: #241930;
+}

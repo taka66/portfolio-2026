@@ -1,3 +1,4 @@
+import { equipped, type Secret } from "./secrets";
 export const fittings = [
   {
     price: 15,
@@ -33,6 +34,7 @@ export type Ledger = {
   owned: number;
   book: number;
   badges: number;
+  secret?: Secret;
 };
 export function restore(value: unknown): Ledger {
   const a = (
@@ -49,6 +51,7 @@ export function restore(value: unknown): Ledger {
     owned: valid(a.owned) & 15,
     book: valid(a.book) & 255,
     badges: valid(a.badges) & 31,
+    secret: equipped(a.secret, valid(a.badges) & 31),
   };
 }
 export const balance = (a: Ledger) =>

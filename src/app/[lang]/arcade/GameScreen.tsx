@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
@@ -82,6 +83,7 @@ function summary(g: Shift) {
     peak: g.peak,
     tips: g.tips,
     totals: [...g.totals],
+    skill: secrets.find((a) => a.id === g.secret.id),
   };
 }
 export default function Game({ en }: { en: boolean }) {
@@ -124,6 +126,7 @@ export default function Game({ en }: { en: boolean }) {
         Math.max(prev.clears, persisted.clears) + (a.clears - prev.clears),
       tips: Math.max(prev.tips, persisted.tips) + (a.tips - prev.tips),
       badges: persisted.badges | a.badges,
+      secret: a.secret,
       book: persisted.book | a.book,
       owned: persisted.owned | a.owned,
     };
@@ -166,12 +169,14 @@ export default function Game({ en }: { en: boolean }) {
   }, []);
   const ticket = useRef<Run["ticket"] | null>(null);
   const [run, setRun] = useState<Run>();
+  const [newSkills, setNewSkills] = useState(0);
   const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false, selected = venue) => {
     setBlocked(false);
     setNewStage(0);
     setEarned(0);
+    setNewSkills(0);
     setRun(undefined);
     ticket.current =
       !daily && !demo() && selected === "bar" ? beginRun() : null;
@@ -187,6 +192,8 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    if (!daily && !demo())
+      shift.secret.id = equipped(record.secret, record.badges);
     shift.wardrobe = demo() ? 15 : daily ? 0 : wardrobeMask(record);
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
@@ -547,13 +554,15 @@ export default function Game({ en }: { en: boolean }) {
                       !g.floor.tour,
                   );
                   setEarned(unlocks);
+                  const achieved = g.daily ? 0 : achievements(g);
+                  setNewSkills(achieved & ~r.badges);
                   save({
                     ...r,
                     revenue,
                     clears,
                     unlocked,
                     book,
-                    badges: r.badges | achievements(g),
+                    badges: r.badges | achieved,
                     tips: r.tips + g.tips,
                     best: Math.max(g.kills, r.best),
                   });
@@ -726,14 +735,43 @@ export default function Game({ en }: { en: boolean }) {
                     "Unlocked looks enter the upgrade pool next shift. Sales are cumulative.",
                   )}
                 </p>
+                <h3>{t("実績・隠しスキル", "SECRET SKILLS")}</h3>
                 <p>
-                  {badges.map((b, i) => (
-                    <span key={i}>
-                      {record.badges & (1 << i) ? "★" : "☆"}
-                      {b[+en]}　
-                    </span>
-                  ))}
+                  {t(
+                    "次の営業に1つ装備。自動で発動します。もう一度押すと解除。",
+                    "Equip one automatic skill for the next shift. Tap again to remove.",
+                  )}
                 </p>
+                {secrets.map((skill, i) => {
+                  const open = !!(record.badges & (1 << i)),
+                    active = record.secret === skill.id;
+                  return (
+                    <button
+                      className={css.secret}
+                      key={skill.id}
+                      disabled={!open}
+                      aria-pressed={active}
+                      onClick={() =>
+                        save({
+                          ...record,
+                          secret: active ? undefined : skill.id,
+                        })
+                      }
+                    >
+                      <strong style={{ color: open ? skill.color : undefined }}>
+                        {open ? "★" : "☆"} {skill.name[+en]}
+                      </strong>
+                      <span>
+                        {active
+                          ? t("装備中", "ON")
+                          : open
+                            ? t("装備", "EQUIP")
+                            : badges[i][+en]}
+                      </span>
+                      <small>{skill.detail[+en]}</small>
+                    </button>
+                  );
+                })}
                 {(record.badges & 1) !== 0 ? (
                   <button
                     className={css.back}
@@ -1091,10 +1129,15 @@ export default function Game({ en }: { en: boolean }) {
                     </p>
                     {mode === "pause" ? (
                       <>
+                        {s.skill && (
+                          <p style={{ color: s.skill.color }}>
+                            ★ {s.skill.name[+en]} · {s.skill.detail[+en]}
+                          </p>
+                        )}
                         <p>
                           {t(
-                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。右上のDJサークルで全体攻撃。3分で監督、5分で変身解禁。",
-                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
+                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。右上のDJサークルで全体攻撃。解放済みの監督は3分、女装は5分から。",
+                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Enter the top-right DJ circle for a blast. Unlocked looks: Director at 3 min, Showtime at 5 min.",
                           )}
                         </p>
                         <p>
@@ -1181,6 +1224,19 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                           </p>
                         )}
+                        {!!newSkills && (
+                          <div className={css.unlocks}>
+                            ★ {t("隠しスキル解放", "NEW SKILL")} ★<br />
+                            {secrets
+                              .filter((_, i) => newSkills & (1 << i))
+                              .map((a) => a.name[+en])
+                              .join(" / ")}
+                            <br />
+                            <small>
+                              {t("店舗・図鑑で装備できます", "Equip in SHOP")}
+                            </small>
+                          </div>
+                        )}
                         {!!earned && (
                           <div className={css.unlocks}>
                             ★ UNLOCKED ★<br />
@@ -1221,7 +1277,9 @@ export default function Game({ en }: { en: boolean }) {
                                         ? "STAFF"
                                         : i === 22
                                           ? t("乾杯リレー", "Cheers")
-                                          : menu[i][+en]}
+                                          : i === secretSource
+                                            ? s.skill?.name[+en]
+                                            : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>
@@ -1244,6 +1302,7 @@ export default function Game({ en }: { en: boolean }) {
                               const g = game.current!;
                               setRun(undefined);
                               setEarned(0);
+                              setNewSkills(0);
                               g.extend();
 
                               g.mode = "play";

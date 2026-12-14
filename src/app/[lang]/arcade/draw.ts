@@ -1,3 +1,4 @@
+import { secrets } from "./secrets";
 import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
 import { barRoom, drawTables, drawCounterDrinks } from "./tables";
@@ -496,6 +497,73 @@ export function draw(
     c.restore();
   }
   for (const b of s.vault.drops) drawChest(c, b, s.time, reduce);
+  if (s.secret.traces.length) {
+    const skill = secrets.find((a) => a.id === s.secret.id);
+    if (skill)
+      for (const f of s.secret.traces) {
+        const t = Math.min(1, (s.time - f.born) / 0.48),
+          col = skill.color;
+        c.save();
+        c.globalAlpha = 1 - t * t;
+        if (f.from) {
+          c.beginPath();
+          c.moveTo(f.from.x, f.from.y - 16);
+          c.lineTo(f.x, f.y - 16);
+          c.lineWidth = 6;
+          c.strokeStyle = col;
+          c.stroke();
+          c.lineWidth = 2;
+          c.strokeStyle = "#fff";
+          c.stroke();
+        }
+        c.translate(Math.round(f.x), Math.round(f.y) - 16);
+        const r = f.r * (reduce ? 1 : 1 - (1 - t) ** 3);
+        if (skill.id === "tray") {
+          circle(0, 0, r, col, 3);
+          for (let i = 0; i < 3; i++) {
+            const a = (i * 2 * Math.PI) / 3 + (reduce ? 0 : t * 5);
+            const x = Math.round(Math.cos(a) * r),
+              y = Math.round(Math.sin(a) * r);
+            rect(x - 14, y - 4, 28, 9, ink);
+            rect(x - 12, y - 3, 24, 6, col);
+            rect(x - 9, y - 3, 18, 2, "white");
+          }
+        } else if (skill.id === "water") {
+          for (let i = 0; i < 5; i++) {
+            const x = Math.round(Math.sin(i * 2.5) * 30),
+              y = -i * 9 - (reduce ? 0 : 22 * t);
+            rect(x - 6, y - 2, 12, 4, col);
+            rect(x - 2, y - 6, 4, 12, col);
+          }
+        } else if (skill.id === "retake") {
+          circle(0, 0, r, col, 2);
+          for (const dx of [-1, 1])
+            for (const dy of [-1, 1]) {
+              rect(dx * r * 0.72, dy * r * 0.72, -dx * 17, dy * 4, col);
+              rect(dx * r * 0.72, dy * r * 0.72, dx * 4, -dy * 17, col);
+            }
+        } else if (skill.id === "vip") {
+          circle(0, 0, r, col, 3);
+          for (let i = 0; i < 5; i++)
+            rect(i * 6 - 15, -40 - (i % 2 ? 0 : 6), 6, i % 2 ? 8 : 14, col);
+          rect(-15, -30, 30, 2, "white");
+        } else {
+          rect(-7, -16, 14, 4, "white");
+          rect(-5, -12, 10, 6, col);
+          rect(-1, -6, 2, 8, "white");
+          rect(-5, 2, 10, 2, "white");
+          for (let i = 0; i < 6; i++)
+            rect(
+              Math.cos(i * 5) * r,
+              -20 - (reduce ? 0 : t * 18) - i * 2,
+              3,
+              3,
+              col,
+            );
+        }
+        c.restore();
+      }
+  }
   for (const f of s.effects) {
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;

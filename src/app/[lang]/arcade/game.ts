@@ -1,3 +1,4 @@
+import { SecretSkill, secretSource } from "./secrets";
 import { sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
@@ -306,7 +307,8 @@ export class Shift {
   endless = false;
   daily = 0;
   seed = 0;
-  totals = Array(menu.length + 3).fill(0) as number[];
+  secret = new SecretSkill();
+  totals = Array(secretSource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -585,6 +587,7 @@ export class Shift {
       this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;
+    this.secret.onCombo(this.chain);
     this.encore.celebrate(this, g);
     this.peak = Math.max(this.peak, this.chain);
     this.comboTime = comboWindow;
@@ -765,6 +768,7 @@ export class Shift {
     if (this.comboTime <= 0) this.chain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
     this.encore.tick(this, clockStep);
+    this.secret.tick(this);
     const speed =
       ((this.time < this.encore.slow ? 0.28 : 1) *
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /

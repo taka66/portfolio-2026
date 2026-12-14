@@ -22,15 +22,15 @@ export const roles = [
 ];
 export const badges = [
   ["100人撃破", "100 KO"],
-  ["シラフで閉店", "Sober close"],
-  ["SSS達成", "SSS combo"],
+  ["飲酒なしでクリア", "Sober close"],
+  ["120コンボ", "120 combo"],
   ["監督デビュー", "Director"],
   ["大トリ撃破", "Boss down"],
 ];
 export function achievements(g: Shift) {
   return [
     g.kills >= 100,
-    g.time >= 600 && !g.upgrades[18],
+    g.mode === "win" && !g.upgrades[18],
     g.peak >= 120,
     g.upgrades[director],
     g.finale && g.finale.hp <= 0,
