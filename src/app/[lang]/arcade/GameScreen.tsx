@@ -115,6 +115,7 @@ function lossPreview() {
 }
 function demo() {
   return (
+    preview() === "kawa-rest" ||
     preview() === "kawa" ||
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
     teamPreviews.includes(preview() ?? "") ||
@@ -349,6 +350,7 @@ export default function Game({ en }: { en: boolean }) {
     game.current = new Shift(
       daily ? 0 : rank,
       preview() === "kawa" ||
+        preview() === "kawa-rest" ||
         preview() === "lost-kawa" ||
         (hero === "kawa" && staffUnlocked(record) && !daily && !demo())
         ? "kawa"
@@ -627,7 +629,14 @@ export default function Game({ en }: { en: boolean }) {
       shift.upgrades[19] = 1;
       shift.need = 90;
     }
-    if (lossPreview()) shift.staff.spent = true;
+    if (preview() === "kawa-rest") {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.takeHit(Math.ceil(shift.maxHp * 0.8), 0.78, 0);
+    }
+    if (lossPreview()) {
+      shift.staff.spent = true;
+      shift.kawa.rested = true;
+    }
     if (
       lossPreview() ||
       preview() === "closing" ||
@@ -1135,7 +1144,9 @@ export default function Game({ en }: { en: boolean }) {
               setHud({
                 seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
-                canRevive: g.isStaff && !!g.staff.recovery && !g.staff.spent,
+                canRevive:
+                  (g.isKawa && !g.kawa.rested) ||
+                  (g.isStaff && !!g.staff.recovery && !g.staff.spent),
                 max: g.maxHp,
                 level: g.level,
                 kills: g.kills,
@@ -2126,8 +2137,8 @@ export default function Game({ en }: { en: boolean }) {
                           {s.who}　
                           {s.who === "Kawa"
                             ? t(
-                                "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。酔いがさめると少しふらつく。",
-                                "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly.",
+                                "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
+                                "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
                               )
                             : s.who === "Mune"
                               ? t(

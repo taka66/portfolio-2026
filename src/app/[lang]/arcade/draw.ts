@@ -58,6 +58,7 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      ...(kawa ? ["kawa-rest"] : []),
       bossArt,
       "team-acts",
       "mune-service",
@@ -638,7 +639,20 @@ export function draw(
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
+  if (s.kawa.remaining) {
+    const f = s.kawa.restFrame;
+    c.drawImage(
+      images[images.length - 7],
+      (f % 2) * 64,
+      Math.floor(f / 2) * 64,
+      64,
+      64,
+      p.x - 37,
+      p.y - 40,
+      74,
+      74,
+    );
+  } else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
   else if (s.isStaff)
     drawStaff(
       c,
@@ -1282,6 +1296,43 @@ export function draw(
     reduce,
     text,
   );
+  if (s.kawa.remaining) {
+    const f = s.kawa.restFrame,
+      scale = Math.min(3, vw / 130, vh / 123);
+    rect(0, 0, vw, vh, "#110d22c9");
+    c.save();
+    c.translate(vw / 2, vh / 2);
+    c.scale(scale, scale);
+    text(en ? "SMOKE BREAK" : "大の字で一服", 0, -37, gold, 10);
+    c.drawImage(
+      images[images.length - 7],
+      (f % 2) * 64,
+      Math.floor(f / 2) * 64,
+      64,
+      64,
+      -32,
+      -32,
+      64,
+      64,
+    );
+    if (!reduce && f === 2) {
+      const age = 2.4 - s.kawa.remaining;
+      for (let i = 0; i < 3; i++) {
+        const a = (age * 1.6 + i / 3) % 1;
+        c.globalAlpha = 1 - a;
+        rect(
+          Math.round(1 + Math.sin(a * 6) * 2),
+          Math.round(-27 - 8 * a),
+          2,
+          2,
+          "#fffaf1",
+        );
+      }
+      c.globalAlpha = 1;
+    }
+    text("+" + (s.hp - s.kawa.hpBeforeRest) + " HP", 0, 41, mint, 11);
+    c.restore();
+  }
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();

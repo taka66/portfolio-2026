@@ -105,3 +105,42 @@ it("charges naturally during live volleys", () => {
   expect(g.spotlight.active).toBe(true);
   expect(g.spotlight.count).toBe(1);
 });
+it("rests once at low HP, freezes the shift, and wakes up protected", () => {
+  const { g } = setup();
+  g.mode = "play";
+  g.hp = Math.floor(g.maxHp * 0.3) + 2;
+  expect(g.takeHit(1, 0.78, 0)).toBe(false);
+  expect(g.takeHit(1, 0.78, 0)).toBe(true);
+  const hp = g.hp,
+    p = { ...g.p };
+  expect(g.kawa.restFrame).toBe(0);
+  g.tick(0.4, 1, 0);
+  expect(g.kawa.restFrame).toBe(1);
+  g.mode = "pause";
+  g.tick(4, 0, 0);
+  expect(g.kawa.remaining).toBe(2);
+  g.mode = "play";
+  g.tick(0.8, 1, 0);
+  expect(g.kawa.restFrame).toBe(2);
+  expect(g.hp).toBeGreaterThan(hp);
+  g.tick(1, 1, 0);
+  expect(g.kawa.restFrame).toBe(3);
+  g.tick(0.21, 1, 0);
+  expect(g.kawa.remaining).toBe(0);
+  expect(g.hp).toBe(hp + Math.round(g.maxHp * 0.4));
+  expect(g.hurt).toBeGreaterThan(1);
+  expect(g.time).toBe(1);
+  expect(g.p).toEqual(p);
+  g.takeHit(g.hp, 0.78, 0);
+  expect(g.mode).toBe("lost");
+});
+it("survives a lethal blow only with Kawa's unused rest", () => {
+  for (const id of ["manager", "kawa", "dj", "staff"] as const) {
+    const g = new Shift(0, id);
+    g.mode = "play";
+    g.takeHit(g.maxHp, 0.78, 0);
+    g.tick(2.5, 0, 0);
+    expect(g.hp).toBe(id === "kawa" ? Math.round(g.maxHp * 0.4) : 0);
+    expect(g.mode).toBe(id === "kawa" ? "play" : "lost");
+  }
+});

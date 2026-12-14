@@ -449,6 +449,7 @@ export class Shift {
       !this.intro &&
       !this.encore.finish &&
       !this.staff.remaining &&
+      !this.kawa.remaining &&
       this.time >= this.spotlight.cutUntil &&
       this.time >= this.floor.receiptUntil &&
       this.time >= this.encore.cheersUntil &&
@@ -1033,12 +1034,16 @@ export class Shift {
     this.specials.reset(i);
     this.drinks.reset(this, i);
   }
-  // A fatal hit interrupts this frame, even when the bartender can recover.
+  // Knockouts and recovery animations both interrupt the current frame.
   takeHit(amount: number, immunity: number, shake: number) {
     this.hp = Math.max(0, this.hp - amount);
     this.hurt = immunity;
     this.shake = shake;
     this.sound("hurt");
+    if (this.isKawa && !this.kawa.rested && this.hp <= 0.3 * this.maxHp) {
+      this.kawa.startRest(this);
+      return true;
+    }
     if (this.hp) return false;
     if (this.isStaff && this.staff.recovery && !this.staff.spent) {
       this.staff.beginRecovery(this);
@@ -1050,6 +1055,10 @@ export class Shift {
   }
   tick(dt: number, x: number, y: number, reduce = false) {
     if (this.mode !== "play") return;
+    if (this.kawa.remaining > 0) {
+      this.kawa.rest(this, dt);
+      return;
+    }
     if (this.staff.remaining > 0) {
       this.staff.recover(this, dt);
       return;
@@ -1193,7 +1202,8 @@ export class Shift {
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
     if (this.floor.club) {
       this.djSet.tick(this, dt);
-      if (!this.hp || this.staff.remaining > 0) return;
+      if (!this.hp || this.staff.remaining > 0 || this.kawa.remaining > 0)
+        return;
     }
     if (
       !(this.floor.club && this.finale) &&

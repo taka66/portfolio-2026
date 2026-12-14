@@ -70,7 +70,41 @@ const shouts = [
   ["しゃばい曲歌いやがって", "What a lame song!"],
 ] as const;
 const men = new Set([4, 6, 8, 10, 11, 14, 16, 17]);
+const restDuration = 2.4;
 export class Kawa {
+  rested = false;
+  remaining = 0;
+  private startHp = 0;
+  get hpBeforeRest() {
+    return this.startHp;
+  }
+  startRest(s: Shift) {
+    this.rested = true;
+    this.remaining = restDuration;
+    this.startHp = s.hp;
+    s.shake = 0;
+    s.moving = false;
+    s.throwing = 0;
+  }
+  rest(s: Shift, dt: number) {
+    this.remaining = Math.max(0, this.remaining - dt);
+    const fraction = Math.min(
+      1,
+      Math.max(0, (restDuration - this.remaining - 0.35) / 1.65),
+    );
+    const gain = Math.round(s.maxHp * 0.4);
+    s.hp = Math.min(s.maxHp, this.startHp + Math.round(gain * fraction));
+    if (!this.remaining) {
+      s.hurt = Math.max(s.hurt, 1.5);
+      s.fx(s.p, 65, "#63ffca", "+" + (s.hp - this.startHp) + " HP", 0.85);
+      s.sound("bell");
+    }
+  }
+  get restFrame() {
+    const age = restDuration - this.remaining;
+    return age < 0.28 ? 0 : age < 0.78 ? 1 : age < 2.02 ? 2 : 3;
+  }
+
   held?: Guest;
   frame = 4;
   until = 0;
