@@ -1,0 +1,70 @@
+import { it, expect, vi } from "vitest";
+import { Mixer } from "./audio";
+import { royalBeats } from "./vault";
+import { readFileSync } from "node:fs";
+
+it("keeps the rendered arrangement aligned with all seven reveals", () => {
+  const source = readFileSync("scripts/royal.mjs", "utf8");
+  const hits = source
+    .match(/hits\s*=\s*\[([^\]]+)\]/)![1]
+    .split(",")
+    .map(Number);
+  const drop = Number(source.match(/drop\s*=\s*([\d.]+)/)![1]);
+  expect([...hits, drop].map((t) => Math.round(t * 1000))).toEqual(royalBeats);
+});
+it("falls back while unavailable, then fades a playing fanfare exactly once", async () => {
+  const mixer = new Mixer();
+  const gain = {
+    value: 0,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+  };
+  const volume = { gain, connect: vi.fn(), disconnect: vi.fn() };
+  const source = {
+    start: vi.fn(),
+    stop: vi.fn(),
+    connect: () => volume,
+    disconnect: vi.fn(),
+  };
+  const ctx = {
+    state: "running",
+    currentTime: 2,
+    createGain: () => volume,
+    createBufferSource: () => source,
+    decodeAudioData: vi.fn().mockResolvedValue({}),
+    resume: vi.fn().mockResolvedValue(undefined),
+    suspend: vi.fn().mockResolvedValue(undefined),
+  };
+  vi.stubGlobal("window", {
+    AudioContext: class {
+      constructor() {
+        return ctx;
+      }
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue({ ok: true, arrayBuffer: () => new ArrayBuffer(8) }),
+  );
+  try {
+    mixer.toggle(true);
+    expect(mixer.playRoyal()).toBeUndefined();
+    await vi.waitFor(() => expect(ctx.decodeAudioData).toHaveBeenCalled());
+    const end = mixer.playRoyal();
+    expect(source.start).toHaveBeenCalledOnce();
+    end?.();
+    end?.();
+    expect(source.stop).toHaveBeenCalledOnce();
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(
+      0,
+      expect.closeTo(2.28, 5),
+    );
+    mixer.playRoyal();
+    mixer.toggle(false);
+    expect(source.stop).toHaveBeenLastCalledWith(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

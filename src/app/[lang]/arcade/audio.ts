@@ -31,6 +31,55 @@ export class Mixer {
   track = "";
   started = 0;
   streak = 0;
+  private fanfare?: AudioBuffer;
+  private loading = false;
+  private release?: () => void;
+  private warmup(c: AudioContext) {
+    if (this.loading || this.fanfare) return;
+    this.loading = true;
+    void fetch("/arcade/royal.mp3")
+      .then((r) => {
+        if (!r.ok) throw Error("Fanfare unavailable");
+        return r.arrayBuffer();
+      })
+      .then((data) => c.decodeAudioData(data))
+      .then((buffer) => {
+        this.fanfare = buffer;
+      })
+      .catch(() => {
+        /* Use the live synth if decoding or loading failed. */
+      })
+      .finally(() => {
+        this.loading = false;
+      });
+  }
+  playRoyal() {
+    const c = this.ctx;
+    if (!this.enabled || !c || !this.fanfare || c.state !== "running") return;
+    this.release?.();
+    const source = c.createBufferSource(),
+      volume = c.createGain();
+    source.buffer = this.fanfare;
+    volume.gain.value = 0.62;
+    source.connect(volume).connect(c.destination);
+    const release = () => {
+      if (this.release !== release) return;
+      this.release = undefined;
+      const now = c.currentTime;
+      const fade = this.enabled ? 0.28 : 0;
+      volume.gain.setValueAtTime(0.62, now);
+      volume.gain.linearRampToValueAtTime(0, now + fade);
+      source.stop(now + fade);
+    };
+    this.release = release;
+    source.onended = () => {
+      if (this.release === release) this.release = undefined;
+      source.disconnect();
+      volume.disconnect();
+    };
+    source.start();
+    return release;
+  }
   royal(step: number) {
     if (step < 6) {
       this.note(hz(48 + step * 3), 0.095, 0.065, "triangle", 0, 100);
@@ -61,9 +110,13 @@ export class Mixer {
   toggle(on: boolean) {
     this.enabled = on;
     if (on && window.AudioContext) {
-      this.ctx ??= new AudioContext();
+      this.ctx ??= new window.AudioContext();
+      this.warmup(this.ctx);
       void this.ctx.resume().catch(() => {});
-    } else if (this.ctx) void this.ctx.suspend();
+    } else if (this.ctx) {
+      this.release?.();
+      void this.ctx.suspend();
+    }
   }
   note(
     f: number,
@@ -186,6 +239,20 @@ export class Mixer {
       bar = Math.floor(n / 16),
       root = song.roots[bar % 4];
     const intense = key === "boss" || key === "rush";
+    if (intense) {
+      // Syncopated horn responses and octave bass on the offbeat.
+      if ([3, 6, 11, 14].includes(step)) {
+        for (const jump of [12, 19, 27])
+          this.note(hz(root + jump), 0.19, 0.024, "sawtooth");
+        this.note(hz(root), 0.18, 0.065, "triangle");
+      }
+      if (step % 8 === 4) {
+        this.note(210, 0.16, 0.068, "sine", 0, 96);
+        this.note(1900, 0.065, 0.02, "square", 0.012, 360);
+      }
+      if (bar % 4 === 3 && step >= 12)
+        this.note(180 + 40 * (step - 12), 0.11, 0.074, "triangle", 0, 92);
+    }
     if (step % 4 === 0 || (intense && step === 14))
       this.note(145, 0.2, 0.115, "sine", 0, 42);
     if (step % 4 === 2) this.note(6200, 0.055, 0.009, "square", 0, 2300);

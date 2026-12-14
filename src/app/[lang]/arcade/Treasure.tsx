@@ -18,6 +18,10 @@ export function Treasure({
   const count = prizes.length;
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (count === 7 && !reduced) {
+      const release = audio()?.playRoyal();
+      if (release) return release;
+    }
     const timers = prizes.map((_, i) =>
       setTimeout(
         () => audio()?.reward(i, i === count - 1),
