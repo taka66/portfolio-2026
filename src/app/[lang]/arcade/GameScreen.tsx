@@ -27,7 +27,7 @@ import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
-import { Opening } from "./Opening";
+import { Opening, crewNames } from "./Opening";
 import { tickets } from "./floor";
 import { Ranking, beginRun, type Run } from "./Ranking";
 import { Mixer } from "./audio";
@@ -506,7 +506,7 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    if (!retry && !demo() && !shift.isDj && !shift.isStaff) {
+    if (!retry && !demo()) {
       playTheme();
       setMode("opening");
     } else {
@@ -901,6 +901,7 @@ export default function Game({ en }: { en: boolean }) {
                       open={hero === id}
                     >
                       <summary>
+                        {crewNames[id]}　
                         {id === "manager"
                           ? t("店長", "Manager")
                           : id === "staff"
@@ -941,7 +942,7 @@ export default function Game({ en }: { en: boolean }) {
                     </details>
                   );
                 })}
-                <h3>{t("店長の衣装", "Manager outfits")}</h3>
+                <h3>{t("Muneの衣装", "Mune outfits")}</h3>
                 <h3>
                   {t("累計売上", "Sales")} ¥
                   {record.revenue.toLocaleString("ja-JP")}　
@@ -1146,20 +1147,20 @@ export default function Game({ en }: { en: boolean }) {
                     aria-pressed={hero === "manager"}
                     onClick={() => setHero("manager")}
                   >
-                    {t("店長", "Manager")}
+                    {crewNames.manager}
                   </button>
                   <button
                     aria-pressed={hero === "staff"}
                     onClick={() => setHero("staff")}
                   >
-                    {t("店員", "Bartender")}
+                    {crewNames.staff}
                   </button>
                   {djUnlocked(record) && (
                     <button
                       aria-pressed={hero === "dj"}
                       onClick={() => setHero("dj")}
                     >
-                      DJ
+                      {crewNames.dj}
                     </button>
                   )}
                 </div>
@@ -1261,10 +1262,10 @@ export default function Game({ en }: { en: boolean }) {
                     <dialog
                       ref={fitting}
                       className={css.fitting}
-                      aria-label={t("店員の衣装", "Bartender outfits")}
+                      aria-label={t("Meguの衣装", "Megu outfits")}
                     >
                       <header>
-                        <span>STAFF / {t("衣装選択", "WARDROBE")}</span>
+                        <span>Megu / {t("衣装選択", "WARDROBE")}</span>
                         <button
                           aria-label={t("閉じる", "Close")}
                           onClick={() => fitting.current?.close()}
@@ -1792,8 +1793,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "店員参戦！ タイトルで選択できます",
-                                "Bartender unlocked! Select on the title screen.",
+                                "Megu参戦！ タイトルで選択できます",
+                                "Megu unlocked! Select on the title screen.",
                               )}
                             </strong>
                           )}
@@ -1801,8 +1802,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("tour") && (
                             <strong>
                               {t(
-                                "DJ参戦！ タイトルで選択できます",
-                                "DJ unlocked! Select on the title screen.",
+                                "Tai参戦！ タイトルで選択できます",
+                                "Tai unlocked! Select on the title screen.",
                               )}
                             </strong>
                           )}

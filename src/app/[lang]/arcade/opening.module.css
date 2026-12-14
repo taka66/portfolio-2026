@@ -12,6 +12,7 @@
   image-rendering: pixelated;
   border-block: 2px solid #583551;
 }
+.crew,
 .rush,
 .cut {
   position: absolute;
@@ -25,12 +26,13 @@
   background: url(/arcade/challenge.webp) 54% 39% / cover;
   opacity: 0;
 }
+.crew[data-show="true"],
 .cut[data-show="true"] {
   opacity: 1;
   animation: reveal 0.26s steps(7);
 }
 .label,
-.stage button {
+.skip {
   position: absolute;
   left: 5%;
   font: clamp(18px, 3vmin, 28px) var(--score);
@@ -38,7 +40,7 @@
   color: #ffcf70;
   top: 4%;
 }
-.stage button {
+.skip {
   top: auto;
   left: auto;
   right: 4%;
@@ -62,7 +64,7 @@
 .box b {
   position: absolute;
   top: -0.95em;
-  background: #ffcf70;
+  background: var(--voice, #ffcf70);
   color: #180825;
   padding: 0 12px;
   font-size: clamp(14px, 2.3vmin, 22px);
@@ -72,6 +74,7 @@
   line-height: 1.55;
   min-height: 3.1em;
   margin: 0;
+  white-space: pre-line;
   animation: type 0.72s steps(16);
 }
 .box strong {
@@ -112,7 +115,7 @@
   .label {
     display: none;
   }
-  .stage button {
+  .skip {
     padding: 6px;
   }
   .cut {
@@ -122,5 +125,40 @@
 @media (prefers-reduced-motion: reduce) {
   .stage * {
     animation: none !important;
+  }
+}
+.stage[data-speaker="staff"] {
+  --voice: #63ffe0;
+}
+.stage[data-speaker="dj"] {
+  --voice: #ff879c;
+}
+.crew {
+  background: url(/arcade/crew.webp) center 34% / cover;
+  opacity: 0;
+}
+.advance {
+  position: absolute;
+  inset: 10% 0 12%;
+  background: transparent;
+  border: none;
+}
+.stage .advance:hover {
+  outline: none;
+}
+.box::after {
+  content: "▼";
+  position: absolute;
+  right: 10px;
+  bottom: 5px;
+  color: var(--voice, #ffcf70);
+  font-size: 12px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .stage[data-speaker="staff"] .crew {
+    background-position-x: 10%;
+  }
+  .stage[data-speaker="dj"] .crew {
+    background-position-x: 90%;
   }
 }
