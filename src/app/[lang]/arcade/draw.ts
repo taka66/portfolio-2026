@@ -536,23 +536,37 @@ export function draw(
         );
       }
     }
-    if (f.text)
+    if (f.total) {
+      const big = f.critical || f.total >= 80;
+      const pop = reduce ? 0 : Math.max(0, 1 - t * 3);
+      if (big && pop > 0) {
+        const reach = Math.round(6 + 16 * (1 - pop));
+        for (const dir of [-1, 1]) {
+          rect(f.x + dir * reach - 3, f.y - 12, 7, 3, gold);
+          rect(f.x - 1, f.y - 12 + dir * reach, 3, 7, "#fff6ce");
+        }
+      }
+      const lift = reduce ? 0 : Math.sin(t * 2.1) * 36;
       text(
         f.text,
         f.x,
-        f.y - 25 - t * 34,
-        f.color,
-        f.critical ? 23 : f.life > 0.5 ? 26 : 15,
+        f.y - 27 - lift,
+        big ? (pop > 0.6 ? "white" : gold) : f.color,
+        (big ? 22 : 14) + pop * (big ? 10 : 3),
       );
+    } else if (f.text)
+      text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
   }
   c.restore();
   c.save();
   c.scale(zoom, zoom);
   const floor = s.floor;
-  rect(8, vh - 34, 102, 28, ink);
-  text("VIBES " + Math.floor(floor.percent) + "%", 59, vh - 18, mint, 13);
-  rect(12, vh - 13, 94, 4, "#493655");
-  rect(12, vh - 13, 0.94 * floor.percent, 4, floor.fullUntil ? gold : mint);
+  if (floor.vibes) {
+    rect(8, vh - 34, 102, 28, ink);
+    text("VIBES " + Math.floor(floor.percent) + "%", 59, vh - 18, mint, 13);
+    rect(12, vh - 13, 94, 4, "#493655");
+    rect(12, vh - 13, 0.94 * floor.percent, 4, floor.fullUntil ? gold : mint);
+  }
   if (floor.receiptUntil > s.time) {
     const item = tickets[floor.receipt];
     rect(vw / 2 - 108, 47, 216, 49, ink);
@@ -713,19 +727,22 @@ export function draw(
     );
     text(title, vw / 2, 24, "white", 17);
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  const score = s.burstScore;
   if (
+    score.until > s.time &&
+    !e.cut &&
     e.cheersUntil <= s.time &&
-    s.volley >= 12 &&
-    s.time < s.windowEnd + 0.68
+    !e.evolution &&
+    !e.finish
   ) {
-    const count = s.volley;
-    text(
-      count + " K.O.!",
-      vw / 2,
-      vh * 0.22,
-      count >= 25 ? "#ff78ac" : gold,
-      count >= 25 ? 48 : 37,
-    );
+    const big = score.count >= 12,
+      color = score.count >= 25 ? "#ff78ac" : gold;
+    const y = Math.max(65, vh * 0.22) + (floor.receiptUntil > s.time ? 48 : 0);
+    c.save();
+    c.globalAlpha = Math.min(1, (score.until - s.time) * 5);
+    text(score.count + " K.O.!", vw / 2, y, color, big ? 33 : 21);
+    text(score.amount + " DMG", vw / 2, y + 21, "#fff6d8", 15);
+    c.restore();
   }
   if (
     ready &&

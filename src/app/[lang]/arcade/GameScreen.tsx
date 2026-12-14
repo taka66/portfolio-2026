@@ -27,6 +27,7 @@ function demo() {
   return (
     preview() === "vibes" ||
     preview() === "skills" ||
+    preview() === "impact" ||
     preview() === "sss" ||
     preview() === "royal" ||
     preview() === "mix" ||
@@ -140,6 +141,7 @@ export default function Game({ en }: { en: boolean }) {
     shift.floor.club = !daily && venue === "club";
     shift.floor.tour = !daily && venue === "tour";
     if (preview() === "vibes") {
+      shift.floor.vibes = true;
       for (let i = 0; i < 155; i++) shift.floor.light(shift.p);
       shift.floor.nextEvent = 2;
       for (const i of [0, 1, 3, 9, 10, 11]) shift.upgrades[i] = 2;
@@ -153,6 +155,22 @@ export default function Game({ en }: { en: boolean }) {
     }
     if (preview() === "skills") shift.xp = shift.need;
     if (preview() === "royal") shift.vault.drop(shift.p, 0, 0.98);
+    if (preview() === "impact") {
+      shift.need = 500;
+      shift.upgrades[5] = 3;
+      shift.bell = 1.5;
+      shift.cool = 2;
+      for (let i = 0; i < 30; i++) {
+        shift.add(0);
+        const a = i * 2.4,
+          r = 135 + (i % 4) * 11;
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + r * Math.cos(a),
+          y: shift.p.y + r * Math.sin(a),
+          hp: 30,
+        });
+      }
+    }
     if (preview() === "sss") {
       shift.chain = shift.peak = 119;
       shift.comboTime = 2.5;
@@ -891,8 +909,8 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "撃破で床が光る。100%で全回収！ ビールとタクシーに客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
-                            "Fill the floor for a magnet. Lure guests into beer and taxis. Catch club lights. Graze a mic for a critical hit.",
+                            "ビールとタクシーに客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
+                            "Lure guests into beer and taxis. Catch club lights. Graze a mic for a critical hit.",
                           )}
                         </p>
                         <section className={css.book}>

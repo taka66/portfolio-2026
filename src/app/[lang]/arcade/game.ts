@@ -269,6 +269,9 @@ export type Sound =
   | "rank"
   | "top"
   | "mix"
+  | "burst"
+  | "smash"
+  | "jackpot"
   | "crit"
   | "bass"
   | "hit"
@@ -300,6 +303,10 @@ export class Shift {
 
   vault = new Vault();
   volley = 0;
+  damageSum = 0;
+  burstScore = { count: 0, amount: 0, until: 0 };
+  nextImpact = 0;
+  ticketKills = 0;
   hitStop = 0;
   rareChoice: number | null = null;
   volleys = 0;
@@ -471,7 +478,17 @@ export class Shift {
     const crit = this.random() < 0.12 || this.floor.critical;
     this.floor.critical = false;
     const amount = Math.round(power * (crit ? 2 : 1));
-    this.totals[source] += Math.min(g.hp, amount);
+    const dealt = Math.min(g.hp, amount);
+    this.totals[source] += dealt;
+    if (this.time < this.windowEnd) {
+      this.damageSum += dealt;
+      if (this.volley >= 5 && this.burstScore.until === this.windowEnd + 0.75)
+        this.burstScore.amount = this.damageSum;
+    }
+    if (crit && amount >= 80 && this.time >= this.nextImpact) {
+      this.hitStop = Math.max(this.hitStop, 0.038);
+      this.nextImpact = this.time + 0.65;
+    }
     g.hp -= amount;
     g.flash = 0.09;
     if (crit) this.sound("crit");
@@ -501,22 +518,34 @@ export class Shift {
     const elite = g.kind === 4;
     this.kills++;
     this.floor.light(g);
+    if (this.floor.bonus.has(5) && ++this.ticketKills % 160 === 0) {
+      this.hp = Math.min(this.maxHp, this.hp + 5);
+      this.fx(this.p, 42, "#53ffbd", "+5 HP", 0.6);
+    }
     this.encore.onKO(this, g);
     if (this.time >= this.windowEnd) {
       this.volley = 0;
       this.windowEnd = this.time + 0.55;
+      this.damageSum = dealt;
     }
     this.volley++;
+    if (
+      this.volley >= 5 &&
+      (this.time >= this.burstScore.until ||
+        this.volley >= this.burstScore.count)
+    ) {
+      this.burstScore = {
+        count: this.volley,
+        amount: this.damageSum,
+        until: this.windowEnd + 0.75,
+      };
+    }
     if ([5, 12, 25].includes(this.volley)) {
       if (this.volley >= 12) this.hitStop = this.volley >= 25 ? 0.085 : 0.045;
-      this.fx(
-        this.p,
-        48 + this.volley * 2,
-        "#ffda62",
-        this.volley + " K.O.!",
-        0.54,
+      this.fx(this.p, 48 + this.volley * 2, "#ffda62", "", 0.54);
+      this.sound(
+        this.volley === 5 ? "burst" : this.volley === 12 ? "smash" : "jackpot",
       );
-      this.sound("zing");
       this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;

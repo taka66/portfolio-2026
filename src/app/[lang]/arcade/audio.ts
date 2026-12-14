@@ -31,6 +31,10 @@ export class Mixer {
   track = "";
   started = 0;
   streak = 0;
+  intensity = 0;
+  private holdUntil = 0;
+  private lastTime = -1;
+  private pitchStep = 0;
   private theme?: HTMLAudioElement;
   wake = () => {
     if (!this.enabled || document.hidden) return;
@@ -200,6 +204,16 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "burst" || id === "smash" || id === "jackpot") {
+      const tier = id === "burst" ? 0 : id === "smash" ? 1 : 2;
+      this.note(188 + 35 * tier, 0.26, 0.105, "sine", 0, 43);
+      for (const [i, n] of [60, 67, 72, 76, 79, 84]
+        .slice(0, 2 + tier * 2)
+        .entries()) {
+        this.note(hz(n), 0.19, 0.042, "triangle", i * 0.042);
+      }
+      return;
+    }
     if (id === "cheers") {
       [60, 67, 72, 76, 79, 84].forEach((n, i) =>
         this.note(hz(n), 0.28, 0.065, "triangle", i * 0.066),
@@ -220,14 +234,19 @@ export class Mixer {
       return;
     }
     if (id === "stop") this.note(480, 0.74, 0.1, "triangle", 0, 38);
-    if (id === "crit") this.note(960, 0.105, 0.068, "square", 0, 100);
+    if (id === "crit") {
+      this.note(740, 0.09, 0.038, "square", 0, 140);
+      this.note(1480, 0.15, 0.04, "triangle", 0.018, 2220);
+    }
     if (id === "bass") {
       this.note(190, 0.4, 0.18, "sine", 0, 42);
       this.note(440, 0.21, 0.045, "triangle", 0.06, 110);
     }
-    if (id === "glass" || id === "hit") {
-      this.note(1760, 0.1, 0.05, "triangle", 0, 900);
-      this.note(2820, 0.15, 0.026, "sine", 0.025, 1800);
+    if (id === "hit") this.note(310, 0.08, 0.052, "triangle", 0, 90);
+    if (id === "glass") {
+      const f = hz([72, 74, 76, 79, 81, 84, 86, 88][this.pitchStep]);
+      this.note(f, 0.115, 0.046, "triangle");
+      this.note(f * 2.02, 0.145, 0.019, "sine", 0.016);
     }
     if (id === "zing")
       for (let i = 0; i < 3; i++)
@@ -259,6 +278,29 @@ export class Mixer {
   music(s: Shift) {
     if (s.mode !== "play") return;
     this.battle();
+    if (s.time < this.lastTime) {
+      this.holdUntil = 0;
+      this.intensity = 0;
+      this.track = "";
+    }
+    this.lastTime = s.time;
+    this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
+    const pressure = Math.max(s.chain, s.guests.length * 0.6);
+    const target =
+      s.fever || s.night.beats || pressure >= 40
+        ? 3
+        : pressure >= 20
+          ? 2
+          : pressure >= 6
+            ? 1
+            : 0;
+    if (target >= this.intensity) {
+      this.intensity = target;
+      this.holdUntil = s.time + 2;
+    } else if (s.time >= this.holdUntil) {
+      this.intensity--;
+      this.holdUntil = s.time + 1;
+    }
     const key =
       s.finale && s.finale.hp > 0
         ? "boss"
@@ -294,6 +336,19 @@ export class Mixer {
     const step = n % 16,
       bar = Math.floor(n / 16),
       root = song.roots[bar % 4];
+    // Add voices on the current pulse without restarting the phrase.
+    if (this.intensity >= 1 && step % 4 === 3)
+      this.note(3900, 0.045, 0.009, "square", 0, 1300);
+    if (this.intensity >= 2 && [2, 6, 10, 14].includes(step)) {
+      this.note(hz(root + 7), 0.12, 0.043, "triangle");
+      this.note(hz(root + 19), 0.09, 0.016, "square", 0.018);
+    }
+    if (this.intensity >= 3 && step % 2 === 1) {
+      const pitch =
+        root + [24, 31, 36, 39, 43, 39, 36, 31][Math.floor(step / 2)];
+      this.note(hz(pitch), 0.13, 0.03, "triangle");
+      if (step === 15) this.note(180, 0.15, 0.07, "sine", 0, 55);
+    }
     if (s.floor.percent >= 25 && step % 4 === 3)
       this.note(3100, 0.06, 0.012, "square", 0, 880);
     if (s.floor.percent >= 75 && step % 4 === 1)

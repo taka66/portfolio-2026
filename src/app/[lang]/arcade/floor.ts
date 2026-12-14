@@ -30,7 +30,7 @@ export const tickets = [
   {
     ids: [18, 1, 0],
     name: ["朝までコース", "All night"],
-    perk: ["乾杯でHP +5", "Heal on FULL HOUSE"],
+    perk: ["160撃破でHP +5", "+5 HP every 160 KOs"],
   },
 ];
 const cols = 16,
@@ -39,6 +39,7 @@ const cols = 16,
   dy = H / rows;
 const colors = ["#24ffda", "#ff459e", "#a67cff", "#ffc34b"];
 export class Floor {
+  vibes = false;
   tiles = new Set<number>();
   fullUntil = 0;
   nextPulse = 0;
@@ -60,7 +61,7 @@ export class Floor {
     return (this.tiles.size * 100) / (cols * rows);
   }
   light(at: Point) {
-    if (this.percent === 100) return;
+    if (!this.vibes || this.percent === 100) return;
     const x = clamp(Math.floor(at.x / dx), 0, cols - 1),
       y = clamp(Math.floor(at.y / dy), 0, rows - 1);
     // Expand to the closest unlit neighbour, even for a stationary build.
@@ -150,7 +151,7 @@ export class Floor {
       s.night.nextBeat = t;
       s.sound("cheers");
       s.night.announce(s, ["FULL HOUSE!", "FULL HOUSE!"]);
-      if (this.bonus.has(5)) s.hp = Math.min(s.maxHp, s.hp + 5);
+
       for (const g of s.guests) g.dazed = 1.4;
     }
     if (this.percent >= 50 && t >= this.nextPulse) {
@@ -210,7 +211,7 @@ export function drawFloor(
     t = s.time,
     beat = reduce ? 0 : Math.floor(t * 2.4);
   c.save();
-  if (f.club) {
+  if (f.club && f.vibes) {
     c.fillStyle = "#10073621";
     c.fillRect(-150, -180, W + 300, H + 260);
     for (let i = 0; i < cols; i++)

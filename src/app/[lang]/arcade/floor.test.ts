@@ -3,6 +3,7 @@ import { Shift } from "./game";
 import { Mixer } from "./audio";
 it("fills the edges once, triggers a single round, and resets", () => {
   const g = new Shift();
+  g.floor.vibes = true;
   for (let n = 0; n < 160; n++) g.floor.light({ x: -1, y: 600 });
   expect(g.floor.percent).toBe(100);
   g.floor.tick(g);
@@ -85,4 +86,48 @@ it("stops fallback playback once the audio context recovers", () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+it("keeps vibes off by default and heals the all-night ticket at 160 KOs", () => {
+  const g = new Shift();
+  g.floor.bonus.add(5);
+  g.hp = 50;
+  for (let i = 0; i < 160; i++) {
+    g.add(0);
+    g.damage(g.guests[i], 999);
+  }
+  g.floor.tick(g);
+  expect(g.floor.percent).toBe(0);
+  expect(g.floor.fullUntil).toBe(0);
+  expect(g.hp).toBe(55);
+});
+it("sums actual damage on a knockout burst and preserves the readout", () => {
+  const g = new Shift();
+  for (let i = 0; i < 12; i++) {
+    g.add(0);
+    g.guests[i].hp = 10;
+    g.damage(g.guests[i], 100);
+  }
+  expect(g.burstScore).toMatchObject({ count: 12, amount: 120 });
+  g.time = 0.6;
+  g.add(0);
+  g.damage(g.guests[12], 999);
+  expect(g.burstScore.count).toBe(12);
+  expect(g.volley).toBe(1);
+});
+it("adds layers without resetting the song, then releases them gradually", () => {
+  const g = new Shift(),
+    m = new Mixer();
+  m.music(g);
+  g.time = 1;
+  g.chain = 45;
+  m.music(g);
+  expect(m.intensity).toBe(3);
+  expect(m.started).toBe(0);
+  g.chain = 0;
+  g.time = 2;
+  m.music(g);
+  expect(m.intensity).toBe(3);
+  g.time = 3;
+  m.music(g);
+  expect(m.intensity).toBe(2);
 });
