@@ -263,3 +263,165 @@
     width: 56px;
   }
 }
+.cascade {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cascade {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(ellipse at 50% 47%, #ffd97caa, transparent 68%);
+    animation:
+      flare 0.65s 0.75s both,
+      finale 0.84s 2.47s forwards;
+  }
+  .cascade div {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 0;
+    height: 0;
+  }
+  .cascade i {
+    position: absolute;
+    bottom: 0;
+    left: -14vmin;
+    width: 28vmin;
+    height: 105vmax;
+    clip-path: polygon(0 0, 100% 0, 52% 100%, 48% 100%);
+    opacity: 0.55;
+    transform-origin: bottom;
+    animation: beam 2.58s 0.72s both;
+  }
+  .cascade b {
+    position: absolute;
+    bottom: 0;
+    left: -15px;
+    box-sizing: border-box;
+    width: 30px;
+    line-height: 26px;
+    text-align: center;
+    border: 3px solid #ffcc41;
+    background: #bc5519;
+    color: #fff6a4;
+    font: 900 21px var(--score);
+    box-shadow: 0 3px #6e2819;
+    animation: chip 0.95s steps(21) both;
+  }
+  .stage[data-royal] .rays i {
+    width: 10px;
+    height: 9px;
+    border: 2px solid #ffe88c;
+    box-shadow: 0 3px #984218;
+  }
+  .stage[data-royal] .chest {
+    animation:
+      charge 0.76s steps(9) both,
+      pop 0.42s 0.76s;
+  }
+  .stage[data-royal] .lid,
+  .stage[data-royal] .light {
+    animation-delay: 0.75s;
+  }
+  .stage[data-royal] .panel h2 {
+    animation: jackpot 0.5s 2.47s both;
+  }
+  .stage[data-royal] .list > div:last-child {
+    animation-name: seventh;
+    animation-duration: 0.48s;
+    border-color: #ffe574;
+    background: #702249;
+  }
+  .stage[data-royal] .panel p {
+    animation: pop 0.3s 2.47s both;
+  }
+  @keyframes charge {
+    0% {
+      transform: scale(0.7);
+    }
+    45% {
+      transform: translateX(4px) rotate(7deg) scale(1.5);
+    }
+    70% {
+      transform: translateX(-4px) rotate(-8deg) scale(1.6);
+    }
+    100% {
+      transform: scale(1.2, 0.9);
+    }
+  }
+  @keyframes beam {
+    0% {
+      transform: scale(0);
+    }
+    10%,
+    72% {
+      transform: scale(1);
+    }
+    80% {
+      transform: scale(1.65);
+    }
+    100% {
+      transform: scaleX(0.3);
+      opacity: 0.15;
+    }
+  }
+  @keyframes chip {
+    0% {
+      opacity: 0;
+      transform: translateY(0);
+    }
+    15% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-54vmin) rotate(350deg);
+    }
+  }
+  @keyframes flare {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes finale {
+    from {
+      background-color: #ffdc7588;
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+  @keyframes jackpot {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    55% {
+      opacity: 1;
+      transform: rotate(-7deg) scale(1.32);
+    }
+    100% {
+      transform: skew(-10deg) rotate(-3deg);
+    }
+  }
+  @keyframes seventh {
+    0% {
+      opacity: 0;
+      transform: scale(1.9);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(0.92);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}

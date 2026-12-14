@@ -1,4 +1,7 @@
 import type { Point, Shift } from "./game";
+export const royalBeats = [980, 1200, 1400, 1580, 1740, 1880, 2470];
+export const rewardAt = (count: number, i: number) =>
+  count === 7 ? royalBeats[i] : 420 + 180 * i;
 export type Prize = { id: number; level: number };
 type Chest = Point & { born: number; count: number };
 export class Vault {
@@ -99,6 +102,10 @@ export function drawChest(
   };
   const royal = b.count === 7;
   if (royal) {
+    for (let i = 0; i < 5; i++) {
+      const h = reduce ? 30 : 22 + Math.floor(16 * Math.sin(age * 14 + i));
+      block(-10 + i * 5, -15 - h, 3, h, i % 2 ? "#7affff77" : "#ffe55d88");
+    }
     for (const x of [-8, 0, 8]) block(x - 1, -19, 3, 5, "#ffe375");
     block(-9, -16, 19, 2, "#fff7ca");
   }

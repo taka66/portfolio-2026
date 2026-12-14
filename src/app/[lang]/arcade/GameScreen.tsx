@@ -328,7 +328,14 @@ export default function Game({ en }: { en: boolean }) {
           const g = game.current;
           if (!g || dead) return;
           const canvas = c.canvas,
-            k = Math.min(0.64, 660 / Math.max(1, canvas.clientWidth));
+            k =
+              1 /
+              Math.max(
+                1,
+                Math.ceil(
+                  Math.max(canvas.clientWidth, canvas.clientHeight) / 1440,
+                ),
+              );
           const w = Math.max(1, Math.round(canvas.clientWidth * k)),
             h = Math.max(1, Math.round(canvas.clientHeight * k));
           if (canvas.width !== w || canvas.height !== h) {

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { Mixer } from "./audio";
-import type { Prize } from "./vault";
+import { rewardAt, type Prize } from "./vault";
 import { menu } from "./game";
 import css from "./treasure.module.css";
 
@@ -21,9 +21,14 @@ export function Treasure({
     const timers = prizes.map((_, i) =>
       setTimeout(
         () => audio()?.reward(i, i === count - 1),
-        reduced ? 100 * i : 420 + 180 * i,
+        reduced ? 100 * i : rewardAt(count, i),
       ),
     );
+    if (count === 7 && !reduced) {
+      [0, 180, 330, 460, 570, 660, 760, 2110, 2470].forEach((at, i) =>
+        timers.push(setTimeout(() => audio()?.royal(i), at)),
+      );
+    }
     return () => timers.forEach(clearTimeout);
   }, [prizes, count, audio]);
   return (
@@ -34,15 +39,52 @@ export function Treasure({
       className={css.stage}
       data-royal={count === 7 || undefined}
     >
+      {count === 7 && (
+        <div className={css.cascade} aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            <div
+              key={i}
+              style={{ transform: "rotate(" + (i - 3) * 16 + "deg)" }}
+            >
+              <i
+                style={{
+                  backgroundColor: [
+                    "#ff4a88",
+                    "#ffa841",
+                    "#ffde55",
+                    "#87fff8",
+                    "#95baff",
+                    "#bb72ff",
+                    "#ff62ca",
+                  ][i],
+                }}
+              />
+              {[0, 1, 2, 3].map((j) => (
+                <b
+                  key={j}
+                  style={{ animationDelay: 700 + j * 290 + i * 34 + "ms" }}
+                >
+                  {["✦", "◆", "★", "7"][(i + j) % 4]}
+                </b>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       <div className={css.rays} aria-hidden="true">
         {Array.from(
-          { length: count >= 5 ? 56 : count === 4 ? 28 : 16 },
+          {
+            length: count === 7 ? 80 : count >= 5 ? 56 : count === 4 ? 28 : 16,
+          },
           (_, i) => (
             <i
               key={i}
               style={{
                 left: ((i * 37) % 100) + "%",
-                animationDelay: 0.28 + (i % 13) * 0.07 + "s",
+                animationDelay:
+                  (count === 7 ? (i % 2 ? 0.74 : 2.42) : 0.28) +
+                  (i % 13) * 0.07 +
+                  "s",
                 background: ["#ffd451", "#ff578b", "#86fff2", "#fffad0"][i % 4],
               }}
             />
@@ -97,7 +139,7 @@ export function Treasure({
         </svg>
         <div className={css.list}>
           {prizes.map(({ id, level }, i) => (
-            <div key={i} style={{ animationDelay: 420 + i * 180 + "ms" }}>
+            <div key={i} style={{ animationDelay: rewardAt(count, i) + "ms" }}>
               <span>{id < 0 ? "✦" : menu[id][4]}</span>
               <strong>
                 {id < 0 ? (en ? "Reserve" : "秘蔵酒") : menu[id][+en]}

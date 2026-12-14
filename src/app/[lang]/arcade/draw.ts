@@ -13,8 +13,8 @@ export async function art() {
   return Promise.all(
     [
       "room",
-      "cast",
-      "customers",
+      "owner",
+      "stride",
       "manager",
       "diva",
       "steps",
@@ -35,16 +35,6 @@ export type Stick = {
   dx: number;
   dy: number;
 };
-const boxes = [
-  [66, 6, 200, 477],
-  [378, 40, 280, 435],
-  [749, 42, 286, 410],
-  [1076, 38, 350, 445],
-  [14, 540, 307, 478],
-  [367, 520, 325, 497],
-  [715, 524, 385, 492],
-  [1138, 520, 340, 497],
-];
 const ink = "#170f29",
   mint = "#43ffe2",
   pink = "#ff397b",
@@ -256,17 +246,28 @@ export function draw(
       c.restore();
       return;
     }
-    const cell = id < 4 ? (look === 0 ? id : -1) : walkCell(id, step);
+    const cell = id < 4 ? -1 : walkCell(id, step);
     if (flash) c.globalAlpha = 0.48;
     if (id < 4 && s.moving)
       c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
-    if (cell >= 0) {
+    if (id < 4 && !look) {
+      const pose =
+        !reduce && s.hurt > 0.62
+          ? 5
+          : id === 3
+            ? 4
+            : !reduce &&
+                s.cool > 0 &&
+                s.cool < 0.085 &&
+                s.guests.some((g) => Math.hypot(g.x - s.p.x, g.y - s.p.y) < 220)
+              ? 3
+              : id;
       c.drawImage(
-        images[5],
-        (cell % 4) * 144,
-        Math.floor(cell / 4) * 144,
-        144,
-        144,
+        images[1],
+        (pose % 3) * 64,
+        Math.floor(pose / 3) * 64,
+        64,
+        64,
         -size / 2,
         -size * 0.64 - bob,
         size,
@@ -295,22 +296,16 @@ export function draw(
       c.restore();
       return;
     }
-    const [sx, sy, sw, sh] = boxes[id] ?? [
-      (id % 4) * 384,
-      Math.floor((id - 8) / 4) * 512,
-      384,
-      512,
-    ];
-    const width = (sw / sh) * size;
+    const frame = cell >= 0 ? cell : id < 8 ? id + 4 : id - 8;
     c.drawImage(
-      images[id >= 8 ? 2 : 1],
-      sx / 2,
-      sy / 2,
-      sw / 2,
-      sh / 2,
-      -width / 2,
+      images[cell >= 0 ? 5 : 2],
+      (frame % 4) * 48,
+      Math.floor(frame / 4) * 48,
+      48,
+      48,
+      -size / 2,
       -size * 0.64 - bob,
-      width,
+      size,
       size,
     );
     c.restore();

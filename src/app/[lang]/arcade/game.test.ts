@@ -588,3 +588,10 @@ it("cannot relay across an empty floor or hit a guest twice", () => {
   expect(g.totals[22]).toBeGreaterThan(0);
   expect(g.effects.filter((f) => f.from)).toHaveLength(1);
 });
+it("accelerates the first six reveals and holds the last royal reward", async () => {
+  const { rewardAt } = await import("./vault");
+  const beats = Array.from({ length: 7 }, (_, i) => rewardAt(7, i));
+  expect(beats[5] - beats[4]).toBeLessThan(beats[1] - beats[0]);
+  expect(beats[6] - beats[5]).toBeGreaterThan(500);
+  expect(rewardAt(5, 4)).toBe(1140);
+});

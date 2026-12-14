@@ -31,6 +31,25 @@ export class Mixer {
   track = "";
   started = 0;
   streak = 0;
+  royal(step: number) {
+    if (step < 6) {
+      this.note(hz(48 + step * 3), 0.095, 0.065, "triangle", 0, 100);
+      this.note(1600, 0.04, 0.018, "square", 0, 330);
+    } else if (step === 6) {
+      this.note(210, 0.42, 0.14, "sine", 0, 44);
+      [55, 62, 67, 71, 74].forEach((n, i) =>
+        this.note(hz(n), 0.23, 0.052, "triangle", i * 0.038),
+      );
+    } else if (step === 7) {
+      this.note(220, 0.26, 0.055, "triangle", 0, 880);
+    } else {
+      this.note(146, 0.6, 0.14, "sine", 0, 38);
+      [60, 64, 67, 71, 74, 79, 84].forEach((n, i) => {
+        this.note(hz(n), 0.65, 0.044, "triangle", i * 0.05);
+        this.note(hz(n + 12), 0.34, 0.014, "square", 0.08 + i * 0.05);
+      });
+    }
+  }
   reward(index: number, last: boolean) {
     const f = [523, 659, 784, 1046, 1318, 1568, 2093][index];
     this.note(f, 0.32, 0.09, "triangle");
