@@ -1,0 +1,77 @@
+// Decode once per mixer. Only the live game tick may start playback, so a
+// late response cannot interrupt a pause, fanfare or a change of venue.
+export class BattleLoop {
+  private buffer?: AudioBuffer;
+  private loading = false;
+  private retryAt = 0;
+  private offset = 0;
+  private playing?: {
+    source: AudioBufferSourceNode;
+    gain: GainNode;
+    start: number;
+  };
+
+  play(ctx: AudioContext, intensity: number) {
+    if (!this.buffer) {
+      if (!this.loading && ctx.currentTime >= this.retryAt) {
+        this.loading = true;
+        void fetch("/arcade/battle.mp3")
+          .then((response) => {
+            if (!response.ok) throw Error("Battle audio unavailable");
+            return response.arrayBuffer();
+          })
+          .then((data) => ctx.decodeAudioData(data))
+          .then((buffer) => {
+            this.buffer = buffer;
+          })
+          .catch(() => {
+            this.retryAt = ctx.currentTime + 30;
+          })
+          .finally(() => {
+            this.loading = false;
+          });
+      }
+      return false;
+    }
+    const volume = 0.49 + 0.045 * intensity;
+    if (!this.playing) {
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain();
+      source.buffer = this.buffer;
+      source.loop = true;
+      source.connect(gain).connect(ctx.destination);
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + 0.15);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(0, this.offset);
+      this.playing = { source, gain, start: ctx.currentTime };
+    }
+    return true;
+  }
+  level(intensity: number) {
+    const node = this.playing?.gain;
+    if (node)
+      node.gain.setTargetAtTime(
+        0.49 + 0.045 * intensity,
+        node.context.currentTime,
+        0.15,
+      );
+  }
+  stop(reset = false, immediate = false) {
+    if (this.playing && this.buffer) {
+      const { source, gain, start } = this.playing;
+      const now = gain.context.currentTime;
+      this.offset = (this.offset + now - start) % this.buffer.duration;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      const end = now + (immediate ? 0 : 0.055);
+      gain.gain.linearRampToValueAtTime(0, end);
+      source.stop(end);
+      this.playing = undefined;
+    }
+    if (reset) this.offset = 0;
+  }
+}

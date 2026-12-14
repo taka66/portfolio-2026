@@ -1,3 +1,4 @@
+import { BattleLoop } from "./battleLoop";
 import type { Shift, Sound } from "./game";
 const tracks = {
   lounge: {
@@ -32,6 +33,7 @@ export class Mixer {
   started = 0;
   streak = 0;
   intensity = 0;
+  readonly normal = new BattleLoop();
   private holdUntil = 0;
   private lastTime = -1;
   private pitchStep = 0;
@@ -187,7 +189,10 @@ export class Mixer {
         this.note(n, 0.7, 0.045, "sine", 0.11);
   }
   toggle(on: boolean) {
-    if (!on) this.endOpening();
+    if (!on) {
+      this.normal.stop(false, true);
+      this.endOpening();
+    }
     this.enabled = on;
     if (on && window.AudioContext) {
       try {
@@ -321,9 +326,11 @@ export class Mixer {
       );
   };
   music(s: Shift) {
-    if (s.mode !== "play") return;
+    if (s.mode !== "play") return this.normal.stop();
     this.battle();
+    const previousIntensity = this.intensity;
     if (s.time < this.lastTime) {
+      this.normal.stop(true);
       this.holdUntil = 0;
       this.intensity = 0;
       this.track = "";
@@ -364,6 +371,15 @@ export class Mixer {
       this.beats = 0;
       this.beat = -1;
     }
+    const recorded =
+      key === "lounge" &&
+      !s.intro &&
+      this.enabled &&
+      this.ctx?.state === "running" &&
+      this.normal.play(this.ctx, this.intensity);
+    if (!recorded) this.normal.stop();
+    else if (previousIntensity !== this.intensity)
+      this.normal.level(this.intensity);
     if (s.intro > 0) {
       if (this.beat !== -2) {
         this.beat = -2;
@@ -374,7 +390,9 @@ export class Mixer {
       return;
     }
     const song = tracks[key];
-    this.beats = ((s.time - this.started) * song.bpm) / 60;
+    this.beats =
+      ((s.time - this.started) * (recorded ? 111.59 : song.bpm)) / 60;
+    if (recorded) return;
     const n = Math.floor(this.beats * 4);
     if (n === this.beat) return;
     this.beat = n;

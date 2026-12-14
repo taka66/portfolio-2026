@@ -68,3 +68,67 @@ it("falls back while unavailable, then fades a playing fanfare exactly once", as
     vi.unstubAllGlobals();
   }
 });
+
+it("resumes normal battle music on the same beat and stays silent if loading finishes while paused", async () => {
+  const { Shift } = await import("./game");
+  const g = new Shift(),
+    mixer = new Mixer();
+  const start = vi.fn(),
+    stop = vi.fn();
+  const ctx = {
+    currentTime: 1,
+    state: "running",
+    decodeAudioData: async () => ({ duration: 34.412 }),
+    createBufferSource: () => ({
+      start,
+      stop,
+      connect: (gain: GainNode) => gain,
+    }),
+    createGain: () => ({
+      context: ctx,
+      connect: vi.fn(),
+      gain: {
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        cancelScheduledValues: vi.fn(),
+        setTargetAtTime: vi.fn(),
+      },
+    }),
+  };
+  const fetchAudio = vi
+    .fn()
+    .mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    });
+  vi.stubGlobal("fetch", fetchAudio);
+  try {
+    mixer.ctx = ctx as unknown as AudioContext;
+    vi.spyOn(mixer, "note").mockImplementation(() => {});
+    mixer.music(g);
+    expect(fetchAudio).not.toHaveBeenCalled();
+    mixer.enabled = true;
+    mixer.music(g);
+    g.mode = "pause";
+    mixer.music(g);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(start).not.toHaveBeenCalled();
+    g.mode = "play";
+    mixer.music(g);
+    mixer.music(g);
+    expect(start).toHaveBeenCalledOnce();
+    ctx.currentTime = 6;
+    g.mode = "pause";
+    mixer.music(g);
+    expect(stop).toHaveBeenCalledOnce();
+    g.mode = "play";
+    mixer.music(g);
+    expect(start).toHaveBeenLastCalledWith(0, 5);
+    g.street = true;
+    mixer.music(g);
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(fetchAudio).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
