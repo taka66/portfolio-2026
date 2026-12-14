@@ -1,3 +1,4 @@
+import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
   danceFrame,
@@ -452,6 +453,7 @@ export function draw(
         );
     }
   }
+  if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
@@ -459,13 +461,15 @@ export function draw(
   if (s.isDj) {
     const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;
 
+    const skillPose = s.djSkills.pose(s.time, reduce);
     const frame = s.cap
       ? 8
-      : s.throwing > 0
-        ? 7
-        : s.moving
-          ? step
-          : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce);
+      : (skillPose ??
+        (s.throwing > 0
+          ? 7
+          : s.moving
+            ? step
+            : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce)));
     drawFloorDj(
       c,
       images,

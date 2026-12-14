@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
@@ -58,6 +59,7 @@ function demo() {
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
+    preview() === "dj-skills" ||
     preview() === "dj-player" ||
     preview() === "dj-set" ||
     preview() === "boss" ||
@@ -195,7 +197,8 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "dj-player" ||
+      preview() === "dj-skills" ||
+        preview() === "dj-player" ||
         (pickDj && djUnlocked(record) && !daily && !demo())
         ? "dj"
         : "manager",
@@ -345,6 +348,19 @@ export default function Game({ en }: { en: boolean }) {
       shift.hp = 1;
       shift.add(2);
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
+    }
+    if (preview() === "dj-skills") {
+      shift.upgrades[sway] = shift.upgrades[slips] = shift.upgrades[bass] = 1;
+      shift.time = 2;
+      for (let i = 0; i < 10; i++) {
+        const angle = (i * Math.PI) / 5;
+        shift.add(2, angle);
+        const guest = shift.guests[shift.guests.length - 1];
+        guest.x = shift.p.x + Math.cos(angle) * 105;
+        guest.y = shift.p.y + Math.sin(angle) * 105;
+      }
+      shift.djSkills.nextBass = 1 + shift.time;
+      shift.djSkills.nextTickets = 1.7 + shift.time;
     }
     if (preview() === "dj-set") {
       shift.floor.club = true;
@@ -1410,7 +1426,9 @@ export default function Game({ en }: { en: boolean }) {
                                           ? t("乾杯リレー", "Cheers")
                                           : i === secretSource
                                             ? s.skill?.name[+en]
-                                            : menu[i][+en]}
+                                            : i >= djSource
+                                              ? djMenu[i - djSource][+en]
+                                              : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>

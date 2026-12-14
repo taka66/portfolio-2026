@@ -1,7 +1,8 @@
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
-import { SecretSkill, secretSource } from "./secrets";
+import { DjSkills, djSource, djMenu, sway, bass, slips } from "./djSkills";
+import { SecretSkill } from "./secrets";
 import { sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
@@ -133,6 +134,7 @@ export const menu = [
     "20秒ごとに客を止め、再開時に全体攻撃",
     "Freeze the crowd every 20s, then hit everyone",
   ],
+  ...djMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -217,6 +219,7 @@ export const caps = [
   3,
   4,
   1,
+  ...djMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -317,7 +320,8 @@ export class Shift {
   daily = 0;
   seed = 0;
   secret = new SecretSkill();
-  totals = Array(secretSource + 1).fill(0) as number[];
+  djSkills = new DjSkills();
+  totals = Array(djSource + djMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -698,6 +702,7 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
+          (i < sway || this.isDj) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
           (i !== shirt ||
@@ -727,6 +732,11 @@ export class Shift {
       6: [shot, tea, round],
       7: [1, mule, spice],
     };
+    if (this.isDj) {
+      featured[2] = [0, 1, sway];
+      featured[3] = [0, slips, fizz];
+      featured[4] = [1, 3, bass];
+    }
     this.choices = [];
     if (
       this.time >= 300 &&
@@ -1112,6 +1122,7 @@ export class Shift {
       this.bell = 5 - u[5] * 0.5;
     }
     this.spinCap(dt);
+    if (this.isDj) this.djSkills.tick(this, dt);
     this.shots = this.shots.filter((b) => {
       b.x += dt * b.vx;
       b.y += dt * b.vy;
