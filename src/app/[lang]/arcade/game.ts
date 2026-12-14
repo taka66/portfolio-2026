@@ -1,7 +1,16 @@
+import {
+  Staff,
+  staffSource,
+  staffMenu,
+  toast,
+  bike,
+  shaker,
+  mine,
+} from "./staff";
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
-import { DjSkills, djSource, djMenu, sway, bass, slips } from "./djSkills";
+import { DjSkills, djMenu, sway, bass, slips } from "./djSkills";
 import { SecretSkill } from "./secrets";
 import { sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
@@ -25,6 +34,7 @@ import {
 } from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
 export const crew = {
+  staff: { hp: 95, speed: 151, power: 17, delay: 0.67 },
   dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
@@ -135,6 +145,7 @@ export const menu = [
     "Freeze the crowd every 20s, then hit everyone",
   ],
   ...djMenu,
+  ...staffMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -220,6 +231,7 @@ export const caps = [
   4,
   1,
   ...djMenu.map(() => 3),
+  ...staffMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -305,6 +317,7 @@ export type Sound =
   | "bell"
   | "level"
   | "fever"
+  | "engine"
   | "hurt"
   | "boss"
   | "zing"
@@ -321,7 +334,11 @@ export class Shift {
   seed = 0;
   secret = new SecretSkill();
   djSkills = new DjSkills();
-  totals = Array(djSource + djMenu.length).fill(0) as number[];
+  staff = new Staff();
+  get isStaff() {
+    return this.hero === crew.staff;
+  }
+  totals = Array(staffSource + staffMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -702,7 +719,7 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
-          (i < sway || this.isDj) &&
+          (i < sway || (i < toast ? this.isDj : this.isStaff)) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
           (i !== shirt ||
@@ -736,6 +753,12 @@ export class Shift {
       featured[2] = [0, 1, sway];
       featured[3] = [0, slips, fizz];
       featured[4] = [1, 3, bass];
+    }
+    if (this.isStaff) {
+      featured[2] = [0, 1, toast];
+      featured[3] = [0, bike, fizz];
+      featured[4] = [1, 3, shaker];
+      featured[5] = [0, 2, mine];
     }
     this.choices = [];
     if (
@@ -856,8 +879,10 @@ export class Shift {
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
     this.encore.tick(this, clockStep);
     this.secret.tick(this);
+    const throttle = this.isStaff ? this.staff.drive(this, !!(x || y)) : 1;
     const speed =
-      ((this.time < this.encore.slow ? 0.28 : 1) *
+      (throttle *
+        (this.time < this.encore.slow ? 0.28 : 1) *
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
     const sway =
@@ -1036,6 +1061,7 @@ export class Shift {
       }
     }
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
+    if (this.isStaff) this.staff.tick(this, dt);
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
     this.infusions.tick(this, dt);
@@ -1244,7 +1270,13 @@ export class Shift {
           }
         }
       if (this.hasTables) clearTables(g, g.r);
-      if (g.hp > 0 && !this.encore.cut && !this.hurt && dist(p, g) < g.r + 8) {
+      if (
+        g.hp > 0 &&
+        !this.encore.cut &&
+        !this.hurt &&
+        !this.staff.riding &&
+        dist(p, g) < g.r + 8
+      ) {
         this.hp = Math.max(0, this.hp - (g.kind === 4 ? 25 : 10));
         this.hurt = 0.78;
         this.shake = 0.15;

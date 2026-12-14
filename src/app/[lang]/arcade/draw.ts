@@ -1,3 +1,4 @@
+import { drawStaff, tool } from "./staff";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -25,7 +26,7 @@ import { booth, regulars } from "./night";
 import { spiceRadius, pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
-export async function art(withClub = false) {
+export async function art(withClub = false, withStaff = false) {
   loadSigns();
   return Promise.all(
     [
@@ -39,6 +40,7 @@ export async function art(withClub = false) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      ...(withStaff ? ["staff-floor", "staff-tools"] : []),
       "throws",
     ].map(async (name) => {
       const img = new Image();
@@ -135,6 +137,7 @@ export function draw(
       s.time,
       watchDj,
       images[8],
+      s.isStaff,
     );
     drawCounterDrinks(c, images[0]);
   }
@@ -458,7 +461,18 @@ export function draw(
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  if (s.isDj) {
+  if (s.isStaff)
+    drawStaff(
+      c,
+      s,
+      images[images.length - 3],
+      images[images.length - 2],
+      props,
+      reduce,
+      en,
+      arcadeFace,
+    );
+  else if (s.isDj) {
     const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;
 
     const skillPose = s.djSkills.pose(s.time, reduce);
@@ -497,7 +511,7 @@ export function draw(
       s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
-  const hpY = p.y + (s.isDj ? 35 : 28);
+  const hpY = p.y + (s.isDj || s.isStaff ? 35 : 28);
   rect(p.x - 19, hpY, 38, 6, ink);
   rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
   for (let i = 0; i < s.iceCount; i++) {
@@ -532,7 +546,8 @@ export function draw(
         b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     if (!reduce) c.rotate(s.time * 10);
-    projectile(c, props, b.cascade ? "cascade" : "bottle");
+    if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);
+    else projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();
   }
   for (const h of s.hazards) {

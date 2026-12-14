@@ -316,6 +316,10 @@ export class Mixer {
       this.note(740, 0.09, 0.038, "square", 0, 140);
       this.note(1480, 0.15, 0.04, "triangle", 0.018, 2220);
     }
+    if (id === "engine") {
+      this.note(58, 0.32, 0.065, "triangle", 0, 165);
+      this.note(90, 0.5, 0.05, "triangle", 0.25, 230);
+    }
     if (id === "bass") {
       this.note(190, 0.4, 0.18, "sine", 0, 42);
       this.note(440, 0.21, 0.045, "triangle", 0.06, 110);

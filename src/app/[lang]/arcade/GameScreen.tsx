@@ -1,5 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  staffMenu,
+  staffSource,
+  toast as staffToast,
+  bike,
+  shaker,
+  mine,
+} from "./staff";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
@@ -23,6 +31,7 @@ import {
   venues,
   labels,
   unlockAfter,
+  staffUnlocked,
   djUnlocked,
   type Ledger,
 } from "./ledger";
@@ -59,6 +68,8 @@ function demo() {
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
+    preview() === "staff" ||
+    preview() === "staff-skills" ||
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
     preview() === "dj-set" ||
@@ -76,6 +87,7 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    isStaff: g.isStaff,
     rareChoice: g.rareChoice,
     revenue: g.revenue,
     vipBonus: g.vipBonus,
@@ -105,7 +117,7 @@ export default function Game({ en }: { en: boolean }) {
   const [mode, setMode] = useState<
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
-  const [pickDj, setPickDj] = useState(false);
+  const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
   const [shop, setShop] = useState(false),
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
@@ -197,11 +209,15 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "dj-skills" ||
-        preview() === "dj-player" ||
-        (pickDj && djUnlocked(record) && !daily && !demo())
-        ? "dj"
-        : "manager",
+      preview() === "staff" ||
+        preview() === "staff-skills" ||
+        (hero === "staff" && staffUnlocked(record) && !daily && !demo())
+        ? "staff"
+        : preview() === "dj-skills" ||
+            preview() === "dj-player" ||
+            (hero === "dj" && djUnlocked(record) && !daily && !demo())
+          ? "dj"
+          : "manager",
       audio.current.fx,
       daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
       selected === "street",
@@ -210,13 +226,14 @@ export default function Game({ en }: { en: boolean }) {
     const shift = game.current;
     if (!daily && !demo())
       shift.secret.id = equipped(record.secret, record.badges);
-    shift.wardrobe = shift.isDj
-      ? 0
-      : demo()
-        ? 15
-        : daily
-          ? 0
-          : wardrobeMask(record);
+    shift.wardrobe =
+      shift.isDj || shift.isStaff
+        ? 0
+        : demo()
+          ? 15
+          : daily
+            ? 0
+            : wardrobeMask(record);
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
     const recipeIndex = evolutionPreviews.indexOf(preview() ?? "");
@@ -349,6 +366,30 @@ export default function Game({ en }: { en: boolean }) {
       shift.add(2);
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
     }
+    if (preview() === "staff-skills") {
+      for (const id of [staffToast, bike, shaker, mine]) shift.upgrades[id] = 1;
+      shift.time = 2;
+      shift.hp -= 8;
+      shift.need = 90;
+      for (let i = 0; i < 9; i++) {
+        const a = (i * Math.PI * 2) / 9;
+        shift.add(2, a);
+        Object.assign(shift.guests.at(-1)!, {
+          x: shift.p.x + Math.cos(a) * 122,
+          y: shift.p.y + Math.sin(a) * 122,
+        });
+      }
+      for (const side of [-1, 1]) {
+        shift.add(2, 0);
+        Object.assign(shift.guests.at(-1)!, {
+          x: shift.p.x + 195 * side,
+          y: shift.p.y,
+          hp: 120,
+        });
+      }
+      shift.staff.nextRide = 4;
+      shift.staff.nextToss = 4.2;
+    }
     if (preview() === "dj-skills") {
       shift.upgrades[sway] = shift.upgrades[slips] = shift.upgrades[bass] = 1;
       shift.time = 2;
@@ -420,7 +461,7 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    if (!retry && !demo() && !shift.isDj) {
+    if (!retry && !demo() && !shift.isDj && !shift.isStaff) {
       playTheme();
       setMode("opening");
     } else {
@@ -563,6 +604,7 @@ export default function Game({ en }: { en: boolean }) {
         game.current?.floor.club ||
         game.current?.floor.tour
       ),
+      !!game.current?.isStaff,
     )
       .then((images) => {
         if (dead) return;
@@ -965,21 +1007,32 @@ export default function Game({ en }: { en: boolean }) {
                 <br />
                 <em>CALL</em>
               </h1>
-              {djUnlocked(record) && !daily && !demo() ? (
+              {staffUnlocked(record) && !daily && !demo() ? (
                 <div
                   className={css.venues}
                   role="group"
                   aria-label={t("キャラ選択", "Character")}
                 >
                   <button
-                    aria-pressed={!pickDj}
-                    onClick={() => setPickDj(false)}
+                    aria-pressed={hero === "manager"}
+                    onClick={() => setHero("manager")}
                   >
                     {t("店長", "Manager")}
                   </button>
-                  <button aria-pressed={pickDj} onClick={() => setPickDj(true)}>
-                    DJ
+                  <button
+                    aria-pressed={hero === "staff"}
+                    onClick={() => setHero("staff")}
+                  >
+                    {t("店員", "Bartender")}
                   </button>
+                  {djUnlocked(record) && (
+                    <button
+                      aria-pressed={hero === "dj"}
+                      onClick={() => setHero("dj")}
+                    >
+                      DJ
+                    </button>
+                  )}
                 </div>
               ) : (
                 <p>
@@ -1035,15 +1088,20 @@ export default function Game({ en }: { en: boolean }) {
                 <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
               </button>
               <small>
-                {pickDj && !daily
+                {hero === "staff" && !daily
                   ? t(
-                      "4回投げるごとに帽子が往復・貫通",
-                      "Every fourth volley adds a returning cap",
+                      "「てかまず飲もー」で足止め → 全員乾杯！",
+                      "Invite nearby guests, then serve a round!",
                     )
-                  : t(
-                      "ドラッグ / WASD / 矢印で移動　攻撃は自動",
-                      "Drag / WASD / arrows to move · Auto fire",
-                    )}
+                  : hero === "dj" && !daily
+                    ? t(
+                        "4回投げるごとに帽子が往復・貫通",
+                        "Every fourth volley adds a returning cap",
+                      )
+                    : t(
+                        "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                        "Drag / WASD / arrows to move · Auto fire",
+                      )}
               </small>
               {mode === "error" && (
                 <p role="alert">
@@ -1212,7 +1270,13 @@ export default function Game({ en }: { en: boolean }) {
                                   (s.upgrades[id] +
                                     (id === s.rareChoice ? 2 : 1))}
                             </strong>
-                            <small>{menu[id][en ? 3 : 2]}</small>
+                            <small>
+                              {s.isStaff && id === 0
+                                ? t("一度に配るジョッキが1杯増える", "One more mug per throw")
+                                : s.isStaff && id === 3
+                                  ? t("ジョッキが割れて周囲にもダメージ", "Add or expand splash damage")
+                                  : menu[id][en ? 3 : 2]}
+                            </small>
                             {id === s.rareChoice && (
                               <b className={css.recipe}>
                                 ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}
@@ -1417,7 +1481,9 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? t("ボトル", "Bottle")
+                                    ? s.isStaff
+                                      ? t("生ビール", "Draft beer")
+                                      : t("ボトル", "Bottle")
                                     : i === 20
                                       ? "DJ"
                                       : i === 21
@@ -1426,9 +1492,11 @@ export default function Game({ en }: { en: boolean }) {
                                           ? t("乾杯リレー", "Cheers")
                                           : i === secretSource
                                             ? s.skill?.name[+en]
-                                            : i >= djSource
-                                              ? djMenu[i - djSource][+en]
-                                              : menu[i][+en]}
+                                            : i >= staffSource
+                                              ? staffMenu[i - staffSource][+en]
+                                              : i >= djSource
+                                                ? djMenu[i - djSource][+en]
+                                                : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>
@@ -1436,6 +1504,15 @@ export default function Game({ en }: { en: boolean }) {
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
                         {run && <Ranking en={en} run={run} mixer={getAudio} />}
+                        {mode === "win" &&
+                          newStage === venues.indexOf("street") && (
+                            <strong>
+                              {t(
+                                "店員参戦！ タイトルで選択できます",
+                                "Bartender unlocked! Select on the title screen.",
+                              )}
+                            </strong>
+                          )}
                         {mode === "win" &&
                           newStage === venues.indexOf("tour") && (
                             <strong>

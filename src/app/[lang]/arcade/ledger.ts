@@ -116,7 +116,9 @@ export function buy(a: Ledger, i: number) {
 }
 
 export const venues = ["bar", "street", "club", "tour"] as const;
-// Tour becomes available on the first club clear, including existing saves.
+// Reuse venue progress so old saves unlock the corresponding crew members.
+export const staffUnlocked = (record: Ledger) =>
+  record.unlocked >= venues.indexOf("street") || record.clears > 0;
 export const djUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("tour");
 export const labels = [

@@ -82,11 +82,12 @@ export function drawBarCrew(
   time: number,
   preview: boolean,
   pair: HTMLImageElement,
+  staffPlaying = false,
 ) {
   const step = reduce ? 0 : Math.floor(beats * 4);
   const bar = step % 16;
   const dip = [2, 1, 0, 1][step % 4];
-  const toast = toastTime(time, reduce);
+  const toast = staffPlaying ? null : toastTime(time, reduce);
   const progress =
     toast === null ? 0 : Math.min(1, toast / 2.5, (12 - toast) / 2.5);
   const walk = progress * progress * (3 - 2 * progress);
@@ -170,7 +171,7 @@ export function drawBarCrew(
     c.clip();
     c.translate(staff.x, 0);
     if (staff.flip) c.scale(-1, 1);
-    pose(staff.frame, 0, -46, 62, staff.bob);
+    if (!staffPlaying) pose(staff.frame, 0, -46, 62, staff.bob);
     c.restore();
     if (toast !== null && !away) {
       const t = toast;
