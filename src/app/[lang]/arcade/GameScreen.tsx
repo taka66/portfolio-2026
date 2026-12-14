@@ -170,6 +170,31 @@ function demo() {
     preview() === "lemon"
   );
 }
+function navigateCrew(event: React.KeyboardEvent<HTMLDivElement>) {
+  const { key, currentTarget } = event;
+  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key))
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  const cards = Array.from(currentTarget.querySelectorAll("button"));
+  const index = cards.findIndex((card) => card === event.target);
+  if (index < 0) return;
+  const current = cards[index];
+  const step = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+  let next = cards[(index + step + cards.length) % cards.length];
+  if (key === "ArrowUp" || key === "ArrowDown") {
+    const row = cards.filter((card) => card.offsetTop === current.offsetTop);
+    const other = cards.filter((card) => card.offsetTop !== current.offsetTop);
+    if (other.length) {
+      // Keep the outer columns paired when five cards wrap into 3 + 2.
+      const position = row.indexOf(current) / Math.max(1, row.length - 1);
+      next = other[Math.round(position * (other.length - 1))];
+    }
+  }
+  next.focus();
+  next.click();
+}
+
 function read() {
   try {
     const a = JSON.parse(localStorage.getItem(key) || "{}");
@@ -1621,6 +1646,7 @@ export default function Game({ en }: { en: boolean }) {
                   <h1>{t("キャラ選択", "SELECT CREW")}</h1>
                   <div
                     className={css.roster}
+                    onKeyDown={navigateCrew}
                     role="group"
                     aria-label={t("キャラ選択", "Character")}
                   >
@@ -1643,10 +1669,11 @@ export default function Game({ en }: { en: boolean }) {
                               backgroundImage:
                                 "url(/arcade/" +
                                 (id === "manager"
-                                  ? "mune-skills"
+                                  ? "mune-service"
                                   : id === "dj"
                                     ? "dj-floor"
-                                    : "select-" + (id === "staff" ? look : id)) +
+                                    : "select-" +
+                                      (id === "staff" ? look : id)) +
                                 ".webp)",
                             }}
                           />

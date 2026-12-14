@@ -271,12 +271,13 @@ export function drawAsa(
     c.save();
     c.translate(Math.round(x), Math.round(y));
     c.scale(face, 1);
+    const cell = sheet.naturalWidth / 4;
     c.drawImage(
       sheet,
-      (f % 4) * 64,
-      Math.floor(f / 4) * 64,
-      64,
-      64,
+      (f % 4) * cell,
+      Math.floor(f / 4) * cell,
+      cell,
+      cell,
       -37,
       -48,
       74,

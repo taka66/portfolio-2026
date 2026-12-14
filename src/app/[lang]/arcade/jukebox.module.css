@@ -49,10 +49,18 @@
   aspect-ratio: 3;
   display: flex;
   align-items: end;
-  background: url(/arcade/room.webp) center/cover;
+  position: relative;
+  background: radial-gradient(ellipse at center, #a65331, #411342 55%, #130e25);
   image-rendering: pixelated;
 }
+.art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .art span {
+  position: relative;
   background: #100921ed;
   padding: 4px 10px;
   color: #fff0aa;

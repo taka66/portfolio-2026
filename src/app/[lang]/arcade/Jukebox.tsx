@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Ledger } from "./ledger";
 import { jukeboxTracks } from "./jukeboxTracks";
+import { street } from "./street";
+import { drawChest } from "./vault";
 import css from "./jukebox.module.css";
 
 export function Jukebox({
@@ -52,13 +54,7 @@ export function Jukebox({
       if (e.name !== "AbortError") setError(true);
     });
   }
-  const portrait = track.file.startsWith("megu")
-    ? "center"
-    : track.file.startsWith("tai")
-      ? "bottom"
-      : track.file.startsWith("mune")
-        ? "top"
-        : null;
+  const { art } = track;
   return (
     <dialog
       ref={panel}
@@ -80,15 +76,38 @@ export function Jukebox({
         <div
           className={css.art}
           style={
-            portrait
+            "image" in art
               ? {
-                  backgroundImage: "url(/arcade/awakening.webp)",
-                  backgroundSize: "100% 300%",
-                  backgroundPosition: portrait,
+                  backgroundImage: "url(/arcade/" + art.image + ".webp)",
+                  backgroundSize: "panel" in art
+                    ? `100% ${(art.rows ?? 3) * 100}%`
+                    : "cover",
+                  backgroundPosition: "panel" in art ? art.panel : art.position,
                 }
               : undefined
           }
         >
+          {"canvas" in art && (
+            <canvas
+              aria-hidden="true"
+              width={360}
+              height={120}
+              ref={(canvas) => {
+                const ctx = canvas?.getContext("2d");
+                if (!ctx) return;
+                ctx.clearRect(0, 0, 360, 120);
+                if (art.canvas === "alley") {
+                  ctx.drawImage(street(), 0, 0, 360, 120, 0, 0, 360, 120);
+                } else {
+                  ctx.save();
+                  ctx.imageSmoothingEnabled = false;
+                  ctx.scale(2, 2);
+                  drawChest(ctx, { x: 90, y: 46, count: 7, born: 0 }, 1, true);
+                  ctx.restore();
+                }
+              }}
+            />
+          )}
           <span>
             {number(index)}　{track.title[+en]}
           </span>

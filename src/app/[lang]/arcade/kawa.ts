@@ -226,12 +226,13 @@ export function drawKawa(
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
   c.scale(s.face, 1);
+  const cell = img.naturalWidth / 4;
   c.drawImage(
     img,
-    (f % 4) * 64,
-    Math.floor(f / 4) * 64,
-    64,
-    64,
+    (f % 4) * cell,
+    Math.floor(f / 4) * cell,
+    cell,
+    cell,
     -37,
     -48,
     74,

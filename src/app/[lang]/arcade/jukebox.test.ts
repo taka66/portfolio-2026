@@ -7,6 +7,10 @@ it("lists playable local files once and plays supers and jackpot only once", () 
   expect(new Set(all.map((t) => t.file)).size).toBe(17);
   for (const track of all) {
     expect(existsSync("public/arcade/" + track.file + ".mp3")).toBe(true);
+    if ("image" in track.art)
+      expect(existsSync("public/arcade/" + track.art.image + ".webp")).toBe(
+        true,
+      );
     expect(track.lock).toBeFalsy();
     expect(!!track.short).toBe(
       track.file.endsWith("-super") || track.file === "royal",

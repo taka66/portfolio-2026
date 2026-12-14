@@ -1,29 +1,57 @@
 import { staffUnlocked, djUnlocked, type Ledger } from "./ledger";
 
-export function jukeboxTracks(record: Ledger) {
+type Track = {
+  file: string;
+  title: string[];
+  tag: string;
+  short?: boolean;
+  lock?: false | string[];
+  art:
+    | { image: string; panel: "top" | "center" | "bottom"; rows?: number }
+    | { image: string; position: "top" | "center" }
+    | { canvas: "alley" | "royal" };
+};
+
+export function jukeboxTracks(record: Ledger): Track[] {
   const bar = staffUnlocked(record),
     alley = record.unlocked >= 2,
     club = djUnlocked(record);
   const afterBar = ["店内クリア", "Clear the bar"];
   const afterStreet = ["駅前横丁クリア", "Clear the alley"];
   const afterClub = ["地下クラブクリア", "Clear the club"];
+  const mune = { image: "awakening", panel: "top" } as const;
+  const megu = { image: "awakening", panel: "center" } as const;
+  const tai = { image: "awakening", panel: "bottom" } as const;
   return [
-    { file: "lounge", title: ["開店前", "Before opening"], tag: "LOUNGE" },
-    { file: "mune", title: ["Mune Night", "Mune Night"], tag: "INDIE ROCK · 160" },
+    {
+      file: "lounge",
+      art: { image: "room", position: "top" },
+      title: ["開店前", "Before opening"],
+      tag: "LOUNGE",
+    },
+    {
+      file: "mune",
+      art: mune,
+      title: ["Mune Night", "Mune Night"],
+      tag: "INDIE ROCK · 160",
+    },
     {
       file: "mune-super",
+      art: mune,
       title: ["ボトルストーム", "Bottle storm"],
       tag: "MUNE · SUPER",
       short: true,
     },
     {
       file: "megu",
+      art: megu,
       title: ["Megu", "Megu"],
       tag: "SOUL POP · 100",
       lock: !bar && afterBar,
     },
     {
       file: "megu-super",
+      art: megu,
       title: ["乾杯ツーリング", "Shot riders"],
       tag: "MEGU · SUPER",
       short: true,
@@ -31,12 +59,14 @@ export function jukeboxTracks(record: Ledger) {
     },
     {
       file: "tai",
+      art: tai,
       title: ["Tai", "Tai"],
       tag: "EDM · 144",
       lock: !club && afterClub,
     },
     {
       file: "tai-super",
+      art: tai,
       title: ["フロアジャック", "Floor takeover"],
       tag: "TAI · SUPER",
       short: true,
@@ -44,12 +74,14 @@ export function jukeboxTracks(record: Ledger) {
     },
     {
       file: "kawa",
+      art: { image: "kawa-scenes", panel: "top" },
       title: ["雨宿り、もう一杯", "One More in the Rain"],
       tag: "KAWA · 94",
       lock: !bar && afterBar,
     },
     {
       file: "kawa-super",
+      art: { image: "kawa-scenes", panel: "center" },
       title: ["千鳥足スウィング", "Stagger Swing"],
       tag: "KAWA · SUPER",
       short: true,
@@ -57,44 +89,56 @@ export function jukeboxTracks(record: Ledger) {
     },
     {
       file: "asa",
+      art: { image: "asa-scenes", panel: "top" },
       title: ["曇りガラス", "Fogged Glass"],
       tag: "ASA · 106",
       lock: !bar && afterBar,
     },
     {
       file: "asa-super",
+      art: { image: "asa-scenes", panel: "center" },
       title: ["深夜の共作", "After-hours duet"],
       tag: "ASA × KAWA · SUPER",
       short: true,
       lock: !bar && afterBar,
     },
-    { file: "fever", title: ["フィーバー", "Fever"], tag: "FEVER" },
+    {
+      file: "fever",
+      art: { image: "team-acts", panel: "bottom", rows: 4 },
+      title: ["フィーバー", "Fever"],
+      tag: "FEVER",
+    },
     {
       file: "royal",
+      art: { canvas: "royal" },
       title: ["レア宝箱", "Royal chest"],
       tag: "JACKPOT",
       short: true,
     },
     {
       file: "boss",
+      art: { image: "holdout", panel: "center" },
       title: ["ラストオーダー", "Last orders"],
       tag: "BOSS",
       lock: !bar && afterBar,
     },
     {
       file: "alley",
+      art: { canvas: "alley" },
       title: ["駅前横丁", "Station alley"],
       tag: "STAGE 02",
       lock: !bar && afterBar,
     },
     {
       file: "club",
+      art: { image: "club", position: "top" },
       title: ["地下クラブ", "Underground club"],
       tag: "STAGE 03",
       lock: !alley && afterStreet,
     },
     {
       file: "battle",
+      art: { image: "rush", position: "center" },
       title: ["初代の店内戦", "Original bar theme"],
       tag: "BONUS TRACK",
       lock: !bar && afterBar,
