@@ -244,6 +244,11 @@ export function tool(
     size,
   );
 }
+// Same native frame and world scale as Mune. Keep the bike's larger footprint.
+const grid = 64;
+const standingSize = 74;
+const standingTop = -standingSize * 0.64;
+
 export function drawStaff(
   c: CanvasRenderingContext2D,
   s: Shift,
@@ -296,13 +301,13 @@ export function drawStaff(
   else if (a.toss && a.toss.age < 0.35) frame = a.toss.age < 0.12 ? 10 : 11;
   else if (s.throwing > 0) frame = 6;
   else if (s.moving) frame = reduce ? 1 : Math.floor(s.stride * 0.72) % 4;
-  const size = a.riding ? 100 : 80;
+  const size = a.riding ? 100 : standingSize;
   c.save();
   c.translate(Math.round(p.x), Math.round(p.y));
   c.scale(s.face, 1);
   c.fillStyle = "#130d294d";
   c.beginPath();
-  c.ellipse(0, 31, a.riding ? 44 : 21, 5, 0, 0, 2 * Math.PI);
+  c.ellipse(0, a.riding ? 31 : 26, a.riding ? 44 : 21, 5, 0, 0, 2 * Math.PI);
   c.fill();
   if (a.riding && s.moving && !reduce) {
     for (let i = 0; i < 6; i++) {
@@ -313,12 +318,12 @@ export function drawStaff(
   if (s.hurt && Math.sin(t * 38) > 0) c.filter = "brightness(1.65)";
   c.drawImage(
     atlas,
-    (frame % 4) * 128,
-    Math.floor(frame / 4) * 128,
-    128,
-    128,
+    (frame % 4) * grid,
+    Math.floor(frame / 4) * grid,
+    grid,
+    grid,
     -size / 2,
-    32 - size * 0.94,
+    a.riding ? 32 - size * 0.94 : standingTop,
     size,
     size,
   );
@@ -384,14 +389,14 @@ export function drawRecovery(
   c.scale(s.face, 1);
   c.drawImage(
     sip ? atlas : recoveryArt,
-    (sip ? 3 : frame) * 128,
-    (sip ? 1 : a.outfitRow) * 128,
-    128,
-    128,
-    -40,
-    -43,
-    80,
-    80,
+    (sip ? 3 : frame) * grid,
+    (sip ? 1 : a.outfitRow) * grid,
+    grid,
+    grid,
+    -standingSize / 2,
+    standingTop,
+    standingSize,
+    standingSize,
   );
   c.restore();
 }

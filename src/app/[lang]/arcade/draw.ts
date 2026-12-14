@@ -60,7 +60,9 @@ export async function art(
       "mune-service",
       "awakening",
       "mune-skills",
-      ...(staffLook ? ["staff-revive", staffLook, "staff-tools"] : []),
+      ...(staffLook
+        ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
+        : []),
 
       "throws",
     ].map(async (name) => {
@@ -688,7 +690,7 @@ export function draw(
       s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
-  const hpY = p.y + (s.isDj || s.isStaff ? 35 : 28);
+  const hpY = p.y + (s.isDj || (s.isStaff && s.staff.riding) ? 35 : 28);
   rect(p.x - 19, hpY, 38, 6, ink);
   rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
   if (s.time < traits.until) {
