@@ -1,3 +1,5 @@
+import { disco, keg } from "./itemArt";
+import { drawBeerItem } from "./beerItem";
 import type { Guest, Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 import { tables } from "./tables";
@@ -200,15 +202,7 @@ export function drawHouse(
         box(x, ((i * 17) % 57) - 28, 6 + (i % 12), 3, i % 2 ? foam : gold);
       }
     }
-    box(-14, -18, 28, 34, ink);
-    box(-11, -14, 22, 27, gold);
-    box(-7, -10, 4, 20, foam);
-    box(12, -10, 9, 18, ink);
-    box(12, -7, 6, 12, gold);
-    box(12, -4, 3, 6, ink);
-    box(-12, -16, 25, 8, foam);
-    box(-6, -20, 13, 6, foam);
-    box(3, -10, 5, 8, foam);
+    drawBeerItem(c, t, reduce);
     c.restore();
   }
   if (h.ball) {
@@ -227,33 +221,27 @@ export function drawHouse(
     c.stroke();
     const cy = y - (reduce ? 20 : 70 * k);
     box(x - 1, cy - 66, 2, 53, ink);
-    for (let i = -3; i <= 3; i++)
-      for (let j = -3; j <= 3; j++)
-        if (i * i + j * j <= 11) {
-          box(x + i * 5 - 2, cy + j * 5 - 2, 5, 5, ink);
-          box(
-            x + i * 5 - 2,
-            cy + j * 5 - 2,
-            4,
-            4,
-            [foam, "#75eaff", "#e893ff", "#555ac8"][
-              (i + j + 8 + (reduce ? 0 : Math.floor(t * 10))) % 4
-            ],
-          );
-        }
+    box(x - 4, cy - 19, 9, 4, ink);
+    box(x - 2, cy - 18, 4, 2, "#b2aaff");
+    disco(c, x, cy);
+    for (let i = 0; i < 3; i++) {
+      const sparkle = reduce
+        ? 2
+        : 1 + Math.round(1.5 * (1 + Math.sin(t * 7 + i * 2)));
+      const dx = x + [-9, 11, 2][i],
+        dy = cy + [-7, 1, 11][i];
+      box(dx - sparkle, dy, 2 * sparkle + 1, 1, "#ffffff");
+      box(dx, dy - sparkle, 1, 2 * sparkle + 1, "#ffffff");
+    }
   }
   if (g.toppled) {
     const d = h.drum;
     c.translate(Math.round(d.x), Math.round(d.y));
     box(-23, 12, 46, 6, "#33152e73");
-    box(-22, -14, 43, 28, ink);
-    box(-19, -12, 38, 24, "#cac3cf");
-    box(-19, -10, 38, 8, "#fffce5");
-    for (const i of [-16, -6, 6, 16]) {
-      box(i, -14, 3, 28, ink);
-      box(i, -12, 2, 22, foam);
-    }
-    box(-20, -5, 4, 6, t >= d.ready ? gold : ink);
+    keg(c, 0, 0);
+    box(-19, -7, 5, 7, ink);
+    box(-18, -6, 3, 5, t >= d.ready ? gold : "#746389");
+    box(-18, -6, 2, 1, foam);
     if (t < d.until && !reduce)
       box(-18, -10 + (Math.floor(t * 90) % 20), 35, 2, foam);
   }

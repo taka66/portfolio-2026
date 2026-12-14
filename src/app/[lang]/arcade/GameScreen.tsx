@@ -41,7 +41,7 @@ import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Jukebox } from "./Jukebox";
 import { Ranking, beginRun, type Run } from "./Ranking";
-import { checkoutPreview } from "./house";
+import { checkoutPreview, tap } from "./house";
 import { Mixer, isRewardScreen } from "./audio";
 import {
   balance,
@@ -132,6 +132,8 @@ function demo() {
     preview() === "mix" ||
     preview() === "director" ||
     lossPreview() ||
+    preview() === "items" ||
+    preview() === "beer-item" ||
     preview() === "beer" ||
     preview() === "closing" ||
     preview() === "showtime" ||
@@ -419,6 +421,29 @@ export default function Game({ en }: { en: boolean }) {
             angle: 0,
             hot: false,
           });
+    }
+    if (preview() === "items") {
+      shift.street =
+        shift.floor.club =
+        shift.floor.tour =
+        shift.anniversary =
+          false;
+      shift.p = { x: 252, y: 118 };
+      shift.hp -= 21;
+      shift.night.house.tapReady = 0;
+      shift.encore.magnet = { x: 250, y: 50 };
+      shift.spawn = 15;
+      shift.need = 999;
+      for (let i = 0; i < 10; i++)
+        shift.drops.push({ x: 130 + i * 26, y: 200, value: i % 2 ? 4 : 1 });
+      shift.night.house.nextBall = 6;
+    }
+    if (preview() === "beer-item") {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.anniversary = false;
+      shift.p = { x: tap.x + 75, y: tap.y + 40 };
+      shift.night.house.tapReady = 0;
+      shift.spawn = 10;
     }
     if (preview() === "beer") {
       shift.street = shift.floor.club = shift.floor.tour = false;

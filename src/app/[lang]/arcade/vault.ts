@@ -1,3 +1,4 @@
+import { cashBox, royalBox, crown } from "./itemArt";
 import type { Point, Shift } from "./game";
 export const royalBeats = [980, 1200, 1400, 1580, 1740, 1880, 2470];
 export const rewardAt = (count: number, i: number) =>
@@ -139,21 +140,12 @@ export function drawChest(
       const h = reduce ? 30 : 22 + Math.floor(16 * Math.sin(age * 14 + i));
       block(-10 + i * 5, -15 - h, 3, h, i % 2 ? "#7affff77" : "#ffe55d88");
     }
-    for (const x of [-8, 0, 8]) block(x - 1, -19, 3, 5, "#ffe375");
-    block(-9, -16, 19, 2, "#fff7ca");
   }
-  const gold = royal ? "#89fff2" : "#ffc348",
-    edge = "#27102a";
-  block(-11, -12, 22, 14, edge);
-  block(-9, -14, 18, 3, edge);
-  block(-10, -11, 20, 12, royal ? "#5d2eac" : "#922435");
-  block(-9, -13, 18, 3, gold);
-  block(-9, -10, 18, 2, royal ? "#db79ff" : "#ee5c35");
-  block(-10, -6, 20, 2, edge);
-  for (const x of [-9, 7]) block(x, -11, 2, 12, gold);
-  block(-10, 0, 20, 1, gold);
-  block(-3, -8, 6, 6, gold);
-  block(-1, -6, 2, 3, edge);
+  c.save();
+  c.scale(2 / 3, 2 / 3);
+  if (royal) crown(c, 0, -25);
+  (royal ? royalBox : cashBox)(c, 0, -9);
+  c.restore();
   for (let i = 0; i < 6; i++) {
     const x = ((i * 17) % 29) - 14,
       y = reduce ? -16 : 1 - ((age * 22 + i * 11) % 24);

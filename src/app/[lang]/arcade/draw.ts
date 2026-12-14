@@ -1,3 +1,4 @@
+import { gem, bigGem, magnet, heart } from "./itemArt";
 import { drawHouse, checkout } from "./house";
 import { calls, drawBossScene } from "./holdout";
 import { drawRelay } from "./relay";
@@ -185,7 +186,6 @@ export function draw(
       rect(-4, -9, 8, 6, "#f5d79e");
       c.restore();
     }
-    if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
   dimRoom(c, s);
   drawFloor(c, s, reduce, en);
@@ -219,8 +219,10 @@ export function draw(
     if (!s.isDj) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
   }
-  if (s.floor.club && s.time >= e.nextHeal && s.hp < s.maxHp)
+  if (!s.street && s.time >= e.nextHeal && s.hp < s.maxHp) {
+    heart(c, 380, 40);
     text("+20 HP", 380, 26, mint);
+  }
   if (e.wet) {
     c.fillStyle = "#428eff66";
     c.beginPath();
@@ -230,7 +232,8 @@ export function draw(
   if (e.magnet) {
     const { x, y } = e.magnet;
     circle(x, y, 20, mint, 3);
-    text("XP", x, y + 6, mint, 17);
+    magnet(c, x, y);
+    text("XP", x, y + 31, mint, 12);
   }
   if (e.shot) {
     const k = (s.time - e.shot.born) / 0.7;
@@ -281,15 +284,11 @@ export function draw(
     text("!", h.x, h.y + 7, "#fff", 22);
   }
   for (const g of s.drops) {
-    c.save();
-    c.translate(g.x, g.y + Math.sin(g.x + s.time * 5) * 1.6);
-    c.rotate(Math.PI / 4);
-    const r = g.value > 1 ? 6 : 4;
-    rect(-r - 1, -r - 1, 2 * r + 2, 2 * r + 2, ink);
-    rect(-r, -r, 2 * r, 2 * r, g.value > 1 ? gold : mint);
-    rect(0, 0, r, r, "#147e9b");
-    rect(-r, -r, r, r, "white");
-    c.restore();
+    (g.value > 1 ? bigGem : gem)(
+      c,
+      g.x,
+      g.y + (reduce ? 0 : Math.sin(g.x + s.time * 5) * 1.6),
+    );
   }
   function person(
     id: number,

@@ -1,3 +1,4 @@
+import { bolt, crown } from "./itemArt";
 import { crowd, pop, popRadius } from "./house";
 import type { Guest, Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
@@ -194,11 +195,7 @@ export function drawHappening(
       c.fillText("×" + n, 0, -28);
     }
     if (id === "party") {
-      c.fillStyle = "#260e31";
-      c.fillRect(-12, -6, 24, 14);
-      c.fillStyle = color;
-      c.fillRect(-10, 1, 20, 5);
-      for (const j of [-8, 0, 8]) c.fillRect(j - 2, j ? -4 : -7, 4, 9);
+      crown(c, 0, 0);
     } else {
       c.fillStyle = "#140c30db";
       c.beginPath();
@@ -216,11 +213,7 @@ export function drawHappening(
           c.fillRect(j * 11 - 4, -9, 8, 2);
         }
       } else {
-        c.fillStyle = color;
-        for (let j = 0; j < 6; j++) {
-          c.fillRect(1 - j * 2, -12 + j * 2, 8, 2);
-          c.fillRect(1 - j * 2, j * 2, 8, 2);
-        }
+        bolt(c, 0, 0);
       }
     }
     c.restore();
