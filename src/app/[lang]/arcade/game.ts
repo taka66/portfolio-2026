@@ -284,6 +284,7 @@ export type Guest = Point & {
   step: number;
 };
 type Bottle = Point & {
+  bubble?: boolean;
   star?: boolean;
   source?: number;
   cascade?: boolean;
@@ -1418,6 +1419,7 @@ export class Shift {
         this.fever ||
         this.night.beats ||
         this.vault.magnet ||
+        this.night.events.rewardUntil > this.time ||
         this.time < this.infusions.leavesUntil
       ) {
         const t = Math.min(1, (dt * 320) / d);

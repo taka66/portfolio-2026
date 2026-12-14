@@ -1,3 +1,4 @@
+import { dimRoom, drawHappening, drawEventHud } from "./happenings";
 import { crewNames } from "@/lib/sales";
 import { voice } from "./story";
 import { drawSuper } from "./ultimate";
@@ -173,6 +174,7 @@ export function draw(
     }
     if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
+  dimRoom(c, s);
   drawFloor(c, s, reduce, en);
   if (s.floor.club && !s.finale)
     drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
@@ -592,6 +594,7 @@ export function draw(
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
+  drawHappening(c, s, props, reduce, left, top, vw, vh);
   pour(c, s, props);
   for (const b of s.shots) {
     if (b.star) {
@@ -613,7 +616,7 @@ export function draw(
         b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     if (!reduce) c.rotate(s.time * 10);
-    if (b.source === spotlightSource + 2 && !s.isStaff) {
+    if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
       circle(0, 0, 7, "#f8e490", 2);
       rect(-3, -5, 3, 3, "white");
     } else if (s.isStaff && !b.cascade)
@@ -1044,6 +1047,7 @@ export function draw(
         56,
       );
   }
+  drawEventHud(c, s, vw, en, arcadeFace);
   const line = s.canTalk && s.banter.line;
   if (line) {
     const [speaker, ja, english] = line;

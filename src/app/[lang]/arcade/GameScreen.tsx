@@ -33,6 +33,7 @@ import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { crewNames } from "@/lib/sales";
+import { events as barEvents } from "./happenings";
 import { lead, stories, voice } from "./story";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
@@ -70,6 +71,9 @@ function preview() {
     ? new URLSearchParams(location.search).get("preview")
     : null;
 }
+function eventPreview() {
+  return barEvents.find((id) => preview() === "event-" + id);
+}
 function storyPreview() {
   switch (preview()) {
     case "story-mune":
@@ -87,6 +91,7 @@ function isStaffPreview() {
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
+    !!eventPreview() ||
     !!storyPreview() ||
     evolutionPreviews.includes(preview() ?? "") ||
     preview() === "aroma" ||
@@ -127,6 +132,8 @@ function summary(g: Shift) {
     anniversary: g.anniversary,
     isStaff: g.isStaff,
     who: crewNames[lead(g)],
+    events: g.night.events.attempts,
+    cleared: g.night.events.cleared,
     guests: g.spotlight.visitors,
     shots: g.spotlight.shots,
     awakenings: g.spotlight.count,
@@ -580,6 +587,15 @@ export default function Game({ en }: { en: boolean }) {
       g.upgrades[diva] = 1;
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
+    }
+    const event = eventPreview();
+    if (event) {
+      shift.street = shift.floor.tour = shift.floor.club = false;
+      shift.anniversary = false;
+      shift.time = 58;
+      shift.night.events.remaining = [event];
+      shift.need = 999;
+      shift.floor.nextEvent = Infinity;
     }
     if (storyPreview()) {
       shift.time = 88;
@@ -1915,6 +1931,14 @@ export default function Game({ en }: { en: boolean }) {
                             <span>{t("来店客", "Guests")}</span>
                             {s.guests}
                           </div>
+                          {!!s.events && (
+                            <div>
+                              <span>
+                                {t("店内イベント達成", "Events cleared")}
+                              </span>
+                              {s.cleared}/{s.events}
+                            </div>
+                          )}
                           <div>
                             <span>{t("配ったショット", "Shots served")}</span>
                             {s.shots}

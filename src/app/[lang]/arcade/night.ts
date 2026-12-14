@@ -1,3 +1,4 @@
+import { Happenings } from "./happenings";
 import { equipment } from "./ledger";
 import type { Shift } from "./game";
 export const booth = { x: 755, y: 32 };
@@ -16,6 +17,7 @@ export const waves = [
   { time: 520, title: ["終電逃し", "LAST TRAIN"], kind: 1 },
 ];
 export class Night {
+  events = new Happenings();
   nextVip = 45;
   nextWave = 0;
   waveRemaining = 0;
@@ -54,7 +56,8 @@ export class Night {
       s.sound("bell");
     }
     const wave = waves[this.nextWave];
-    if (wave && t >= wave.time) {
+    const arriving = wave && t >= wave.time;
+    if (arriving) {
       this.nextWave++;
       this.announce(s, wave.title);
       this.waveKind = wave.kind;
@@ -71,6 +74,8 @@ export class Night {
       this.waveRemaining -= count;
       this.nextCohort = t + 1.6;
     }
+    if (arriving && wave.kind !== 1 && t - wave.time < 1) this.events.start(s);
+    this.events.tick(s);
     if (t - dt < 510 && s.lastRound) {
       this.announce(s, ["ラストオーダー", "LAST ORDERS"]);
       s.sound("boss");
