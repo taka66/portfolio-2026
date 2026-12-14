@@ -10,23 +10,22 @@ export function Marquee() {
       <svg viewBox="0 0 1672 941" width="100%" height="100%" fill="none">
         <g className={css.blink} strokeLinejoin="round">
           <path
-            fill="#ee955c"
-            d="M1169 180Q1188 157 1224 160L1215 171L1176 188Z"
+            fill="#b35432"
+            d="M1188 171Q1193 138 1241 161L1216 167L1190 172Z"
           />
           <path
-            fill="#f9b377"
-            d="M1175 181L1199 167L1221 164L1211 174L1176 188Z"
+            fill="#eb8851"
+            d="M1192 169Q1203 148 1236 161Q1214 163 1192 169Z"
           />
           <path
             fill="#170e18"
-            d="M1174 187L1188 180L1204 172L1223 162L1216 171L1205 175L1186 182Z"
+            d="M1188 169Q1213 166 1241 159Q1228 167 1188 171Z"
           />
           <path
-            fill="#be6443"
-            d="M1112 207Q1121 197 1139 193L1134 203L1120 218Z"
+            fill="#8f4428"
+            d="M1121 190Q1123 165 1149 179L1146 184L1126 194Z"
           />
-          <path fill="#e58c55" d="M1116 209L1136 198L1122 217Z" />
-          <path fill="#1b0c17" d="M1113 208L1121 212L1138 197L1121 218Z" />
+          <path fill="#1b0c17" d="M1122 190Q1132 191 1148 181Q1135 194 1124 193Z" />
         </g>
         <g className={css.dew}>
           <path fill="#252338" d="M833 437h4v7h2v6h-2v3h-5v-2h-2v-7h3z" />

@@ -1644,11 +1644,9 @@ export default function Game({ en }: { en: boolean }) {
                                 "url(/arcade/" +
                                 (id === "manager"
                                   ? "mune-skills"
-                                  : id === "staff"
-                                    ? look.replace("staff-", "megu-")
-                                    : id === "dj"
-                                      ? "dj-floor"
-                                      : id) +
+                                  : id === "dj"
+                                    ? "dj-floor"
+                                    : "select-" + (id === "staff" ? look : id)) +
                                 ".webp)",
                             }}
                           />
