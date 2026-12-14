@@ -5,6 +5,7 @@ export function drawBarCrew(
   beats: number,
   party: boolean,
   reduce: boolean,
+  away: boolean,
 ) {
   const step = reduce ? 0 : Math.floor(beats * 4);
   const bar = step % 16;
@@ -48,9 +49,9 @@ export function drawBarCrew(
   c.beginPath();
   c.rect(340, -170, 80, 115);
   c.clip();
-  pose(bartender, 380, -53, 49, dip);
+  pose(12 + bartender, 380, -46, 62, dip);
   c.restore();
-  pose(4 + dj, 760, -62, 46, dip);
+  if (!away) pose(8 + dj, 760, -54, 61, dip);
   if (reduce) return;
   for (let column = 0; column < 4; column++) {
     const level = 1 + ((step + column * 3) % (party ? 5 : 3));

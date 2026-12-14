@@ -34,6 +34,7 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "dj" ||
     preview() === "vibes" ||
     preview() === "skills" ||
     preview() === "impact" ||
@@ -153,6 +154,12 @@ export default function Game({ en }: { en: boolean }) {
     const shift = game.current;
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
+    if (preview() === "dj") {
+      shift.time = 6;
+      shift.p = { x: 548, y: 154 };
+      shift.spawn = Infinity;
+      shift.street = shift.floor.club = shift.floor.tour = false;
+    }
     if (preview() === "vibes") {
       shift.floor.vibes = true;
       for (let i = 0; i < 155; i++) shift.floor.light(shift.p);
@@ -392,6 +399,7 @@ export default function Game({ en }: { en: boolean }) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", blur);
+    const watchDj = preview() === "dj";
     art(!!(game.current?.floor.club || game.current?.floor.tour))
       .then((images) => {
         if (dead) return;
@@ -425,7 +433,8 @@ export default function Game({ en }: { en: boolean }) {
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
             while (acc >= 1 / 60) {
-              g.tick(1 / 60, x, y, reduced);
+              if (watchDj) g.time = g.time >= 21 ? 6 : g.time + 1 / 60;
+              else g.tick(1 / 60, x, y, reduced);
               acc -= 1 / 60;
             }
             audio.current?.music(g);

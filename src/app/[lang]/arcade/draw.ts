@@ -1,3 +1,4 @@
+import { djTrip, drawDj, drawService } from "./dj";
 import { barRoom, drawTables } from "./tables";
 import { drawFloor, tickets } from "./floor";
 import { grade, comboWindow, milestones } from "./encore";
@@ -20,7 +21,7 @@ export async function art(withClub = false) {
       "manager",
       "diva",
       "steps",
-      "bar-crew",
+      "crew-shift",
       "costumes",
       ...(withClub ? ["club"] : []),
     ].map(async (name) => {
@@ -104,13 +105,15 @@ export function draw(
     H + 246,
   );
   c.imageSmoothingEnabled = false;
-  if (!s.street && !s.floor.club && top < -40)
+  const trip = s.hasTables ? djTrip(s.time, reduce) : null;
+  if (s.hasTables && top < -40)
     drawBarCrew(
       c,
       images[6],
       beats,
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
+      !!trip,
     );
   const e = s.encore;
   if (!s.street && !s.floor.club) {
@@ -133,7 +136,11 @@ export function draw(
     if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
   drawFloor(c, s, reduce, en);
-  if (s.hasTables) drawTables(c);
+  if (s.hasTables) {
+    drawTables(c);
+    drawService(c, s.time, reduce);
+    if (trip) drawDj(c, images[6], trip);
+  }
   if (s.floor.club && s.time >= e.nextHeal && s.hp < s.maxHp)
     text("+20 HP", 380, 26, mint);
   if (e.wet) {

@@ -117,7 +117,7 @@ export function drawTables(c: CanvasRenderingContext2D) {
     box(glass + 2, -19, 1, 5, "#fff");
     box(-glass - 3, -13, 8, 3, "#9d6068");
     box(-glass - 2, -14, 6, 3, "#f4b44c");
-    if (index % 2) {
+    if (index % 2 && index !== 1) {
       box(-8, -23, 5, 8, ink);
       box(-7, -27, 3, 6, ink);
       box(-7, -22, 3, 6, "#207267");
