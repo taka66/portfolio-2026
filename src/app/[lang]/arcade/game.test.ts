@@ -82,6 +82,7 @@ it("makes standing still risky and allows a moving build to finish", () => {
       const g = new Shift();
       // Allow for the entrance, second verse and knockout while the shift clock is frozen.
       for (let i = 0; i < (duration + 6) * 60; i++) {
+        if (g.mode === "booking") g.night.house.answer(g, false);
         if (g.mode === "loot") g.vault.resume(g);
         if (g.mode === "pick")
           g.pick(

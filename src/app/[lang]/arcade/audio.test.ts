@@ -313,7 +313,7 @@ it.each([
   },
 );
 
-it.each(["loot", "pick"] as const)(
+it.each(["loot", "pick", "booking"] as const)(
   "keeps synth time and starts a late recording during %s",
   async (mode) => {
     const { Shift } = await import("./game");
@@ -384,12 +384,10 @@ it("ducks the same loop only for the royal fanfare", async () => {
   vi.stubGlobal("window", { AudioContext: class {} });
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        arrayBuffer: async () => new ArrayBuffer(8),
-      }),
+    vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    }),
   );
   try {
     mixer.ctx = Object.assign(ctx, {

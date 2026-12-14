@@ -313,6 +313,9 @@ type Fx = Point & {
   text: string;
 };
 export type Sound =
+  | "phone"
+  | "crazy"
+  | "checkout"
   | "slap"
   | "slapEnd"
   | "stir"
@@ -510,7 +513,8 @@ export class Shift {
   throwing = 0;
   moving = false;
   shake = 0;
-  mode: "loot" | "play" | "pause" | "pick" | "win" | "lost" = "play";
+  mode: "booking" | "loot" | "play" | "pause" | "pick" | "win" | "lost" =
+    "play";
   guests: Guest[] = [];
   shots: Bottle[] = [];
   drops: (Point & { value: number })[] = [];
@@ -766,13 +770,18 @@ export class Shift {
         until: this.windowEnd + 0.75,
       };
     }
-    if ([5, 12, 25].includes(this.volley)) {
-      if (this.volley >= 12) this.hitStop = this.volley >= 25 ? 0.085 : 0.045;
+    if (this.volley === 50 || this.volley === 100) {
+      this.hitStop = this.volley === 100 ? 0.22 : 0.14;
+      this.shake = 0.28;
+      this.sound(this.volley === 100 ? "checkout" : "crazy");
+      this.fx(this.p, 280, "#ffdd65", "", 0.68);
+    } else if ([5, 10, 25].includes(this.volley)) {
+      if (this.volley >= 10) this.hitStop = this.volley >= 25 ? 0.085 : 0.045;
       this.fx(this.p, 48 + this.volley * 2, "#ffda62", "", 0.54);
       this.sound(
-        this.volley === 5 ? "burst" : this.volley === 12 ? "smash" : "jackpot",
+        this.volley === 5 ? "burst" : this.volley === 10 ? "smash" : "jackpot",
       );
-      this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
+      this.shake = Math.max(this.shake, this.volley >= 10 ? 0.24 : 0.065);
     }
     this.chain++;
     if (g.role !== undefined) {
@@ -1044,6 +1053,7 @@ export class Shift {
       this.sound("boss");
       return;
     }
+    if (this.night.house.ring(this, dt)) return;
     const clockStep = dt;
     this.time += clockStep;
     if (!this.endless && this.time >= duration) {
@@ -1492,7 +1502,10 @@ export class Shift {
       }
     }
     this.guests = this.guests.filter((g) => g.hp > 0);
-    if (this.vault.collect(this, dt)) return;
+    // Let the full crew finish their checkout cut-in before opening the reward.
+    const checkingOut =
+      this.burstScore.count >= 100 && this.burstScore.until > this.time;
+    if (!checkingOut && this.vault.collect(this, dt)) return;
     this.drops = this.drops.filter((g) => {
       const d = dist(g, p);
       if (d < 14) {
@@ -1516,6 +1529,7 @@ export class Shift {
     });
     // Bank XP through the chest flight and the opening volley.
     if (
+      checkingOut ||
       this.encore.finish ||
       this.vault.drops.length ||
       this.vault.magnet > 0.5

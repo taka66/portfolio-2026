@@ -26,7 +26,7 @@ const tracks = {
 } as const;
 const hz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12);
 export function isRewardScreen(mode: string) {
-  return mode === "pick" || mode === "loot";
+  return mode === "booking" || mode === "pick" || mode === "loot";
 }
 export class Mixer {
   private rewardClock?: number;
@@ -309,6 +309,22 @@ export class Mixer {
       const f = id === "slap" ? 82.41 : 55;
       this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);
       this.note(f * 5, 0.055, 0.04, "sawtooth", 0, f * 2);
+      return;
+    }
+    if (id === "phone") {
+      for (const t of [0, 0.09, 0.32, 0.41])
+        for (const f of [740, 988]) this.note(f, 0.08, 0.03, "triangle", t);
+      return;
+    }
+    if (id === "crazy" || id === "checkout") {
+      const all = id === "checkout";
+      this.note(156, 0.4, 0.14, "sine", 0, 38);
+      const chord = all ? [48, 55, 60, 64, 67, 72, 79, 84] : [48, 55, 60, 67];
+      chord.forEach((n, i) =>
+        this.note(hz(n), 0.28, 0.045, "triangle", 0.075 * i),
+      );
+      if (all)
+        for (const t of [0.55, 0.63]) this.note(1976, 0.24, 0.04, "sine", t);
       return;
     }
     if (id === "stir") {

@@ -40,6 +40,7 @@ import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Jukebox } from "./Jukebox";
 import { Ranking, beginRun, type Run } from "./Ranking";
+import { checkoutPreview } from "./house";
 import { Mixer, isRewardScreen } from "./audio";
 import {
   balance,
@@ -98,6 +99,9 @@ function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
     teamPreviews.includes(preview() ?? "") ||
+    preview() === "booking" ||
+    preview() === "checkout" ||
+    preview() === "barrel" ||
     preview() === "overtime" ||
     !!eventPreview() ||
     !!storyPreview() ||
@@ -166,6 +170,7 @@ function summary(g: Shift) {
     overtime: g.endless,
     timedOut: g.mode === "lost" && g.time === duration && !g.endless,
 
+    offer: g.night.house.offer,
     prizes: g.vault.prizes,
     choices: [...g.choices],
     redraws: g.redraws,
@@ -266,6 +271,8 @@ export default function Game({ en }: { en: boolean }) {
   }, []);
   const rank = Math.min(10, Math.floor(record.tips / 30));
   const playing = mode === "play";
+  const menuOpen =
+    !playing && mode !== "loot" && mode !== "loading" && mode !== "booking";
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
   const dailyAvailable = false;
   const [daily, setDaily] = useState(false),
@@ -661,6 +668,28 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
+    if (["booking", "checkout", "barrel"].includes(preview() ?? "")) {
+      const barrel = preview() === "barrel";
+      shift.street =
+        shift.floor.club =
+        shift.floor.tour =
+        shift.anniversary =
+          false;
+      shift.time = barrel ? 363 : preview() === "checkout" ? 315 : 124.5;
+      shift.boss = barrel ? 3 : shift.time > 300 ? 2 : 1;
+      shift.night.nextWave = shift.time > 300 ? 3 : 1;
+      shift.floor.nextEvent = shift.encore.nextSpecial = Infinity;
+      shift.hurt = 30;
+      shift.need = 99999;
+      shift.debuted = true;
+      if (preview() === "checkout") {
+        checkoutPreview(shift);
+      }
+      if (barrel) {
+        shift.night.house.nextBall = shift.time + 5;
+        shift.p = { x: 292, y: 375 };
+      }
+    }
     const event = eventPreview();
     if (event) {
       shift.street = shift.floor.tour = shift.floor.club = false;
@@ -697,6 +726,12 @@ export default function Game({ en }: { en: boolean }) {
     }
   };
   const getAudio = useCallback(() => audio.current, []);
+  const answer = useCallback((yes: boolean) => {
+    const g = game.current;
+    if (g?.mode !== "booking") return;
+    g.night.house.answer(g, yes);
+    setMode("play");
+  }, []);
   const resumeLoot = useCallback(() => {
     const g = game.current;
     if (g?.mode !== "loot") return;
@@ -814,6 +849,13 @@ export default function Game({ en }: { en: boolean }) {
       if (document.querySelector("dialog[open]")) return;
       const k = e.key.toLowerCase();
       if (e.repeat) return;
+      if (game.current?.mode === "booking") {
+        if (k === "1" || k === "2" || k === "escape") {
+          e.preventDefault();
+          answer(k === "1");
+        }
+        return;
+      }
       if (game.current?.mode === "loot") {
         if (k === " " || k === "enter") {
           e.preventDefault();
@@ -844,6 +886,7 @@ export default function Game({ en }: { en: boolean }) {
     const toast = preview() === "toast";
     const service = preview() === "service" || preview() === "service-tai";
     const showBoss = bossPreview();
+    const autoPop = preview() === "checkout";
     const watchDj = preview() === "dj" || toast;
     art(
       !!(
@@ -895,7 +938,9 @@ export default function Game({ en }: { en: boolean }) {
                       : 6
                     : g.time + 1 / 60;
               else {
-                g.tick(1 / 60, x, y, reduced);
+                if (autoPop && g.night.house.bottle)
+                  g.tick(1 / 60, 0, g.time < 315.65 ? 0 : -1, reduced);
+                else g.tick(1 / 60, x, y, reduced);
                 if (
                   showBoss &&
                   g.mode === "play" &&
@@ -1038,7 +1083,7 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [active, en, pick, save, resumeLoot, look]);
+  }, [answer, active, en, pick, save, resumeLoot, look]);
   const title = !active && mode !== "opening";
   return (
     <main
@@ -1752,7 +1797,50 @@ export default function Game({ en }: { en: boolean }) {
               audio={getAudio}
             />
           )}
-          {s && !playing && mode !== "loot" && mode !== "loading" && (
+          {s && mode === "booking" && (
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="booking-title"
+              className={css.overlay}
+            >
+              <article className={css.booking}>
+                <label>☎　INCOMING CALL</label>
+                <h2 id="booking-title">
+                  {en
+                    ? "Room for " + s.offer + "?"
+                    : "今から" + s.offer + "人、入れる？"}
+                </h2>
+                <p>
+                  {en
+                    ? "Get " +
+                      s.offer +
+                      " KOs in 20s for " +
+                      (s.offer === 30 ? 7 : 10) +
+                      " upgrades."
+                    : "20秒で" +
+                      s.offer +
+                      "人撃破 → 宝箱で" +
+                      (s.offer === 30 ? 7 : 10) +
+                      "つ強化"}
+                </p>
+                <p>
+                  {en
+                    ? "Gather guests in the ring, then touch the bottle."
+                    : "金の輪に客を集めて、ボトルに触れて抜栓！"}
+                </p>
+                <div>
+                  <button onClick={() => answer(true)}>
+                    1　{en ? "Come in!" : "入れる！"}
+                  </button>
+                  <button onClick={() => answer(false)}>
+                    2　{en ? "Pass" : "断る"}
+                  </button>
+                </div>
+              </article>
+            </section>
+          )}
+          {s && menuOpen && (
             <section className={css.overlay}>
               <article>
                 <label>LAST CALL　 /　 LV {s.level}</label>

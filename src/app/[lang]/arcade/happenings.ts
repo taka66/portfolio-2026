@@ -1,3 +1,4 @@
+import { crowd, pop, popRadius } from "./house";
 import type { Guest, Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 import { projectile } from "./projectiles";
@@ -116,20 +117,7 @@ export class Happenings {
       if (i < 0) return;
       const [p] = this.spots.splice(i, 1);
       if (id === "champagne") {
-        const count = 12 * (3 - this.spots.length);
-        for (let j = 0; j < count; j++) {
-          const a = (j * 2 * Math.PI) / count;
-          g.shots.push({
-            ...p,
-            vx: 340 * Math.cos(a),
-            vy: 340 * Math.sin(a),
-            life: 1.15,
-            source: 20,
-            bubble: true,
-          });
-        }
-        g.floor.burst(g, p, 115, 3, "POP!", details[id].color);
-        g.sound("pop");
+        pop(g, p, 12 * (3 - this.spots.length));
       } else {
         g.fx(p, 100, details[id].color, "ON!", 0.5);
         g.sound("zing");
@@ -167,11 +155,12 @@ export function drawHappening(
   h: number,
 ) {
   const e = s.night.events,
-    id = e.active;
+    bottle = s.night.house.bottle,
+    id = bottle ? "champagne" : e.active;
   if (!id) return;
   const color = details[id].color;
   c.save();
-  for (const p of e.targets) {
+  for (const p of bottle ? [bottle] : e.targets) {
     const x = Math.round(p.x),
       y = Math.round(p.y) - (id === "party" ? 59 : 0);
     const px = clamp(x, left + 23, left + w - 23),
@@ -187,6 +176,22 @@ export function drawHappening(
         c.fillRect(19 - 3 * Math.abs(i), i * 3 - 1, 4, 3);
       c.restore();
       c.scale(0.72, 0.72);
+    }
+    if (id === "champagne" && !offscreen) {
+      const n = crowd(s, p);
+      c.strokeStyle = n >= 10 ? "#ffe373cc" : "#ffe37365";
+      c.lineWidth = 2;
+      c.setLineDash([6, 9]);
+      c.beginPath();
+      c.arc(0, 0, popRadius, 0, 2 * Math.PI);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "#170f27";
+      c.fillRect(-22, -42, 44, 18);
+      c.fillStyle = color;
+      c.font = "bold 14px monospace";
+      c.textAlign = "center";
+      c.fillText("×" + n, 0, -28);
     }
     if (id === "party") {
       c.fillStyle = "#260e31";
@@ -232,6 +237,37 @@ export function drawEventHud(
 ) {
   const e = s.night.events,
     id = e.active;
+  const booking = s.night.house;
+  if (booking.target && s.canTalk) {
+    const left = Math.ceil(booking.deadline - s.time);
+    const count = Math.min(booking.target, s.kills - booking.before);
+    c.save();
+    c.fillStyle = "#140925ed";
+    c.fillRect(
+      vw / 2 - Math.min(vw - 16, 356) / 2,
+      5,
+      Math.min(vw - 16, 356),
+      31,
+    );
+    c.fillStyle = left <= 5 ? "#ff8682" : "#ffe373";
+    c.font = "bold 15px " + font;
+    c.textAlign = "center";
+    const hint = booking.bottle
+      ? en
+        ? "Lure to bottle"
+        : "集めて抜栓！"
+      : en
+        ? "Group"
+        : "団体予約";
+    c.fillText(
+      hint + "   " + count + "/" + booking.target + " KO   " + left + "s",
+      vw / 2,
+      26,
+      Math.min(338, vw - 25),
+    );
+    c.restore();
+    return;
+  }
   if ((!id && e.rewardUntil <= s.time) || !s.canTalk || s.banter.line) return;
   const width = Math.min(vw - 18, 336),
     x = (vw - width) / 2;

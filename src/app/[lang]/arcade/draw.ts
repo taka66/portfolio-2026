@@ -1,3 +1,4 @@
+import { drawHouse, checkout } from "./house";
 import { calls, drawBossScene } from "./holdout";
 import { drawRelay } from "./relay";
 import { dimRoom, drawHappening, drawEventHud } from "./happenings";
@@ -190,6 +191,14 @@ export function draw(
     drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
     drawTables(c, s.toppled);
+    drawHouse(c, s, reduce);
+    const house = s.night.house;
+    if (house.enabled(s)) {
+      if (s.time >= house.tapReady)
+        text(en ? "BEER →" : "ビール →", 124, 20, gold, 12);
+      if (s.toppled && s.time >= house.drum.ready)
+        text(en ? "PUSH" : "押す", house.drum.x, house.drum.y - 21, mint, 13);
+    }
     if (s.time >= 180 && !reduce) {
       c.save();
       c.globalAlpha = s.time >= 420 ? 0.13 : 0.06;
@@ -1090,7 +1099,7 @@ export function draw(
       );
   }
   drawEventHud(c, s, vw, en, arcadeFace);
-  const line = s.canTalk && s.banter.line;
+  const line = !s.night.house.target && s.canTalk && s.banter.line;
   if (line) {
     const [speaker, ja, english] = line;
     const color = voice[speaker];
@@ -1113,18 +1122,54 @@ export function draw(
   const score = s.burstScore;
   if (
     score.until > s.time &&
-    !e.cut &&
-    e.cheersUntil <= s.time &&
-    !e.evolution &&
+    (score.count >= 100 ||
+      (!e.cut && e.cheersUntil <= s.time && !e.evolution)) &&
     !e.finish
   ) {
-    const big = score.count >= 12,
-      color = score.count >= 25 ? "#ff78ac" : gold;
-    const y = Math.max(65, vh * 0.22) + (floor.receiptUntil > s.time ? 48 : 0);
+    const n = score.count;
+    const label =
+      n >= 100
+        ? en
+          ? "CHECK OUT!"
+          : "全員お会計！"
+        : n >= 50
+          ? "CRAZY!"
+          : n >= 25
+            ? "EXCELLENT!"
+            : n >= 10
+              ? "GOOD!"
+              : "";
+    const color =
+      n >= 100 ? "#ffe680" : n >= 50 ? "#56ffed" : n >= 25 ? "#ff78ac" : gold;
+    const y = Math.max(76, vh * 0.22) + (floor.receiptUntil > s.time ? 48 : 0);
     c.save();
     c.globalAlpha = Math.min(1, (score.until - s.time) * 5);
-    text(score.count + " K.O.!", vw / 2, y, color, big ? 33 : 21);
-    text(score.amount + " DMG", vw / 2, y + 21, "#fff6d8", 15);
+    if (n >= 100) {
+      const w = Math.min(320, vw - 24, vh * 0.65);
+      c.drawImage(
+        images[images.length - (s.isStaff ? 8 : 5)],
+        0,
+        482,
+        640,
+        156,
+        (vw - w) / 2,
+        y - 27,
+        w,
+        w * 0.244,
+      );
+      checkout(c, vw, y + w * 0.244, 1.3 - (score.until - s.time), reduce);
+      c.translate(0, w * 0.244);
+    }
+    const bump = reduce ? 0 : Math.max(0, score.until - s.time - 1.05) * 16;
+    const size = Math.min(vw / 11, n >= 50 ? 31 : 25);
+    text(label || n + " K.O.!", vw / 2, y, color, label ? size + bump : 21);
+    text(
+      (label ? n + " KO  " : "") + score.amount + " DMG",
+      vw / 2,
+      y + 21,
+      "#fff6d8",
+      15,
+    );
     c.restore();
   }
   if (

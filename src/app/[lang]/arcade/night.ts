@@ -1,3 +1,4 @@
+import { House } from "./house";
 import { Happenings } from "./happenings";
 import { equipment } from "./ledger";
 import type { Shift } from "./game";
@@ -17,6 +18,7 @@ export const waves = [
   { time: 520, title: ["終電逃し", "LAST TRAIN"], kind: 1 },
 ];
 export class Night {
+  house = new House();
   events = new Happenings();
   nextVip = 45;
   nextWave = 0;
@@ -76,6 +78,7 @@ export class Night {
     }
     if (arriving && wave.kind !== 1 && t - wave.time < 1) this.events.start(s);
     this.events.tick(s);
+    this.house.tick(s, dt);
     if (t - dt < 510 && s.lastRound) {
       this.announce(s, ["ラストオーダー", "LAST ORDERS"]);
       s.sound("boss");
@@ -91,6 +94,10 @@ export class Night {
     }
     if (this.beats && t >= this.nextBeat) {
       this.beats--;
+      if (!this.beats && this.house.enabled(s)) {
+        s.floor.burst(s, booth, 320, 5, "OVERLOAD!", "#5cfff3");
+        s.sound("smash");
+      }
       this.nextBeat += 60 / (s.finale && s.finale.hp > 0 ? 156 : 144);
       s.fx(p, 370, this.beats % 2 ? "#36ffda" : "#ff48bb", "", 0.49);
       s.sound("bass");
