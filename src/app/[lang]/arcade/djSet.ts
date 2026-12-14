@@ -265,6 +265,7 @@ export function drawSet(
   c: CanvasRenderingContext2D,
   set: DjSet,
   reduce: boolean,
+  cap: HTMLImageElement,
 ) {
   for (const h of set.hazards) {
     c.save();
@@ -295,14 +296,20 @@ export function drawSet(
       c.fillStyle = "#201637";
       for (let i = -9; i < 10; i += 3) c.fillRect(i, 0, 1, 5);
     } else if (h.kind === "cap" && h.live) {
-      if (!reduce) c.rotate(set.age * 9);
-      c.fillStyle = "#e81b42";
-      c.beginPath();
-      c.arc(0, 1, 16, Math.PI, 2 * Math.PI);
-      c.fill();
-      c.fillRect(-16, 0, 40, 6);
-      c.fillStyle = "#fff";
-      c.fillRect(2, -9, 9, 6);
+      // One full turn every half second. Hold the three-quarter view in reduced motion.
+      const frame = reduce ? 2 : (2 + Math.floor((set.age - 1) * 24)) % 12;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(
+        cap,
+        (frame % 4) * 48,
+        Math.floor(frame / 4) * 36,
+        48,
+        36,
+        -28,
+        -21,
+        56,
+        42,
+      );
     } else if (h.r === 9) {
       c.fillStyle = "#e4ffff";
       c.fillRect(-8, -11, 16, 22);

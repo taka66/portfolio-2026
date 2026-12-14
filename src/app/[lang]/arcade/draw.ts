@@ -30,7 +30,7 @@ export async function art(withClub = false) {
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor"] : []),
+      ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -473,7 +473,7 @@ export function draw(
     rect(3, 3, 4, 4, "#178ace");
     c.restore();
   }
-  if (s.floor.club) drawSet(c, s.djSet, reduce);
+  if (s.floor.club) drawSet(c, s.djSet, reduce, images[13]);
   drawSpecials(c, s.specials);
   drawInfusions(c, s, reduce);
   pour(c, s);
