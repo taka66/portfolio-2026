@@ -425,3 +425,11 @@
     }
   }
 }
+.list {
+  --skill-size: 48px;
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .list {
+    --skill-size: 32px;
+  }
+}

@@ -1,0 +1,10 @@
+.icon {
+  display: inline-block;
+  width: var(--skill-size, 20px);
+  aspect-ratio: 1;
+  vertical-align: middle;
+  background: url("/arcade/skills.webp") no-repeat;
+  background-size: 500% 400%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 #0c0624a8);
+}

@@ -4,11 +4,13 @@ import { achievements, badges, dailySeed, director } from "./encore";
 import { shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
+import { Opening } from "./Opening";
 import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
 import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
+import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
@@ -22,6 +24,7 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "skills" ||
     preview() === "sss" ||
     preview() === "royal" ||
     preview() === "mix" ||
@@ -65,7 +68,7 @@ export default function Game({ en }: { en: boolean }) {
     stick = useRef<Stick | null>(null),
     audio = useRef<Mixer | null>(null);
   const [mode, setMode] = useState<
-    Shift["mode"] | "title" | "loading" | "error"
+    Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
   const [shop, setShop] = useState(false),
     [street, setStreet] = useState(false),
@@ -112,6 +115,15 @@ export default function Game({ en }: { en: boolean }) {
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
   const [daily, setDaily] = useState(false),
     [costume, setCostume] = useState(false);
+  const playTheme = () => {
+    if (!sound) return;
+    audio.current ??= new Mixer();
+    audio.current.opening();
+  };
+  const finishOpening = useCallback(() => {
+    audio.current?.endOpening();
+    setMode("loading");
+  }, []);
   const start = (retry = false) => {
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
@@ -130,6 +142,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.street = false;
       shift.upgrades[[1, 3, 4, 5, 9, 10, 11][day % 7]] = 1;
     }
+    if (preview() === "skills") shift.xp = shift.need;
     if (preview() === "royal") shift.vault.drop(shift.p, 0, 0.98);
     if (preview() === "sss") {
       shift.chain = shift.peak = 119;
@@ -215,7 +228,13 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    setMode(retry ? "play" : "loading");
+    if (!retry && !demo()) {
+      playTheme();
+      setMode("opening");
+    } else {
+      audio.current.endOpening();
+      setMode(retry ? "play" : "loading");
+    }
   };
   const getAudio = useCallback(() => audio.current, []);
   const resumeLoot = useCallback(() => {
@@ -263,10 +282,11 @@ export default function Game({ en }: { en: boolean }) {
     });
     return () => {
       cancelAnimationFrame(init);
+      audio.current?.endOpening();
       void audio.current?.ctx?.close();
     };
   }, []);
-  const active = mode !== "title" && mode !== "error";
+  const active = mode !== "opening" && mode !== "title" && mode !== "error";
   useEffect(() => {
     if (!active) return;
     const c = board.current!.getContext("2d")!;
@@ -409,7 +429,7 @@ export default function Game({ en }: { en: boolean }) {
       document.removeEventListener("visibilitychange", blur);
     };
   }, [active, en, pick, save, resumeLoot]);
-  const title = !active;
+  const title = !active && mode !== "opening";
   return (
     <main
       className={[css.shell, arcadeClasses].join(" ")}
@@ -420,7 +440,9 @@ export default function Game({ en }: { en: boolean }) {
           onClick={() => {
             audio.current ??= new Mixer();
             audio.current.toggle(!sound);
-            if (!sound) audio.current.fx("xp");
+            if (!sound && (title || mode === "opening"))
+              audio.current.opening();
+            else if (!sound) audio.current.fx("xp");
             setSound(!sound);
           }}
           aria-pressed={sound}
@@ -428,7 +450,12 @@ export default function Game({ en }: { en: boolean }) {
           {sound ? "♫ ON" : "♫ OFF"}
         </button>
         {title && !shop && (
-          <button onClick={() => setShop(true)}>
+          <button
+            onClick={() => {
+              playTheme();
+              setShop(true);
+            }}
+          >
             {t("店舗・図鑑", "SHOP")}
           </button>
         )}
@@ -438,8 +465,14 @@ export default function Game({ en }: { en: boolean }) {
           </button>
         )}
       </div>
-      {title ? (
-        <section className={css.title}>
+      {mode === "opening" ? (
+        <Opening en={en} finish={finishOpening} audio={getAudio} />
+      ) : title ? (
+        <section
+          className={css.title}
+          onPointerDown={playTheme}
+          onKeyDown={playTheme}
+        >
           <Marquee />
           {!shop && (
             <div className={css.brand}>
@@ -510,7 +543,9 @@ export default function Game({ en }: { en: boolean }) {
                 {recipes.map((r, i) => (
                   <p key={i}>
                     {record.book & (1 << i) ? "✦ " + r.name[+en] : "？？？"}
-                    　·　{menu[r.base][+en]} ＋ {menu[r.partner][+en]}
+                    　·　
+                    <SkillIcon id={r.base} /> {menu[r.base][+en]} ＋{" "}
+                    <SkillIcon id={r.partner} /> {menu[r.partner][+en]}
                   </p>
                 ))}
                 {unsaved && (
@@ -732,7 +767,9 @@ export default function Game({ en }: { en: boolean }) {
                                 }}
                               />
                             ) : (
-                              <span>{menu[id][4]}</span>
+                              <span className={css.skillArt}>
+                                <SkillIcon id={id} />
+                              </span>
                             )}
                             <strong>
                               {i + 1}.{" "}
@@ -820,8 +857,9 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={base + "-" + partner}>
                                 <span>
                                   {s.upgrades[base] >= level ? "✓ " : ""}
-                                  {menu[base][+en]} ＋{" "}
+                                  <SkillIcon id={base} /> {menu[base][+en]} ＋{" "}
                                   {s.upgrades[partner] >= level ? "✓ " : ""}
+                                  <SkillIcon id={partner} />{" "}
                                   {menu[partner][+en]}
                                   {level > 1 ? " (Lv.3 × 2)" : ""}
                                 </span>

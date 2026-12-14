@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { Mixer } from "./audio";
 import { rewardAt, type Prize } from "./vault";
 import { menu } from "./game";
+import { SkillIcon } from "./SkillIcon";
 import css from "./treasure.module.css";
 
 export function Treasure({
@@ -144,7 +145,7 @@ export function Treasure({
         <div className={css.list}>
           {prizes.map(({ id, level }, i) => (
             <div key={i} style={{ animationDelay: rewardAt(count, i) + "ms" }}>
-              <span>{id < 0 ? "✦" : menu[id][4]}</span>
+              <span>{id < 0 ? "✦" : <SkillIcon id={id} />}</span>
               <strong>
                 {id < 0 ? (en ? "Reserve" : "秘蔵酒") : menu[id][+en]}
               </strong>

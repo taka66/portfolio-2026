@@ -31,6 +31,21 @@ export class Mixer {
   track = "";
   started = 0;
   streak = 0;
+  private theme?: HTMLAudioElement;
+  opening() {
+    if (this.theme) return;
+    const theme = new Audio("/arcade/lounge.mp3");
+    this.theme = theme;
+    theme.loop = true;
+    theme.volume = 0.72;
+    void theme.play().catch(() => {
+      if (this.theme === theme) this.theme = undefined;
+    });
+  }
+  endOpening() {
+    this.theme?.pause();
+    this.theme = undefined;
+  }
   private fanfare?: AudioBuffer;
   private loading = false;
   private release?: () => void;
@@ -108,6 +123,7 @@ export class Mixer {
         this.note(n, 0.7, 0.045, "sine", 0.11);
   }
   toggle(on: boolean) {
+    if (!on) this.endOpening();
     this.enabled = on;
     if (on && window.AudioContext) {
       this.ctx ??= new window.AudioContext();

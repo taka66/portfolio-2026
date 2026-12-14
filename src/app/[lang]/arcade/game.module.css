@@ -193,14 +193,16 @@
   flex: 1;
   max-width: 320px;
 }
-.shell i {
+.hud i,
+.xp i {
   display: block;
   height: 7px;
   background: #39304c;
   overflow: hidden;
   border-radius: 1px;
 }
-.shell b {
+.hud b,
+.xp b {
   display: block;
   height: 100%;
   background: var(--rose);
@@ -854,4 +856,22 @@
   font-style: normal;
   color: #fff5da;
   font-weight: 500;
+}
+.choices .skillArt {
+  --skill-size: 64px;
+  display: grid;
+  place-items: center;
+  height: 72px;
+}
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  .choices .skillArt {
+    --skill-size: 44px;
+    height: 48px;
+  }
+}
+@media (max-height: 520px) {
+  .choices .skillArt {
+    --skill-size: 36px;
+    height: 38px;
+  }
 }
