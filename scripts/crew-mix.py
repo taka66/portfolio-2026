@@ -1,5 +1,5 @@
 """Arrange three ACE FLACs as drum-backed 16-bar loops and 6-second super cues.
-Usage: python3 scripts/crew-mix.py OUTPUT MUNE.flac MEGU.flac TAI.flac
+Usage: python3 scripts/crew-mix.py [--set] OUTPUT MUNE.flac MEGU.flac TAI.flac
 Requires numpy and ffmpeg. Outputs audition files only, never modifies sources.
 """
 from pathlib import Path
@@ -80,21 +80,23 @@ def export(name,x):
         raise ValueError(f'Invalid output: {name}')
     print(name.name,len(check)/RATE,'seconds, peak',round(float(np.max(np.abs(check))),3))
 
-def arrange(dest,src,hero,bpm,target):
+def arrange(dest,src,hero,bpm,target,live_set=False):
     x=decode(src)
     pulse,start=grid(x,target)
     x=x/max(.001,np.sqrt(np.mean(x*x)))*.125
     for cue in [False,True]:
-        tempo=120 if cue else bpm
+        tempo=120 if cue and not live_set else bpm
         y=stretch(x[start:],tempo/pulse)
         beat=RATE*60/tempo
-        n=round((12 if cue else 64)*beat)
+        n=6*RATE if cue else round(64*beat)
         starts=[round(i*beat) for i in range(4, int((len(y)-n)/beat),4)]
         if not starts:
             raise ValueError('Render a longer take')
         if cue:
             # Pick a loud solo, leaving two beats of silence before Tai’s drop.
-            i=max(starts,key=lambda j:np.mean(y[j:j+n]**2))
+            # Keep the loudest five seconds following Tai's one-second break.
+            window=n-RATE if live_set and hero=='tai' else n
+            i=max(starts,key=lambda j:np.mean(y[j:j+window]**2))
             z=y[i:i+n].copy()
             if hero=='tai':
                 z[:RATE]=0
@@ -107,25 +109,66 @@ def arrange(dest,src,hero,bpm,target):
             def cost(i):
                 def spec(a):
                     return np.log1p(abs(np.fft.rfft(y[a-fade:a+fade].mean(axis=1))))
-                return np.mean((spec(i)-spec(i+n))**2)
+                seam=np.mean((spec(i)-spec(i+n))**2)
+                if live_set and hero=='megu':
+                    # Prefer a quiet opening and a crest near the end.
+                    bar=round(4*beat)
+                    quiet=np.mean(y[i:i+bar*3]**2)
+                    crest=np.mean(y[i+bar*11:i+bar*15]**2)
+                    return seam*(.5+quiet/max(crest,1e-8))
+                return seam
             i=min(starts,key=cost)
             z=y[i:i+n].copy()
             phase=np.linspace(0,np.pi/2,fade)[:,None]
             z[-fade:]=z[-fade:]*np.cos(phase)+y[i-fade:i]*np.sin(phase)
-        if hero=='tai':
+        if live_set:
+            if not cue and hero=='megu':
+                # A gentle dynamic arc, with a one-bar return to the Rhodes.
+                gain=np.interp(np.arange(n)/n*16,[0,4,8,12,15,16],
+                               [.73,.76,.91,1.08,1.14,.73])
+                z*=gain[:,None]
+            if hero=='tai':
+                # Preserve the generated kick and duck only slightly.
+                phase=np.arange(n)%beat/beat
+                z*=np.minimum(1,.82+phase*1.8)[:,None]
+        elif hero=='tai':
             phase=np.arange(n)%beat/beat
             z*=np.minimum(1,.43+phase*2.4)[:,None]
-        if hero=='megu':
-            z=np.tanh(2.1*z)/1.8
-        percussion(z,tempo,hero,cue)
+        if not live_set:
+            if hero=='megu':
+                z=np.tanh(2.1*z)/1.8
+            percussion(z,tempo,hero,cue)
         if cue:
             z[-6615:]*=np.linspace(1,0,6615)[:,None]
         export(dest/(hero+('-super' if cue else '')+'.mp3'),z)
 
+def preview(dest):
+    page = """<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAST CALL / CREW SET</title>
+<style>
+body{background:#130e20;color:#fff5db;font:16px system-ui;margin:32px auto;padding:0 18px;max-width:650px}
+h1,h2{font-family:monospace;color:#ffd263}h2{border-top:1px solid #63546e;padding-top:20px}
+audio{display:block;width:100%;margin:8px 0 14px}small{color:#5af5d6}
+</style><h1>LAST CALL / CREW SET</h1>"""
+    for hero,bpm,style in [('mune',160,'インディーパンク / オルタナ'),
+                           ('megu',100,'スローステップ / ソウルポップ'),
+                           ('tai',144,'フェスEDM')]:
+        page+=f'<h2>{hero.title()} · {bpm} BPM</h2><small>{style}</small>'
+        page+=f'<p>通常戦（ループ）</p><audio controls loop src="{hero}.mp3"></audio>'
+        page+=f'超必殺技（6秒）<audio controls src="{hero}-super.mp3"></audio>'
+    page+="""<script>document.addEventListener('play',e=>{
+      document.querySelectorAll('audio').forEach(a=>{if(a!==e.target)a.pause()})
+    },true)</script></html>"""
+    (dest/'index.html').write_text(page,encoding='utf-8')
+
 if __name__=='__main__':
-    out,mune,megu,tai=sys.argv[1:]
+    live_set=sys.argv[1]=='--set'
+    out,mune,megu,tai=sys.argv[2 if live_set else 1:]
     dest=Path(out)
     dest.mkdir(exist_ok=True,parents=True)
-    arrange(dest,mune,'mune',116,116)
-    arrange(dest,megu,'megu',136,136)
-    arrange(dest,tai,'tai',144,144)
+    tempos=(160,100,144) if live_set else (116,136,144)
+    for src,hero,bpm in zip((mune,megu,tai),('mune','megu','tai'),tempos):
+        arrange(dest,src,hero,bpm,bpm,live_set)
+    if live_set:
+        preview(dest)
