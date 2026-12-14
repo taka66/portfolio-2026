@@ -1,3 +1,4 @@
+import { drawInfusions } from "./infusions";
 import { drawFixtures, warnings } from "./fixtures";
 import { equipment } from "./ledger";
 import { secrets } from "./secrets";
@@ -448,6 +449,7 @@ export function draw(
     c.restore();
   }
   drawSpecials(c, s.specials);
+  drawInfusions(c, s, reduce);
   pour(c, s);
   for (const b of s.shots) {
     if (b.star) {
@@ -774,7 +776,29 @@ export function draw(
           mint,
         );
     }
-    text("MIX  READY", vw / 2, y - 12, mint, 11);
+    if (e.advanced) {
+      const progress = reduce ? 1 : Math.min(1, (1.55 - e.until + s.time) * 2);
+      for (const side of [-1, 1]) {
+        rect(vw / 2, y - 30, side * half * progress, 3, gold);
+        rect(vw / 2, y + 25, side * half * progress, 3, mint);
+        for (let j = 0; j < 5; j++) {
+          const x = vw / 2 + side * (half - 22 - j * 12),
+            h =
+              y -
+              32 -
+              (reduce ? 5 : Math.sin(progress * Math.PI) * ((j % 3) + 1) * 8);
+          rect(x - 1, h - 3, 2, 7, gold);
+          rect(x - 3, h - 1, 7, 2, gold);
+        }
+      }
+    }
+    text(
+      e.advanced ? (en ? "EVOLUTION" : "進化完成") : "MIX  READY",
+      vw / 2,
+      y - 12,
+      mint,
+      11,
+    );
     text(
       e.evolution[+en],
       vw / 2,

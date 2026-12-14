@@ -94,6 +94,7 @@ export class Specials {
         s.sound("zing");
       }
     }
+    let poured = false;
     if (u[fizz] && this.timers[1] <= 0) {
       const target = nearest(p, guests, 330);
       if (target) {
@@ -129,6 +130,7 @@ export class Specials {
             }
           }
         }
+        poured = true;
         this.timers[1] = 4.4 - 0.45 * u[fizz];
         s.sound("pop");
       }
@@ -155,6 +157,7 @@ export class Specials {
         });
         this.timers[2] = 0.18;
       }
+      if (poured) s.infusions.uncork(s);
       this.pulse -= dt;
       if (this.pulse <= 0) {
         this.pulse = 0.4;

@@ -104,6 +104,7 @@ export class Drinks {
         hit = true;
       }
       if (hit) {
+        if (!echo) s.infusions.kick(s);
         if (!echo && u[2]) this.echo = time + 0.32;
         if (!echo) this.nextKick = time + 5 - u[mule] * 0.55;
         s.fx(p, r, "#ff7131", "KICK!", 0.46, "kick");

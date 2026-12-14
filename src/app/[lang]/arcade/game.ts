@@ -1,3 +1,4 @@
+import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
 import { SecretSkill, secretSource } from "./secrets";
 import { sales } from "../../../lib/sales";
@@ -131,7 +132,7 @@ export const menu = [
     "Freeze the crowd every 20s, then hit everyone",
   ],
 ] as const;
-export const recipes = [
+const basicRecipes = [
   {
     base: lemon,
     partner: shot,
@@ -221,8 +222,12 @@ export const bottleEvolution = {
   requires: [0, 3],
   level: 3,
 } as const;
+export const recipes = [
+  ...basicRecipes.map((r) => ({ ...r, level: 1 })),
+  ...infusions,
+];
 export const combos = [
-  ...recipes.map((r) => ({ ...r, level: 1 })),
+  ...recipes,
   {
     ...bottleEvolution,
     base: bottleEvolution.requires[0],
@@ -341,7 +346,7 @@ export class Shift {
   get discoveries() {
     return recipes.reduce(
       (mask, r, i) =>
-        this.upgrades[r.base] && this.upgrades[r.partner]
+        this.upgrades[r.base] >= r.level && this.upgrades[r.partner] >= r.level
           ? mask | (1 << i)
           : mask,
       0,
@@ -350,6 +355,7 @@ export class Shift {
 
   floor = new Floor();
   specials = new Specials();
+  infusions = new Infusions();
   hero: typeof crew.manager;
   p = { x: W / 2, y: 140 };
   time = 0;
@@ -711,6 +717,16 @@ export class Shift {
         this.choices.push(...pool.splice(pool.indexOf(id), 1));
       }
     }
+    // Reserve one slot every third level for a drink one upgrade from evolving.
+    if (this.level >= 9 && this.level % 3 === 0 && this.choices.length < 3) {
+      const ready = pool.filter((id) =>
+        finishes(this.upgrades, id).some((r) => r.level === 2),
+      );
+      if (ready.length) {
+        const id = ready[Math.floor(this.random() * ready.length)];
+        this.choices.push(...pool.splice(pool.indexOf(id), 1));
+      }
+    }
     while (pool.length && this.choices.length < 3)
       this.choices.push(
         ...pool.splice(Math.floor(this.random() * pool.length), 1),
@@ -747,8 +763,9 @@ export class Shift {
     }
     const completed = finishes(this.upgrades, i);
     this.upgrades[i]++;
-    for (const { name, base, partner } of completed) {
-      this.encore.announceRecipe(this, name);
+    for (const { name, base, partner, level } of completed) {
+      this.encore.announceRecipe(this, name, level > 1);
+      if (base === mule && level === 2) this.drinks.nextKick = 0;
       this.specials.reset(base);
       this.specials.reset(partner);
     }
@@ -951,6 +968,7 @@ export class Shift {
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
+    this.infusions.tick(this, dt);
     this.cool -= dt;
     this.bell -= dt;
     if (
@@ -1166,7 +1184,8 @@ export class Shift {
         d < 138 + u[7] * 42 + (this.floor.bonus.has(3) ? 60 : 0) ||
         this.fever ||
         this.night.beats ||
-        this.vault.magnet
+        this.vault.magnet ||
+        this.time < this.infusions.leavesUntil
       ) {
         const t = Math.min(1, (dt * 320) / d);
         g.x += (p.x - g.x) * t;

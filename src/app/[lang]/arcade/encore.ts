@@ -124,17 +124,23 @@ export class Encore {
     if (this.toast === wave && (!front.length || !wave.left))
       this.toast = undefined;
   }
-  private queue: (readonly string[])[] = [];
-  get evolution() {
-    return this.queue[0];
+  private queue: { name: readonly string[]; advanced: boolean }[] = [];
+  get advanced() {
+    return this.queue[0]?.advanced;
   }
-  announceRecipe(g: Shift, name: readonly string[]) {
-    this.queue.push(name);
+  get evolution() {
+    return this.queue[0]?.name;
+  }
+  announceRecipe(g: Shift, name: readonly string[], advanced = false) {
+    this.queue.push({ name, advanced });
     if (this.queue.length === 1) this.startRecipe(g);
   }
   private startRecipe(g: Shift) {
     this.until = g.time + 1.55;
-    g.sound("mix");
+    if (this.advanced) {
+      g.sound("top");
+      g.fx(g.p, 190, "#64ffda", "", 0.85);
+    } else g.sound("mix");
     g.fx(g.p, 115, "#ffcf49", "", 0.6);
   }
   until = 0;

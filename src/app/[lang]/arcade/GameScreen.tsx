@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
+import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
@@ -38,8 +39,10 @@ function preview() {
     ? new URLSearchParams(location.search).get("preview")
     : null;
 }
+const evolutionPreviews = ["sparkling", "mule", "tea"];
 function demo() {
   return (
+    evolutionPreviews.includes(preview() ?? "") ||
     preview() === "aroma" ||
     preview() === "toast" ||
     preview() === "dj" ||
@@ -200,6 +203,42 @@ export default function Game({ en }: { en: boolean }) {
     shift.wardrobe = demo() ? 15 : daily ? 0 : wardrobeMask(record);
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
+    const recipeIndex = evolutionPreviews.indexOf(preview() ?? "");
+    if (recipeIndex >= 0) {
+      const r = infusions[recipeIndex];
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      shift.need = 500;
+      shift.upgrades[r.base] = 2;
+      shift.upgrades[r.partner] = 1;
+      shift.upgrade(r.partner);
+      shift.cool = 2;
+      for (let i = 0; i < 12; i++) {
+        shift.add(2);
+        const a = (i * Math.PI) / 6;
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + 105 * Math.cos(a),
+          y: shift.p.y + 105 * Math.sin(a),
+          hp: 240,
+        });
+        if (recipeIndex === 2)
+          shift.drops.push({
+            x: shift.p.x + 230 * Math.cos(a),
+            y: shift.p.y + 230 * Math.sin(a),
+            value: 1,
+          });
+      }
+      if (recipeIndex === 0)
+        for (let i = 5; i >= 1; i--)
+          shift.specials.pools.push({
+            x: shift.p.x - 30 * i,
+            y: shift.p.y + Math.sin(i) * 25,
+            age: 1,
+            life: 2,
+            r: 28,
+            angle: 0,
+            hot: false,
+          });
+    }
     if (preview() === "aroma") {
       shift.upgrades[spice] = 2;
       shift.floor.nextEvent = 2;
@@ -844,6 +883,13 @@ export default function Game({ en }: { en: boolean }) {
                     　·　
                     <SkillIcon id={r.base} /> {menu[r.base][+en]} ＋{" "}
                     <SkillIcon id={r.partner} /> {menu[r.partner][+en]}
+                    {r.level > 1 && t("（両方Lv.2）", " (both Lv.2)")}
+                    {!!(record.book & (1 << i)) && (
+                      <>
+                        <br />
+                        {r.effect[+en]}
+                      </>
+                    )}
                   </p>
                 ))}
                 {unsaved && (
@@ -1099,7 +1145,10 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                             {complete.length > 0 ? (
                               <b className={css.mix}>
-                                {t("この一手で完成", "MIX READY")}　×
+                                {complete.some((r) => r.level > 1)
+                                  ? t("この一手で進化", "EVOLUTION")
+                                  : t("この一手で完成", "MIX READY")}
+                                　×
                                 {complete.length}
                                 {complete.map((r) => (
                                   <em key={r.name[1]}>
@@ -1120,7 +1169,7 @@ export default function Game({ en }: { en: boolean }) {
                                   return (
                                     <b className={css.recipe} key={r.name[1]}>
                                       {r.level > 1
-                                        ? t("両方Lv.3", "Both Lv.3")
+                                        ? t("両方Lv.", "Both Lv.") + r.level
                                         : ""}{" "}
                                       ＋{menu[other][+en]} → {r.name[+en]}
                                     </b>
@@ -1203,7 +1252,7 @@ export default function Game({ en }: { en: boolean }) {
                                   {s.upgrades[partner] >= level ? "✓ " : ""}
                                   <SkillIcon id={partner} />{" "}
                                   {menu[partner][+en]}
-                                  {level > 1 ? " (Lv.3 × 2)" : ""}
+                                  {level > 1 ? " (Lv." + level + " × 2)" : ""}
                                 </span>
                                 <strong
                                   className={
@@ -1221,8 +1270,8 @@ export default function Game({ en }: { en: boolean }) {
                           )}
                           <small>
                             {t(
-                              "VIPを倒すと引き直しが1回増えます",
-                              "Each VIP KO earns one redraw",
+                              "中ボスを倒すと引き直しが1回増えます",
+                              "Each elite KO earns one redraw",
                             )}
                           </small>
                         </section>
