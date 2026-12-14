@@ -1,3 +1,4 @@
+import { barRoom, drawTables } from "./tables";
 import { drawFloor, tickets } from "./floor";
 import { grade, comboWindow, milestones } from "./encore";
 import { drawBarCrew } from "./barCrew";
@@ -96,7 +97,7 @@ export function draw(
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.imageSmoothingEnabled = false;
   c.drawImage(
-    s.street ? street() : s.floor.club ? images[8] : images[0],
+    s.street ? street() : s.floor.club ? images[8] : barRoom(images[0]),
     -150,
     -173,
     W + 300,
@@ -132,6 +133,7 @@ export function draw(
     if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
   drawFloor(c, s, reduce, en);
+  if (s.hasTables) drawTables(c);
   if (s.floor.club && s.time >= e.nextHeal && s.hp < s.maxHp)
     text("+20 HP", 380, 26, mint);
   if (e.wet) {
@@ -339,7 +341,7 @@ export function draw(
   for (const g of s.guests) {
     if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
-    const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 65 : 50;
+    const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 68 : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
     person(

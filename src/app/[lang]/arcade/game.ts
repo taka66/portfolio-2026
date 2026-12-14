@@ -1,3 +1,4 @@
+import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
 import { Encore, director, milestones, comboWindow } from "./encore";
 import { Vault } from "./vault";
@@ -416,6 +417,9 @@ export class Shift {
       this.paidTips
     );
   }
+  get hasTables() {
+    return !this.street && !this.floor.club;
+  }
   add(kind: number, angle = this.random() * Math.PI * 2) {
     const elite = kind === 4;
     const hp = elite
@@ -437,6 +441,7 @@ export class Shift {
     const skin = elite
       ? skins[(this.boss - 1) % skins.length]
       : skins[Math.floor(this.random() * skins.length)];
+    if (this.hasTables) clearTables(pos, elite ? 23 : kind === 2 ? 15 : 11);
     this.guests.push({
       ...pos,
       skin,
@@ -742,6 +747,7 @@ export class Shift {
       side = Math.sin(sway);
     p.x = clamp(p.x + (x * forward - y * side) * speed, 15, W - 15);
     p.y = clamp(p.y + (y * forward + x * side) * speed, 15, H - 15);
+    if (this.hasTables) clearTables(p, 13);
     this.moving = !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
@@ -777,6 +783,7 @@ export class Shift {
         boss.skin = this.street ? 15 : 13;
         boss.hp = boss.max = 9200;
         boss.r = 29;
+        if (this.hasTables) clearTables(boss, boss.r);
         this.intro = reduce ? 1.2 : 2.1;
         this.nextMic = this.time + 0.65;
         return;
@@ -1015,11 +1022,12 @@ export class Shift {
         g.speed *
         dt *
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);
-      const a =
+      let a =
         Math.atan2(p.y - g.y, p.x - g.x) +
         (g.kind === 3 || g.skin === 9 || g.skin === club
           ? 0.8 * Math.sin(this.time * 4 + g.seed)
           : 0);
+      if (this.hasTables) a = approach(g, p, g.r, a);
       g.step =
         (g.step + Math.min(dt * 10, speed / (g.kind === 4 ? 12 : 7))) % 4;
       g.x += speed * Math.cos(a);
@@ -1040,6 +1048,7 @@ export class Shift {
               g.y += dy;
               other.x -= dx;
               other.y -= dy;
+              if (this.hasTables) clearTables(other, other.r);
             }
         }
       if (!cells.has(key)) cells.set(key, []);
@@ -1062,6 +1071,7 @@ export class Shift {
             break;
           }
         }
+      if (this.hasTables) clearTables(g, g.r);
       if (g.hp > 0 && !this.encore.cut && !this.hurt && dist(p, g) < g.r + 8) {
         this.hp = Math.max(0, this.hp - (g.kind === 4 ? 25 : 10));
         this.hurt = 0.78;

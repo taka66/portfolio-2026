@@ -46,17 +46,17 @@ export function drawBarCrew(
   // Clip the waists against the counter and keep the hands over the decks.
   c.save();
   c.beginPath();
-  c.rect(340, -170, 80, 117);
+  c.rect(340, -170, 80, 129);
   c.clip();
-  pose(bartender, 380, -50, 46, dip);
+  pose(bartender, 380, -38, 49, dip);
   c.restore();
-  pose(4 + dj, 750, -64, 42, dip);
+  pose(4 + dj, 755, -44, 46, dip);
   if (reduce) return;
   for (let column = 0; column < 4; column++) {
     const level = 1 + ((step + column * 3) % (party ? 5 : 3));
     for (let i = 0; i < level; i++) {
       c.fillStyle = i > 2 ? "#ff4c57" : "#54ffdc";
-      c.fillRect(748 + column * 4, -47 - i * 2, 2, 1.5);
+      c.fillRect(748 + column * 4, -35 - i * 2, 2, 1.5);
     }
   }
 }

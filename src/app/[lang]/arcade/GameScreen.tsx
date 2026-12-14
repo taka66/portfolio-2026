@@ -7,7 +7,16 @@ import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Mixer } from "./audio";
-import { balance, buy, fittings, restore, type Ledger } from "./ledger";
+import {
+  balance,
+  buy,
+  fittings,
+  restore,
+  venues,
+  labels,
+  unlockAfter,
+  type Ledger,
+} from "./ledger";
 import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
@@ -77,7 +86,7 @@ export default function Game({ en }: { en: boolean }) {
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
   const [record, setRecord] = useState(restore(null)),
-    [sound, setSound] = useState(true);
+    [sound, setSound] = useState(process.env.NODE_ENV !== "development");
   const [hud, setHud] = useState({
     seconds: 600,
     kills: 0,
@@ -95,6 +104,7 @@ export default function Game({ en }: { en: boolean }) {
     const persisted = read(),
       prev = session.current;
     a = {
+      unlocked: Math.max(prev.unlocked, persisted.unlocked, a.unlocked),
       best: Math.max(persisted.best, a.best),
       tips: Math.max(prev.tips, persisted.tips) + (a.tips - prev.tips),
       badges: persisted.badges | a.badges,
@@ -127,7 +137,10 @@ export default function Game({ en }: { en: boolean }) {
     audio.current?.battle();
     setMode("loading");
   }, []);
-  const start = (retry = false) => {
+  const [newStage, setNewStage] = useState(0);
+  const start = (retry = false, selected = venue) => {
+    setNewStage(0);
+    setVenue(selected);
     audio.current ??= new Mixer();
     audio.current.toggle(sound);
     game.current = new Shift(
@@ -135,11 +148,11 @@ export default function Game({ en }: { en: boolean }) {
       "manager",
       audio.current.fx,
       daily ? 0 : record.owned,
-      venue === "street",
+      selected === "street",
     );
     const shift = game.current;
-    shift.floor.club = !daily && venue === "club";
-    shift.floor.tour = !daily && venue === "tour";
+    shift.floor.club = !daily && selected === "club";
+    shift.floor.tour = !daily && selected === "tour";
     if (preview() === "vibes") {
       shift.floor.vibes = true;
       for (let i = 0; i < 155; i++) shift.floor.light(shift.p);
@@ -423,9 +436,18 @@ export default function Game({ en }: { en: boolean }) {
               if (!demo()) {
                 const r = session.current,
                   book = r.book | g.discoveries;
+                const unlocked =
+                  g.mode === "win" && !g.daily && !g.floor.tour
+                    ? unlockAfter(
+                        r.unlocked,
+                        g.street ? "street" : g.floor.club ? "club" : "bar",
+                      )
+                    : r.unlocked;
+                if (unlocked > r.unlocked) setNewStage(unlocked);
                 if (g.mode === "win" || g.mode === "lost")
                   save({
                     ...r,
+                    unlocked,
                     book,
                     badges: r.badges | achievements(g),
                     tips: r.tips + g.tips,
@@ -618,25 +640,7 @@ export default function Game({ en }: { en: boolean }) {
                 )}
               </p>
               <div className={css.venues}>
-                <button
-                  aria-pressed={!daily && venue === "bar"}
-                  onClick={() => {
-                    setDaily(false);
-                    setVenue("bar");
-                  }}
-                >
-                  {t("店内", "BAR")}
-                </button>
-                <button
-                  aria-pressed={!daily && venue === "street"}
-                  onClick={() => {
-                    setDaily(false);
-                    setVenue("street");
-                  }}
-                >
-                  {t("駅前横丁", "ALLEY")}
-                </button>
-                {["club", "tour"].map((v) => (
+                {venues.slice(0, record.unlocked + 1).map((v, i) => (
                   <button
                     key={v}
                     aria-pressed={!daily && venue === v}
@@ -645,9 +649,7 @@ export default function Game({ en }: { en: boolean }) {
                       setVenue(v);
                     }}
                   >
-                    {v === "club"
-                      ? t("地下クラブ", "CLUB")
-                      : t("ハシゴ酒", "TOUR")}
+                    {labels[i][+en]}
                   </button>
                 ))}
                 <button aria-pressed={daily} onClick={() => setDaily(true)}>
@@ -1010,6 +1012,14 @@ export default function Game({ en }: { en: boolean }) {
                             ))}
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
+                        {mode === "win" && newStage > 0 && (
+                          <button
+                            className={css.start}
+                            onClick={() => start(false, venues[newStage])}
+                          >
+                            {t("解放！", "UNLOCKED!")} {labels[newStage][+en]} ▶
+                          </button>
+                        )}
                         {mode === "win" && (
                           <button
                             className={css.back}

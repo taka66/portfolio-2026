@@ -25,6 +25,7 @@ export const fittings = [
   },
 ] as const;
 export type Ledger = {
+  unlocked: number;
   best: number;
   tips: number;
   owned: number;
@@ -37,6 +38,7 @@ export function restore(value: unknown): Ledger {
   ) as Partial<Ledger>;
   const valid = (n = 0) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
   return {
+    unlocked: Math.min(valid(a.unlocked), venues.length - 1),
     best: valid(a.best),
     tips: valid(a.tips),
     owned: valid(a.owned) & 15,
@@ -51,4 +53,17 @@ export function buy(a: Ledger, i: number) {
   const item = fittings[i];
   if (!item || a.owned & (1 << i) || balance(a) < item.price) return a;
   return { ...a, owned: a.owned | (1 << i) };
+}
+
+export const venues = ["bar", "street", "club", "tour"] as const;
+export const labels = [
+  ["店内", "BAR"],
+  ["駅前横丁", "ALLEY"],
+  ["地下クラブ", "CLUB"],
+  ["ハシゴ酒", "TOUR"],
+] as const;
+export function unlockAfter(current: number, cleared: string) {
+  return current < venues.length - 1 && venues[current] === cleared
+    ? current + 1
+    : current;
 }
