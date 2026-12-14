@@ -1,4 +1,4 @@
-import { balance, buy, restore } from "./ledger";
+import { balance, buy, restore, settle, wardrobeMask } from "./ledger";
 import { booth } from "./night";
 import { expect, it, vi } from "vitest";
 import { Shift, duration, caps, finishes, bottleEvolution } from "./game";
@@ -36,7 +36,7 @@ it("stops on a unique upgrade offer and resumes only after a valid choice", () =
 });
 it("rewards a combo and ends fever", () => {
   const g = new Shift();
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; i < 19; i++) {
     g.add(0);
     g.damage(g.guests[i], 999);
   }
@@ -62,6 +62,9 @@ it.each([0, 1])(
 it("ends a shift and freezes results", () => {
   const g = new Shift(2);
   expect(g.maxHp).toBe(110);
+  g.add(4);
+  g.finale = g.guests[0];
+  g.finale.hp = 0;
   g.time = duration - 0.01;
   run(g, 100);
   expect(g.mode).toBe("win");
@@ -224,6 +227,7 @@ it("opens with projectiles and locks Showtime even on redraw until halfway", () 
   g.redraw();
   expect(g.choices).not.toContain(15);
   g.pick(g.choices[0]);
+  g.wardrobe = 15;
   g.time = 299.99;
   g.boss = 2;
   g.night.nextWave = 3;
@@ -275,6 +279,7 @@ it("runs scheduled crowds and a late three-drink burst", () => {
 });
 it("keeps the halfway menu at three even at an early level", () => {
   const g = new Shift();
+  g.wardrobe = 15;
   g.level = 4;
   g.time = 300;
   g.offer();
@@ -431,6 +436,7 @@ it("holds combat for the final entrance and awards a jackpot on defeat", () => {
 });
 it("offers the director after three minutes, holds the scene and calls action once", () => {
   const g = new Shift();
+  g.wardrobe = 7;
   expect(g.available([])).not.toContain(19);
   g.time = 180;
   g.offer();
@@ -460,13 +466,18 @@ it("offers the director after three minutes, holds the scene and calls action on
 });
 it("carries only additional tips into overtime", () => {
   const g = new Shift();
+  g.add(4);
+  g.finale = g.guests[0];
+  g.finale.hp = 0;
   g.time = 599.99;
   run(g, 1);
   expect(g.mode).toBe("win");
+  expect(g.revenue).toBe(50000);
   const paid = g.tips;
   g.extend();
   expect(g.tips).toBe(0);
   g.kills += 15;
+  expect(g.revenue).toBe(0);
   g.extend();
   expect(g.tips).toBe(1);
   expect(g.paidTips).toBe(paid);
@@ -594,4 +605,45 @@ it("accelerates the first six reveals and holds the last royal reward", async ()
   expect(beats[5] - beats[4]).toBeLessThan(beats[1] - beats[0]);
   expect(beats[6] - beats[5]).toBeGreaterThan(500);
   expect(rewardAt(5, 4)).toBe(1140);
+});
+
+it("carries forward known legacy progress only once", () => {
+  const a = restore({ best: 200, unlocked: 3 });
+  expect(a.revenue).toBe(100000);
+  expect(a.clears).toBe(1);
+  expect(restore({ ...a, best: 999 })).toEqual({ ...a, best: 999 });
+});
+it("gates outfits across losses, wins, rerolls and the halfway menu", () => {
+  const g = new Shift();
+  g.time = 301;
+  g.boss = 2;
+  g.spawn = 10;
+  for (const id of [14, 15, 19]) expect(g.available([])).not.toContain(id);
+  run(g, 1);
+  expect(g.mode).toBe("play");
+  const first = settle(restore(null), 100000, false);
+  expect(first.unlocks).toBe(1);
+  g.wardrobe = wardrobeMask(first);
+  expect(g.available([])).toContain(14);
+  g.upgrades[14] = 1;
+  expect(g.available([])).not.toContain(14);
+  const second = settle(first, 900000, true);
+  expect(second.unlocks).toBe(6);
+  g.wardrobe = wardrobeMask(second);
+  g.offer();
+  expect(g.choices).toContain(19);
+  g.redraw();
+  expect(g.choices).not.toContain(15);
+  expect(settle(second, 500, true).unlocks).toBe(8);
+  expect(settle({ ...second, revenue: 999000 }, 500, true).unlocks).toBe(0);
+});
+it("fails at closing with a living headliner", () => {
+  const g = new Shift();
+  g.time = 599.99;
+  g.add(4);
+  g.finale = g.guests[0];
+  run(g, 1);
+  expect(g.mode).toBe("lost");
+  g.extend();
+  expect(g.endless).toBe(false);
 });

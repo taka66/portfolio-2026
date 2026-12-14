@@ -49,3 +49,8 @@ it("accepts a run once, breaks ties by arrival and trims the 11th row", async ()
     vi.unstubAllEnvs();
   }
 });
+it("accepts a timeout without the closing bonus", () => {
+  const timeout = { ...result, seconds: 600, win: false };
+  expect(valid(timeout)).toBe(true);
+  expect(sales(timeout)).toBe(2800);
+});

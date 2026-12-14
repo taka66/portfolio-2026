@@ -13,7 +13,8 @@ export function valid(r: Result) {
     [r.kills, r.peak, r.seconds].every(Number.isSafeInteger) &&
     r.seconds >= 0 &&
     r.seconds <= 600 &&
-    r.win === (r.seconds === 600) &&
+    typeof r.win === "boolean" &&
+    (!r.win || r.seconds === 600) &&
     r.peak >= 1 &&
     r.peak <= r.kills &&
     r.kills <= 20 + r.seconds * 20

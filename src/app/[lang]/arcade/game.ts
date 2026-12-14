@@ -1,3 +1,4 @@
+import { sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
 import { Encore, director, milestones, comboWindow } from "./encore";
@@ -384,6 +385,16 @@ export class Shift {
   drops: (Point & { value: number })[] = [];
   effects: Fx[] = [];
   upgrades = caps.map(() => 0);
+  wardrobe = 0;
+  get layers() {
+    return this.wardrobe & 2 ? 2 : this.wardrobe & 1 ? 1 : 0;
+  }
+  get canDirect() {
+    return !!(this.wardrobe & 4);
+  }
+  get canShow() {
+    return !!(this.wardrobe & 8);
+  }
   redraws = 2;
   choices: number[] = [];
   constructor(
@@ -419,6 +430,16 @@ export class Shift {
     this.mode = "play";
   }
   paidTips = 0;
+  get revenue() {
+    return this.daily || this.endless
+      ? 0
+      : sales({
+          kills: this.kills,
+          peak: this.peak,
+          seconds: Math.floor(this.time),
+          win: this.mode === "win",
+        });
+  }
   get tips() {
     return (
       Math.floor(this.kills / 15) +
@@ -434,7 +455,7 @@ export class Shift {
     const elite = kind === 4;
     const hp = elite
       ? 600 + this.time * 7
-      : [16, 10, 44, 24][kind] * (1 + this.time / 140 + (this.time / 225) ** 2);
+      : [16, 10, 44, 24][kind] * (1 + this.time / 140 + (this.time / 128) ** 2);
     const x = this.p.x + Math.cos(angle) * 295,
       y = this.p.y + Math.sin(angle) * 295;
     const pos = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };
@@ -460,7 +481,7 @@ export class Shift {
       hp,
       max: hp,
       r: elite ? 23 : kind === 2 ? 15 : 11,
-      speed: [36, 68, 26, 46, 32][kind] + this.time * 0.042,
+      speed: [36, 68, 26, 46, 32][kind] + this.time * 0.14,
       flash: 0,
       ice: 0,
       dazed: 0,
@@ -574,7 +595,7 @@ export class Shift {
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
     this.sound("glass");
     if (!this.fever)
-      this.hype += (this.chain >= 6 ? 7 : 4) / (1 + this.time / 115);
+      this.hype += (this.chain >= 6 ? 6 : 4) / (1 + this.time / 115);
     if (this.hype >= 100) {
       this.hype = 0;
       this.fever = 4;
@@ -608,9 +629,10 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
-          (i !== director || this.time >= 180) &&
-          (i !== diva || this.time >= 300) &&
-          (i !== shirt || this.time >= 120) &&
+          (i !== director || (this.canDirect && this.time >= 180)) &&
+          (i !== diva || (this.canShow && this.time >= 300)) &&
+          (i !== shirt ||
+            (this.time >= 120 && this.upgrades[shirt] < this.layers)) &&
           this.upgrades[i] < caps[i] &&
           (i !== 8 || this.hp < this.maxHp),
       );
@@ -726,7 +748,7 @@ export class Shift {
     this.time += clockStep;
     if (!this.endless && this.time >= duration) {
       this.time = duration;
-      this.mode = "win";
+      this.mode = this.finale && this.finale.hp <= 0 ? "win" : "lost";
       return;
     }
     const p = this.p,
@@ -791,7 +813,7 @@ export class Shift {
         const boss = this.guests[this.guests.length - 1];
         this.finale = boss;
         boss.skin = this.street ? 15 : 13;
-        boss.hp = boss.max = 9200;
+        boss.hp = boss.max = 51000;
         boss.r = 29;
         if (this.hasTables) clearTables(boss, boss.r);
         this.intro = reduce ? 1.2 : 2.1;
@@ -850,6 +872,21 @@ export class Shift {
             [78, -78],
             [78, 78],
           ];
+        }
+        // Lock in the approach vector when the warning appears. A turn dodges it.
+        if (singer === this.finale && this.moving) {
+          const lead = Math.min(218, (speed / Math.max(dt, 0.0001)) * 1.02);
+          const aim = Math.atan2(y, x);
+          for (const angle of [aim - 0.34, aim, aim + 0.34]) {
+            const tx = clamp(p.x + lead * Math.cos(angle), 15, W - 15);
+            const ty = clamp(p.y + lead * Math.sin(angle), 15, H - 15);
+            if (
+              pattern[4].every(
+                ([a, b]) => Math.hypot(tx - p.x - a, ty - p.y - b) > 50,
+              )
+            )
+              pattern[4].push([tx - p.x, ty - p.y]);
+          }
         }
         for (const [dx, dy] of pattern[singer.regular ?? -1] ?? [[0, 0]])
           this.hazards.push({
@@ -1122,14 +1159,20 @@ export class Shift {
       this.vault.magnet > 0.5
     )
       return;
-    if (this.time >= 300 && !this.debuted && !u[diva] && this.xp < this.need) {
+    if (
+      this.canShow &&
+      this.time >= 300 &&
+      !this.debuted &&
+      !u[diva] &&
+      this.xp < this.need
+    ) {
       this.offer();
       return;
     }
     if (this.xp >= this.need) {
       this.xp -= this.need;
       this.level++;
-      this.need += 8;
+      this.need += this.level >= 10 ? 15 : 8;
       this.offer();
     }
   }

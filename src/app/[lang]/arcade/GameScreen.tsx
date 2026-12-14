@@ -7,12 +7,14 @@ import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Ranking, beginRun, type Run } from "./Ranking";
-import { sales } from "@/lib/sales";
 import { Mixer } from "./audio";
 import {
   balance,
   buy,
   fittings,
+  wardrobe,
+  wardrobeMask,
+  settle,
   restore,
   venues,
   labels,
@@ -65,6 +67,10 @@ function read() {
 function summary(g: Shift) {
   return {
     rareChoice: g.rareChoice,
+    revenue: g.revenue,
+    overtime: g.endless,
+    timedOut: g.mode === "lost" && g.time === duration && !g.endless,
+
     prizes: g.vault.prizes,
     choices: [...g.choices],
     redraws: g.redraws,
@@ -112,6 +118,10 @@ export default function Game({ en }: { en: boolean }) {
     a = {
       unlocked: Math.max(prev.unlocked, persisted.unlocked, a.unlocked),
       best: Math.max(persisted.best, a.best),
+      revenue:
+        Math.max(prev.revenue, persisted.revenue) + (a.revenue - prev.revenue),
+      clears:
+        Math.max(prev.clears, persisted.clears) + (a.clears - prev.clears),
       tips: Math.max(prev.tips, persisted.tips) + (a.tips - prev.tips),
       badges: persisted.badges | a.badges,
       book: persisted.book | a.book,
@@ -156,10 +166,12 @@ export default function Game({ en }: { en: boolean }) {
   }, []);
   const ticket = useRef<Run["ticket"] | null>(null);
   const [run, setRun] = useState<Run>();
+  const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false, selected = venue) => {
     setBlocked(false);
     setNewStage(0);
+    setEarned(0);
     setRun(undefined);
     ticket.current =
       !daily && !demo() && selected === "bar" ? beginRun() : null;
@@ -175,6 +187,7 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    shift.wardrobe = demo() ? 15 : daily ? 0 : wardrobeMask(record);
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
     if (preview() === "aroma") {
@@ -524,16 +537,27 @@ export default function Game({ en }: { en: boolean }) {
                       )
                     : r.unlocked;
                 if (unlocked > r.unlocked) setNewStage(unlocked);
-                if (g.mode === "win" || g.mode === "lost")
+                if (g.mode === "win" || g.mode === "lost") {
+                  const { revenue, clears, unlocks } = settle(
+                    r,
+                    g.revenue,
+                    g.mode === "win" &&
+                      !g.daily &&
+                      g.hasTables &&
+                      !g.floor.tour,
+                  );
+                  setEarned(unlocks);
                   save({
                     ...r,
+                    revenue,
+                    clears,
                     unlocked,
                     book,
                     badges: r.badges | achievements(g),
                     tips: r.tips + g.tips,
                     best: Math.max(g.kills, r.best),
                   });
-                else if (book !== r.book) save({ ...r, book });
+                } else if (book !== r.book) save({ ...r, book });
               }
             }
             if (now >= next || g.mode !== "play") {
@@ -644,6 +668,64 @@ export default function Game({ en }: { en: boolean }) {
             <div className={css.overlay}>
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
+                <h3>
+                  {t("累計売上", "Sales")} ¥
+                  {record.revenue.toLocaleString("ja-JP")}　
+                  {t("店内クリア", "Bar wins")} {record.clears}
+                </h3>
+                <div className={css.wardrobe}>
+                  {wardrobe.map((w, i) => {
+                    const open = !!(wardrobeMask(record) & (1 << i));
+                    return (
+                      <div key={w.art + i} data-open={open}>
+                        <i
+                          style={{
+                            backgroundImage: "url(/arcade/" + w.art + ".webp)",
+                            backgroundPosition: w.pos,
+                            backgroundSize:
+                              w.art === "manager"
+                                ? "400% 300%"
+                                : w.art === "costumes"
+                                  ? "400% 200%"
+                                  : "400% 100%",
+                          }}
+                        />
+                        <strong>{w.name[+en]}</strong>
+                        <small>
+                          {open
+                            ? t("解放済", "UNLOCKED")
+                            : [
+                                w.wins > record.clears
+                                  ? t(
+                                      "店内あと" +
+                                        (w.wins - record.clears) +
+                                        "勝",
+                                      w.wins -
+                                        record.clears +
+                                        " bar win(s) left",
+                                    )
+                                  : "",
+                                w.yen > record.revenue
+                                  ? t("あと", "Need ") +
+                                    "¥" +
+                                    (w.yen - record.revenue).toLocaleString(
+                                      "ja-JP",
+                                    )
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ＋ ")}
+                        </small>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p>
+                  {t(
+                    "解放した衣装は次の営業から強化候補に登場。売上はゲームオーバーでも加算されます。",
+                    "Unlocked looks enter the upgrade pool next shift. Sales are cumulative.",
+                  )}
+                </p>
                 <p>
                   {badges.map((b, i) => (
                     <span key={i}>
@@ -731,7 +813,10 @@ export default function Game({ en }: { en: boolean }) {
                 <em>CALL</em>
               </h1>
               <p>
-                {t("閉店まで、あと10分。", "Ten minutes to closing.")}
+                {t(
+                  "ボスを倒して10分間生き残れ。",
+                  "Beat the boss before closing.",
+                )}
                 <br />
                 {t(
                   "酔っ払いの波を、ひとりでさばけ。",
@@ -1088,12 +1173,37 @@ export default function Game({ en }: { en: boolean }) {
                     ) : (
                       <>
                         {mode === "lost" && <div className={css.dawn} />}
+                        {s.timedOut && (
+                          <p>
+                            {t(
+                              "時間切れ。閉店までにボスを倒そう。",
+                              "Time up! Defeat the boss before closing.",
+                            )}
+                          </p>
+                        )}
+                        {!!earned && (
+                          <div className={css.unlocks}>
+                            ★ UNLOCKED ★<br />
+                            {wardrobe
+                              .filter((_, i) => earned & (1 << i))
+                              .map((w) => w.name[+en])
+                              .join(" / ")}
+                          </div>
+                        )}
                         <div className={css.receipt}>
-                          LAST CALL　/　¥
-                          {(run
-                            ? sales(run.result)
-                            : s.kills * 500
-                          ).toLocaleString("ja-JP")}
+                          {s.overtime
+                            ? t(
+                                "延長営業 · 売上集計済",
+                                "ENDLESS · SALES CLOSED",
+                              )
+                            : "LAST CALL　/　¥" +
+                              s.revenue.toLocaleString("ja-JP")}
+                          {!s.overtime && (
+                            <div>
+                              <span>{t("累計売上", "TOTAL")}</span>¥
+                              {record.revenue.toLocaleString("ja-JP")}
+                            </div>
+                          )}
                           <hr />
                           {s.totals
                             .map((v, i) => ({ v, i }))
@@ -1133,6 +1243,7 @@ export default function Game({ en }: { en: boolean }) {
                             onClick={() => {
                               const g = game.current!;
                               setRun(undefined);
+                              setEarned(0);
                               g.extend();
 
                               g.mode = "play";

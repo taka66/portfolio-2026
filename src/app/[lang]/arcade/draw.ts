@@ -754,7 +754,13 @@ export function draw(
       const center = vw * 0.675 + slide * vw;
       text("FINAL BOSS", center, mid - 26, gold, Math.min(vw * 0.086, 42));
       text(title, center, mid + 13, "white", Math.min(vw * 0.062, 28));
-      text(s.street ? "LAST TRAIN" : "LAST CALL", center, mid + 50, pink, 20);
+      text(
+        en ? "Beat the boss before closing!" : "閉店までにボスを倒せ！",
+        center,
+        mid + 50,
+        pink,
+        Math.min(18, vw * 0.039),
+      );
       c.restore();
       return;
     }
