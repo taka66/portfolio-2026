@@ -41,7 +41,14 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private active?: BattleLoop;
+  private feverUntil = 0;
+  private nextFeverMusic = 0;
+  private wasFever = false;
   stopBattle(reset = false, immediate = false) {
+    if (reset) {
+      this.feverUntil = this.nextFeverMusic = 0;
+      this.wasFever = false;
+    }
     for (const loop of Object.values(this.loops)) loop.stop(reset, immediate);
     this.active = undefined;
   }
@@ -375,16 +382,24 @@ export class Mixer {
       this.intensity--;
       this.holdUntil = s.time + 1;
     }
-    const key =
-      s.finale && s.finale.hp > 0
-        ? "boss"
-        : s.fever || s.lastRound || s.night.beats || s.time < s.encore.until
-          ? "rush"
-          : s.floor.club
-            ? "club"
-            : s.street
-              ? "alley"
-              : "lounge";
+    const boss = !!s.finale && s.finale.hp > 0;
+    // Give the hook four bars, then leave room for the venue theme.
+    // Short encores and DJ hits keep the current groove.
+    if (boss) this.feverUntil = 0;
+    else if (s.fever && !this.wasFever && s.time >= this.nextFeverMusic) {
+      this.feverUntil = s.time + (16 * 60) / this.loops.rush.bpm;
+      this.nextFeverMusic = this.feverUntil + 20;
+    }
+    this.wasFever = !!s.fever;
+    const key = boss
+      ? "boss"
+      : s.lastRound || s.time < this.feverUntil
+        ? "rush"
+        : s.floor.club
+          ? "club"
+          : s.street
+            ? "alley"
+            : "lounge";
     const loop = this.loops[key];
     if (this.track !== key || s.time < this.started) {
       this.track = key;
@@ -392,8 +407,18 @@ export class Mixer {
       this.beats = 0;
       this.beat = -1;
     }
+    const crossfade =
+      this.active &&
+      this.active !== loop &&
+      key !== "boss" &&
+      this.active !== this.loops.boss &&
+      (key === "rush" || this.active === this.loops.rush);
     if (this.active !== loop) {
-      this.active?.stop();
+      this.active?.stop(
+        this.active === this.loops.rush,
+        false,
+        crossfade ? 0.42 : undefined,
+      );
       this.active = loop;
     }
     const ctx =
@@ -403,7 +428,11 @@ export class Mixer {
       if (ctx) loop.preload(ctx);
     }
     const recorded =
-      ctx && !s.intro && loop.play(ctx, this.intensity) ? loop : undefined;
+      ctx &&
+      !s.intro &&
+      loop.play(ctx, this.intensity, crossfade ? 0.42 : undefined)
+        ? loop
+        : undefined;
     if (recorded && previousIntensity !== this.intensity)
       recorded.level(this.intensity);
     if (s.intro > 0) {

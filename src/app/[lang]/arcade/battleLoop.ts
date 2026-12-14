@@ -37,7 +37,7 @@ export class BattleLoop {
       }
     }
   }
-  play(ctx: AudioContext, intensity: number) {
+  play(ctx: AudioContext, intensity: number, fade = 0.15) {
     if (!this.buffer) {
       this.preload(ctx);
       return false;
@@ -50,7 +50,7 @@ export class BattleLoop {
       source.loop = true;
       source.connect(gain).connect(ctx.destination);
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + 0.15);
+      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + fade);
       source.onended = () => {
         source.disconnect();
         gain.disconnect();
@@ -69,14 +69,14 @@ export class BattleLoop {
         0.15,
       );
   }
-  stop(reset = false, immediate = false) {
+  stop(reset = false, immediate = false, fade = 0.055) {
     if (this.playing && this.buffer) {
       const { source, gain, start } = this.playing;
       const now = gain.context.currentTime;
       this.offset = (this.offset + now - start) % this.buffer.duration;
       gain.gain.cancelScheduledValues(now);
       gain.gain.setValueAtTime(gain.gain.value, now);
-      const end = now + (immediate ? 0 : 0.055);
+      const end = now + (immediate ? 0 : fade);
       gain.gain.linearRampToValueAtTime(0, end);
       source.stop(end);
       this.playing = undefined;
