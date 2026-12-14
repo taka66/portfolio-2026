@@ -1,3 +1,4 @@
+import { counts } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature, spotlightSource } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
@@ -340,6 +341,7 @@ export class Shift {
   daily = 0;
   seed = 0;
   spotlight = new Spotlight();
+  guestKOs = counts();
   secret = new SecretSkill();
   mune = new MuneSkills();
   djSkills = new DjSkills();
@@ -535,6 +537,7 @@ export class Shift {
     if (this.mode !== "win" || this.endless) return;
     this.paidTips = this.tips;
     this.endless = true;
+    this.guestKOs.fill(0);
     this.mode = "play";
   }
   paidTips = 0;
@@ -736,7 +739,10 @@ export class Shift {
       this.shake = Math.max(this.shake, this.volley >= 12 ? 0.24 : 0.065);
     }
     this.chain++;
-    if (g.role !== undefined) this.spotlight.seen |= 1 << g.role;
+    if (g.role !== undefined) {
+      this.spotlight.seen |= 1 << g.role;
+      if (!this.daily) this.guestKOs[g.role]++;
+    }
     this.spotlight.gain(
       this.time,
       this.isDj ? (this.chain >= 10 ? 1 : 0.4) : 0.28,

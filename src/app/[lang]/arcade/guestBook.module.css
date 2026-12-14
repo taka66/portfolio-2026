@@ -1,0 +1,122 @@
+.book {
+  margin: 12px auto;
+  border: 1px solid #715681;
+  background: #100a22;
+  padding: 10px;
+  text-align: left;
+}
+.book summary {
+  cursor: pointer;
+  color: #ffdc7e;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.book em {
+  color: #55ffda;
+  font: 18px var(--score);
+}
+.book summary em {
+  float: right;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin: 10px 0;
+}
+.book .grid button[aria-pressed] {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #60476e;
+  border-radius: 2px;
+  background: linear-gradient(#211738, #412953);
+  margin: 0;
+  padding: 0 0 12px;
+  min-height: 54px;
+}
+.book .grid button[aria-pressed="true"] {
+  border-color: #ffcc59;
+  box-shadow: inset 0 -3px #ffcc59;
+  background: #603452;
+}
+.grid button em {
+  position: absolute;
+  bottom: 1px;
+  font-size: 14px;
+}
+.book .grid button:disabled {
+  background: #19132b;
+  color: #8b7a9a;
+}
+.grid button:disabled em {
+  color: inherit;
+}
+.lock {
+  font: 32px var(--score);
+}
+.sprite {
+  position: relative;
+  display: block;
+  width: min(100%, 56px);
+  aspect-ratio: 1;
+}
+.sprite i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.card {
+  display: grid;
+  grid-template-columns: min(26%, 96px) 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 6px;
+  background: repeating-linear-gradient(#211633 0 3px, #26193a 3px 5px);
+  border-block: 1px solid #ad70a3;
+}
+.card .sprite {
+  width: 100%;
+}
+.card strong {
+  color: #ffda7a;
+  font-size: 14px;
+}
+.card q {
+  display: block;
+  quotes: "「" "」";
+  font-size: 13px;
+  color: white;
+  margin: 6px 0;
+}
+.card:lang(en) q {
+  quotes: "“" "”";
+}
+.card small {
+  display: block;
+  line-height: 1.55;
+}
+.card .sprite i:not(:first-child) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card .sprite i {
+    animation: walk 0.64s steps(1) infinite;
+  }
+}
+@keyframes walk {
+  0% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 400px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,139 @@
+import { walkCell } from "./walk";
+
+// Save indices match the original seen mask. Append new roles at the end.
+export const profiles = [
+  {
+    name: ["終電ダッシュ", "Sprinter"],
+    skin: 8,
+    quote: ["まだ間に合うって！", "I can still make it!"],
+    tip: [
+      "駅とは逆の方向に猛ダッシュ。正面を空けて横にかわそう。",
+      "Runs full tilt away from the station. Step aside.",
+    ],
+  },
+  {
+    name: ["仲間を呼ぶ客", "Host"],
+    skin: 11,
+    quote: ["あと四人、入れる？", "Room for four more?"],
+    tip: [
+      "近づくと四方から仲間を呼ぶ。囲まれる前に距離を取ろう。",
+      "Calls four friends from different directions. Keep an escape route.",
+    ],
+  },
+  {
+    name: ["テキーラおじさん", "Tequila"],
+    skin: 10,
+    quote: ["一杯は一杯だろ？", "A shot’s a drink, right?"],
+    tip: [
+      "近づくと3秒間、足元がふらつく。壁際での乾杯に注意。",
+      "Makes you stagger for 3 seconds. Avoid getting cornered.",
+    ],
+  },
+  {
+    name: ["マイク独占", "Singer"],
+    skin: 14,
+    quote: ["最後にサビだけ！", "Just the chorus!"],
+    tip: [
+      "近づくとマイクが飛んでくる。床の予告を見て動こう。",
+      "Watch the floor markers and dodge the flying mic.",
+    ],
+  },
+  {
+    name: ["寝落ち", "Sleeper"],
+    skin: 6,
+    quote: ["目ぇ閉じてるだけ。", "Just resting my eyes."],
+    tip: [
+      "7秒間その場で寝る。寝相が悪くて当たり判定が広がる。",
+      "Falls asleep for 7 seconds and takes up more space.",
+    ],
+  },
+  {
+    name: ["泣き上戸", "Weeper"],
+    skin: 12,
+    quote: ["この曲、あのときの……", "This was our song…"],
+    tip: [
+      "涙で6秒間、床に水たまりができる。踏むと足が遅くなる。",
+      "Leaves a puddle for 6 seconds. Walk around it to stay quick.",
+    ],
+  },
+  {
+    name: ["自称DJ", "DJ thief"],
+    skin: 17,
+    quote: ["USB持ってきたよ。", "I brought my USB stick."],
+    tip: [
+      "ブースに割り込むと、DJタイムが少なくとも10秒お預けになる。",
+      "Takes over the decks and delays DJ time by at least 10 seconds.",
+    ],
+  },
+  {
+    name: ["元カノ", "Ex"],
+    skin: 7,
+    quote: ["へえ、まだここにいるんだ。", "Oh, you still come here."],
+    tip: [
+      "目が合うと一瞬、足が止まりかける。逃げ道は広めに。",
+      "Slows you briefly. Give yourself room to move.",
+    ],
+  },
+  {
+    name: ["撮影中", "Streamer"],
+    skin: 9,
+    quote: ["あ、今のもう一回！", "Can you do that again?"],
+    tip: [
+      "近づくとフラッシュをたく。慌てずにそのまま抜けよう。",
+      "Sets off a camera flash up close. Keep moving.",
+    ],
+  },
+  {
+    name: ["水だけ", "Water only"],
+    skin: 16,
+    quote: ["氷も抜きで。", "No ice, either."],
+    tip: [
+      "投げたボトルの直撃が効きにくい。範囲攻撃で巻き込もう。",
+      "Shrugs off direct bottle hits. Use area attacks.",
+    ],
+  },
+  {
+    name: ["名刺を配る社長", "Business cards"],
+    skin: 10,
+    quote: ["裏に携帯、書いといたから。", "My number’s on the back."],
+    tip: [
+      "横一列に3か所を狙ってくる。縦に動くとかわしやすい。",
+      "Targets three spots in a row. Dodge up or down.",
+    ],
+  },
+  {
+    name: ["会計を渋る客", "Tab dodger"],
+    skin: 11,
+    quote: ["先に帰ったやつが払ったよね？", "Didn’t my friend pay?"],
+    tip: [
+      "一度だけ体力を半分まで戻し、足も速くなる。会計は最後まで。",
+      "Comes back once at half health and moves faster. Finish the job.",
+    ],
+  },
+] as const;
+export const roles = profiles.map((p) => p.name);
+
+export function guestFrame(skin: number, step: number) {
+  const cell = walkCell(skin, step);
+  const frame = cell >= 0 ? cell : skin < 8 ? skin + 4 : skin - 8;
+  return { frame, steps: cell >= 0 };
+}
+export function counts(value?: unknown) {
+  return profiles.map((_, i) => {
+    const n = Array.isArray(value) ? value[i] : 0;
+    return Number.isSafeInteger(n) && n >= 0 ? Number(n) : 0;
+  });
+}
+export function addCounts(base: readonly number[], delta: readonly number[]) {
+  return base.map((n, i) => Math.min(Number.MAX_SAFE_INTEGER, n + delta[i]));
+}
+export function mergeCounts(
+  stored: number[],
+  previous: number[],
+  next: number[],
+) {
+  return addCounts(
+    stored.map((n, i) => Math.max(n, previous[i])),
+    next.map((n, i) => Math.max(0, n - previous[i])),
+  );
+}

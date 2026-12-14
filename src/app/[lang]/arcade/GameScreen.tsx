@@ -23,7 +23,8 @@ import {
 import { saveSlip } from "./slip";
 import { superRecipe } from "./ultimate";
 import { spotlightSource } from "./spotlight";
-import { roles } from "./encore";
+import { GuestBook, skillProgress } from "./GuestBook";
+import { roles, mergeCounts, addCounts } from "./guests";
 import { muneMenu, muneSource, riff, stir } from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
@@ -218,6 +219,7 @@ export default function Game({ en }: { en: boolean }) {
     const persisted = read(),
       prev = session.current;
     a = {
+      guestKOs: mergeCounts(persisted.guestKOs, prev.guestKOs, a.guestKOs),
       seen: (persisted.seen ?? 0) | (a.seen ?? 0),
       overtimeBest: Math.max(persisted.overtimeBest ?? 0, a.overtimeBest ?? 0),
       anniversaryBest: Math.max(
@@ -257,7 +259,7 @@ export default function Game({ en }: { en: boolean }) {
   const [daily, setDaily] = useState(false),
     [costume, setCostume] = useState(false);
   useEffect(() => {
-    if (mode !== "title" || !sound) return;
+    if (mode !== "title" || !sound || preview() === "guests") return;
     const mixer = (audio.current ??= new Mixer());
     mixer.onBlocked = setBlocked;
     mixer.enabled = true;
@@ -277,6 +279,8 @@ export default function Game({ en }: { en: boolean }) {
   }, []);
   const ticket = useRef<Run["ticket"] | null>(null);
   const [run, setRun] = useState<Run>();
+  const [newGuests, setNewGuests] = useState(0);
+  const [previewBook, setPreviewBook] = useState(false);
   const [newSkills, setNewSkills] = useState(0);
   const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
@@ -285,6 +289,7 @@ export default function Game({ en }: { en: boolean }) {
     setNewStage(0);
     setEarned(0);
     setRewards([]);
+    setNewGuests(0);
     setNewSkills(0);
     setRun(undefined);
 
@@ -674,6 +679,11 @@ export default function Game({ en }: { en: boolean }) {
       } catch {
         // Private browsing can disable storage.
       }
+      if (preview() === "guests") {
+        setPreviewBook(true);
+        setShop(true);
+        setSound(false);
+      }
       session.current = read();
       setRecord(session.current);
     });
@@ -847,6 +857,7 @@ export default function Game({ en }: { en: boolean }) {
                   setEarned(unlocks);
                   const achieved = g.daily ? 0 : achievements(g);
                   setNewSkills(achieved & ~r.badges);
+                  setNewGuests(g.daily ? 0 : g.spotlight.seen & ~(r.seen ?? 0));
                   const mastery = g.settleMastery(r.mastery);
                   setRewards(
                     goalIds.filter(
@@ -858,6 +869,7 @@ export default function Game({ en }: { en: boolean }) {
                   save({
                     ...r,
                     mastery,
+                    guestKOs: addCounts(r.guestKOs, g.guestKOs),
                     seen: (r.seen ?? 0) | (g.daily ? 0 : g.spotlight.seen),
                     overtimeBest: Math.max(
                       r.overtimeBest ?? 0,
@@ -996,6 +1008,12 @@ export default function Game({ en }: { en: boolean }) {
             <div className={css.overlay}>
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
+                <GuestBook
+                  en={en}
+                  record={record}
+                  fresh={newGuests}
+                  sample={previewBook}
+                />
                 <h3>{t("キャラ別実績", "Crew mastery")}</h3>
                 <p>
                   {t(
@@ -1115,7 +1133,10 @@ export default function Game({ en }: { en: boolean }) {
                     "Unlocked looks enter the upgrade pool next shift. Sales are cumulative.",
                   )}
                 </p>
-                <h3>{t("実績・隠しスキル", "SECRET SKILLS")}</h3>
+                <h3>
+                  {t("実績・隠しスキル", "SECRET SKILLS")}　
+                  {skillProgress(record.badges)}
+                </h3>
                 <p>
                   {t(
                     "次の営業に1つ装備。自動で発動します。もう一度押すと解除。",
@@ -1210,18 +1231,6 @@ export default function Game({ en }: { en: boolean }) {
                     </button>
                   );
                 })}
-                <h3>
-                  {t("常連客図鑑", "Regulars")}　
-                  {roles.filter((_, i) => (record.seen ?? 0) & (1 << i)).length}
-                  /{roles.length}
-                </h3>
-                <p>
-                  {roles
-                    .map((role, i) =>
-                      (record.seen ?? 0) & (1 << i) ? role[+en] : "？？",
-                    )
-                    .join(" ・ ")}
-                </p>
                 <p>
                   {t("延長営業の最長記録", "Best overtime")}　
                   {clock(record.overtimeBest ?? 0)}
@@ -1254,7 +1263,14 @@ export default function Game({ en }: { en: boolean }) {
                     )}
                   </p>
                 )}
-                <button className={css.back} onClick={() => setShop(false)}>
+                <button
+                  className={css.back}
+                  onClick={() => {
+                    setShop(false);
+                    setPreviewBook(false);
+                    setNewGuests(0);
+                  }}
+                >
                   {t("戻る", "BACK")}
                 </button>
               </article>
@@ -1884,6 +1900,15 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                           </p>
                         )}
+                        {!!newGuests && (
+                          <div className={css.unlocks}>
+                            ★ {t("常連客図鑑に登録", "NEW REGULARS")} ★<br />
+                            {roles
+                              .filter((_, i) => newGuests & (1 << i))
+                              .map((role) => role[+en])
+                              .join(" / ")}
+                          </div>
+                        )}
                         {!!newSkills && (
                           <div className={css.unlocks}>
                             ★ {t("隠しスキル解放", "NEW SKILL")} ★<br />
@@ -2058,6 +2083,7 @@ export default function Game({ en }: { en: boolean }) {
                               setRun(undefined);
                               setEarned(0);
                               setRewards([]);
+                              setNewGuests(0);
                               setNewSkills(0);
                               g.extend();
 

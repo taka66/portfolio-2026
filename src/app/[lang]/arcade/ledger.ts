@@ -1,3 +1,4 @@
+import { counts } from "./guests";
 import { progress, type Mastery } from "./mastery";
 import { equipped, type Secret } from "./secrets";
 // Persisted bit positions are append-only.
@@ -79,6 +80,7 @@ export const fittings = [
 export type Ledger = {
   anniversaryBest?: number;
   seen?: number;
+  guestKOs: number[];
   overtimeBest?: number;
   mastery: Mastery;
   revenue: number;
@@ -99,6 +101,7 @@ export function restore(value: unknown): Ledger {
   const valid = (n = 0) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
   return {
     anniversaryBest: valid(a.anniversaryBest),
+    guestKOs: counts(a.guestKOs),
     seen: valid(a.seen) & 0xfff,
     overtimeBest: valid(a.overtimeBest),
     mastery: progress(a.mastery),

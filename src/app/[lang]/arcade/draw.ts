@@ -27,7 +27,8 @@ import { grade, comboWindow, milestones } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
-import { walkCell, jersey } from "./walk";
+import { guestFrame } from "./guests";
+import { jersey } from "./walk";
 import { street, loadSigns } from "./street";
 import { booth, regulars } from "./night";
 import { spiceRadius, pour, spice, round } from "./drinks";
@@ -364,7 +365,7 @@ export function draw(
       c.restore();
       return;
     }
-    const cell = id < 4 ? -1 : walkCell(id, step);
+
     if (flash) c.globalAlpha = 0.48;
     if (id < 4 && s.moving)
       c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
@@ -414,9 +415,9 @@ export function draw(
       c.restore();
       return;
     }
-    const frame = cell >= 0 ? cell : id < 8 ? id + 4 : id - 8;
+    const { frame, steps } = guestFrame(id, step);
     c.drawImage(
-      images[cell >= 0 ? 5 : 2],
+      images[steps ? 5 : 2],
       (frame % 4) * 48,
       Math.floor(frame / 4) * 48,
       48,

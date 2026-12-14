@@ -1,3 +1,4 @@
+import { profiles, roles } from "./guests";
 import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
 export const toastSource = 22;
@@ -8,20 +9,6 @@ export const comboWindow = 2.5;
 export function grade(n: number) {
   return ranks[milestones.filter((t) => n >= t).length];
 }
-export const roles = [
-  ["終電ダッシュ", "Sprinter"],
-  ["仲間を呼ぶ客", "Host"],
-  ["テキーラおじさん", "Tequila"],
-  ["マイク独占", "Singer"],
-  ["寝落ち", "Sleeper"],
-  ["泣き上戸", "Weeper"],
-  ["自称DJ", "DJ thief"],
-  ["元カノ", "Ex"],
-  ["撮影中", "Streamer"],
-  ["水だけ", "Water only"],
-  ["名刺を配る社長", "Business cards"],
-  ["会計を渋る客", "Tab dodger"],
-];
 export const badges = [
   ["100人撃破", "100 KO"],
   ["飲酒なしでクリア", "Sober close"],
@@ -202,7 +189,7 @@ export class Encore {
       const role = this.specialIndex++ % roles.length;
       g.add(1);
       const a = g.guests[g.guests.length - 1];
-      a.skin = [8, 11, 10, 14, 6, 12, 17, 7, 9, 16, 10, 11][role];
+      a.skin = profiles[role].skin;
       a.role = role;
       a.max = a.hp *= 3;
       a.speed = role === 0 ? 120 : 55;
