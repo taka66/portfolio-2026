@@ -238,12 +238,12 @@ it("retries a blocked title loop on the first gesture and respects mute", async 
 });
 
 it.each([
-  ["manager", "mune"],
-  ["staff", "megu"],
-  ["dj", "tai"],
+  ["manager", "mune", 160],
+  ["staff", "megu", 100],
+  ["dj", "tai", 144],
 ] as const)(
   "plays only %s's bar theme and seeks the super after a pick",
-  async (hero, file) => {
+  async (hero, file, bpm) => {
     const { Shift } = await import("./game");
     const { superRecipe } = await import("./ultimate");
     const g = new Shift(0, hero),
@@ -278,12 +278,10 @@ it.each([
         },
       }),
     };
-    const load = vi
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        arrayBuffer: async () => new ArrayBuffer(1),
-      });
+    const load = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(1),
+    });
     vi.stubGlobal("fetch", load);
     try {
       mixer.ctx = ctx as unknown as AudioContext;
@@ -300,6 +298,8 @@ it.each([
       expect(sources[0].loop).toBe(true);
       g.time = 5;
       ctx.currentTime = 6;
+      mixer.music(g);
+      expect(mixer.beats).toBeCloseTo((5 * bpm) / 60);
       g.spotlight.superMove.begin(g);
       mixer.music(g);
       mixer.music(g);
@@ -316,10 +316,12 @@ it.each([
       ctx.currentTime = 11;
       mixer.music(g);
       expect(sources[3].start).toHaveBeenCalledWith(0, 2);
+      expect(mixer.beats).toBeCloseTo((2 * bpm) / 60);
       g.time = 11;
       ctx.currentTime = 15;
       mixer.music(g);
       expect(sources[4].start).toHaveBeenCalledWith(0, 8);
+      expect(mixer.beats).toBeCloseTo((8 * bpm) / 60);
     } finally {
       vi.unstubAllGlobals();
     }

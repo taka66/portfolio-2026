@@ -62,6 +62,13 @@ export class BattleLoop {
     }
     return true;
   }
+  // Selection pauses the game clock, but the bar theme keeps playing.
+  playbackBeats() {
+    const elapsed = this.playing
+      ? this.playing.gain.context.currentTime - this.playing.start
+      : 0;
+    return ((this.offset + elapsed) * this.bpm) / 60;
+  }
   level(intensity: number) {
     const node = this.playing?.gain;
     if (node)

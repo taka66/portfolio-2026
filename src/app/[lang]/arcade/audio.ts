@@ -36,8 +36,8 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
-    manager: new BattleLoop("mune", 116),
-    staff: new BattleLoop("megu", 136),
+    manager: new BattleLoop("mune", 160),
+    staff: new BattleLoop("megu", 100),
     dj: new BattleLoop("tai", 144),
     boss: new BattleLoop("boss", 156.9),
     alley: new BattleLoop("alley", 128.25),
@@ -45,9 +45,9 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
-    manager: new BattleLoop("mune-super", 120),
-    staff: new BattleLoop("megu-super", 120),
-    dj: new BattleLoop("tai-super", 120),
+    manager: new BattleLoop("mune-super", this.loops.manager.bpm),
+    staff: new BattleLoop("megu-super", this.loops.staff.bpm),
+    dj: new BattleLoop("tai-super", this.loops.dj.bpm),
   };
   private cue?: BattleLoop;
   private endCue(immediate = false) {
@@ -459,7 +459,6 @@ export class Mixer {
       if (this.active) {
         this.active.stop(false, false, 0.09);
       }
-      this.beats = move.age(s.time) * 2;
       // Seek from the game clock after a pause. Keep the synth for the entire
       // phrase if its recording was not ready at the first beat.
       if (
@@ -469,6 +468,7 @@ export class Mixer {
       ) {
         this.cue = cue;
       } else if (!this.cue) this.playSuper(s, move.age(s.time));
+      this.beats = (move.age(s.time) * (this.cue?.bpm ?? 120)) / 60;
       return;
     }
     this.endCue();
@@ -555,7 +555,8 @@ export class Mixer {
     if (recorded && ctx && key !== "boss" && key !== "rush")
       this.loops.rush.preload(ctx);
     const song = tracks[key === "club" ? "rush" : key];
-    this.beats = ((s.time - this.started) * (recorded?.bpm ?? song.bpm)) / 60;
+    this.beats =
+      recorded?.playbackBeats() ?? ((s.time - this.started) * song.bpm) / 60;
     if (recorded) return;
     const n = Math.floor(this.beats * 4);
     if (n === this.beat) return;
