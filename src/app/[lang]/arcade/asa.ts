@@ -251,7 +251,7 @@ export function grooves(
   c.restore();
 }
 // Serve, smash, then the four seated guitar frames.
-const skillSizes = [88, 80, 78, 78, 59, 59, 59, 59];
+const skillSizes = [102, 80, 78, 78, 68, 68, 68, 68];
 export function drawAsa(
   c: CanvasRenderingContext2D,
   s: Shift,

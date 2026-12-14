@@ -57,6 +57,7 @@ it("smashes through a line with a bonus inside the grooves", () => {
     tick,
     guests: [a, b, c],
   } = setup();
+  g.random = () => 0.5; // Compare the groove bonus without random critical hits.
   g.upgrades[smash] = 1;
   g.asa.spinEnd = 4;
   tick(1, 1.37);
