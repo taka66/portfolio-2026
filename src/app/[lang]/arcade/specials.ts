@@ -36,6 +36,26 @@ export class Specials {
   pools: Pool[] = [];
   timers = [0, 0, 0];
   pulse = 0;
+  pop(s: Shift, b: Point, r: number) {
+    const pool = this.pools.find(
+      (q) => Math.hypot(q.x - b.x, q.y - b.y) < q.r + r,
+    );
+    if (!pool) return;
+    this.pools.splice(this.pools.indexOf(pool), 1);
+    s.floor.burst(s, pool, r + 72, 2, "SPRITZ!", "#ff80ab", wine);
+    for (let i = 0; i < 8; i++)
+      s.fx(
+        {
+          x: pool.x + Math.cos(i * 0.785) * 58,
+          y: pool.y + Math.sin(i * 0.785) * 48,
+        },
+        21,
+        "#ffdfb0",
+        "",
+        0.32 + i * 0.025,
+      );
+    s.sound("pop");
+  }
   reset(i: number) {
     if (i >= lemon && i <= wine) this.timers[i - lemon] = 0;
   }
@@ -103,6 +123,8 @@ export class Specials {
               Math.abs(x * dy - y * dx) < width + g.r
             ) {
               hit.add(g);
+              if (u[lemon] && hit.size === 1)
+                s.floor.burst(s, g, 92, 0.9, "LEMON FIZZ", "#ffed52", lemon);
               s.damage(g, s.power * (1.5 + 0.35 * u[fizz]), fizz);
             }
           }

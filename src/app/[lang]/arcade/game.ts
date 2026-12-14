@@ -1,3 +1,4 @@
+import { Floor } from "./floor";
 import { Encore, director, milestones, comboWindow } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
@@ -226,6 +227,7 @@ export function finishes(levels: readonly number[], id: number, amount = 1) {
 }
 export type Point = { x: number; y: number };
 export type Guest = Point & {
+  swept?: number;
   role?: number;
   acted?: boolean;
   lastHit?: Fx;
@@ -323,6 +325,7 @@ export class Shift {
     );
   }
 
+  floor = new Floor();
   specials = new Specials();
   hero: typeof crew.manager;
   p = { x: W / 2, y: 140 };
@@ -384,6 +387,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.floor.bonus.has(2) ? 1.15 : 1) *
       (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
       (1 + this.upgrades[2] * 0.35) *
       (1 + 0.04 * this.rank) *
@@ -464,7 +468,8 @@ export class Shift {
   }
   damage(g: Guest, power: number, source = 0) {
     if (g.hp <= 0) return;
-    const crit = this.random() < 0.12;
+    const crit = this.random() < 0.12 || this.floor.critical;
+    this.floor.critical = false;
     const amount = Math.round(power * (crit ? 2 : 1));
     this.totals[source] += Math.min(g.hp, amount);
     g.hp -= amount;
@@ -495,6 +500,7 @@ export class Shift {
     }
     const elite = g.kind === 4;
     this.kills++;
+    this.floor.light(g);
     this.encore.onKO(this, g);
     if (this.time >= this.windowEnd) {
       this.volley = 0;
@@ -711,6 +717,7 @@ export class Shift {
     if (this.moving) this.stride += dt * 13;
     if (x) this.face = Math.sign(x);
     this.night.tick(this, clockStep);
+    this.floor.tick(this);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
@@ -813,7 +820,18 @@ export class Shift {
       if (!this.encore.cut) h.age += dt;
       if (h.age < 1.1) continue;
       this.fx(h, h.r, "#e11959");
+      if (
+        this.moving &&
+        !this.hurt &&
+        dist(p, h) >= h.r &&
+        dist(p, h) < h.r + 14 &&
+        !this.hazards.some(
+          (other) => other.age + dt >= 1.1 && dist(p, other) < other.r,
+        )
+      )
+        this.floor.dodge(this);
       if (dist(p, h) < h.r && !this.hurt) {
+        this.floor.chain = 0;
         this.hp = Math.max(0, this.hp - 17);
         this.hurt = 0.78;
         this.shake = 0.16;
@@ -880,6 +898,8 @@ export class Shift {
       this.throwing = 0.16;
       this.cool =
         this.hero.delay *
+        (this.floor.percent >= 10 ? 0.92 : 1) *
+        (this.floor.bonus.has(0) ? 0.9 : 1) *
         0.92 *
         0.85 ** u[1] *
         (this.night.beats ? 0.72 : 1) *
@@ -907,7 +927,8 @@ export class Shift {
         b.star ? diva : 0,
       );
       if (u[3]) {
-        const r = 30 + u[3] * 14;
+        const r = (30 + u[3] * 14) * (this.floor.bonus.has(1) ? 1.35 : 1);
+        if (!b.star) this.specials.pop(this, b, r);
         this.fx(b, r, "#38ffc4", "", 0.22);
         for (const g of this.guests)
           if (g !== hit && dist(g, b) < r) this.damage(g, this.power * 0.65, 3);
@@ -1034,7 +1055,7 @@ export class Shift {
         return false;
       }
       if (
-        d < 138 + u[7] * 42 ||
+        d < 138 + u[7] * 42 + (this.floor.bonus.has(3) ? 60 : 0) ||
         this.fever ||
         this.night.beats ||
         this.vault.magnet

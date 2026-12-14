@@ -875,3 +875,11 @@
     height: 38px;
   }
 }
+.venues {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.venues button {
+  padding: 6px clamp(4px, 1vw, 9px);
+  font-size: clamp(11px, 3vw, 13px);
+}

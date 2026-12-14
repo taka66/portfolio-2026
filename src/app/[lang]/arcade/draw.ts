@@ -1,3 +1,4 @@
+import { drawFloor, tickets } from "./floor";
 import { grade, comboWindow, milestones } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
@@ -8,7 +9,7 @@ import { booth, regulars } from "./night";
 import { pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
-export async function art() {
+export async function art(withClub = false) {
   loadSigns();
   return Promise.all(
     [
@@ -20,6 +21,7 @@ export async function art() {
       "steps",
       "bar-crew",
       "costumes",
+      ...(withClub ? ["club"] : []),
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -93,9 +95,15 @@ export function draw(
   );
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.imageSmoothingEnabled = false;
-  c.drawImage(s.street ? street() : images[0], -150, -173, W + 300, H + 246);
+  c.drawImage(
+    s.street ? street() : s.floor.club ? images[8] : images[0],
+    -150,
+    -173,
+    W + 300,
+    H + 246,
+  );
   c.imageSmoothingEnabled = false;
-  if (!s.street && top < -40)
+  if (!s.street && !s.floor.club && top < -40)
     drawBarCrew(
       c,
       images[6],
@@ -104,7 +112,7 @@ export function draw(
       reduce,
     );
   const e = s.encore;
-  if (!s.street) {
+  if (!s.street && !s.floor.club) {
     rect(
       left,
       top,
@@ -123,6 +131,9 @@ export function draw(
     }
     if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
+  drawFloor(c, s, reduce, en);
+  if (s.floor.club && s.time >= e.nextHeal && s.hp < s.maxHp)
+    text("+20 HP", 380, 26, mint);
   if (e.wet) {
     c.fillStyle = "#428eff66";
     c.beginPath();
@@ -537,6 +548,17 @@ export function draw(
   c.restore();
   c.save();
   c.scale(zoom, zoom);
+  const floor = s.floor;
+  rect(8, vh - 34, 102, 28, ink);
+  text("VIBES " + Math.floor(floor.percent) + "%", 59, vh - 18, mint, 13);
+  rect(12, vh - 13, 94, 4, "#493655");
+  rect(12, vh - 13, 0.94 * floor.percent, 4, floor.fullUntil ? gold : mint);
+  if (floor.receiptUntil > s.time) {
+    const item = tickets[floor.receipt];
+    rect(vw / 2 - 108, 47, 216, 49, ink);
+    text("✓ " + item.name[+en], vw / 2, 66, gold, 15);
+    text(item.perk[+en], vw / 2, 87, mint, 14);
+  }
   const minutes = (1200 + Math.floor(s.time * 0.9)) % 1440;
   text(
     String(Math.floor(minutes / 60)).padStart(2, "0") +

@@ -5,6 +5,7 @@ import { shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
+import { tickets } from "./floor";
 import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
 import { Marquee } from "./Marquee";
@@ -24,6 +25,7 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "vibes" ||
     preview() === "skills" ||
     preview() === "sss" ||
     preview() === "royal" ||
@@ -71,7 +73,7 @@ export default function Game({ en }: { en: boolean }) {
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
   const [shop, setShop] = useState(false),
-    [street, setStreet] = useState(false),
+    [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
   const [record, setRecord] = useState(restore(null)),
     [sound, setSound] = useState(true);
@@ -121,7 +123,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.opening();
   };
   const finishOpening = useCallback(() => {
-    audio.current?.endOpening();
+    audio.current?.battle();
     setMode("loading");
   }, []);
   const start = (retry = false) => {
@@ -132,9 +134,16 @@ export default function Game({ en }: { en: boolean }) {
       "manager",
       audio.current.fx,
       daily ? 0 : record.owned,
-      street,
+      venue === "street",
     );
     const shift = game.current;
+    shift.floor.club = !daily && venue === "club";
+    shift.floor.tour = !daily && venue === "tour";
+    if (preview() === "vibes") {
+      for (let i = 0; i < 155; i++) shift.floor.light(shift.p);
+      shift.floor.nextEvent = 2;
+      for (const i of [0, 1, 3, 9, 10, 11]) shift.upgrades[i] = 2;
+    }
     shift.costume = costume;
     if (daily) {
       const day = dailySeed();
@@ -232,7 +241,7 @@ export default function Game({ en }: { en: boolean }) {
       playTheme();
       setMode("opening");
     } else {
-      audio.current.endOpening();
+      audio.current.battle();
       setMode(retry ? "play" : "loading");
     }
   };
@@ -276,16 +285,28 @@ export default function Game({ en }: { en: boolean }) {
     [save],
   );
   useEffect(() => {
+    const wake = () => audio.current?.wake();
+    const events = ["touchend", "click", "visibilitychange", "keydown"];
+    events.forEach((event) => document.addEventListener(event, wake, true));
+    window.addEventListener("pageshow", wake);
     const init = requestAnimationFrame(() => {
       session.current = read();
       setRecord(session.current);
     });
     return () => {
+      events.forEach((event) =>
+        document.removeEventListener(event, wake, true),
+      );
+      window.removeEventListener("pageshow", wake);
       cancelAnimationFrame(init);
       audio.current?.endOpening();
       void audio.current?.ctx?.close();
     };
   }, []);
+  useEffect(() => {
+    if (!["title", "opening", "loading", "play"].includes(mode))
+      audio.current?.endOpening();
+  }, [mode]);
   const active = mode !== "opening" && mode !== "title" && mode !== "error";
   useEffect(() => {
     if (!active) return;
@@ -340,7 +361,7 @@ export default function Game({ en }: { en: boolean }) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", blur);
-    art()
+    art(!!(game.current?.floor.club || game.current?.floor.tour))
       .then((images) => {
         if (dead) return;
         setMode("play");
@@ -470,7 +491,8 @@ export default function Game({ en }: { en: boolean }) {
       ) : title ? (
         <section
           className={css.title}
-          onPointerDown={playTheme}
+          onClickCapture={playTheme}
+          onTouchEndCapture={playTheme}
           onKeyDown={playTheme}
         >
           <Marquee />
@@ -579,27 +601,49 @@ export default function Game({ en }: { en: boolean }) {
               </p>
               <div className={css.venues}>
                 <button
-                  aria-pressed={!daily && !street}
+                  aria-pressed={!daily && venue === "bar"}
                   onClick={() => {
                     setDaily(false);
-                    setStreet(false);
+                    setVenue("bar");
                   }}
                 >
                   {t("店内", "BAR")}
                 </button>
                 <button
-                  aria-pressed={!daily && street}
+                  aria-pressed={!daily && venue === "street"}
                   onClick={() => {
                     setDaily(false);
-                    setStreet(true);
+                    setVenue("street");
                   }}
                 >
                   {t("駅前横丁", "ALLEY")}
                 </button>
+                {["club", "tour"].map((v) => (
+                  <button
+                    key={v}
+                    aria-pressed={!daily && venue === v}
+                    onClick={() => {
+                      setDaily(false);
+                      setVenue(v);
+                    }}
+                  >
+                    {v === "club"
+                      ? t("地下クラブ", "CLUB")
+                      : t("ハシゴ酒", "TOUR")}
+                  </button>
+                ))}
                 <button aria-pressed={daily} onClick={() => setDaily(true)}>
                   DAILY
                 </button>
               </div>
+              {!daily && venue === "tour" && (
+                <small>
+                  {t(
+                    "店内 → 横丁 → 地下クラブ　強化を引き継ぐ",
+                    "Bar → Alley → Club · Keep your build",
+                  )}
+                </small>
+              )}
               {daily && (
                 <small>
                   {t(
@@ -845,6 +889,36 @@ export default function Game({ en }: { en: boolean }) {
                             "Chain cheers at 40, 75 and 120 hits. Collect gems. Enter the top-right DJ circle for a blast. Showtime unlocks halfway.",
                           )}
                         </p>
+                        <p>
+                          {t(
+                            "撃破で床が光る。100%で全回収！ ビールとタクシーに客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
+                            "Fill the floor for a magnet. Lure guests into beer and taxis. Catch club lights. Graze a mic for a critical hit.",
+                          )}
+                        </p>
+                        <section className={css.book}>
+                          <label>
+                            {t(
+                              "注文伝票 ／ 3種で自動発動",
+                              "TICKETS / COLLECT THREE",
+                            )}
+                          </label>
+                          {tickets.map((a) => (
+                            <div key={a.name[1]}>
+                              <span>
+                                {a.ids.every((i) => s.upgrades[i]) ? "✓ " : ""}
+                                {a.name[+en]} · {a.perk[+en]}
+                              </span>
+                              <small>
+                                {a.ids
+                                  .map(
+                                    (i) =>
+                                      (s.upgrades[i] ? "✓" : "") + menu[i][+en],
+                                  )
+                                  .join(" + ")}
+                              </small>
+                            </div>
+                          ))}
+                        </section>
                         <section className={css.book}>
                           <label>
                             {t(

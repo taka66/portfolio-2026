@@ -231,7 +231,8 @@ export class Encore {
     if (this.cut > 0) {
       this.cut = Math.max(0, this.cut - dt);
       if (!this.cut) {
-        for (const a of g.guests) g.damage(a, g.power * 3, director);
+        for (const a of g.guests)
+          g.damage(a, g.power * (g.floor.bonus.has(4) ? 6 : 3), director);
         g.fx(p, 260, "#fff58c", "ACTION!", 0.9);
         g.sound("bass");
       }

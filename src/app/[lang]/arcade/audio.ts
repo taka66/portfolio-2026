@@ -32,14 +32,29 @@ export class Mixer {
   started = 0;
   streak = 0;
   private theme?: HTMLAudioElement;
+  wake = () => {
+    if (!this.enabled || document.hidden) return;
+    const c = this.ctx;
+    if (c && c.state !== "running") void c.resume().catch(() => {});
+    if (this.theme?.paused) void this.theme.play().catch(() => {});
+  };
+  battle() {
+    if (!this.enabled) return;
+    if (this.ctx?.state === "running") {
+      if (this.theme) this.endOpening();
+    } else if (!this.theme) this.opening();
+  }
   opening() {
-    if (this.theme) return;
+    if (this.theme) {
+      if (this.theme.paused) void this.theme.play().catch(() => {});
+      return;
+    }
     const theme = new Audio("/arcade/lounge.mp3");
     this.theme = theme;
     theme.loop = true;
     theme.volume = 0.72;
     void theme.play().catch(() => {
-      if (this.theme === theme) this.theme = undefined;
+      /* Retain the element for a retry on touchend. */
     });
   }
   endOpening() {
@@ -126,7 +141,27 @@ export class Mixer {
     if (!on) this.endOpening();
     this.enabled = on;
     if (on && window.AudioContext) {
-      this.ctx ??= new window.AudioContext();
+      try {
+        const session = (
+          window.navigator as
+            (Navigator & { audioSession?: { type: string } }) | undefined
+        )?.audioSession;
+        if (session) session.type = "playback";
+      } catch {
+        /* Optional on WebKit */
+      }
+      try {
+        if (!this.ctx || this.ctx.state === "closed")
+          this.ctx = new window.AudioContext();
+      } catch {
+        return;
+      }
+      if (this.ctx.createBuffer) {
+        const unlock = this.ctx.createBufferSource();
+        unlock.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+        unlock.connect(this.ctx.destination);
+        unlock.start();
+      }
       this.warmup(this.ctx);
       void this.ctx.resume().catch(() => {});
     } else if (this.ctx) {
@@ -143,7 +178,7 @@ export class Mixer {
     end = f,
   ) {
     const c = this.ctx;
-    if (!this.enabled || !c) return;
+    if (!this.enabled || !c || c.state !== "running") return;
     const o = c.createOscillator(),
       g = c.createGain(),
       t = c.currentTime + delay;
@@ -223,10 +258,15 @@ export class Mixer {
   };
   music(s: Shift) {
     if (s.mode !== "play") return;
+    this.battle();
     const key =
       s.finale && s.finale.hp > 0
         ? "boss"
-        : s.lastRound || s.fever || s.night.beats || s.time < s.encore.until
+        : s.floor.club ||
+            s.lastRound ||
+            s.fever ||
+            s.night.beats ||
+            s.time < s.encore.until
           ? "rush"
           : s.street
             ? "alley"
@@ -254,6 +294,10 @@ export class Mixer {
     const step = n % 16,
       bar = Math.floor(n / 16),
       root = song.roots[bar % 4];
+    if (s.floor.percent >= 25 && step % 4 === 3)
+      this.note(3100, 0.06, 0.012, "square", 0, 880);
+    if (s.floor.percent >= 75 && step % 4 === 1)
+      this.note(hz(root + 31), 0.11, 0.021, "triangle");
     const intense = key === "boss" || key === "rush";
     if (intense) {
       // Syncopated horn responses and octave bass on the offbeat.
