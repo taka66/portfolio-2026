@@ -174,3 +174,38 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     vi.unstubAllGlobals();
   }
 });
+
+it("retries a blocked title loop on the first gesture and respects mute", async () => {
+  const mixer = new Mixer();
+  const play = vi
+    .fn()
+    .mockRejectedValueOnce({ name: "NotAllowedError" })
+    .mockResolvedValue(undefined);
+  const pause = vi.fn();
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal(
+    "Audio",
+    class {
+      play = play;
+      pause = pause;
+      paused = true;
+    },
+  );
+  try {
+    const blocked = vi.fn();
+    mixer.onBlocked = blocked;
+    mixer.enabled = true;
+    mixer.opening();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(blocked).toHaveBeenLastCalledWith(true);
+    mixer.wake();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(blocked).toHaveBeenLastCalledWith(false);
+    mixer.toggle(false);
+    mixer.wake();
+    expect(pause).toHaveBeenCalledOnce();
+    expect(play).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

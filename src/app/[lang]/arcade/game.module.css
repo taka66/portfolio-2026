@@ -537,7 +537,16 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .venues {
-    justify-content: center;
+    justify-content: flex-start;
+    margin: 12px 0 0;
+    max-width: 88vw;
+  }
+  .venues + .start {
+    margin-top: 12px;
+  }
+  .venues button {
+    min-height: 40px;
+    min-width: 52px;
   }
   .brand {
     display: none;

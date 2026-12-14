@@ -51,11 +51,23 @@ export class Mixer {
   private theme?: HTMLAudioElement;
   private loopSource?: AudioBufferSourceNode;
   private openingLoad?: AbortController;
+  onBlocked?: (blocked: boolean) => void;
+  private tryTheme(theme: HTMLAudioElement) {
+    void theme
+      .play()
+      .then(() => {
+        if (this.theme === theme) this.onBlocked?.(false);
+      })
+      .catch((error) => {
+        if (this.theme === theme && error?.name === "NotAllowedError")
+          this.onBlocked?.(true);
+      });
+  }
   wake = () => {
     if (!this.enabled || document.hidden) return;
     const c = this.ctx;
     if (c && c.state !== "running") void c.resume().catch(() => {});
-    if (this.theme?.paused) void this.theme.play().catch(() => {});
+    if (this.theme?.paused) this.tryTheme(this.theme);
   };
   battle() {
     if (!this.enabled) return;
@@ -104,16 +116,14 @@ export class Mixer {
   }
   private mediaOpening() {
     if (this.theme) {
-      if (this.theme.paused) void this.theme.play().catch(() => {});
+      if (this.theme.paused) this.tryTheme(this.theme);
       return;
     }
     const theme = new Audio("/arcade/lounge.mp3");
     this.theme = theme;
     theme.loop = true;
     theme.volume = 0.72;
-    void theme.play().catch(() => {
-      /* Retain the element for a retry on touchend. */
-    });
+    this.tryTheme(theme);
   }
   endOpening() {
     this.openingLoad?.abort();

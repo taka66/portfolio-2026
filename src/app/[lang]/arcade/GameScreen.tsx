@@ -87,7 +87,8 @@ export default function Game({ en }: { en: boolean }) {
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
   const [record, setRecord] = useState(restore(null)),
-    [sound, setSound] = useState(process.env.NODE_ENV !== "development");
+    [sound, setSound] = useState(true),
+    [blocked, setBlocked] = useState(false);
   const [hud, setHud] = useState({
     seconds: 600,
     kills: 0,
@@ -127,8 +128,19 @@ export default function Game({ en }: { en: boolean }) {
   const rank = Math.min(10, Math.floor(record.tips / 30));
   const playing = mode === "play";
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
+  const dailyAvailable = false;
   const [daily, setDaily] = useState(false),
     [costume, setCostume] = useState(false);
+  useEffect(() => {
+    if (mode !== "title" || !sound) return;
+    const mixer = (audio.current ??= new Mixer());
+    mixer.onBlocked = setBlocked;
+    mixer.enabled = true;
+    mixer.opening();
+    return () => {
+      mixer.onBlocked = undefined;
+    };
+  }, [mode, sound]);
   const playTheme = () => {
     if (!sound) return;
     audio.current ??= new Mixer();
@@ -140,6 +152,7 @@ export default function Game({ en }: { en: boolean }) {
   }, []);
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false, selected = venue) => {
+    setBlocked(false);
     setNewStage(0);
     setVenue(selected);
     audio.current ??= new Mixer();
@@ -324,7 +337,15 @@ export default function Game({ en }: { en: boolean }) {
     [save],
   );
   useEffect(() => {
-    const wake = () => audio.current?.wake();
+    const wake = (event: Event) => {
+      // A touchend before the sound button's click must not flip PLAY to OFF.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-audio-toggle]")
+      )
+        return;
+      audio.current?.wake();
+    };
     const events = ["touchend", "click", "visibilitychange", "keydown"];
     events.forEach((event) => document.addEventListener(event, wake, true));
     window.addEventListener("pageshow", wake);
@@ -519,17 +540,26 @@ export default function Game({ en }: { en: boolean }) {
     >
       <div className={css.tools}>
         <button
+          data-audio-toggle
           onClick={() => {
             audio.current ??= new Mixer();
+            if (sound && blocked && mode === "title") {
+              audio.current.wake();
+              return;
+            }
             audio.current.toggle(!sound);
             if (!sound && (title || mode === "opening"))
               audio.current.opening();
             else if (!sound) audio.current.fx("xp");
             setSound(!sound);
           }}
-          aria-pressed={sound}
+          aria-pressed={sound && !(blocked && mode === "title")}
         >
-          {sound ? "♫ ON" : "♫ OFF"}
+          {sound && blocked && mode === "title"
+            ? t("♫ 再生", "♫ PLAY")
+            : sound
+              ? "♫ ON"
+              : "♫ OFF"}
         </button>
         {title && !shop && (
           <button
@@ -660,23 +690,27 @@ export default function Game({ en }: { en: boolean }) {
                   "One bartender against the whole bar.",
                 )}
               </p>
-              <div className={css.venues}>
-                {venues.slice(0, record.unlocked + 1).map((v, i) => (
-                  <button
-                    key={v}
-                    aria-pressed={!daily && venue === v}
-                    onClick={() => {
-                      setDaily(false);
-                      setVenue(v);
-                    }}
-                  >
-                    {labels[i][+en]}
-                  </button>
-                ))}
-                <button aria-pressed={daily} onClick={() => setDaily(true)}>
-                  DAILY
-                </button>
-              </div>
+              {(record.unlocked > 0 || dailyAvailable) && (
+                <div className={css.venues}>
+                  {venues.slice(0, record.unlocked + 1).map((v, i) => (
+                    <button
+                      key={v}
+                      aria-pressed={!daily && venue === v}
+                      onClick={() => {
+                        setDaily(false);
+                        setVenue(v);
+                      }}
+                    >
+                      {labels[i][+en]}
+                    </button>
+                  ))}
+                  {dailyAvailable && (
+                    <button aria-pressed={daily} onClick={() => setDaily(true)}>
+                      DAILY
+                    </button>
+                  )}
+                </div>
+              )}
               {!daily && venue === "tour" && (
                 <small>
                   {t(
