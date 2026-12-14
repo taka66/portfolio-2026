@@ -26,6 +26,7 @@ export class Traits {
   musicPhase?: () => number | undefined;
 
   sip(s: Shift) {
+    if (s.isAsa) return;
     if (s.isKawa) {
       s.kawa.sip(s);
       return;

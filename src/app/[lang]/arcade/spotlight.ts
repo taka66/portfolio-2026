@@ -129,7 +129,8 @@ export class Spotlight {
       const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
-      if (hero === 0) g.encore.sway = t + 1.6;
+      if (g.isAsa) g.night.announce(g, ["……見えた。", "Clear now."]);
+      else if (hero === 0) g.encore.sway = t + 1.6;
       else if (hero === 1) {
         g.hurt = Math.max(g.hurt, 0.8);
         g.staff.nextRound = Math.max(t + 2, g.staff.nextRound);
@@ -154,11 +155,13 @@ export class Spotlight {
       this.next = t;
       if (move.unlocked) move.begin(g);
       this.play(g, hero);
+      if (g.isAsa) g.asa.glare(g);
     }
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (g.isKawa) g.kawa.roar(g, spotlightSource);
+      if (g.isAsa) g.fx(g.p, 52, "#6cefff", "", 0.22);
+      else if (g.isKawa) g.kawa.roar(g, spotlightSource);
       else if (hero === 0) this.burst(g, 10, spotlightSource);
       else {
         const range = hero === 1 ? 210 : 310;
@@ -244,13 +247,16 @@ export function drawSpotlight(
     c.fillRect(9, vh - 37, 108, 28);
     text(
       s.active
-        ? (ultimate?.name ?? (g.isKawa ? ["酔っ払い", "Tipsy"] : labels[hero]))[
-            +en
-          ]
+        ? (ultimate?.name ??
+            (g.isAsa
+              ? ["静かな怒り", "Fury"]
+              : g.isKawa
+                ? ["酔っ払い", "Tipsy"]
+                : labels[hero]))[+en]
         : s.superMove.unlocked
           ? "SUPER " + Math.floor(pct * 100) + "%"
           : [
-              ["酔い度", "Spirit"],
+              g.isAsa ? ["曇り", "Fog"] : ["酔い度", "Spirit"],
               ["酒欲", "Cheers"],
               ["熱狂", "Hype"],
             ][hero][+en] +
@@ -325,7 +331,7 @@ export function drawSpotlight(
     c.drawImage(
       art,
       0,
-      (g.isKawa ? 1 : s.cue) * 204,
+      (g.isAsa || g.isKawa ? 1 : s.cue) * 204,
       612,
       204,
       x,
@@ -342,14 +348,23 @@ export function drawSpotlight(
   }
   text(
     (ultimate?.name ??
-      (g.isKawa && !team ? ["豹変", "Short fuse"] : labels[s.cue]))[+en],
+      (g.isAsa && !team
+        ? ["静かな怒り", "Quiet fury"]
+        : g.isKawa && !team
+          ? ["豹変", "Short fuse"]
+          : labels[s.cue]))[+en],
     vw / 2,
     y + height - 4,
     "#ffdf8b",
     19,
   );
   text(
-    (ultimate?.line ?? (g.isKawa && !team ? g.kawa.line : lines[s.cue]))[+en],
+    (ultimate?.line ??
+      (g.isAsa && !team
+        ? ["……メガネ、曇った。", "…My lenses fogged up."]
+        : g.isKawa && !team
+          ? g.kawa.line
+          : lines[s.cue]))[+en],
     vw / 2,
     y + height + 17,
     "#fff",

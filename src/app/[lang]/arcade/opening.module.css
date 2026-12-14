@@ -163,6 +163,7 @@
   }
 }
 
+.cut[data-hero="asa"],
 .cut[data-hero="kawa"],
 .cut[data-hero="staff"],
 .cut[data-hero="dj"] {
@@ -173,6 +174,7 @@
   display: grid;
   place-items: center;
 }
+.cut[data-hero="asa"]::before,
 .cut[data-hero="kawa"]::before,
 .cut[data-hero="staff"]::before,
 .cut[data-hero="dj"]::before {
@@ -188,6 +190,10 @@
 }
 .cut[data-hero="dj"]::before {
   background-position: center bottom;
+}
+.cut[data-hero="asa"]::before {
+  background-image: url(/arcade/asa-scenes.webp);
+  background-position: center top;
 }
 .cut[data-hero="kawa"]::before {
   background-image: url(/arcade/kawa-scenes.webp);

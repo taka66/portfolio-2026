@@ -1,3 +1,4 @@
+import { vinyl, electric } from "./asa";
 import { karaoke, stomp } from "./kawa";
 import type { Shift, Point } from "./game";
 import { riff, stir } from "./mune";
@@ -50,9 +51,20 @@ export const ultimates = [
       "Super · Ten room-filling vocal blasts",
     ],
   },
+  {
+    base: vinyl,
+    partner: electric,
+    level: 2,
+    name: ["深夜の共作", "After-hours duet"],
+    line: ["Kawa、そこハモって。", "Kawa, take the harmony."],
+    effect: [
+      "超必殺技・Kawaのアコギとエレキで交互に10連撃",
+      "Super · Trade ten guitar riffs with Kawa",
+    ],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
-  return ultimates[g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0];
+  return ultimates[g.isAsa ? 4 : g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0];
 }
 export class Ultimate {
   unlocked = false;
@@ -80,6 +92,10 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isAsa) {
+      g.asa.duet(g, source, beat);
+      return;
+    }
     if (g.isKawa) {
       g.kawa.roar(g, source, true);
       return;
@@ -145,7 +161,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isKawa || age >= 6 || age < 1) return;
+  if (g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

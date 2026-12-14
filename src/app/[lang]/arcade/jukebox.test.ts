@@ -4,7 +4,7 @@ import { restore } from "./ledger";
 import { jukeboxTracks } from "./jukeboxTracks";
 it("lists playable local files once and plays supers and jackpot only once", () => {
   const all = jukeboxTracks(restore({ unlocked: 3 }));
-  expect(new Set(all.map((t) => t.file)).size).toBe(13);
+  expect(new Set(all.map((t) => t.file)).size).toBe(15);
   for (const track of all) {
     expect(existsSync("public/arcade/" + track.file + ".mp3")).toBe(true);
     expect(track.lock).toBeFalsy();
@@ -20,7 +20,15 @@ it.each([0, 1, 2, 3])(
       .filter((t) => !t.lock)
       .map((t) => t.file);
     expect(files).toContain("mune");
-    for (const file of ["megu", "megu-super", "alley", "boss", "battle"])
+    for (const file of [
+      "kawa",
+      "kawa-super",
+      "megu",
+      "megu-super",
+      "alley",
+      "boss",
+      "battle",
+    ])
       expect(files.includes(file)).toBe(unlocked >= 1);
     expect(files.includes("club")).toBe(unlocked >= 2);
     for (const file of ["tai", "tai-super"])

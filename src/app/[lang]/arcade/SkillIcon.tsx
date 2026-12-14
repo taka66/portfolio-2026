@@ -1,3 +1,4 @@
+import { vinyl } from "./asa";
 import { acoustic } from "./kawa";
 import { riff, stir } from "./mune";
 import { toast, staffIcons } from "./staff";
@@ -6,14 +7,16 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id }: { id: number }) {
-  if (id >= acoustic && id < acoustic + 4) {
-    const f = [8, 12, 13, 15][id - acoustic];
+  if (id >= acoustic && id < vinyl + 4) {
+    const f =
+      id >= vinyl ? [7, 9, 11, 13][id - vinyl] : [8, 12, 13, 15][id - acoustic];
     return (
       <i
         aria-hidden="true"
         className={css.icon}
         style={{
-          backgroundImage: "url(/arcade/kawa.webp)",
+          backgroundImage:
+            id >= vinyl ? "url(/arcade/asa.webp)" : "url(/arcade/kawa.webp)",
           backgroundSize: "400% 400%",
           backgroundPosition:
             ((f % 4) * 100) / 3 + "% " + (Math.floor(f / 4) * 100) / 3 + "%",

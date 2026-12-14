@@ -1,3 +1,4 @@
+import { Asa, asaMenu, vinyl, serve, smash, electric } from "./asa";
 import { Kawa, kawaMenu, acoustic, karaoke, stomp, hug } from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
@@ -36,7 +37,9 @@ import {
 } from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
 export const kawaSource = traitSource + 1;
+export const asaSource = kawaSource + kawaMenu.length;
 export const crew = {
+  asa: { hp: 92, speed: 154, power: 16, delay: 0.64 },
   kawa: { hp: 96, speed: 148, power: 17, delay: 0.68 },
   staff: { hp: 95, speed: 151, power: 17, delay: 0.67 },
   dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
@@ -152,6 +155,7 @@ export const menu = [
   ...staffMenu,
   ...muneMenu,
   ...kawaMenu,
+  ...asaMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -240,6 +244,7 @@ export const caps = [
   ...staffMenu.map(() => 3),
   ...muneMenu.map(() => 3),
   ...kawaMenu.map(() => 3),
+  ...asaMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -319,6 +324,8 @@ type Fx = Point & {
   text: string;
 };
 export type Sound =
+  | "electric"
+  | "ping"
   | "phone"
   | "crazy"
   | "checkout"
@@ -364,6 +371,10 @@ export class Shift {
   guestKOs = counts();
   secret = new SecretSkill();
   mune = new MuneSkills();
+  asa = new Asa();
+  get isAsa() {
+    return this.hero === crew.asa;
+  }
   kawa = new Kawa();
   get isKawa() {
     return this.hero === crew.kawa;
@@ -380,7 +391,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
-    if (this.isKawa) return next;
+    if (this.isKawa || this.isAsa) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -390,7 +401,7 @@ export class Shift {
     return this.hero === crew.staff;
   }
   traits = new Traits();
-  totals = Array(kawaSource + kawaMenu.length).fill(0) as number[];
+  totals = Array(asaSource + asaMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -861,6 +872,7 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i >= vinyl) return this.isAsa;
     if (i >= acoustic) return this.isKawa;
     if (i < sway) return true;
     if (i < toast) return this.isDj;
@@ -920,6 +932,12 @@ export class Shift {
     if (this.hero === crew.manager) {
       featured[3] = [0, riff, fizz];
       featured[5] = [0, 2, stir];
+    }
+    if (this.isAsa) {
+      featured[2] = [0, 1, vinyl];
+      featured[3] = [0, serve, fizz];
+      featured[4] = [1, 3, smash];
+      featured[5] = [0, 2, electric];
     }
     if (this.isKawa) {
       featured[2] = [0, 1, acoustic];
@@ -1403,6 +1421,7 @@ export class Shift {
     }
     this.spinCap(dt);
     if (this.isDj) this.djSkills.tick(this, dt);
+    else if (this.isAsa) this.asa.tick(this, asaSource);
     else if (this.isKawa) this.kawa.tick(this, kawaSource);
     else if (!this.isStaff) this.mune.tick(this, dt);
     this.shots = this.shots.filter((b) => {
@@ -1414,6 +1433,8 @@ export class Shift {
       const bottle =
         b.source === undefined && this.hero === crew.manager && !b.star;
       if (bottle) this.earned.bottle++;
+      if (this.isAsa && b.source === undefined && !b.star && !b.cascade)
+        this.spotlight.gain(this.time, 3);
       if (
         this.isKawa &&
         b.source === undefined &&
@@ -1477,6 +1498,7 @@ export class Shift {
       this.encore.act(this, g, d);
       const rush = (this.time + g.seed) % 3.6;
       const speed =
+        (this.isAsa ? this.asa.slow(this, d, g.kind === 4) : 1) *
         (g.skin === water && rush > 2.85
           ? 0.35
           : g.skin === club

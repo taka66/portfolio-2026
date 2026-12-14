@@ -9,6 +9,7 @@ import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
+import { drawAsa, grooves, suzu } from "./asa";
 import { corn, drawKawa } from "./kawa";
 import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
@@ -44,6 +45,7 @@ export async function art(
   staffLook?: StaffLook,
   bossArt: Shift["bossArt"] = "holdout",
   kawa = false,
+  asa = false,
 ) {
   loadSigns();
   return Promise.all(
@@ -58,12 +60,12 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(kawa ? ["kawa-rest"] : []),
+      ...(asa ? ["kawa"] : kawa ? ["kawa-rest"] : []),
       bossArt,
       "team-acts",
       "mune-service",
-      kawa ? "kawa-scenes" : "awakening",
-      kawa ? "kawa" : "mune-skills",
+      asa ? "asa-scenes" : kawa ? "kawa-scenes" : "awakening",
+      asa ? "asa" : kawa ? "kawa" : "mune-skills",
       ...(staffLook
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
@@ -633,7 +635,8 @@ export function draw(
     }
     text(en ? "DRUNKEN FIST" : "酔拳", p.x, p.y - 62, gold, 14);
   }
-  if (!s.isDj && !s.isStaff && !s.isKawa) drawMuneSkills(c, s, reduce);
+  if (s.isAsa) grooves(c, s, reduce);
+  else if (!s.isDj && !s.isStaff && !s.isKawa) drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
@@ -667,7 +670,9 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
+  } else if (s.isAsa)
+    drawAsa(c, s, images[images.length - 2], images[images.length - 7], reduce);
+  else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
   else if (s.isStaff)
     drawStaff(
       c,
@@ -776,6 +781,8 @@ export function draw(
       rect(-3, -5, 3, 3, "white");
     } else if (b.source === spotlightSource + 1)
       projectile(c, props, "jager", 34);
+    else if (s.isAsa && !b.cascade && !b.star && b.source === undefined)
+      suzu(c, 0, 0);
     else if (s.isKawa && !b.cascade && !b.star && b.source === undefined)
       corn(c, 0, 0);
     else if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);

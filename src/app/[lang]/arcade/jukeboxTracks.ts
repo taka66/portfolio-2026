@@ -42,6 +42,19 @@ export function jukeboxTracks(record: Ledger) {
       short: true,
       lock: !club && afterClub,
     },
+    {
+      file: "kawa",
+      title: ["雨宿り、もう一杯", "One More in the Rain"],
+      tag: "KAWA · 94",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "kawa-super",
+      title: ["千鳥足スウィング", "Stagger Swing"],
+      tag: "KAWA · SUPER",
+      short: true,
+      lock: !bar && afterBar,
+    },
     { file: "fever", title: ["フィーバー", "Fever"], tag: "FEVER" },
     {
       file: "royal",

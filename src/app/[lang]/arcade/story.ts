@@ -11,6 +11,39 @@ type Story = {
 };
 
 export const stories = {
+  asa: {
+    opening: [
+      ["kawa", "Asa、新曲できた？", "Asa, is the song done?"],
+      ["asa", "うん。静かな曲。", "Yeah. A quiet one."],
+      ["manager", "悪い、団体さん来たぞ。", "Bad timing. Big group coming in."],
+      ["kawa", "げち楽しい！", "This is a blast!"],
+      ["asa", "一番うるさいの、君ね。", "You’re the loudest one."],
+    ],
+    shout: ["……針、落とすよ。", "Dropping the needle."],
+    encounters: [
+      [
+        ["kawa", "あの人、ずっと歌ってるね。", "He’s still singing."],
+        ["asa", "休符も音楽だよ。", "Rests are music too."],
+      ],
+      [
+        ["staff", "終電だって！", "Last train!"],
+        ["asa", "じゃ、巻きで。", "Let’s pick up the tempo."],
+      ],
+      [
+        ["dj", "コール入れる？", "Want a chant?"],
+        ["asa", "無音でお願い。", "Silence, please."],
+      ],
+      [
+        ["kawa", "もう一軒、行く？", "One more bar?"],
+        ["asa", "一曲なら。", "One more song."],
+      ],
+    ],
+    closing: [
+      ["kawa", "さっきの曲、録った？", "Did you record that?"],
+      ["asa", "うん。君の寝息も。", "Yes. Your snoring too."],
+      ["asa", "……リズムはいいね。", "…Good rhythm, though."],
+    ],
+  },
   kawa: {
     opening: [
       [
@@ -192,6 +225,7 @@ export const stories = {
 export const voice = {
   manager: "#ffcf70",
   kawa: "#ffad55",
+  asa: "#76ebff",
   staff: "#63ffe0",
   dj: "#ff879c",
 } as const;
@@ -199,8 +233,17 @@ export function lead(g: {
   isStaff: boolean;
   isDj: boolean;
   isKawa?: boolean;
+  isAsa?: boolean;
 }): Hero {
-  return g.isKawa ? "kawa" : g.isStaff ? "staff" : g.isDj ? "dj" : "manager";
+  return g.isAsa
+    ? "asa"
+    : g.isKawa
+      ? "kawa"
+      : g.isStaff
+        ? "staff"
+        : g.isDj
+          ? "dj"
+          : "manager";
 }
 
 export class Banter {

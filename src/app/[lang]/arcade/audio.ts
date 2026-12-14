@@ -41,6 +41,7 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
+    kawa: new BattleLoop("kawa", 94),
     manager: new BattleLoop("mune", 160),
     staff: new BattleLoop("megu", 100),
     dj: new BattleLoop("tai", 144),
@@ -50,6 +51,7 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    kawa: new BattleLoop("kawa-super", 158.25),
     manager: new BattleLoop("mune-super", this.loops.manager.bpm),
     staff: new BattleLoop("megu-super", this.loops.staff.bpm),
     dj: new BattleLoop("tai-super", this.loops.dj.bpm),
@@ -305,6 +307,16 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "ping") {
+      this.note(1150, 0.065, 0.06, "sine", 0, 750);
+      return;
+    }
+    if (id === "electric") {
+      [52, 59, 64].forEach((n, i) =>
+        this.note(hz(n), 0.13, 0.025, "sawtooth", i * 0.037),
+      );
+      return;
+    }
     if (id === "strum" || id === "oldies") {
       const song = id === "oldies";
       (song ? [69, 72, 71, 67, 64] : [45, 52, 57, 60, 64, 69]).forEach((n, i) =>
@@ -479,7 +491,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const player = lead(s);
-    const hero = player === "kawa" ? "manager" : player;
+    const hero = player === "asa" ? "manager" : player;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     const recipe = superRecipe(s);
