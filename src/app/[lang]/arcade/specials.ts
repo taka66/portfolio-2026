@@ -1,3 +1,4 @@
+import { projectile } from "./projectiles";
 import { shot, diva, spice } from "./drinks";
 import type { Guest, Point, Shift } from "./game";
 export const lemon = 9,
@@ -257,7 +258,11 @@ export function drawWine(
   }
   c.restore();
 }
-export function drawSpecials(c: CanvasRenderingContext2D, m: Specials) {
+export function drawSpecials(
+  c: CanvasRenderingContext2D,
+  m: Specials,
+  props: HTMLImageElement,
+) {
   c.save();
   for (const { a, b, age, width } of m.jets) {
     c.save();
@@ -331,36 +336,9 @@ export function drawSpecials(c: CanvasRenderingContext2D, m: Specials) {
     c.save();
     c.translate(x, y);
     c.rotate(-0.46 + age * 2);
-    c.fillStyle = "#573017";
-    c.beginPath();
-    c.ellipse(0, 0, r + 3, r + 1, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "#ff9d08";
-    c.beginPath();
-    c.arc(0, 1, r + 1, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "#265921";
-    c.fillRect(4, -r - 5, 15, 7);
-    c.fillRect(10, -r - 9, 12, 8);
-    c.fillStyle = "#92e634";
-    c.fillRect(10, -r - 6, 9, 4);
-    c.beginPath();
-    c.arc(0, 0, r, 0, Math.PI * 2);
-    c.fillStyle = "#ffdc16";
-    c.fill();
-    c.strokeStyle = "#ffbb00";
-    c.stroke();
-    c.strokeStyle = "#fffed6";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(0, 0, r - 3, 0, Math.PI * 2);
-    c.stroke();
+    projectile(c, props, "lemon", 44);
     for (let i = 0; i < 8; i++) {
       c.rotate(Math.PI / 4);
-      c.fillStyle = "white";
-      c.fillRect(0, -1, r - 3, 2);
-      c.fillStyle = i % 2 ? "#fff692" : "#ffae04";
-      c.fillRect(7, 3, 4, 2);
       c.fillStyle = "#ffea33";
       c.fillRect(r + age * 36, 0, 3, 3);
     }

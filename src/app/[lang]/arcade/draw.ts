@@ -1,4 +1,11 @@
-import { drawFloorDj, floorPose, drawHeadliner, drawSet } from "./djSet";
+import { projectile, flyingCap } from "./projectiles";
+import {
+  danceFrame,
+  drawFloorDj,
+  floorPose,
+  drawHeadliner,
+  drawSet,
+} from "./djSet";
 import { drawInfusions } from "./infusions";
 import { drawFixtures, warnings } from "./fixtures";
 import { equipment } from "./ledger";
@@ -31,6 +38,7 @@ export async function art(withClub = false) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      "throws",
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -60,6 +68,7 @@ export function draw(
   beats = 0,
   watchDj = false,
 ) {
+  const props = images[images.length - 1];
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
   const vw = w / zoom,
@@ -113,7 +122,7 @@ export function draw(
     H + 246,
   );
   c.imageSmoothingEnabled = false;
-  const trip = s.hasTables ? djTrip(s.time, reduce) : null;
+  const trip = s.hasTables && !s.isDj ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
     drawBarCrew(
       c,
@@ -121,7 +130,7 @@ export function draw(
       beats,
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
-      !!trip,
+      !!trip || s.isDj,
       s.time,
       watchDj,
       images[8],
@@ -154,7 +163,7 @@ export function draw(
   if (s.hasTables) {
     drawTables(c);
     if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
-    drawService(c, s.time, reduce);
+    if (!s.isDj) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
   }
   if (s.floor.club && s.time >= e.nextHeal && s.hp < s.maxHp)
@@ -174,8 +183,7 @@ export function draw(
     const k = (s.time - e.shot.born) / 0.7;
     const x = 380 + (s.p.x - 380) * k,
       y = -56 + (s.p.y + 56) * k - 72 * Math.sin(k * Math.PI);
-    rect(x - 7, y - 10, 14, 18, "white");
-    rect(x - 5, y - 6, 10, 12, "#ff7518");
+    projectile(c, props, "shot", 36, x, y);
   }
   const n = s.night,
     ready = s.time >= n.djReady;
@@ -448,47 +456,64 @@ export function draw(
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  person(
-    pose,
-    p.x,
-    p.y,
-    s.face,
-    74,
-    s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
-    !!s.hurt && Math.sin(s.time * 38) > 0,
-  );
-  rect(p.x - 19, p.y + 28, 38, 6, ink);
-  rect(p.x - 18, p.y + 29, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
+  if (s.isDj) {
+    const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;
+
+    const frame = s.cap
+      ? 8
+      : s.throwing > 0
+        ? 7
+        : s.moving
+          ? step
+          : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce);
+    drawFloorDj(
+      c,
+      images,
+      frame,
+      p.x,
+      p.y,
+      76,
+      s.face,
+      !!s.hurt && Math.sin(s.time * 38) > 0,
+    );
+    if (s.cap) {
+      c.save();
+      c.translate(s.cap.x, s.cap.y);
+      circle(0, 0, 17, mint, 2);
+      flyingCap(c, images[13], s.cap.age, reduce, 40);
+      c.restore();
+    }
+  } else
+    person(
+      pose,
+      p.x,
+      p.y,
+      s.face,
+      74,
+      s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
+      !!s.hurt && Math.sin(s.time * 38) > 0,
+    );
+  const hpY = p.y + (s.isDj ? 35 : 28);
+  rect(p.x - 19, hpY, 38, 6, ink);
+  rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
   for (let i = 0; i < s.iceCount; i++) {
     const a = orbit(s.time, i, s.iceCount);
     c.save();
     c.translate(p.x + Math.cos(a) * 64, p.y + Math.sin(a) * 64);
-    c.rotate(a);
-    rect(-8, -8, 16, 16, "#11608c");
-    rect(-7, -7, 14, 14, "white");
-    rect(-5, -5, 12, 12, "#55ddff");
-    rect(-2, -2, 6, 6, "#c6fbff");
-    rect(-6, -6, 9, 2, "#fff");
-    rect(-6, -4, 2, 5, "#e6ffff");
-    rect(3, 3, 4, 4, "#178ace");
+    if (!reduce) c.rotate(a);
+    projectile(c, props, "ice", 36);
     c.restore();
   }
-  if (s.floor.club) drawSet(c, s.djSet, reduce, images[13]);
-  drawSpecials(c, s.specials);
+  if (s.floor.club) drawSet(c, s.djSet, reduce, images[13], props);
+  drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
-  pour(c, s);
+  pour(c, s, props);
   for (const b of s.shots) {
     if (b.star) {
       c.save();
       c.translate(b.x, b.y);
-      c.rotate(s.time * 6);
-      c.font = "bold 23px Arial";
-      c.fillStyle = "#ffde45";
-      c.strokeStyle = "#b72c71";
-      c.lineWidth = 3;
-      c.textAlign = "center";
-      c.strokeText("★", 0, 7);
-      c.fillText("★", 0, 7);
+      if (!reduce) c.rotate(s.time * 6);
+      projectile(c, props, "star", 28);
       c.restore();
       continue;
     }
@@ -502,15 +527,8 @@ export function draw(
         6 - i,
         b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
-    c.rotate(s.time * 16);
-    rect(-5, -6, 10, 16, ink);
-    rect(-3, -12, 6, 9, ink);
-    rect(-4, -5, 8, 14, b.cascade ? "#ba5819" : "#087552");
-    rect(-2, -10, 4, 8, "#13bb78");
-    rect(-3, -12, 6, 3, gold);
-    rect(-4, -1, 8, 7, "#ffe6a2");
-    rect(-3, 0, 6, 4, "#e64425");
-    rect(-4, -5, 2, 10, "#ffffff99");
+    if (!reduce) c.rotate(s.time * 10);
+    projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();
   }
   for (const h of s.hazards) {
@@ -520,12 +538,8 @@ export function draw(
       h.from.x * (1 - f) + h.x * f,
       h.from.y * (1 - f) + h.y * f - 220 * f * (1 - f),
     );
-    c.rotate(f * 10);
-    rect(-3, -6, 6, 19, ink);
-    rect(-2, -5, 2, 14, "#8685a3");
-    rect(-6, -13, 12, 10, ink);
-    rect(-5, -12, 10, 7, "#d1d1ed");
-    rect(-5, -10, 10, 2, "#615272");
+    if (!reduce) c.rotate(f * 10);
+    projectile(c, props, "mic", 40);
     c.restore();
   }
   for (const b of s.vault.drops) drawChest(c, b, s.time, reduce);

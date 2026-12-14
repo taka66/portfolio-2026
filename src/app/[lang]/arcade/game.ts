@@ -24,6 +24,7 @@ import {
 } from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
 export const crew = {
+  dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
 export const menu = [
@@ -332,6 +333,28 @@ export class Shift {
   hitStop = 0;
   rareChoice: number | null = null;
   volleys = 0;
+  get isDj() {
+    return this.hero === crew.dj;
+  }
+  cap?: Point & { age: number; start: Point; end: Point; struck: Set<Guest> };
+  private spinCap(dt: number) {
+    const b = this.cap;
+    if (!b) return;
+    const previous = b.age;
+    b.age = Math.min(0.8, b.age + dt);
+    if (previous < 0.4 && b.age >= 0.4) b.struck.clear();
+    const returning = b.age >= 0.4;
+    const start = returning ? this.p : b.start;
+    const t = Math.sin((Math.PI * b.age) / 0.8);
+    b.x = start.x + (b.end.x - start.x) * t;
+    b.y = start.y + (b.end.y - start.y) * t;
+    for (const g of this.guests) {
+      if (g.hp <= 0 || b.struck.has(g) || dist(b, g) > g.r + 14) continue;
+      b.struck.add(g);
+      this.damage(g, this.power * 1.25);
+    }
+    if (b.age >= 0.8) this.cap = undefined;
+  }
   get cascade() {
     return bottleEvolution.requires.every(
       (id) => this.upgrades[id] >= bottleEvolution.level,
@@ -1031,6 +1054,19 @@ export class Shift {
         .sort((a, b) => dist(a, p) - dist(b, p));
       const count = 1 + u[0] + (this.fever ? 1 : 0);
       this.volleys++;
+      if (this.isDj && this.volleys % 4 === 0 && !this.cap) {
+        const angle = Math.atan2(targets[0].y - p.y, targets[0].x - p.x);
+        this.cap = {
+          ...p,
+          age: 0,
+          start: { ...p },
+          end: {
+            x: p.x + 230 * Math.cos(angle),
+            y: p.y + 230 * Math.sin(angle),
+          },
+          struck: new Set(),
+        };
+      }
       const bonus = this.lastRound && this.volleys % 4 === 0 ? 8 : 0;
       for (let i = 0; i < bonus; i++) {
         const angle = (i * Math.PI * 2) / bonus + this.time;
@@ -1075,6 +1111,7 @@ export class Shift {
           this.damage(g, this.power * (1 + u[5] * 0.45), 5);
       this.bell = 5 - u[5] * 0.5;
     }
+    this.spinCap(dt);
     this.shots = this.shots.filter((b) => {
       b.x += dt * b.vx;
       b.y += dt * b.vy;

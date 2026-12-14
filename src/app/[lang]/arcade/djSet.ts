@@ -1,3 +1,4 @@
+import { projectile, flyingCap } from "./projectiles";
 import { clamp, W, H } from "./field";
 import type { Shift, Point } from "./game";
 
@@ -266,6 +267,7 @@ export function drawSet(
   set: DjSet,
   reduce: boolean,
   cap: HTMLImageElement,
+  props: HTMLImageElement,
 ) {
   for (const h of set.hazards) {
     c.save();
@@ -287,34 +289,32 @@ export function drawSet(
       }
     } else if (h.kind === "tickets") {
       if (!reduce) c.rotate(Math.sin(h.y / 27 + h.x) * 0.8);
-      c.fillStyle = "#451439";
-      c.fillRect(-14, -9, 28, 18);
-      c.fillStyle = "#fffbe4";
-      c.fillRect(-12, -7, 24, 14);
-      c.fillStyle = "#1da779";
-      c.fillRect(-12, -7, 24, 4);
-      c.fillStyle = "#201637";
-      for (let i = -9; i < 10; i += 3) c.fillRect(i, 0, 1, 5);
+      projectile(c, props, "ticket", 34);
     } else if (h.kind === "cap" && h.live) {
-      // One full turn every half second. Hold the three-quarter view in reduced motion.
-      const frame = reduce ? 2 : (2 + Math.floor((set.age - 1) * 24)) % 12;
-      c.imageSmoothingEnabled = false;
-      c.drawImage(
-        cap,
-        (frame % 4) * 48,
-        Math.floor(frame / 4) * 36,
-        48,
-        36,
-        -28,
-        -21,
-        56,
-        42,
-      );
-    } else if (h.r === 9) {
-      c.fillStyle = "#e4ffff";
-      c.fillRect(-8, -11, 16, 22);
-      c.fillStyle = "#53d42e";
-      c.fillRect(-6, -6, 12, 14);
+      flyingCap(c, cap, set.age - 1, reduce);
+    } else if (h.kind === "shot" && h.r === 9) {
+      if (!reduce) c.rotate((set.age - 1.4) * 9);
+      projectile(c, props, "jager", 44);
+    } else if (h.kind === "shot" && h.live) {
+      const t = Math.min(1, (set.age - 2.1) / 0.42);
+      c.beginPath();
+      c.arc(0, 0, h.r, 0, Math.PI * 2);
+      c.fillStyle = "#ae421884";
+      c.fill();
+      c.stroke();
+      for (let j = 0; j < 16; j++) {
+        const a = (j * Math.PI) / 8,
+          r = (reduce ? 1 : t) * (j % 2 ? 28 : 38);
+        const x = Math.round(Math.cos(a) * r),
+          y = Math.round(
+            Math.sin(a) * r - (reduce ? 0 : 12 * Math.sin(t * Math.PI)),
+          );
+        c.fillStyle = "#ff821c";
+        c.fillRect(x - 3, y - 3, 6, 6);
+        c.fillStyle = "#ffe17d";
+        c.fillRect(x - 2, y - 3, 3, 2);
+      }
+      projectile(c, props, "shot", 38);
     } else {
       c.beginPath();
       c.arc(0, 0, h.r, 0, Math.PI * 2);
@@ -341,7 +341,7 @@ export function floorPose(set: DjSet, step: number, reduce = false) {
     walk = reduce ? 1 : Math.floor(step) & 3;
   if (!set.active) return walk;
   const beat = t / set.beat;
-  const sway = reduce ? 4 : 4 + (Math.floor(beat) % 2);
+  const sway = danceFrame(beat, reduce);
   switch (set.move) {
     case "cap":
       return t < 0.72 ? 4 : t < 1 ? 7 : t < 3.5 ? 8 : set.miss ? 9 : walk;
@@ -354,10 +354,15 @@ export function floorPose(set: DjSet, step: number, reduce = false) {
     case "remix":
       return t < 1 ? 15 : t < 1.6 ? 13 : t < 2.15 ? 14 : sway;
     case "drop":
-      return beat < 8 && beat % 1 < 0.55 ? sway : walk;
+      return beat < 8 ? sway : walk;
   }
 }
 
+// Rows 5 and 6 form a four-beat loop. The deep poses land on
+// beats three (left) and five (right), matching the two danger lanes.
+export function danceFrame(beat: number, reduce: boolean) {
+  return 16 + (reduce ? 0 : Math.round(Math.max(0, beat) * 2) % 8);
+}
 export function drawFloorDj(
   c: CanvasRenderingContext2D,
   images: HTMLImageElement[],
@@ -371,7 +376,8 @@ export function drawFloorDj(
 ) {
   c.save();
   c.translate(Math.round(x), Math.round(y));
-  c.scale(facing, 1);
+  // Dance poses face the audience, independent of the player’s position.
+  if (frame < 16) c.scale(facing, 1);
   if (!airborne) {
     c.fillStyle = "#10082488";
     c.beginPath();

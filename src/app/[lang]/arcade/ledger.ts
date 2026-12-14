@@ -116,6 +116,9 @@ export function buy(a: Ledger, i: number) {
 }
 
 export const venues = ["bar", "street", "club", "tour"] as const;
+// Tour becomes available on the first club clear, including existing saves.
+export const djUnlocked = (record: Ledger) =>
+  record.unlocked >= venues.indexOf("tour");
 export const labels = [
   ["店内", "BAR"],
   ["駅前横丁", "ALLEY"],

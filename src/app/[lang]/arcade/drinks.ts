@@ -1,3 +1,4 @@
+import { projectile } from "./projectiles";
 import { W, H, clamp } from "./field";
 import type { Shift, Point } from "./game";
 export const shot = 12,
@@ -113,7 +114,11 @@ export class Drinks {
     }
   }
 }
-export function pour(c: CanvasRenderingContext2D, s: Shift) {
+export function pour(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  props: HTMLImageElement,
+) {
   const d = s.drinks,
     p = s.p;
   c.save();
@@ -122,21 +127,7 @@ export function pour(c: CanvasRenderingContext2D, s: Shift) {
     c.save();
     c.translate(g.x, g.y - 18 - t * 32);
     c.rotate(-t * 1.3);
-    c.fillStyle = "#0d422c";
-    c.fillRect(-6, -7, 12, 15);
-    c.fillRect(-3, -14, 6, 9);
-    c.fillStyle = "#fff6d7";
-    c.fillRect(-5, -5, 10, 10);
-    c.fillStyle = "#f16b26";
-    c.fillRect(-4, -3, 8, 5);
-    c.fillRect(-3, -14, 6, 3);
-    c.fillStyle = "#ffec87";
-    c.fillRect(-1, -4, 2, 6);
-    c.fillRect(-3, -2, 6, 2);
-    c.fillStyle = "#a7ffc7";
-    c.fillRect(-5, -7, 2, 6);
-    c.fillRect(5, -15, 4, 2);
-    c.fillRect(6, -16, 2, 4);
+    projectile(c, props, "jager", 36);
     c.restore();
   }
   if (d.sip > 0.2) {
@@ -144,10 +135,7 @@ export function pour(c: CanvasRenderingContext2D, s: Shift) {
     c.translate(p.x + 9 * s.face, p.y - 29);
     c.scale(s.face, 1);
     c.rotate(-1.35 + 0.42 * Math.cos(d.sip * 6));
-    c.fillStyle = "#fef2c9";
-    c.fillRect(-5, 0, 10, 14);
-    c.fillStyle = "#ab4b16";
-    c.fillRect(-4, 2, 8, 10);
+    projectile(c, props, "shot", 24, 0, 6);
     c.restore();
   }
   if (d.show > 0 || d.sip > 0) {

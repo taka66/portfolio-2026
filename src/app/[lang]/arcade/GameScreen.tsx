@@ -22,6 +22,7 @@ import {
   venues,
   labels,
   unlockAfter,
+  djUnlocked,
   type Ledger,
 } from "./ledger";
 import { Marquee } from "./Marquee";
@@ -57,6 +58,7 @@ function demo() {
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
+    preview() === "dj-player" ||
     preview() === "dj-set" ||
     preview() === "boss" ||
     preview() === "lemon"
@@ -101,6 +103,7 @@ export default function Game({ en }: { en: boolean }) {
   const [mode, setMode] = useState<
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
+  const [pickDj, setPickDj] = useState(false);
   const [shop, setShop] = useState(false),
     [venue, setVenue] = useState("bar"),
     [unsaved, setUnsaved] = useState(false);
@@ -192,7 +195,10 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      "manager",
+      preview() === "dj-player" ||
+        (pickDj && djUnlocked(record) && !daily && !demo())
+        ? "dj"
+        : "manager",
       audio.current.fx,
       daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
       selected === "street",
@@ -201,7 +207,13 @@ export default function Game({ en }: { en: boolean }) {
     const shift = game.current;
     if (!daily && !demo())
       shift.secret.id = equipped(record.secret, record.badges);
-    shift.wardrobe = demo() ? 15 : daily ? 0 : wardrobeMask(record);
+    shift.wardrobe = shift.isDj
+      ? 0
+      : demo()
+        ? 15
+        : daily
+          ? 0
+          : wardrobeMask(record);
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
     const recipeIndex = evolutionPreviews.indexOf(preview() ?? "");
@@ -392,7 +404,7 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    if (!retry && !demo()) {
+    if (!retry && !demo() && !shift.isDj) {
       playTheme();
       setMode("opening");
     } else {
@@ -529,7 +541,13 @@ export default function Game({ en }: { en: boolean }) {
     document.addEventListener("visibilitychange", blur);
     const toast = preview() === "toast";
     const watchDj = preview() === "dj" || toast;
-    art(!!(game.current?.floor.club || game.current?.floor.tour))
+    art(
+      !!(
+        game.current?.isDj ||
+        game.current?.floor.club ||
+        game.current?.floor.tour
+      ),
+    )
       .then((images) => {
         if (dead) return;
         setMode("play");
@@ -931,17 +949,35 @@ export default function Game({ en }: { en: boolean }) {
                 <br />
                 <em>CALL</em>
               </h1>
-              <p>
-                {t(
-                  "ボスを倒して10分間生き残れ。",
-                  "Beat the boss before closing.",
-                )}
-                <br />
-                {t(
-                  "酔っ払いの波を、ひとりでさばけ。",
-                  "One bartender against the whole bar.",
-                )}
-              </p>
+              {djUnlocked(record) && !daily && !demo() ? (
+                <div
+                  className={css.venues}
+                  role="group"
+                  aria-label={t("キャラ選択", "Character")}
+                >
+                  <button
+                    aria-pressed={!pickDj}
+                    onClick={() => setPickDj(false)}
+                  >
+                    {t("店長", "Manager")}
+                  </button>
+                  <button aria-pressed={pickDj} onClick={() => setPickDj(true)}>
+                    DJ
+                  </button>
+                </div>
+              ) : (
+                <p>
+                  {t(
+                    "ボスを倒して10分間生き残れ。",
+                    "Beat the boss before closing.",
+                  )}
+                  <br />
+                  {t(
+                    "酔っ払いの波を、ひとりでさばけ。",
+                    "One bartender against the whole bar.",
+                  )}
+                </p>
+              )}
               {(record.unlocked > 0 || dailyAvailable) && (
                 <div className={css.venues}>
                   {venues.slice(0, record.unlocked + 1).map((v, i) => (
@@ -983,10 +1019,15 @@ export default function Game({ en }: { en: boolean }) {
                 <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
               </button>
               <small>
-                {t(
-                  "ドラッグ / WASD / 矢印で移動　攻撃は自動",
-                  "Drag / WASD / arrows to move · Auto fire",
-                )}
+                {pickDj && !daily
+                  ? t(
+                      "4回投げるごとに帽子が往復・貫通",
+                      "Every fourth volley adds a returning cap",
+                    )
+                  : t(
+                      "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                      "Drag / WASD / arrows to move · Auto fire",
+                    )}
               </small>
               {mode === "error" && (
                 <p role="alert">
@@ -1377,6 +1418,15 @@ export default function Game({ en }: { en: boolean }) {
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
                         {run && <Ranking en={en} run={run} mixer={getAudio} />}
+                        {mode === "win" &&
+                          newStage === venues.indexOf("tour") && (
+                            <strong>
+                              {t(
+                                "DJ参戦！ タイトルで選択できます",
+                                "DJ unlocked! Select on the title screen.",
+                              )}
+                            </strong>
+                          )}
                         {mode === "win" && newStage > 0 && (
                           <button
                             className={css.start}
