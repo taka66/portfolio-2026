@@ -1,3 +1,4 @@
+import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
@@ -280,8 +281,13 @@ export function draw(
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
     const look = id < 4 ? s.drinks.getLook(s) : 0;
-    if (id < 4 && !look && !e.cut) {
-      const action = s.mune.pose(s.time, reduce);
+    const solo = id < 4 && s.spotlight.superMove.live(s.time);
+    if (id < 4 && (solo || (!look && !e.cut))) {
+      const action = solo
+        ? reduce
+          ? 1
+          : Math.floor(s.time * 8) % 4
+        : s.mune.pose(s.time, reduce);
       if (action !== undefined) {
         if (flash) c.globalAlpha = 0.48;
         c.drawImage(
@@ -434,6 +440,11 @@ export function draw(
       else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
+  const superAge = s.spotlight.superMove.age(s.time);
+  const groove =
+    s.isDj && !reduce && superAge >= 1 && superAge < 6
+      ? Math.sin(superAge * Math.PI * 2)
+      : 0;
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
@@ -450,6 +461,12 @@ export function draw(
             : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
+    if (groove && !big) {
+      c.save();
+      c.translate(g.x, g.y + size * 0.32);
+      c.rotate(groove * 0.19);
+      c.translate(-g.x, -g.y - size * 0.32);
+    }
     if (isDj)
       drawFloorDj(
         c,
@@ -472,6 +489,7 @@ export function draw(
         g.flash > 0,
         step,
       );
+    if (groove && !big) c.restore();
     if (
       radius &&
       !e.cut &&
@@ -519,14 +537,17 @@ export function draw(
     const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;
 
     const skillPose = s.djSkills.pose(s.time, reduce);
-    const frame = s.cap
-      ? 8
-      : (skillPose ??
-        (s.throwing > 0
-          ? 7
-          : s.moving
-            ? step
-            : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce)));
+    const frame =
+      superAge < 6
+        ? danceFrame(superAge * 2, reduce)
+        : s.cap
+          ? 8
+          : (skillPose ??
+            (s.throwing > 0
+              ? 7
+              : s.moving
+                ? step
+                : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce)));
     drawFloorDj(
       c,
       images,
@@ -568,6 +589,7 @@ export function draw(
   if (s.floor.club) drawSet(c, s.djSet, reduce, images[13], props);
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
+  drawSuper(c, s, props, reduce);
   pour(c, s, props);
   for (const b of s.shots) {
     if (b.star) {

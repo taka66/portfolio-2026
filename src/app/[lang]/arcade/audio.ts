@@ -369,12 +369,51 @@ export class Mixer {
         this.note(f, 0.34, 0.06, "sine", i * 0.06),
       );
   };
+  private superStep = -1;
+  // 120 BPM. The first two beats introduce the cut-in, then ten attack beats.
+  private playSuper(s: Shift, age: number) {
+    const step = Math.floor(age * 8);
+    if (this.superStep === step) return;
+    this.superStep = step;
+    const i = step % 16;
+    if (s.isDj && step < 8) return;
+    if (step % 4 === 0) this.note(168, 0.2, 0.13, "sine", 0, 42);
+    if (step % 2 === 0) this.note(5200, 0.042, 0.014, "square", 0, 2100);
+    if (s.isStaff) {
+      const pitch = [76, 0, 79, 81, 0, 79, 0, 76, 74, 0, 76, 0, 71, 74, 0, 79][
+        i
+      ];
+      if (pitch) this.note(hz(pitch), 0.15, 0.068, "square", 0, hz(pitch - 1));
+      if (i % 4 === 0) this.note(hz(i < 8 ? 40 : 43), 0.2, 0.1, "triangle");
+    } else if (s.isDj) {
+      const root = [38, 34, 41, 36][Math.floor((step - 8) / 8) % 4];
+      if (i % 4 === 2) {
+        this.note(hz(root), 0.22, 0.115, "triangle");
+        this.note(hz(root + 12), 0.17, 0.046, "sawtooth");
+      }
+      if (i % 4 === 0)
+        this.note(hz(root + 24), 0.19, 0.06, "square", 0, hz(root + 31));
+    } else {
+      const pitch = [
+        38, 0, 50, 36, 38, 0, 45, 48, 50, 0, 38, 0, 41, 43, 45, 36,
+      ][i];
+      if (pitch) {
+        this.note(hz(pitch), 0.17, 0.14, "triangle", 0, hz(pitch - 1));
+        this.note(hz(pitch + 12), 0.068, 0.04, "square");
+      }
+    }
+  }
   music(s: Shift) {
     if (s.floor.club && s.djSet.quiet && s.mode === "play") {
       this.active?.stop(false, false, 0.04);
       return;
     }
-    if (s.mode === "pick") return;
+    if (s.mode === "pick") {
+      // The game clock (and thus the super phrase) freezes during selection.
+      if (this.superStep >= 0 && this.enabled && this.ctx?.state === "running")
+        this.active?.play(this.ctx, this.intensity);
+      return;
+    }
     if (s.mode !== "play") return this.stopBattle();
     this.battle();
     const previousIntensity = this.intensity;
@@ -386,6 +425,16 @@ export class Mixer {
     }
     this.lastTime = s.time;
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
+    const move = s.spotlight.superMove;
+    if (move.live(s.time) && !s.intro && !s.staff.remaining) {
+      if (this.active) {
+        this.active.stop(false, false, 0.09);
+      }
+      this.beats = move.age(s.time) * 2;
+      this.playSuper(s, move.age(s.time));
+      return;
+    }
+    this.superStep = -1;
     const pressure = Math.max(s.chain, s.guests.length * 0.6);
     const target =
       s.fever || s.night.beats || pressure >= 40

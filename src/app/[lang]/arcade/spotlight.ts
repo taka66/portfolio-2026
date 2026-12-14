@@ -1,3 +1,4 @@
+import { Ultimate, superRecipe } from "./ultimate";
 import type { Shift } from "./game";
 import { bass, slips } from "./djSkills";
 import { riff, stir, muneSource, muneMenu } from "./mune";
@@ -72,6 +73,7 @@ export const lines = [
 ] as const;
 const cast = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]];
 export class Spotlight {
+  superMove = new Ultimate();
   charge = 0;
   until = 0;
   rest = 0;
@@ -116,7 +118,13 @@ export class Spotlight {
     const t = g.time,
       u = g.upgrades,
       hero = g.isStaff ? 1 : g.isDj ? 2 : 0;
+    const move = this.superMove;
+    if (!move.unlocked && move.ready(g)) {
+      move.unlocked = true;
+      this.charge = 100;
+    }
     if (this.active && t >= this.until) {
+      const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
       if (hero === 0) g.encore.sway = t + 1.6;
@@ -124,13 +132,16 @@ export class Spotlight {
         g.hurt = Math.max(g.hurt, 0.8);
         g.staff.nextRound = Math.max(t + 2, g.staff.nextRound);
         g.fx(g.p, 24, "#84ffe3", "Zzz", 0.75);
-      } else
+      } else if (wasSuper)
+        g.night.announce(g, ["……俺、水で。", "…Water for me."]);
+      else
         g.night.announce(g, ["……ちょっと待って、腰が。", "…Hang on. My back."]);
     }
     if (
       !this.active &&
       this.charge >= 100 &&
       t >= this.rest &&
+      (!move.unlocked || t >= g.encore.until) &&
       t > this.cutUntil &&
       g.guests.some((a) => a.hp > 0)
     ) {
@@ -138,9 +149,11 @@ export class Spotlight {
       this.until = t + 6;
       this.count++;
       this.next = t;
+      if (move.unlocked) move.begin(g);
       this.play(g, hero);
     }
-    if (this.active && t >= this.next) {
+    if (move.live(t)) move.tick(g, spotlightSource);
+    else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
       if (hero === 0) this.burst(g, 10, spotlightSource);
       else {
@@ -160,6 +173,7 @@ export class Spotlight {
     }
     if (
       t > this.cutUntil &&
+      !move.live(t) &&
       t >= this.nextTeam &&
       g.chain >= 40 &&
       g.guests.some((a) => a.hp > 0) &&
@@ -231,6 +245,7 @@ export function drawSpotlight(
 ) {
   const s = g.spotlight,
     hero = g.isStaff ? 1 : g.isDj ? 2 : 0;
+  const ultimate = s.superMove.live(g.time) ? superRecipe(g) : null;
   const color = ["#ffbd52", "#5dfada", "#ff68ad"][hero];
   const pct = s.active ? (s.until - g.time) / 6 : s.charge / 100;
   if (!g.floor.vibes) {
@@ -238,12 +253,14 @@ export function drawSpotlight(
     c.fillRect(9, vh - 37, 108, 28);
     text(
       s.active
-        ? labels[hero][+en]
-        : [
-            ["酔い度", "Spirit"],
-            ["酒欲", "Cheers"],
-            ["熱狂", "Hype"],
-          ][hero][+en] +
+        ? (ultimate?.name ?? labels[hero])[+en]
+        : s.superMove.unlocked
+          ? "SUPER " + Math.floor(pct * 100) + "%"
+          : [
+              ["酔い度", "Spirit"],
+              ["酒欲", "Cheers"],
+              ["熱狂", "Hype"],
+            ][hero][+en] +
             " " +
             Math.floor(100 * pct) +
             "%",
@@ -280,7 +297,25 @@ export function drawSpotlight(
       height,
     );
   });
-  text(labels[s.cue][+en], vw / 2, y + height - 4, "#ffdf8b", 19);
-  text(lines[s.cue][+en], vw / 2, y + height + 17, "#fff", 13);
+  if (ultimate) {
+    c.fillStyle = color;
+    c.fillRect(x, y - 3, width, 3);
+    c.fillRect(x, y + height + 24, width, 3);
+    text("★ SUPER ★", vw / 2, y - 10, color, 15);
+  }
+  text(
+    (ultimate?.name ?? labels[s.cue])[+en],
+    vw / 2,
+    y + height - 4,
+    "#ffdf8b",
+    19,
+  );
+  text(
+    (ultimate?.line ?? lines[s.cue])[+en],
+    vw / 2,
+    y + height + 17,
+    "#fff",
+    13,
+  );
   c.restore();
 }

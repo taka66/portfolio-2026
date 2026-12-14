@@ -1,0 +1,180 @@
+import type { Shift, Point } from "./game";
+import { riff, stir } from "./mune";
+import { bike, shaker } from "./staff";
+import { sway, bass } from "./djSkills";
+import { projectile } from "./projectiles";
+
+export const ultimates = [
+  {
+    base: riff,
+    partner: stir,
+    level: 2,
+    name: ["ボトルストーム", "Bottle storm"],
+    line: ["今夜は俺のおごりだ！", "Tonight’s on me!"],
+    effect: [
+      "超必殺技・ベースの拍に合わせて瓶の雨を降らせる",
+      "Super · Rain bottles to the bass line",
+    ],
+  },
+  {
+    base: bike,
+    partner: shaker,
+    level: 2,
+    name: ["乾杯ツーリング", "Shot riders"],
+    line: ["てか、全員飲んでなくない？", "Hey, who’s skipping shots?"],
+    effect: [
+      "超必殺技・全員と乾杯して足止め。単車で突っ込む",
+      "Super · Freeze the crowd with a toast, then ride through",
+    ],
+  },
+  {
+    base: sway,
+    partner: bass,
+    level: 2,
+    name: ["フロアジャック", "Floor takeover"],
+    line: ["ここから上げてくよー！", "Turn it up!"],
+    effect: [
+      "超必殺技・爆音で店中の客を横揺れさせる",
+      "Super · Drop the bass and shake the whole room",
+    ],
+  },
+] as const;
+export function superRecipe(g: Shift) {
+  return ultimates[g.isStaff ? 1 : g.isDj ? 2 : 0];
+}
+export class Ultimate {
+  unlocked = false;
+  started = -Infinity;
+  beat = -1;
+  targets: Point[] = [];
+  age(t: number) {
+    return t - this.started;
+  }
+  live(t: number) {
+    return this.age(t) < 6;
+  }
+  ready(g: Shift) {
+    const r = superRecipe(g);
+    return g.upgrades[r.base] >= r.level && g.upgrades[r.partner] >= r.level;
+  }
+  begin(g: Shift) {
+    this.started = g.time;
+    this.beat = -1;
+    this.targets = [];
+    if (g.isStaff) g.staff.rideEnd = g.time;
+  }
+  tick(g: Shift, source: number) {
+    const t = g.time,
+      beat = Math.floor((this.age(t) - 1) * 2);
+    if (beat <= this.beat || beat >= 10) return;
+    this.beat = beat;
+    if (g.isStaff) {
+      if (beat === 2) {
+        const a = g.staff;
+        a.rideStart = t;
+        a.rideEnd = this.started + 6;
+        a.nextRide = t + 10;
+        a.bumped.clear();
+        g.sound("engine");
+      }
+      if (beat === 0 || beat === 2 || beat === 6) {
+        g.sound("glass");
+        for (const a of g.guests) {
+          if (a.hp <= 0) continue;
+          if (a.kind !== 4)
+            a.dazed = Math.max(a.dazed, beat === 0 ? 1.4 : 0.55);
+          g.drinks.glasses.push({ x: a.x, y: a.y, age: 0 });
+          g.spotlight.shots++;
+          if (beat) g.damage(a, g.power * 3, source);
+        }
+      }
+    } else if (g.isDj) {
+      const drop = beat === 0 || beat === 8;
+      if (drop) g.sound("bass");
+      g.fx(g.p, drop ? 330 : 170, beat % 2 ? "#ff48b1" : "#5dfada", "", 0.46);
+      for (const a of g.guests) {
+        if (a.hp <= 0) continue;
+        if (a.kind !== 4) a.dazed = Math.max(a.dazed, 0.3);
+        g.damage(a, g.power * (drop ? 2 : 0.55), source);
+      }
+    } else {
+      // Each target has a half-beat warning. Overlapping bottles hit a guest only once per beat.
+      if (this.targets.length) {
+        for (const p of this.targets) g.fx(p, 64, "#ffd96b", "", 0.28);
+        for (const a of g.guests)
+          if (
+            a.hp > 0 &&
+            this.targets.some(
+              (p) => (p.x - a.x) ** 2 + (p.y - a.y) ** 2 <= (64 + a.r) ** 2,
+            )
+          )
+            g.damage(a, g.power * 1.35, source);
+      }
+      this.targets = [];
+      if (beat < 9 && g.guests.length) {
+        const n = g.guests.length;
+        for (let i = 0; i < n && this.targets.length < 7; i++) {
+          const a = g.guests[(beat * 7 + i) % n];
+          if (a.hp > 0) this.targets.push({ x: a.x, y: a.y });
+        }
+      }
+    }
+  }
+}
+export function drawSuper(
+  c: CanvasRenderingContext2D,
+  g: Shift,
+  props: HTMLImageElement,
+  reduce: boolean,
+) {
+  const u = g.spotlight.superMove,
+    age = u.age(g.time);
+  if (age >= 6 || age < 1) return;
+  const phase = ((age - 1) * 2) % 1;
+  c.save();
+  if (g.isStaff) {
+    if (age < 2)
+      projectile(
+        c,
+        props,
+        "shot",
+        reduce ? 64 : 64 + Math.round(12 * phase),
+        g.p.x,
+        g.p.y - 70,
+      );
+    else if (!reduce) {
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = i % 2 ? "#ff7b39" : "#fff5a8";
+        c.fillRect(
+          g.p.x - g.face * (45 + ((i * 17 + age * 220) % 90)),
+          g.p.y + 3 * i,
+          -g.face * (8 + i * 2),
+          2,
+        );
+      }
+    }
+  } else if (g.isDj) {
+    for (const side of [-1, 1])
+      for (let i = 0; i < 12; i++) {
+        const h = reduce
+          ? 10
+          : Math.round(
+              ((1 - phase) * 34 * (1 + Math.sin(i * 2 + u.beat))) / 2,
+            ) + 4;
+        c.fillStyle = i % 2 ? "#ff58ac" : "#48f8ef";
+        c.fillRect(g.p.x + side * (35 + i * 6), g.p.y + 19 - h, 4, h);
+      }
+  } else
+    for (const p of u.targets) {
+      c.fillStyle = "#562056aa";
+      c.fillRect(p.x - 13, p.y - 2, 26, 4);
+      c.fillStyle = "#fff198";
+      c.fillRect(p.x - 10, p.y - 1, 20, 2);
+      c.save();
+      c.translate(p.x, p.y - (reduce ? 20 : 144 * (1 - phase ** 2)));
+      if (!reduce) c.rotate(phase * 6.28);
+      projectile(c, props, "cascade", 42);
+      c.restore();
+    }
+  c.restore();
+}

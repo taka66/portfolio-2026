@@ -105,6 +105,7 @@ export class Staff {
       t = s.time;
     if (
       level &&
+      !s.spotlight.superMove.live(t) &&
       moving &&
       t >= this.drinkUntil &&
       t >= this.cheersAt + 0.46 &&
@@ -287,7 +288,9 @@ export function drawStaff(
           : Math.floor(age * 8) % 2
             ? 13
             : 14;
-  } else if (a.invited.length) frame = delay < -0.32 ? 5 : 8;
+  } else if (s.spotlight.superMove.live(t))
+    frame = s.spotlight.superMove.age(t) < 1 ? 5 : 9;
+  else if (a.invited.length) frame = delay < -0.32 ? 5 : 8;
   else if (cheers) frame = 9;
   else if (a.drinkUntil > t) frame = 7;
   else if (a.toss && a.toss.age < 0.35) frame = a.toss.age < 0.12 ? 10 : 11;

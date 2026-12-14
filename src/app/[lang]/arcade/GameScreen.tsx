@@ -21,6 +21,7 @@ import {
   mine,
 } from "./staff";
 import { saveSlip } from "./slip";
+import { superRecipe } from "./ultimate";
 import { spotlightSource } from "./spotlight";
 import { roles } from "./encore";
 import { muneMenu, muneSource, riff, stir } from "./mune";
@@ -74,6 +75,7 @@ function isStaffPreview() {
 }
 function demo() {
   return (
+    ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
     evolutionPreviews.includes(preview() ?? "") ||
     preview() === "aroma" ||
     preview() === "toast" ||
@@ -274,12 +276,14 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "service" ||
+      preview() === "super-megu" ||
+        preview() === "service" ||
         isStaffPreview() ||
         preview() === "staff-skills" ||
         (hero === "staff" && staffUnlocked(record) && !daily && !demo())
         ? "staff"
-        : preview() === "service-tai" ||
+        : preview() === "super-tai" ||
+            preview() === "service-tai" ||
             preview() === "dj-skills" ||
             preview() === "dj-player" ||
             (hero === "dj" && djUnlocked(record) && !daily && !demo())
@@ -359,6 +363,22 @@ export default function Game({ en }: { en: boolean }) {
           x: shift.p.x + Math.cos(i) * 150,
           y: shift.p.y + Math.sin(i) * 150,
           hp: 150,
+        });
+      }
+    }
+    if (["super-mune", "super-megu", "super-tai"].includes(preview() ?? "")) {
+      const r = superRecipe(shift);
+      shift.upgrades[r.base] = shift.upgrades[r.partner] = 2;
+      shift.need = 999;
+      for (let i = 0; i < 24; i++) {
+        shift.add(0);
+        const a = (i * Math.PI) / 12,
+          radius = 140 + (i % 3) * 34;
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + Math.cos(a) * radius,
+          y: shift.p.y + Math.sin(a) * radius,
+          hp: 180,
+          max: 180,
         });
       }
     }

@@ -1,3 +1,4 @@
+import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature, spotlightSource } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
@@ -240,6 +241,7 @@ export const recipes = [
   ...basicRecipes.map((r) => ({ ...r, level: 1 })),
   ...infusions,
   ...signature,
+  ...ultimates,
 ];
 export const combos = [
   ...recipes,
@@ -857,6 +859,15 @@ export class Shift {
         const id = core[Math.floor(this.random() * core.length)];
         this.choices.push(...pool.splice(pool.indexOf(id), 1));
       }
+    }
+    // Every fourth level, offer one missing part of this hero's super.
+    if (this.level >= 8 && this.level % 4 === 0 && this.choices.length < 3) {
+      const { base, partner, level } = superRecipe(this);
+      const next = [base, partner]
+        .filter((i) => pool.includes(i) && this.upgrades[i] < level)
+        .sort((a, b) => this.upgrades[a] - this.upgrades[b])[0];
+      if (next !== undefined)
+        this.choices.push(...pool.splice(pool.indexOf(next), 1));
     }
     // Reserve one slot every third level for a drink one upgrade from evolving.
     if (this.level >= 9 && this.level % 3 === 0 && this.choices.length < 3) {
