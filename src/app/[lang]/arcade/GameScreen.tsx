@@ -89,9 +89,11 @@ const evolutionPreviews = ["sparkling", "mule", "tea"];
 function isStaffPreview() {
   return preview() === "staff" || preview() === "staff-revive";
 }
+const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
+    teamPreviews.includes(preview() ?? "") ||
     preview() === "overtime" ||
     !!eventPreview() ||
     !!storyPreview() ||
@@ -303,6 +305,7 @@ export default function Game({ en }: { en: boolean }) {
     game.current = new Shift(
       daily ? 0 : rank,
       storyPreview() === "staff" ||
+        preview() === "team-water" ||
         preview() === "super-megu" ||
         preview() === "service" ||
         isStaffPreview() ||
@@ -406,6 +409,31 @@ export default function Game({ en }: { en: boolean }) {
           y: shift.p.y + Math.sin(a) * radius,
           hp: 180,
           max: 180,
+        });
+      }
+    }
+    const teamIndex = teamPreviews.indexOf(preview() ?? "");
+    if (teamIndex >= 0) {
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      const team = [0, 1, 0, 2][teamIndex];
+      shift.spotlight.team = team;
+      shift.spotlight.nextTeam = 1.2;
+      shift.kills = (team + 1) * 180;
+      shift.peak = shift.chain = 40;
+      shift.comboTime = 4;
+      shift.spawn = 5;
+      shift.need = 999;
+      shift.hurt = 4;
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        shift.add(0, a);
+        const hp = teamIndex === 3 ? 170 : teamIndex === 1 ? 88 : 50;
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + Math.cos(a) * 170,
+          y: shift.p.y + Math.sin(a) * 130,
+          hp,
+          max: hp,
+          speed: 20,
         });
       }
     }

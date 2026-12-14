@@ -1,3 +1,4 @@
+import { Relay, type Team } from "./relay";
 import { Ultimate, superRecipe } from "./ultimate";
 import type { Shift } from "./game";
 import { bass, slips } from "./djSkills";
@@ -68,11 +69,12 @@ export const lines = [
   ["昔の俺を知らねぇだろ？", "You should’ve seen me back then!"],
   ["Megu、全員に一杯！", "Megu, serve the house!"],
   ["Tai、俺に合わせろ！", "Tai, follow my lead!"],
-  ["一杯だけだって！", "Just one, Tai!"],
+  ["Megu「一杯だけ！」 Tai「水で！」", "Just one, Tai!  /  Water!"],
   ["これでラスト！", "Last round!"],
 ] as const;
-const cast = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]];
+
 export class Spotlight {
+  relay = new Relay();
   superMove = new Ultimate();
   charge = 0;
   until = 0;
@@ -139,6 +141,7 @@ export class Spotlight {
     }
     if (
       !this.active &&
+      !this.relay.live(t) &&
       this.charge >= 100 &&
       t >= this.rest &&
       (!move.unlocked || t >= g.encore.until) &&
@@ -179,36 +182,22 @@ export class Spotlight {
       g.guests.some((a) => a.hp > 0) &&
       this.team < Math.floor(g.kills / 180)
     ) {
-      const id =
+      const id: Team =
         this.team % 3 === 2
           ? 6
-          : [
-              [3, 4],
-              [5, 3],
-              [4, 5],
-            ][hero][this.team % 3];
+          : (
+              [
+                [3, 4],
+                [5, 3],
+                [4, 5],
+              ] as const
+            )[hero][this.team % 3];
       this.team++;
       this.nextTeam = t + 30;
       this.play(g, id);
-      if (id === 4 || id === 6) {
-        g.night.beats = 8;
-        g.night.nextBeat = t;
-      }
-      if (id === 3 || id === 6) this.burst(g, 24, spotlightSource + 1);
-      for (const a of g.guests)
-        if (a.hp > 0) {
-          if (id !== 4 && a.kind !== 4) a.dazed = Math.max(a.dazed, 1.25);
-          if (id === 3 || id === 5) {
-            this.shots++;
-            g.drinks.glasses.push({ x: a.x, y: a.y, age: 0 });
-          }
-          g.damage(
-            a,
-            g.power * (id === 6 ? 7 : id === 4 ? 1 : 3),
-            spotlightSource + 1,
-          );
-        }
+      this.relay.begin(g, id);
     }
+    this.relay.tick(g, spotlightSource + 1);
     if (
       g.staff.riding &&
       u[bike] >= 2 &&
@@ -237,6 +226,7 @@ export function drawSpotlight(
   c: CanvasRenderingContext2D,
   g: Shift,
   art: HTMLImageElement,
+  teamArt: HTMLImageElement,
   vw: number,
   vh: number,
   en: boolean,
@@ -273,30 +263,30 @@ export function drawSpotlight(
     c.fillRect(13, vh - 16, 100 * pct, 4);
   }
   if (s.cutUntil <= g.time || s.cue < 0 || g.intro || g.encore.finish) return;
-  const group = cast[s.cue],
-    width = Math.min(vw * 0.84, 360),
-    height = width / 4.5;
+  const team = s.cue >= 3;
+  const width = Math.min(
+      vw * 0.88,
+      team ? Math.min(vh * 0.82, s.cue === 6 ? 460 : 400) : 360,
+    ),
+    height = width / (team ? 4 : 4.5);
   const x = (vw - width) / 2,
     y = vh * 0.19;
   c.save();
   if (!reduce) c.translate(Math.max(0, s.cutUntil - g.time - 1) * vw * 4, 0);
   c.fillStyle = "#110824";
   c.fillRect(x - 2, y - 3, width + 4, height + 29);
-  group.forEach((id, i) => {
-    const w = width / group.length,
-      sw = Math.min(612, (w / height) * 204);
-    c.drawImage(
-      art,
-      (612 - sw) / 2,
-      id * 204,
-      sw,
-      204,
-      x + w * i,
-      y,
-      w,
-      height,
-    );
-  });
+  if (team) {
+    const row = s.cue - 3;
+    c.drawImage(teamArt, 0, row * 160 + 2, 640, 156, x, y, width, height);
+    const stripe =
+      s.cue === 6 ? "#ffcf52" : s.cue === 4 ? "#ff52af" : "#4bffde";
+    c.fillStyle = stripe;
+    c.fillRect(x, y - 3, width, 3);
+    c.fillRect(x, y + height + 24, width, 3);
+    text(s.cue === 6 ? "★ ALL CREW ★" : "★ DUO ★", vw / 2, y - 8, stripe, 14);
+  } else {
+    c.drawImage(art, 0, s.cue * 204, 612, 204, x, y, width, height);
+  }
   if (ultimate) {
     c.fillStyle = color;
     c.fillRect(x, y - 3, width, 3);

@@ -1,3 +1,4 @@
+import { drawRelay } from "./relay";
 import { dimRoom, drawHappening, drawEventHud } from "./happenings";
 import { crewNames } from "@/lib/sales";
 import { voice } from "./story";
@@ -48,6 +49,7 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      "relay",
       "mune-service",
       "awakening",
       "mune-skills",
@@ -596,6 +598,7 @@ export function draw(
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
+  drawRelay(c, s, props, reduce);
   drawHappening(c, s, props, reduce, left, top, vw, vh);
   pour(c, s, props);
   for (const b of s.shots) {
@@ -621,8 +624,9 @@ export function draw(
     if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
       circle(0, 0, 7, "#f8e490", 2);
       rect(-3, -5, 3, 3, "white");
-    } else if (s.isStaff && !b.cascade)
-      tool(c, images[images.length - 2], 0, 34);
+    } else if (b.source === spotlightSource + 1)
+      projectile(c, props, "jager", 34);
+    else if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);
     else projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();
   }
@@ -1115,6 +1119,7 @@ export function draw(
     c,
     s,
     images[images.length - (s.isStaff ? 6 : 3)],
+    images[images.length - (s.isStaff ? 8 : 5)],
     vw,
     vh,
     en,
