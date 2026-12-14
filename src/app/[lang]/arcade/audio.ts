@@ -354,6 +354,10 @@ export class Mixer {
       );
   };
   music(s: Shift) {
+    if (s.floor.club && s.djSet.quiet && s.mode === "play") {
+      this.active?.stop(false, false, 0.04);
+      return;
+    }
     if (s.mode === "pick") return;
     if (s.mode !== "play") return this.stopBattle();
     this.battle();

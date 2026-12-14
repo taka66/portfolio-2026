@@ -1,3 +1,4 @@
+import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
 import { SecretSkill, secretSource } from "./secrets";
@@ -376,7 +377,12 @@ export class Shift {
   boss = 0;
   finale?: Guest;
   intro = 0;
+  djSet = new DjSet();
   get headliner() {
+    if (this.floor.club)
+      return this.djSet.repeat
+        ? ["もう一曲だけ！", "ENCORE!"]
+        : ["泥酔DJ", "DJ LAST CALL"];
     return this.street
       ? ["終電を止める女王", "Midnight Queen"]
       : ["帰らない幹事", "The Holdout"];
@@ -532,7 +538,8 @@ export class Shift {
       });
   }
   damage(g: Guest, power: number, source = 0) {
-    if (g.hp <= 0) return;
+    if (g.hp <= 0 || (this.intro > 0 && this.djSet.repeat && g === this.finale))
+      return;
     const crit = this.random() < 0.12 || this.floor.critical;
     this.floor.critical = false;
     const amount = Math.round(power * (crit ? 2 : 1));
@@ -572,6 +579,18 @@ export class Shift {
     if (g.hp > 0) {
       this.sound("hit");
       return;
+    }
+    if (this.floor.club && g === this.finale) {
+      if (!this.djSet.repeat) {
+        this.djSet.repeat = true;
+        this.djSet.stage = 4;
+        g.hp = g.max = Math.round(g.max * 0.25);
+        this.djSet.start(this, "remix");
+        this.sound("boss");
+        this.intro = 1.2;
+        return;
+      }
+      this.djSet.end();
     }
     const elite = g.kind === 4;
     this.kills++;
@@ -852,7 +871,17 @@ export class Shift {
         const boss = this.guests[this.guests.length - 1];
         this.finale = boss;
         boss.skin = this.street ? 15 : 13;
-        boss.hp = boss.max = 51000;
+        // Include the 25% encore in the normal 51,000 HP budget.
+        boss.hp = boss.max = this.floor.club ? 40800 : 51000;
+        if (this.floor.club) {
+          boss.x = W / 2;
+          boss.y = 90;
+          if (dist(boss, p) < 185) boss.x += p.x < W / 2 ? 210 : -210;
+          this.djSet.end();
+          this.djSet.turn = 0;
+          this.djSet.next = this.time;
+          this.hazards.length = 0;
+        }
         boss.r = 29;
         if (this.hasTables) clearTables(boss, boss.r);
         this.intro = reduce ? 1.2 : 2.1;
@@ -863,7 +892,15 @@ export class Shift {
       this.nextMic = this.time;
     }
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
-    if (!this.encore.cut && this.time >= this.nextMic) {
+    if (this.floor.club) {
+      this.djSet.tick(this, dt);
+      if (!this.hp) return;
+    }
+    if (
+      !(this.floor.club && this.finale) &&
+      !this.encore.cut &&
+      this.time >= this.nextMic
+    ) {
       const singer =
         (this.finale && this.finale.hp > 0 ? this.finale : undefined) ??
         this.guests.find((g) => g.hp > 0 && g.kind === 4) ??

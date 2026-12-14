@@ -57,6 +57,7 @@ function demo() {
     preview() === "showtime" ||
     preview() === "vault" ||
     preview() === "rush" ||
+    preview() === "dj-set" ||
     preview() === "boss" ||
     preview() === "lemon"
   );
@@ -333,7 +334,24 @@ export default function Game({ en }: { en: boolean }) {
       shift.add(2);
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
     }
-    if (preview() === "vault") {
+    if (preview() === "dj-set") {
+      shift.floor.club = true;
+      shift.floor.tour = shift.street = false;
+      shift.p.y = 275;
+      shift.time = 559.99;
+      shift.debuted = true;
+      shift.spawn = Infinity;
+      shift.boss = 4;
+      shift.night.nextWave = 5;
+      shift.encore.nextSpecial = Infinity;
+      shift.floor.nextEvent = Infinity;
+      shift.upgrades[0] = shift.upgrades[1] = shift.upgrades[2] = 2;
+      shift.tick(1 / 60, 0, 0);
+      if (shift.finale) {
+        shift.finale.hp = shift.finale.max = 11400;
+        shift.finale.speed = 32;
+      }
+    } else if (preview() === "vault") {
       const g = game.current;
       g.upgrades[11] = 1;
       g.need = 30;

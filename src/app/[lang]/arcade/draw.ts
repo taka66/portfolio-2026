@@ -1,3 +1,4 @@
+import { drawHeadliner, drawSet } from "./djSet";
 import { drawInfusions } from "./infusions";
 import { drawFixtures, warnings } from "./fixtures";
 import { equipment } from "./ledger";
@@ -29,7 +30,7 @@ export async function art(withClub = false) {
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? ["club"] : []),
+      ...(withClub ? ["club", "dj-set", "dj-tap"] : []),
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -148,6 +149,8 @@ export function draw(
     if (s.time >= e.nextHeal && s.hp < s.maxHp) text("+20 HP", 380, 26, mint);
   }
   drawFloor(c, s, reduce, en);
+  if (s.floor.club && !s.finale)
+    drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
     drawTables(c);
     if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
@@ -383,16 +386,19 @@ export function draw(
     const size = g === s.finale ? 128 : big ? 94 : g.kind === 2 ? 68 : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
-    person(
-      g.skin,
-      g.x,
-      g.y,
-      g.x < p.x ? 1 : -1,
-      size,
-      (Math.floor(step) & 1) * size * 0.028,
-      g.flash > 0,
-      step,
-    );
+    if (s.floor.club && g === s.finale)
+      drawHeadliner(c, images, s.djSet, g.x, g.y + 31, 94);
+    else
+      person(
+        g.skin,
+        g.x,
+        g.y,
+        g.x < p.x ? 1 : -1,
+        size,
+        (Math.floor(step) & 1) * size * 0.028,
+        g.flash > 0,
+        step,
+      );
     if (
       radius &&
       !e.cut &&
@@ -448,6 +454,7 @@ export function draw(
     rect(3, 3, 4, 4, "#178ace");
     c.restore();
   }
+  if (s.floor.club) drawSet(c, s.djSet, reduce);
   drawSpecials(c, s.specials);
   drawInfusions(c, s, reduce);
   pour(c, s);
@@ -864,7 +871,16 @@ export function draw(
       const margin = Math.min(105, vw * 0.22);
       c.save();
       c.translate(-left, -top);
-      person(boss.skin, left + margin, top + mid + 24, 1, 164, 0, false);
+      if (s.floor.club)
+        drawHeadliner(
+          c,
+          images,
+          s.djSet,
+          left + margin,
+          top + mid + 64,
+          Math.min(144, vw * 0.4),
+        );
+      else person(boss.skin, left + margin, top + mid + 24, 1, 164, 0, false);
       c.restore();
       const center = vw * 0.675 + slide * vw;
       text("FINAL BOSS", center, mid - 26, gold, Math.min(vw * 0.086, 42));
@@ -890,6 +906,11 @@ export function draw(
     );
     text(title, vw / 2, 24, "white", 17);
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  if (s.floor.club && s.djSet.active) {
+    text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));
+    if (s.djSet.pose === 4)
+      drawHeadliner(c, images, s.djSet, vw / 2 - 91, 68, 45);
+  }
   const score = s.burstScore;
   if (
     score.until > s.time &&
