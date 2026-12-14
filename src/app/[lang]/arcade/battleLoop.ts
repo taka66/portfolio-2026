@@ -2,7 +2,7 @@
 // late response cannot interrupt a pause, fanfare or a change of venue.
 export class BattleLoop {
   constructor(
-    private readonly file: "battle" | "boss",
+    private readonly file: "battle" | "boss" | "alley" | "club" | "fever",
     readonly bpm: number,
   ) {}
   private buffer?: AudioBuffer;

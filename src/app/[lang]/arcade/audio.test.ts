@@ -125,7 +125,7 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     g.street = true;
     mixer.music(g);
     expect(stop).toHaveBeenCalledTimes(2);
-    expect(fetchAudio).toHaveBeenCalledOnce();
+    expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/alley.mp3");
     expect(fetchAudio).toHaveBeenCalledWith("/arcade/battle.mp3");
     g.add(4);
     g.finale = g.guests[0];
@@ -148,7 +148,28 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     g.finale.hp = 0;
     mixer.music(g);
     expect(stop).toHaveBeenCalledTimes(4);
-    expect(fetchAudio).toHaveBeenCalledTimes(2);
+    expect(fetchAudio).toHaveBeenCalledTimes(4);
+    expect(mixer.track).toBe("rush");
+    g.fever = 0;
+    mixer.music(g);
+    expect(mixer.track).toBe("alley");
+    expect(start).toHaveBeenLastCalledWith(0, 0);
+    g.floor.club = true;
+    mixer.music(g);
+    expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/club.mp3");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mixer.music(g);
+    expect(mixer.track).toBe("club");
+    ctx.currentTime += 7;
+    g.fever = 4;
+    mixer.music(g);
+    expect(mixer.track).toBe("rush");
+    ctx.currentTime += 4;
+    g.fever = 0;
+    mixer.music(g);
+    expect(mixer.track).toBe("club");
+    expect(start).toHaveBeenLastCalledWith(0, 7);
+    expect(fetchAudio).toHaveBeenCalledTimes(5);
   } finally {
     vi.unstubAllGlobals();
   }
