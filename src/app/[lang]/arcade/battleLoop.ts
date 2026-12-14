@@ -1,6 +1,10 @@
 // Decode once per mixer. Only the live game tick may start playback, so a
 // late response cannot interrupt a pause, fanfare or a change of venue.
 export class BattleLoop {
+  constructor(
+    private readonly file: "battle" | "boss",
+    readonly bpm: number,
+  ) {}
   private buffer?: AudioBuffer;
   private loading = false;
   private retryAt = 0;
@@ -11,11 +15,11 @@ export class BattleLoop {
     start: number;
   };
 
-  play(ctx: AudioContext, intensity: number) {
+  preload(ctx: AudioContext) {
     if (!this.buffer) {
       if (!this.loading && ctx.currentTime >= this.retryAt) {
         this.loading = true;
-        void fetch("/arcade/battle.mp3")
+        void fetch(`/arcade/${this.file}.mp3`)
           .then((response) => {
             if (!response.ok) throw Error("Battle audio unavailable");
             return response.arrayBuffer();
@@ -31,6 +35,11 @@ export class BattleLoop {
             this.loading = false;
           });
       }
+    }
+  }
+  play(ctx: AudioContext, intensity: number) {
+    if (!this.buffer) {
+      this.preload(ctx);
       return false;
     }
     const volume = 0.49 + 0.045 * intensity;

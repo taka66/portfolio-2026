@@ -151,7 +151,7 @@ export default function Game({ en }: { en: boolean }) {
       daily ? 0 : record.owned,
       selected === "street",
     );
-    audio.current.normal.stop(true);
+    audio.current.stopBattle(true);
     const shift = game.current;
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
@@ -339,12 +339,12 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("pageshow", wake);
       cancelAnimationFrame(init);
       audio.current?.endOpening();
-      audio.current?.normal.stop(true, true);
+      audio.current?.stopBattle(true, true);
       void audio.current?.ctx?.close();
     };
   }, []);
   useEffect(() => {
-    if (mode !== "play") audio.current?.normal.stop();
+    if (mode !== "play") audio.current?.stopBattle();
     if (!["title", "opening", "loading", "play"].includes(mode))
       audio.current?.endOpening();
   }, [mode]);

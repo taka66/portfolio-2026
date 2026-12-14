@@ -33,7 +33,12 @@ export class Mixer {
   started = 0;
   streak = 0;
   intensity = 0;
-  readonly normal = new BattleLoop();
+  private readonly normal = new BattleLoop("battle", 111.59);
+  private readonly boss = new BattleLoop("boss", 156.9);
+  stopBattle(reset = false, immediate = false) {
+    this.normal.stop(reset, immediate);
+    this.boss.stop(reset, immediate);
+  }
   private holdUntil = 0;
   private lastTime = -1;
   private pitchStep = 0;
@@ -190,7 +195,7 @@ export class Mixer {
   }
   toggle(on: boolean) {
     if (!on) {
-      this.normal.stop(false, true);
+      this.stopBattle(false, true);
       this.endOpening();
     }
     this.enabled = on;
@@ -326,11 +331,11 @@ export class Mixer {
       );
   };
   music(s: Shift) {
-    if (s.mode !== "play") return this.normal.stop();
+    if (s.mode !== "play") return this.stopBattle();
     this.battle();
     const previousIntensity = this.intensity;
     if (s.time < this.lastTime) {
-      this.normal.stop(true);
+      this.stopBattle(true);
       this.holdUntil = 0;
       this.intensity = 0;
       this.track = "";
@@ -371,15 +376,20 @@ export class Mixer {
       this.beats = 0;
       this.beat = -1;
     }
+    const loop =
+      key === "boss" ? this.boss : key === "lounge" ? this.normal : undefined;
+    if (loop !== this.normal) this.normal.stop();
+    if (loop !== this.boss) this.boss.stop();
+    const ctx =
+      this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
+    if (!ctx || s.intro > 0) {
+      loop?.stop();
+      if (ctx) loop?.preload(ctx);
+    }
     const recorded =
-      key === "lounge" &&
-      !s.intro &&
-      this.enabled &&
-      this.ctx?.state === "running" &&
-      this.normal.play(this.ctx, this.intensity);
-    if (!recorded) this.normal.stop();
-    else if (previousIntensity !== this.intensity)
-      this.normal.level(this.intensity);
+      ctx && !s.intro && loop?.play(ctx, this.intensity) ? loop : undefined;
+    if (recorded && previousIntensity !== this.intensity)
+      recorded.level(this.intensity);
     if (s.intro > 0) {
       if (this.beat !== -2) {
         this.beat = -2;
@@ -390,8 +400,7 @@ export class Mixer {
       return;
     }
     const song = tracks[key];
-    this.beats =
-      ((s.time - this.started) * (recorded ? 111.59 : song.bpm)) / 60;
+    this.beats = ((s.time - this.started) * (recorded?.bpm ?? song.bpm)) / 60;
     if (recorded) return;
     const n = Math.floor(this.beats * 4);
     if (n === this.beat) return;

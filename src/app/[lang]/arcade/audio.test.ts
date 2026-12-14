@@ -95,12 +95,10 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
       },
     }),
   };
-  const fetchAudio = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(8),
-    });
+  const fetchAudio = vi.fn().mockResolvedValue({
+    ok: true,
+    arrayBuffer: async () => new ArrayBuffer(8),
+  });
   vi.stubGlobal("fetch", fetchAudio);
   try {
     mixer.ctx = ctx as unknown as AudioContext;
@@ -128,6 +126,29 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     mixer.music(g);
     expect(stop).toHaveBeenCalledTimes(2);
     expect(fetchAudio).toHaveBeenCalledOnce();
+    expect(fetchAudio).toHaveBeenCalledWith("/arcade/battle.mp3");
+    g.add(4);
+    g.finale = g.guests[0];
+    g.intro = 2;
+    mixer.music(g);
+    expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/boss.mp3");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mixer.music(g);
+    expect(start).toHaveBeenCalledTimes(2);
+    g.intro = 0;
+    g.fever = 1;
+    mixer.music(g);
+    expect(start).toHaveBeenLastCalledWith(0, 0);
+    ctx.currentTime += 3;
+    g.mode = "pause";
+    mixer.music(g);
+    g.mode = "play";
+    mixer.music(g);
+    expect(start).toHaveBeenLastCalledWith(0, 3);
+    g.finale.hp = 0;
+    mixer.music(g);
+    expect(stop).toHaveBeenCalledTimes(4);
+    expect(fetchAudio).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();
   }

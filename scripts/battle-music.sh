@@ -15,6 +15,16 @@ render() {
   printf '<h2>%s</h2><audio controls loop preload="metadata" src="%s.mp3"></audio>\n' "$name" "$name" >> "$dest/index.html"
 }
 echo '<!doctype html><meta charset="utf-8"><title>Last Call</title><style>body{background:#141126;color:#ffda95;font:18px system-ui;margin:8vh auto;max-width:440px}audio{width:100%}</style><h1>LAST CALL</h1>' > "$dest/index.html"
+case ${1:-battle} in
+stages)
+render alley 128 66128 "Neon alley outside a Japanese izakaya, danceable city pop funk. Tight syncopated finger bass, ska upstrokes, punchy rimshot, electric piano stabs. Muted trumpet and alto sax trade short rising hooks over a persistent walking groove."
+render club 144 66144 "Basement Tokyo nightclub, four-on-the-floor piano house with filtered disco bass. Chopped Rhodes chords, crisp hi-hats, little FM arpeggios and one unforgettable bright syncopated brass hook. Steady kick throughout, no breakdown."
+render fever 144 66244 "A short explosive arcade jackpot dance break. Start instantly at peak energy with a three-note brass fanfare, doubled by octave synths, rolling snare fills, slap bass and rapid syncopated breakbeats. Tight jubilant call and response, one clear motif, no buildup."
+;;
+battle)
 render battle 112 66112 "Driving danceable acid jazz funk. Bouncy slapped electric bass, punchy kick and snare, crisp Rhodes chords on the offbeats. A catchy muted trumpet riff answered by a short sparkling FM synth, energetic and playful."
 render boss 156 66156 "Frenetic jazz rock boss battle. Relentless fast breakbeat, overdriven bass ostinato, staccato brass stabs, distorted rhythm guitar, sharp FM synth doubling a defiant trumpet hook, escalating dramatic fills resolving back to the downbeat."
+;;
+*) echo 'Choose battle or stages' >&2; exit 1;;
+esac
 printf 'Preview: %s/index.html\n' "$dest"
