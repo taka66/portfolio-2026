@@ -37,7 +37,7 @@ import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, remaining, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
-import { crewNames } from "@/lib/sales";
+import { crewNames, heroes, type Hero } from "@/lib/sales";
 import { events as barEvents } from "./happenings";
 import { lead, stories, voice } from "./story";
 import { Opening } from "./Opening";
@@ -234,7 +234,33 @@ export default function Game({ en }: { en: boolean }) {
   >("title");
   const [openingHero, setOpeningHero] =
     useState<keyof typeof stories>("manager");
-  const [hero, setHero] = useState<keyof typeof stories>("manager");
+  const [hero, setHero] = useState<Hero>("manager");
+  const traitDescription = (name: string) =>
+    name === "Asa"
+      ? t(
+          "水割りの命中で曇りがたまり、6秒間、威力と連投速度が上がる。レコードと作曲をLv.2にするとKawaと共演。",
+          "Land Suzu hits for 6s of boosted power and speed. Level both Slow spin and Deadline riff to 2 for a duet with Kawa.",
+        )
+      : name === "Kawa"
+        ? t(
+            "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
+            "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
+          )
+        : name === "Mune"
+          ? t(
+              "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
+              "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
+            )
+          : name === "Megu"
+            ? t(
+                "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
+                "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+              )
+            : t(
+                "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
+                "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
+              );
+  const [choosing, setChoosing] = useState(false);
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
   const rescue = useRef<HTMLDialogElement>(null);
@@ -349,6 +375,7 @@ export default function Game({ en }: { en: boolean }) {
   const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false, selected = venue) => {
+    setChoosing(false);
     setBlocked(false);
     setNewStage(0);
     setEarned(0);
@@ -1253,7 +1280,7 @@ export default function Game({ en }: { en: boolean }) {
               ? "♫ ON"
               : "♫ OFF"}
         </button>
-        {title && !shop && (
+        {title && !choosing && !shop && (
           <button
             onClick={() => {
               playTheme();
@@ -1263,7 +1290,7 @@ export default function Game({ en }: { en: boolean }) {
             {t("店舗・図鑑", "SHOP")}
           </button>
         )}
-        {mode === "title" && !shop && !jukebox && (
+        {mode === "title" && !choosing && !shop && !jukebox && (
           <>
             <button
               data-audio-toggle
@@ -1311,7 +1338,7 @@ export default function Game({ en }: { en: boolean }) {
           onKeyDown={playTheme}
         >
           <Marquee />
-          {!shop && (
+          {!shop && !choosing && (
             <div className={css.brand}>
               <span>✦</span> MIDNIGHT ARCADE
             </div>
@@ -1588,66 +1615,72 @@ export default function Game({ en }: { en: boolean }) {
               </article>
             </div>
           ) : (
-            <div className={css.copy}>
-              <div className={css.tag}>BAR SURVIVAL</div>
-              <h1>
-                LAST
-                <br />
-                <em>CALL</em>
-              </h1>
-              {staffUnlocked(record) && !daily && !demo() ? (
-                <div
-                  className={css.venues}
-                  role="group"
-                  aria-label={t("キャラ選択", "Character")}
-                >
-                  <button
-                    aria-pressed={hero === "manager"}
-                    onClick={() => setHero("manager")}
+            <div className={choosing ? css.selectCrew : css.copy}>
+              {choosing ? (
+                <>
+                  <h1>{t("キャラ選択", "SELECT CREW")}</h1>
+                  <div
+                    className={css.roster}
+                    role="group"
+                    aria-label={t("キャラ選択", "Character")}
                   >
-                    {crewNames.manager}
-                  </button>
-                  <button
-                    aria-pressed={hero === "staff"}
-                    onClick={() => setHero("staff")}
-                  >
-                    {crewNames.staff}
-                  </button>
-                  <button
-                    aria-pressed={hero === "kawa"}
-                    onClick={() => setHero("kawa")}
-                  >
-                    {crewNames.kawa}
-                  </button>
-                  <button
-                    aria-pressed={hero === "asa"}
-                    onClick={() => setHero("asa")}
-                  >
-                    {crewNames.asa}
-                  </button>
-                  {djUnlocked(record) && (
-                    <button
-                      aria-pressed={hero === "dj"}
-                      onClick={() => setHero("dj")}
-                    >
-                      {crewNames.dj}
-                    </button>
-                  )}
-                </div>
+                    {heroes
+                      .filter((id) => id !== "dj" || djUnlocked(record))
+                      .map((id) => (
+                        <button
+                          key={id}
+                          data-hero={id}
+                          aria-pressed={hero === id}
+                          autoFocus={hero === id}
+                          onClick={() => {
+                            setHero(id);
+                            audio.current?.fx("xp");
+                          }}
+                        >
+                          <i
+                            aria-hidden="true"
+                            style={{
+                              backgroundImage:
+                                "url(/arcade/" +
+                                (id === "manager"
+                                  ? "mune-skills"
+                                  : id === "staff"
+                                    ? look.replace("staff-", "megu-")
+                                    : id === "dj"
+                                      ? "dj-floor"
+                                      : id) +
+                                ".webp)",
+                            }}
+                          />
+                          {crewNames[id]}
+                        </button>
+                      ))}
+                  </div>
+                  <p aria-live="polite">{traitDescription(crewNames[hero])}</p>
+                </>
               ) : (
-                <p>
-                  {t(
-                    "ボスを倒して10分間生き残れ。",
-                    "Beat the boss before closing.",
-                  )}
-                  <br />
-                  {t(
-                    "酔っ払いの波を、ひとりでさばけ。",
-                    "One bartender against the whole bar.",
-                  )}
-                </p>
+                <>
+                  <div className={css.tag}>BAR SURVIVAL</div>
+                  <h1>
+                    LAST
+                    <br />
+                    <em>CALL</em>
+                  </h1>
+                  <p>
+                    {t(
+                      "ボスを倒して10分間生き残れ。",
+                      "Beat the boss before closing.",
+                    )}
+                    <br />
+                    {t(
+                      "酔っ払いの波を、ひとりでさばけ。",
+                      "One bartender against the whole bar.",
+                    )}
+                  </p>
+                </>
               )}
-              {hero === "staff" &&
+              {(choosing || staffPreview) &&
+                hero === "staff" &&
                 !daily &&
                 (staffPreview || staffUnlocked(record)) && (
                   <div className={css.venues}>
@@ -1775,92 +1808,102 @@ export default function Game({ en }: { en: boolean }) {
                     </dialog>
                   </div>
                 )}
-              {(record.unlocked > 0 || dailyAvailable) && (
-                <div className={css.venues}>
-                  {venues.slice(0, record.unlocked + 1).map((v, i) => (
-                    <button
-                      key={v}
-                      aria-pressed={!daily && venue === v}
-                      onClick={() => {
-                        setDaily(false);
-                        setVenue(v);
-                      }}
-                    >
-                      {labels[i][+en]}
-                    </button>
-                  ))}
-                  {record.clears > 0 && !demo() && (
-                    <button
-                      aria-pressed={venue === "anniversary"}
-                      onClick={() => {
-                        setDaily(false);
-                        setVenue("anniversary");
-                      }}
-                    >
-                      {t("周年", "ANNIV.")}
-                    </button>
+              {!choosing && (
+                <>
+                  {" "}
+                  {(record.unlocked > 0 || dailyAvailable) && (
+                    <div className={css.venues}>
+                      {venues.slice(0, record.unlocked + 1).map((v, i) => (
+                        <button
+                          key={v}
+                          aria-pressed={!daily && venue === v}
+                          onClick={() => {
+                            setDaily(false);
+                            setVenue(v);
+                          }}
+                        >
+                          {labels[i][+en]}
+                        </button>
+                      ))}
+                      {record.clears > 0 && !demo() && (
+                        <button
+                          aria-pressed={venue === "anniversary"}
+                          onClick={() => {
+                            setDaily(false);
+                            setVenue("anniversary");
+                          }}
+                        >
+                          {t("周年", "ANNIV.")}
+                        </button>
+                      )}
+                      {dailyAvailable && (
+                        <button
+                          aria-pressed={daily}
+                          onClick={() => setDaily(true)}
+                        >
+                          DAILY
+                        </button>
+                      )}
+                    </div>
                   )}
-                  {dailyAvailable && (
-                    <button aria-pressed={daily} onClick={() => setDaily(true)}>
-                      DAILY
-                    </button>
+                  {venue === "anniversary" && (
+                    <small>
+                      {t(
+                        "周年イベント　敵HP＋25%・出現間隔−22%",
+                        "Anniversary · +25% HP · 22% shorter spawns",
+                      )}
+                      　BEST {record.anniversaryBest ?? 0} KO
+                    </small>
                   )}
+                  {!daily && venue === "tour" && (
+                    <small>
+                      {t(
+                        "店内 → 横丁 → 地下クラブ　強化を引き継ぐ",
+                        "Bar → Alley → Club · Keep your build",
+                      )}
+                    </small>
+                  )}
+                  {daily && (
+                    <small>
+                      {t(
+                        "日替わり・店内 / 設備なし / ランク0",
+                        "Daily bar · no gear · rank 0",
+                      )}
+                    </small>
+                  )}
+                </>
+              )}
+              {choosing ? (
+                <div className={css.confirmCrew}>
+                  <button onClick={() => setChoosing(false)}>
+                    {t("戻る", "BACK")}
+                  </button>
+                  <button className={css.start} onClick={() => start()}>
+                    ▶ {crewNames[hero]}
+                    {t("で開始", " · START")}
+                  </button>
                 </div>
+              ) : (
+                <>
+                  <button
+                    className={css.start}
+                    onClick={() => {
+                      if (staffUnlocked(record) && !daily && !demo())
+                        setChoosing(true);
+                      else start();
+                    }}
+                  >
+                    <span aria-hidden="true">▶</span>　
+                    {t("営業開始", "OPEN BAR")}
+                  </button>
+                  <small>
+                    {t(
+                      "ドラッグ / WASD / 矢印で移動　攻撃は自動",
+                      "Drag / WASD / arrows to move · Auto fire",
+                    )}
+                  </small>
+                </>
               )}
-              {venue === "anniversary" && (
-                <small>
-                  {t(
-                    "周年イベント　敵HP＋25%・出現間隔−22%",
-                    "Anniversary · +25% HP · 22% shorter spawns",
-                  )}
-                  　BEST {record.anniversaryBest ?? 0} KO
-                </small>
-              )}
-              {!daily && venue === "tour" && (
-                <small>
-                  {t(
-                    "店内 → 横丁 → 地下クラブ　強化を引き継ぐ",
-                    "Bar → Alley → Club · Keep your build",
-                  )}
-                </small>
-              )}
-              {daily && (
-                <small>
-                  {t(
-                    "日替わり・店内 / 設備なし / ランク0",
-                    "Daily bar · no gear · rank 0",
-                  )}
-                </small>
-              )}
-              <button className={css.start} onClick={() => start()}>
-                <span aria-hidden="true">▶</span>　{t("営業開始", "OPEN BAR")}
-              </button>
-              <small>
-                {hero === "asa" && !daily
-                  ? t(
-                      "水割りでメガネが曇ると、静かにキレる。",
-                      "Fog those lenses with Suzu to unleash quiet fury.",
-                    )
-                  : hero === "kawa" && !daily
-                    ? t(
-                        "7連投ごとに一杯。3杯で豹変！",
-                        "A drink every 7 volleys. Snap after 3!",
-                      )
-                    : hero === "staff" && !daily
-                      ? t(
-                          "「てかまず飲もー」で足止め → 全員乾杯！",
-                          "Invite nearby guests, then serve a round!",
-                        )
-                      : hero === "dj" && !daily
-                        ? t(
-                            "4回投げるごとに帽子が往復・貫通",
-                            "Every fourth volley adds a returning cap",
-                          )
-                        : t(
-                            "ドラッグ / WASD / 矢印で移動　攻撃は自動",
-                            "Drag / WASD / arrows to move · Auto fire",
-                          )}
-              </small>
               {mode === "error" && (
                 <p role="alert">
                   {t(
@@ -1871,10 +1914,12 @@ export default function Game({ en }: { en: boolean }) {
               )}
             </div>
           )}
-          <footer>
-            BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
-            {record.tips}　 /　 RANK　{rank}
-          </footer>
+          {!choosing && (
+            <footer>
+              BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
+              {record.tips}　 /　 RANK　{rank}
+            </footer>
+          )}
         </section>
       ) : (
         <>
@@ -2181,31 +2226,7 @@ export default function Game({ en }: { en: boolean }) {
                     {mode === "pause" ? (
                       <>
                         <p>
-                          {s.who}　
-                          {s.who === "Asa"
-                            ? t(
-                                "水割りの命中で曇りがたまり、6秒間、威力と連投速度が上がる。レコードと作曲をLv.2にするとKawaと共演。",
-                                "Land Suzu hits for 6s of boosted power and speed. Level both Slow spin and Deadline riff to 2 for a duet with Kawa.",
-                              )
-                            : s.who === "Kawa"
-                              ? t(
-                                  "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
-                                  "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
-                                )
-                              : s.who === "Mune"
-                                ? t(
-                                    "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
-                                    "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
-                                  )
-                                : s.who === "Megu"
-                                  ? t(
-                                      "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
-                                      "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
-                                    )
-                                  : t(
-                                      "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
-                                      "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
-                                    )}
+                          {s.who}　{traitDescription(s.who)}
                         </p>
                         <p>
                           {t(
@@ -2545,8 +2566,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu、Kawa、Asaが参戦！ タイトルで選択できます",
-                                "Megu, Kawa and Asa unlocked! Select on the title screen.",
+                                "Megu、Kawa、Asaが参戦！ 営業開始後に選べます",
+                                "Megu, Kawa and Asa unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
                           )}
@@ -2554,8 +2575,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("tour") && (
                             <strong>
                               {t(
-                                "Tai参戦！ タイトルで選択できます",
-                                "Tai unlocked! Select on the title screen.",
+                                "Tai参戦！ 営業開始後に選べます",
+                                "Tai unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
                           )}

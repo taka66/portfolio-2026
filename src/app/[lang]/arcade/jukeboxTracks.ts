@@ -9,7 +9,7 @@ export function jukeboxTracks(record: Ledger) {
   const afterClub = ["地下クラブクリア", "Clear the club"];
   return [
     { file: "lounge", title: ["開店前", "Before opening"], tag: "LOUNGE" },
-    { file: "mune", title: ["Mune", "Mune"], tag: "INDIE PUNK · 160" },
+    { file: "mune", title: ["Mune Night", "Mune Night"], tag: "INDIE ROCK · 160" },
     {
       file: "mune-super",
       title: ["ボトルストーム", "Bottle storm"],

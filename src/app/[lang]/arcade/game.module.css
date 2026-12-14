@@ -1152,7 +1152,9 @@
   padding: clamp(12px, 3vw, 23px);
   border: 3px solid #ffdc75;
   background: linear-gradient(155deg, #341439, #130c29 75%);
-  box-shadow: inset 0 0 0 4px #130c29, 5px 5px #e53c71;
+  box-shadow:
+    inset 0 0 0 4px #130c29,
+    5px 5px #e53c71;
 }
 .overlay .booking h2 {
   font-size: clamp(18px, 5vw, 29px);
@@ -1165,7 +1167,138 @@
   font-size: clamp(12px, 3.4vw, 15px);
   margin: 6px 0;
 }
-.booking div {display: flex;gap: 12px;margin-top: 16px;}
-.booking button {flex:1;min-height:46px;background:#26173e;border:2px solid #a29ab4;color:white;font:inherit;cursor:pointer;}
-.booking button:first-child {background:#ffde69;color:#200e22;border-color:#fff3b2;}
-.booking button:focus-visible {outline:3px solid var(--mint);outline-offset:3px;}
+.booking div {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.booking button {
+  flex: 1;
+  min-height: 46px;
+  background: #26173e;
+  border: 2px solid #a29ab4;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.booking button:first-child {
+  background: #ffde69;
+  color: #200e22;
+  border-color: #fff3b2;
+}
+.booking button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+
+.selectCrew {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2.6vh, 26px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: max(60px, env(safe-area-inset-top)) 12px
+    max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at center, #261245aa, #08041bf2);
+}
+.selectCrew > * {
+  flex-shrink: 0;
+}
+.selectCrew h1 {
+  margin-top: auto;
+  font: 900 clamp(22px, 5vmin, 44px) var(--hum);
+  letter-spacing: 0.12em;
+  text-shadow: 3px 3px #bc235e;
+}
+.roster,
+.confirmCrew {
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 20px);
+}
+.roster button {
+  --accent: #ffd06c;
+  position: relative;
+  width: min(17vw, 28vh, 190px);
+  background: #130e29ea;
+  border: 2px solid #635682;
+  color: #cbc3df;
+  font: bold clamp(16px, 3vmin, 26px) var(--hum);
+  padding: 8px 0 12px;
+  box-shadow: 0 5px #09061b;
+}
+.roster [data-hero="staff"] {
+  --accent: #ff87bc;
+}
+.roster [data-hero="dj"] {
+  --accent: var(--mint);
+}
+.roster [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: radial-gradient(
+    ellipse at 50% 70%,
+    color-mix(in srgb, currentColor 30%, #140b2b),
+    #140b2b 75%
+  );
+  box-shadow: 0 5px currentColor;
+}
+.roster [aria-pressed="true"]::before {
+  content: "▼";
+  position: absolute;
+  inset: -0.75em 0 auto;
+  text-shadow: 0 2px #100b22;
+}
+.roster i {
+  display: block;
+  aspect-ratio: 1;
+  background-size: 400% auto;
+  image-rendering: pixelated;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roster [aria-pressed="true"] i {
+    animation: crewPose 0.72s steps(4) infinite;
+  }
+}
+@keyframes crewPose {
+  to {
+    background-position: 133.3333% 0;
+  }
+}
+.selectCrew p {
+  width: min(100%, 32em);
+  min-height: 4.8em;
+  line-height: 1.6;
+  font-size: clamp(14px, 2vmin, 18px);
+  text-align: center;
+  text-wrap: pretty;
+}
+.confirmCrew {
+  margin-bottom: auto;
+  align-items: center;
+}
+.confirmCrew button {
+  padding: 0.7em 1em;
+}
+.confirmCrew .start {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .roster {
+    flex-wrap: wrap;
+    max-width: 96vw;
+    row-gap: 18px;
+  }
+  .roster button {
+    width: min(27vw, 16vh);
+    min-width: 24vw;
+    padding: 0 0 5px;
+  }
+  .selectCrew {
+    gap: 14px;
+  }
+}
