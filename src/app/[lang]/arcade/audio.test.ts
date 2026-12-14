@@ -115,6 +115,13 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     mixer.music(g);
     mixer.music(g);
     expect(start).toHaveBeenCalledOnce();
+    g.mode = "pick";
+    mixer.music(g);
+    ctx.currentTime = 5;
+    expect(stop).not.toHaveBeenCalled();
+    g.mode = "play";
+    mixer.music(g);
+    expect(start).toHaveBeenCalledOnce();
     ctx.currentTime = 6;
     g.mode = "pause";
     mixer.music(g);

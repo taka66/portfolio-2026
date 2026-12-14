@@ -347,6 +347,7 @@ export class Mixer {
       );
   };
   music(s: Shift) {
+    if (s.mode === "pick") return;
     if (s.mode !== "play") return this.stopBattle();
     this.battle();
     const previousIntensity = this.intensity;

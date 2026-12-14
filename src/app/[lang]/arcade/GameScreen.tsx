@@ -365,7 +365,7 @@ export default function Game({ en }: { en: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (mode !== "play") audio.current?.stopBattle();
+    if (mode !== "play" && mode !== "pick") audio.current?.stopBattle();
     if (!["title", "opening", "loading", "play"].includes(mode))
       audio.current?.endOpening();
   }, [mode]);
