@@ -1,3 +1,4 @@
+import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import {
   Staff,
   staffSource,
@@ -335,6 +336,21 @@ export class Shift {
   secret = new SecretSkill();
   djSkills = new DjSkills();
   staff = new Staff();
+  mastery = progress();
+  earned = progress();
+  settleMastery(base = this.mastery) {
+    const next = { ...base };
+    if (
+      this.daily ||
+      this.endless ||
+      (this.mode !== "win" && this.mode !== "lost")
+    )
+      return next;
+    const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
+    for (const id of goalIds)
+      if (goals[id][0] === hero) next[id] += this.earned[id];
+    return progress(next);
+  }
   get isStaff() {
     return this.hero === crew.staff;
   }
@@ -372,7 +388,11 @@ export class Shift {
     for (const g of this.guests) {
       if (g.hp <= 0 || b.struck.has(g) || dist(b, g) > g.r + 14) continue;
       b.struck.add(g);
-      this.damage(g, this.power * 1.25);
+      this.earned.cap++;
+      this.damage(
+        g,
+        this.power * 1.25 * (unlockedGoal(this.mastery, "cap") ? 1.15 : 1),
+      );
     }
     if (b.age >= 0.8) this.cap = undefined;
   }
@@ -414,6 +434,11 @@ export class Shift {
   comboTime = 0;
   hype = 0;
   fever = 0;
+  get feverDuration() {
+    return this.hero === crew.manager && unlockedGoal(this.mastery, "fever")
+      ? 4.5
+      : 4;
+  }
   hurt = 0;
   cool = 0;
   bell = 0;
@@ -638,6 +663,7 @@ export class Shift {
     }
     const elite = g.kind === 4;
     this.kills++;
+    if (this.isStaff) this.earned.ramen++;
     if (g.vip && !this.endless && !this.daily) {
       this.vipKills++;
       this.fx(g, 34, "#ffda72", "VIP +5000", 0.72);
@@ -688,7 +714,9 @@ export class Shift {
       this.hype += (this.chain >= 6 ? 6 : 4) / (1 + this.time / 115);
     if (this.hype >= 100) {
       this.hype = 0;
-      this.fever = 4;
+      const manager = this.hero === crew.manager;
+      if (manager) this.earned.fever++;
+      this.fever = this.feverDuration;
 
       this.shake = 0.22;
       this.sound("fever");
@@ -854,7 +882,7 @@ export class Shift {
     this.shake = shake;
     this.sound("hurt");
     if (this.hp) return false;
-    if (this.isStaff && !this.staff.spent) {
+    if (this.isStaff && this.staff.recovery && !this.staff.spent) {
       this.staff.beginRecovery(this);
     } else {
       this.sound("stop");
@@ -1166,9 +1194,13 @@ export class Shift {
       b.life -= dt;
       const hit = this.guests.find((g) => g.hp > 0 && dist(b, g) < g.r + 6);
       if (!hit) return b.life > 0;
+      const bottle = this.hero === crew.manager && !b.star;
+      if (bottle) this.earned.bottle++;
       this.damage(
         hit,
-        this.power * (hit.role === 9 ? 0.45 : 1),
+        this.power *
+          (hit.role === 9 ? 0.45 : 1) *
+          (bottle && unlockedGoal(this.mastery, "bottle") ? 1.1 : 1),
         b.star ? diva : 0,
       );
       if (u[3]) {

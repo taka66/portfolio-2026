@@ -1,3 +1,4 @@
+import { progress, type Mastery } from "./mastery";
 import { equipped, type Secret } from "./secrets";
 // Persisted bit positions are append-only.
 export const equipment = {
@@ -76,6 +77,7 @@ export const fittings = [
   },
 ] as const;
 export type Ledger = {
+  mastery: Mastery;
   revenue: number;
   clears: number;
   unlocked: number;
@@ -93,6 +95,7 @@ export function restore(value: unknown): Ledger {
   ) as Partial<Ledger>;
   const valid = (n = 0) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
   return {
+    mastery: progress(a.mastery),
     revenue: a.revenue === undefined ? valid(a.best) * 500 : valid(a.revenue),
     clears:
       a.clears === undefined ? Number(valid(a.unlocked) > 0) : valid(a.clears),

@@ -52,7 +52,7 @@ type Toss = Point & {
 };
 export type Recovery = "ramen" | "nap";
 export class Staff {
-  recovery: Recovery = "ramen";
+  recovery?: Recovery;
   outfitRow = 0;
   spent = false;
   remaining = 0;
@@ -134,6 +134,7 @@ export class Staff {
         )
           continue;
         this.bumped.add(g);
+        s.earned["staff-cap"]++;
         s.damage(g, s.power * (2.8 + u[bike] * 0.9), staffSource + 1);
         s.fx(g, 23, "#ffb042", "", 0.18);
       }
@@ -158,11 +159,13 @@ export class Staff {
     if (this.invited.length && t >= this.cheersAt) {
       const guests = this.invited.filter((g) => g.hp > 0);
       this.invited = [];
+      s.earned["staff-denim"] += guests.length;
       this.shotMarks = guests.map(({ x, y }) => ({ x, y }));
       for (const g of guests)
         s.damage(g, s.power * (1.8 + 0.65 * u[toast]), staffSource);
       if (guests.length) s.sound("cheers");
       if (guests.length >= 3 && u[mine]) {
+        s.earned.nap++;
         const before = s.hp;
         s.hp = Math.min(s.maxHp, s.hp + 2 * u[mine]);
         this.drinkUntil = t + 1;

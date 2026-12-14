@@ -1,4 +1,12 @@
 "use client";
+import {
+  goals,
+  goalIds,
+  mergeProgress,
+  unlockedGoal,
+  recoveryChoice,
+  type Goal,
+} from "./mastery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   looks,
@@ -96,6 +104,15 @@ function read() {
 function summary(g: Shift) {
   return {
     isStaff: g.isStaff,
+    earned: { ...g.earned },
+    gains: goalIds.filter(
+      (id) =>
+        !g.daily &&
+        !g.endless &&
+        !demo() &&
+        g.earned[id] > 0 &&
+        !unlockedGoal(g.mastery, id),
+    ),
     rareChoice: g.rareChoice,
     revenue: g.revenue,
     vipBonus: g.vipBonus,
@@ -126,8 +143,8 @@ export default function Game({ en }: { en: boolean }) {
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
   const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
-  const [look, setLook] = useState<StaffLook>(looks[0][0]);
-  const [recovery, setRecovery] = useState<Recovery>("ramen");
+  const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
+  const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
   const rescue = useRef<HTMLDialogElement>(null);
   const [staffPreview, setStaffPreview] = useState(false);
   const fitting = useRef<HTMLDialogElement>(null);
@@ -137,6 +154,15 @@ export default function Game({ en }: { en: boolean }) {
   const [record, setRecord] = useState(restore(null)),
     [sound, setSound] = useState(true),
     [blocked, setBlocked] = useState(false);
+  const openGoal = (id: Goal | "staff-floor") =>
+    staffPreview || unlockedGoal(record.mastery, id);
+  const look = openGoal(preferredLook) ? preferredLook : "staff-floor";
+  const recovery = staffPreview
+    ? preferredRecovery
+    : recoveryChoice(record.mastery, preferredRecovery);
+  const [rewards, setRewards] = useState<Goal[]>([]);
+  const hint = (id: Goal) =>
+    goals[id][en ? 3 : 2] + " " + record.mastery[id] + "/" + goals[id][1];
   const [hud, setHud] = useState({
     seconds: 600,
     kills: 0,
@@ -155,6 +181,7 @@ export default function Game({ en }: { en: boolean }) {
     const persisted = read(),
       prev = session.current;
     a = {
+      mastery: mergeProgress(persisted.mastery, prev.mastery, a.mastery),
       unlocked: Math.max(prev.unlocked, persisted.unlocked, a.unlocked),
       best: Math.max(persisted.best, a.best),
       revenue:
@@ -214,6 +241,7 @@ export default function Game({ en }: { en: boolean }) {
     setBlocked(false);
     setNewStage(0);
     setEarned(0);
+    setRewards([]);
     setNewSkills(0);
     setRun(undefined);
     ticket.current =
@@ -238,6 +266,7 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    if (!daily && !demo()) shift.mastery = record.mastery;
     shift.staff.recovery = recovery;
     shift.staff.outfitRow = looks.findIndex(([id]) => id === look);
     if (!daily && !demo())
@@ -717,8 +746,17 @@ export default function Game({ en }: { en: boolean }) {
                   setEarned(unlocks);
                   const achieved = g.daily ? 0 : achievements(g);
                   setNewSkills(achieved & ~r.badges);
+                  const mastery = g.settleMastery(r.mastery);
+                  setRewards(
+                    goalIds.filter(
+                      (id) =>
+                        unlockedGoal(mastery, id) &&
+                        !unlockedGoal(r.mastery, id),
+                    ),
+                  );
                   save({
                     ...r,
+                    mastery,
                     revenue,
                     clears,
                     unlocked,
@@ -735,13 +773,13 @@ export default function Game({ en }: { en: boolean }) {
               setHud({
                 seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
-                canRevive: g.isStaff && !g.staff.spent,
+                canRevive: g.isStaff && !!g.staff.recovery && !g.staff.spent,
                 max: g.maxHp,
                 level: g.level,
                 kills: g.kills,
                 chain: g.chain,
                 xp: Math.min(1, g.xp / g.need),
-                fever: g.fever,
+                fever: g.fever / g.feverDuration,
                 hype: g.hype,
                 drinks: g.upgrades[round],
               });
@@ -844,6 +882,66 @@ export default function Game({ en }: { en: boolean }) {
             <div className={css.overlay}>
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
+                <h3>{t("キャラ別実績", "Crew mastery")}</h3>
+                <p>
+                  {t(
+                    "勝敗を問わず営業終了時に集計。報酬は次の営業から。",
+                    "Wins and losses count. Rewards apply next shift.",
+                  )}
+                </p>
+                {(["manager", "staff", "dj"] as const).map((id) => {
+                  const ids = goalIds.filter((k) => goals[k][0] === id);
+                  const locked =
+                    (id === "staff" && !staffUnlocked(record)) ||
+                    (id === "dj" && !djUnlocked(record));
+                  return (
+                    <details
+                      key={id}
+                      className={css.mastery}
+                      open={hero === id}
+                    >
+                      <summary>
+                        {id === "manager"
+                          ? t("店長", "Manager")
+                          : id === "staff"
+                            ? t("店員", "Bartender")
+                            : "DJ"}
+                        　
+                        {
+                          ids.filter((k) => unlockedGoal(record.mastery, k))
+                            .length
+                        }
+                        /{ids.length}
+                      </summary>
+                      {locked && (
+                        <p>
+                          {id === "staff"
+                            ? t("店内クリアで参戦", "Clear the bar to play")
+                            : t(
+                                "地下クラブクリアで参戦",
+                                "Clear the club to play",
+                              )}
+                        </p>
+                      )}
+                      {ids.map((k) => (
+                        <div key={k}>
+                          <strong>{goals[k][en ? 5 : 4]}</strong>
+                          <span>
+                            {unlockedGoal(record.mastery, k)
+                              ? t("達成！", "DONE")
+                              : hint(k)}
+                          </span>
+                          <progress
+                            aria-label={goals[k][en ? 3 : 2]}
+                            value={record.mastery[k]}
+                            max={goals[k][1]}
+                          />
+                        </div>
+                      ))}
+                    </details>
+                  );
+                })}
+                <h3>{t("店長の衣装", "Manager outfits")}</h3>
                 <h3>
                   {t("累計売上", "Sales")} ¥
                   {record.revenue.toLocaleString("ja-JP")}　
@@ -1096,9 +1194,11 @@ export default function Game({ en }: { en: boolean }) {
                       onClick={() => rescue.current?.showModal()}
                     >
                       {t("復活", "Revive")} ·{" "}
-                      {recovery === "ramen"
-                        ? t("ラーメン", "Ramen")
-                        : t("仮眠", "Nap")}{" "}
+                      {!recovery
+                        ? t("未解放", "Locked")
+                        : recovery === "ramen"
+                          ? t("ラーメン", "Ramen")
+                          : t("仮眠", "Nap")}{" "}
                       ▸
                     </button>
                     <dialog
@@ -1125,6 +1225,7 @@ export default function Game({ en }: { en: boolean }) {
                         {(["ramen", "nap"] as const).map((id) => (
                           <button
                             key={id}
+                            disabled={!openGoal(id)}
                             aria-pressed={recovery === id}
                             onClick={() => {
                               setRecovery(id);
@@ -1148,9 +1249,11 @@ export default function Game({ en }: { en: boolean }) {
                               ? t("〆のラーメン", "Last bowl")
                               : t("一杯飲んで仮眠", "Drink & nap")}
                             <br />
-                            {id === "ramen"
-                              ? t("HP 50%・無敵3秒", "50% HP · 3s safe")
-                              : t("HP 80%・無敵1.2秒", "80% HP · 1.2s safe")}
+                            {!openGoal(id)
+                              ? hint(id)
+                              : id === "ramen"
+                                ? t("HP 50%・無敵3秒", "50% HP · 3s safe")
+                                : t("HP 80%・無敵1.2秒", "80% HP · 1.2s safe")}
                           </button>
                         ))}
                       </div>
@@ -1173,6 +1276,7 @@ export default function Game({ en }: { en: boolean }) {
                         {looks.map(([id, ja, english]) => (
                           <button
                             key={id}
+                            disabled={!openGoal(id)}
                             aria-pressed={look === id}
                             onClick={() => {
                               setLook(id);
@@ -1191,6 +1295,9 @@ export default function Game({ en }: { en: boolean }) {
                               }}
                             />
                             {t(ja, english)}
+                            {id !== "staff-floor" && !openGoal(id) && (
+                              <div>{hint(id)}</div>
+                            )}
                           </button>
                         ))}
                       </div>
@@ -1287,7 +1394,7 @@ export default function Game({ en }: { en: boolean }) {
                 <b
                   style={{
                     background: "#ffbd3f",
-                    width: (hud.fever ? (hud.fever / 4) * 100 : hud.hype) + "%",
+                    width: (hud.fever ? hud.fever * 100 : hud.hype) + "%",
                   }}
                 />
               </i>
@@ -1601,6 +1708,14 @@ export default function Game({ en }: { en: boolean }) {
                             </small>
                           </div>
                         )}
+                        {rewards.length > 0 && (
+                          <div className={css.unlocks}>
+                            ★ {t("キャラ実績達成", "CREW UNLOCK")} ★<br />
+                            {rewards
+                              .map((id) => goals[id][en ? 5 : 4])
+                              .join(" / ")}
+                          </div>
+                        )}
                         {!!earned && (
                           <div className={css.unlocks}>
                             ★ UNLOCKED ★<br />
@@ -1660,6 +1775,16 @@ export default function Game({ en }: { en: boolean }) {
                                 {Math.round(v)} DMG
                               </div>
                             ))}
+                          {s.gains
+                            .filter((id) => !unlockedGoal(record.mastery, id))
+                            .map((id) => (
+                              <div key={id}>
+                                <span>
+                                  {goals[id][en ? 3 : 2]} +{s.earned[id]}
+                                </span>
+                                {record.mastery[id]} / {goals[id][1]}
+                              </div>
+                            ))}
                           <hr />+{s.tips} TIPS　·　RANK {rank}
                         </div>
                         {run && <Ranking en={en} run={run} mixer={getAudio} />}
@@ -1696,6 +1821,7 @@ export default function Game({ en }: { en: boolean }) {
                               const g = game.current!;
                               setRun(undefined);
                               setEarned(0);
+                              setRewards([]);
                               setNewSkills(0);
                               g.extend();
 

@@ -1,3 +1,4 @@
+import { unlockedGoal } from "./mastery";
 import type { Guest, Point, Shift } from "./game";
 import { projectile } from "./projectiles";
 import { secretSource } from "./secrets";
@@ -120,11 +121,12 @@ export class DjSkills {
     if (this.waves.length) this.waves = this.waves.filter((w) => w.age < 0.32);
     if (u[bass] && time >= this.nextBass) {
       const level = u[bass],
-        r = 92 + level * 20;
+        r = (92 + level * 20) * (unlockedGoal(s.mastery, "bass") ? 1.15 : 1);
       const near = guests.filter(
         (g) => g.hp > 0 && Math.hypot(g.x - p.x, g.y - p.y) <= r + g.r,
       );
       if (near.length >= 3 || near.some((g) => g.kind === 4)) {
+        s.earned.bass++;
         this.pulse = { ...p, r, age: 0 };
         this.nextBass = time + 6.5 - level * 0.55;
         s.sound("bass");
