@@ -1,6 +1,6 @@
 import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
-import { barRoom, drawTables } from "./tables";
+import { barRoom, drawTables, drawCounterDrinks } from "./tables";
 import { drawFloor, tickets } from "./floor";
 import { grade, comboWindow, milestones } from "./encore";
 import { drawBarCrew } from "./barCrew";
@@ -109,7 +109,7 @@ export function draw(
   );
   c.imageSmoothingEnabled = false;
   const trip = s.hasTables ? djTrip(s.time, reduce) : null;
-  if (s.hasTables && top < -40)
+  if (s.hasTables && top < -40) {
     drawBarCrew(
       c,
       images[6],
@@ -121,6 +121,8 @@ export function draw(
       watchDj,
       images[8],
     );
+    drawCounterDrinks(c, images[0]);
+  }
   const e = s.encore;
   if (!s.street && !s.floor.club) {
     rect(

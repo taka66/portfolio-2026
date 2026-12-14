@@ -76,6 +76,24 @@ export function barRoom(img: HTMLImageElement) {
   cached = tile;
   return tile;
 }
+// Restore only the foreground silhouettes from the same pixel-aligned room tile.
+export function drawCounterDrinks(
+  c: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+) {
+  const tile = barRoom(img);
+  function strip(x: number, y: number, w: number, h: number) {
+    c.drawImage(tile, x + 150, y + 173, w, h, x, y, w, h);
+  }
+  // Pint rim, glass, tumbler and the bottle lying on the worktop.
+  strip(509, -66, 12, 2);
+  strip(507, -64, 16, 19);
+  strip(526, -50, 11, 5);
+  strip(544, -63, 9, 2);
+  strip(542, -61, 19, 2);
+  strip(540, -59, 26, 3);
+  strip(540, -56, 35, 10);
+}
 export function drawTables(c: CanvasRenderingContext2D) {
   for (const [index, t] of tables.entries()) {
     c.save();

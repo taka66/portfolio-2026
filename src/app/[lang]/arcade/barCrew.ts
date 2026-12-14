@@ -90,6 +90,7 @@ export function drawBarCrew(
   const progress =
     toast === null ? 0 : Math.min(1, toast / 2.5, (12 - toast) / 2.5);
   const walk = progress * progress * (3 - 2 * progress);
+  const offset = Math.round(12 * walk);
   const staff =
     toast !== null
       ? {
@@ -109,7 +110,7 @@ export function drawBarCrew(
                         : toast < 8.8
                           ? 19
                           : 24,
-          x: Math.round(380 + walk * 140),
+          x: Math.round(380 + walk * 140 + offset),
           bob: 0,
           flip: toast > 9.5,
         }
@@ -149,7 +150,17 @@ export function drawBarCrew(
     const contact = (toast >= 7.1 && toast < 7.52) || toast >= 7.86;
     c.save();
     c.imageSmoothingEnabled = true;
-    c.drawImage(pair, contact ? 192 : 0, 40, 192, 126, 501, -107, 92, 60);
+    c.drawImage(
+      pair,
+      contact ? 192 : 0,
+      40,
+      192,
+      126,
+      501 + offset,
+      -110,
+      92,
+      60,
+    );
     c.restore();
   } else {
     // Clip the waists against the counter and keep the hands over the decks.
@@ -171,7 +182,10 @@ export function drawBarCrew(
       c.beginPath();
       c.rect(480, -162, 320, 106);
       c.clip();
-      c.translate(Math.round(760 - walk * 185), -48 + Math.round(10 * slump));
+      c.translate(
+        Math.round(760 - walk * 185 + offset),
+        -48 + Math.round(10 * slump),
+      );
       if (t < 9.5) c.scale(-1, 1);
       c.rotate(0.36 * slump);
       if (progress < 1) pose(Math.floor(walk * 16) % 4, 0, 12, 76, 0);
@@ -229,14 +243,14 @@ export function drawBarCrew(
       c.restore();
       if (t > 3.9 && t < 4.5) {
         c.fillStyle = "#fff398";
-        c.fillRect(542, -93, 2, 7);
-        c.fillRect(539, -90, 8, 2);
+        c.fillRect(542 + offset, -93, 2, 7);
+        c.fillRect(539 + offset, -90, 8, 2);
       }
       if (slump > 0.4) {
         for (let i = 0; i < 3; i++) {
           const a = t * 5 + i * 2.094;
           c.fillStyle = "#ffcf42";
-          const x = 580 + 16 * Math.cos(a),
+          const x = 580 + offset + 16 * Math.cos(a),
             y = -104 + 4 * Math.sin(a);
           c.fillRect(x - 3, y, 7, 2);
           c.fillRect(x, y - 3, 2, 7);
