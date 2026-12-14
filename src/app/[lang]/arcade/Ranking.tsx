@@ -1,5 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import {
+  cleanRate,
+  grazeRate,
+  cleanStart,
   sales,
   position,
   qualifies,
@@ -392,6 +395,14 @@ function Panel({
                   : en
                     ? "KO × 500 + best combo × 100 + clear 50,000"
                     : "KO × 500円 ＋ 最大コンボ × 100円 ＋ 完走5万円"}
+                {tab !== "ot" && (
+                  <>
+                    <br />
+                    {en
+                      ? `No-hit combo: +¥${cleanRate}/KO from KO ${cleanStart} · Graze +¥${grazeRate}`
+                      : `ノーダメージコンボ${cleanStart}人目から1人＋${cleanRate}円　紙一重＋${grazeRate}円`}
+                  </>
+                )}
               </p>
             </>
           )}

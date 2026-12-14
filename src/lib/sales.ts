@@ -1,6 +1,8 @@
 export type Result = {
   kills: number;
   peak: number;
+  cleanKOs?: number;
+  grazes?: number;
   seconds: number;
   win: boolean;
 };
@@ -29,8 +31,21 @@ export function qualifies(boards: Boards, hero: Hero, score: number) {
       position(boards.byHero[hero], score) < 10)
   );
 }
+export const cleanStart = 75;
+export const cleanRate = 100;
+export const grazeRate = 1000;
+export const grazeCooldown = 0.6;
+// Even a perfect run has to build up the streak again after each combo.
+function maxCleanKOs(kills: number, peak: number) {
+  const paid = (n: number) => Math.max(0, n - cleanStart + 1);
+  return Math.floor(kills / peak) * paid(peak) + paid(kills % peak);
+}
 export const sales = (r: Result) =>
-  500 * r.kills + 100 * r.peak + (r.win ? 50000 : 0);
+  500 * r.kills +
+  100 * r.peak +
+  cleanRate * (r.cleanKOs ?? 0) +
+  grazeRate * (r.grazes ?? 0) +
+  (r.win ? 50000 : 0);
 export function valid(r: Result) {
   return (
     !!r &&
@@ -41,6 +56,15 @@ export function valid(r: Result) {
     (!r.win || r.seconds === 600) &&
     r.peak >= 1 &&
     r.peak <= r.kills &&
+    (r.cleanKOs === undefined ||
+      (Number.isSafeInteger(r.cleanKOs) &&
+        r.cleanKOs >= 0 &&
+        r.cleanKOs <= maxCleanKOs(r.kills, r.peak))) &&
+    // The client rounds elapsed time down to full seconds.
+    (r.grazes === undefined ||
+      (Number.isSafeInteger(r.grazes) &&
+        r.grazes >= 0 &&
+        r.grazes <= Math.ceil((r.seconds + 1) / grazeCooldown))) &&
     r.kills <= 20 + r.seconds * 20
   );
 }

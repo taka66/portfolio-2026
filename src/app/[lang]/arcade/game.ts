@@ -13,10 +13,10 @@ import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
 import { DjSkills, djMenu, sway, bass, slips } from "./djSkills";
 import { SecretSkill } from "./secrets";
-import { sales } from "../../../lib/sales";
+import { cleanStart, sales } from "../../../lib/sales";
 import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
-import { Encore, director, milestones, comboWindow } from "./encore";
+import { Encore, director, milestones, comboWindow, sssTarget } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
 import { Banter, lead } from "./story";
@@ -492,6 +492,10 @@ export class Shift {
   need = 6;
   kills = 0;
   chain = 0;
+  cleanChain = 0;
+  cleanKOs = 0;
+  cleanBurst = 0;
+  cleanBurstAt = -1;
   peak = 0;
   comboTime = 0;
   hype = 0;
@@ -622,6 +626,8 @@ export class Shift {
           sales({
             kills: this.kills,
             peak: this.peak,
+            cleanKOs: this.cleanKOs,
+            grazes: this.floor.grazes,
             seconds: Math.floor(this.time),
             win: this.mode === "win",
           });
@@ -812,6 +818,16 @@ export class Shift {
       this.shake = Math.max(this.shake, this.volley >= 10 ? 0.24 : 0.065);
     }
     this.chain++;
+    this.cleanChain++;
+    if (this.cleanChain >= cleanStart && !this.daily && !this.endless) {
+      this.cleanKOs++;
+      // Group a volley into one popup so it never covers the playfield.
+      if (this.time - this.cleanBurstAt >= 0.15) {
+        this.cleanBurstAt = this.time;
+        this.cleanBurst = 0;
+      }
+      this.cleanBurst++;
+    }
     if (g.role !== undefined) {
       this.spotlight.seen |= 1 << g.role;
       if (!this.daily) this.guestKOs[g.role]++;
@@ -824,9 +840,9 @@ export class Shift {
     this.encore.celebrate(this, g);
     this.peak = Math.max(this.peak, this.chain);
     this.comboTime = comboWindow;
-    if (milestones.includes(this.chain)) {
+    if (milestones.includes(this.chain) || this.cleanChain === sssTarget) {
       this.encore.rankUntil = this.time + 0.64;
-      if (this.chain !== 120) this.sound(this.chain >= 40 ? "top" : "rank");
+      if (this.chain % 120 !== 0) this.sound(this.chain >= 40 ? "top" : "rank");
     }
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
     this.sound("glass");
@@ -1054,6 +1070,7 @@ export class Shift {
   }
   // Knockouts and recovery animations both interrupt the current frame.
   takeHit(amount: number, immunity: number, shake: number) {
+    this.cleanChain = 0;
     this.hp = Math.max(0, this.hp - amount);
     this.hurt = immunity;
     this.shake = shake;
@@ -1123,7 +1140,7 @@ export class Shift {
       if (!reduce) dt *= 0.26;
     }
     this.comboTime -= dt;
-    if (this.comboTime <= 0) this.chain = 0;
+    if (this.comboTime <= 0) this.chain = this.cleanChain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
     this.encore.tick(this, clockStep);
     this.secret.tick(this);
@@ -1310,8 +1327,8 @@ export class Shift {
         this.sound("bell");
       }
     }
+    if (!this.encore.cut) for (const h of this.hazards) h.age += dt;
     for (const h of this.hazards) {
-      if (!this.encore.cut) h.age += dt;
       if (h.age < 1.1) continue;
       this.fx(h, h.r, "#e11959");
       if (
@@ -1320,7 +1337,7 @@ export class Shift {
         dist(p, h) >= h.r &&
         dist(p, h) < h.r + 14 &&
         !this.hazards.some(
-          (other) => other.age + dt >= 1.1 && dist(p, other) < other.r,
+          (other) => other.age >= 1.1 && dist(p, other) < other.r,
         )
       )
         this.floor.dodge(this);

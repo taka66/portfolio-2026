@@ -1,3 +1,4 @@
+import { grazeCooldown } from "@/lib/sales";
 import { equipment } from "./ledger";
 import { beerWave } from "./barEffects";
 import type { Point, Shift } from "./game";
@@ -54,6 +55,7 @@ export class Floor {
   receiptUntil = 0;
   chain = 0;
   lastClose = -10;
+  grazes = 0;
   critical = false;
   streak = 0;
   club = false;
@@ -80,7 +82,8 @@ export class Floor {
       }
   }
   dodge(s: Shift) {
-    if (s.time - this.lastClose < 0.6) return;
+    if (s.time - this.lastClose < grazeCooldown) return;
+    if (!s.daily && !s.endless) this.grazes++;
     this.chain = s.time - this.lastClose < 6 ? this.chain + 1 : 1;
     this.lastClose = s.time;
     this.critical = true;

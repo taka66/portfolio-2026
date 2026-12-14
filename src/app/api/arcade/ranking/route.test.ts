@@ -158,3 +158,20 @@ it("tracks overtime separately and requires elapsed time and the same hero", asy
     vi.resetModules();
   }
 });
+
+it("bounds bonus KOs per combo and accepts old results", () => {
+  const run = { ...result, kills: 225, peak: 100, seconds: 30 };
+  expect(valid(run)).toBe(true);
+  expect(valid({ ...run, cleanKOs: 52 })).toBe(true);
+  expect(sales({ ...run, cleanKOs: 52 })).toBe(sales(run) + 5200);
+  for (const cleanKOs of [-1, 1.5, 53, NaN])
+    expect(valid({ ...run, cleanKOs })).toBe(false);
+  expect(valid({ ...run, peak: 74, cleanKOs: 1 })).toBe(false);
+});
+
+it("scores mic grazes and rejects impossible counts", () => {
+  expect(valid({ ...result, grazes: 1 })).toBe(true);
+  expect(sales({ ...result, grazes: 1 })).toBe(sales(result) + 1000);
+  for (const grazes of [-1, 0.5, 5, Infinity])
+    expect(valid({ ...result, grazes })).toBe(false);
+});

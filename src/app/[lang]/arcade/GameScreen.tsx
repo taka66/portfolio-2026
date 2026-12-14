@@ -32,12 +32,19 @@ import { roles, mergeCounts, addCounts } from "./guests";
 import { muneMenu, muneSource, riff, stir } from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
-import { achievements, badges, dailySeed, director } from "./encore";
+import { achievements, badges, dailySeed, director, sssTarget } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, remaining, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
-import { crewNames, heroes, type Hero } from "@/lib/sales";
+import {
+  cleanStart,
+  cleanRate,
+  grazeRate,
+  crewNames,
+  heroes,
+  type Hero,
+} from "@/lib/sales";
 import { events as barEvents } from "./happenings";
 import { lead, stories, voice } from "./story";
 import { Opening } from "./Opening";
@@ -230,6 +237,8 @@ function summary(g: Shift) {
     rareChoice: g.rareChoice,
     revenue: g.revenue,
     vipBonus: g.vipBonus,
+    grazeBonus: g.endless ? 0 : g.floor.grazes * grazeRate,
+    cleanBonus: g.endless ? 0 : g.cleanKOs * cleanRate,
     overtime: g.endless,
     timedOut: g.mode === "lost" && g.time === duration && !g.endless,
 
@@ -667,7 +676,7 @@ export default function Game({ en }: { en: boolean }) {
       }
     }
     if (preview() === "sss") {
-      shift.chain = shift.peak = 119;
+      shift.chain = shift.peak = shift.cleanChain = sssTarget - 1;
       shift.comboTime = 2.5;
       shift.need = 100;
       shift.spawn = 3;
@@ -1162,6 +1171,8 @@ export default function Game({ en }: { en: boolean }) {
                     result: {
                       kills: g.kills,
                       peak: g.peak,
+                      cleanKOs: g.cleanKOs,
+                      grazes: g.floor.grazes,
                       seconds: Math.floor(g.time - (g.endless ? duration : 0)),
                       win: g.mode === "win",
                     },
@@ -2259,6 +2270,18 @@ export default function Game({ en }: { en: boolean }) {
                             "Chain 40 hits after every 180 KOs. Every third assist brings the whole crew.",
                           )}
                         </p>
+                        <p>
+                          {t(
+                            `コンボ中、ノーダメージで${sssTarget}人倒すとSSS。`,
+                            `Reach SSS with ${sssTarget} KOs in one combo without taking damage.`,
+                          )}
+                          {!daily &&
+                            !s.overtime &&
+                            t(
+                              `${cleanStart}人目から1人につき＋${cleanRate}円。`,
+                              ` Earn ¥${cleanRate} per KO from the ${cleanStart}th onward.`,
+                            )}
+                        </p>
                         {s.skill && (
                           <p style={{ color: s.skill.color }}>
                             ★ {s.skill.name[+en]} · {s.skill.detail[+en]}
@@ -2275,6 +2298,12 @@ export default function Game({ en }: { en: boolean }) {
                             "ビールとタクシーに客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
                             "Lure guests into beer and taxis. Catch club lights. Graze a mic for a critical hit.",
                           )}
+                          {!daily &&
+                            !s.overtime &&
+                            t(
+                              `紙一重で＋${grazeRate}円。`,
+                              ` Earn ¥${grazeRate} per graze.`,
+                            )}
                         </p>
                         <section className={css.book}>
                           <label>
@@ -2488,6 +2517,26 @@ export default function Game({ en }: { en: boolean }) {
                             <div>
                               <span>{t("延長記録", "Best overtime")}</span>
                               {clock(record.overtimeBest ?? 0)}
+                            </div>
+                          )}
+                          {s.cleanBonus > 0 && (
+                            <div>
+                              <span>
+                                {t(
+                                  "うちノーダメージ加算",
+                                  "No-hit bonus included",
+                                )}
+                              </span>
+                              ¥{s.cleanBonus.toLocaleString("ja-JP")}
+                            </div>
+                          )}
+                          {s.grazeBonus > 0 && (
+                            <div>
+                              <span>
+                                {t("うち紙一重", "Graze bonus included")} ×{" "}
+                                {s.grazeBonus / grazeRate}
+                              </span>
+                              ¥{s.grazeBonus.toLocaleString("ja-JP")}
                             </div>
                           )}
                           {s.vipBonus > 0 && (

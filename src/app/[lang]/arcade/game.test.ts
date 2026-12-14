@@ -1,3 +1,4 @@
+import { grade } from "./encore";
 import { balance, buy, restore, settle, wardrobeMask } from "./ledger";
 import { booth } from "./night";
 import { expect, it, vi } from "vitest";
@@ -651,4 +652,34 @@ it("fails at closing with a living headliner", () => {
   expect(g.mode).toBe("lost");
   g.extend();
   expect(g.endless).toBe(false);
+});
+
+it("requires 240 uninterrupted no-hit KOs for SSS and banks bonuses from KO 75", () => {
+  const g = new Shift();
+  const ko = () => {
+    g.add(0, 0);
+    g.damage(g.guests[g.guests.length - 1], 9999);
+    g.guests.length = 0;
+  };
+  for (let i = 0; i < 74; i++) ko();
+  expect(g.cleanKOs).toBe(0);
+  ko();
+  expect(g.cleanKOs).toBe(1);
+  expect(g.revenue).toBe(75 * 600 + 100);
+  for (let i = 75; i < 239; i++) ko();
+  expect(grade(g.chain, g.cleanChain)).toBe("SS");
+  ko();
+  expect(grade(g.chain, g.cleanChain)).toBe("SSS");
+  g.takeHit(1, 0.5, 0);
+  expect(g.chain).toBe(240);
+  expect(g.cleanChain).toBe(0);
+  expect(grade(g.chain, g.cleanChain)).toBe("SS");
+  ko();
+  expect(g.cleanKOs).toBe(166);
+  expect(g.cleanChain).toBe(1);
+  g.comboTime = 0.001;
+  g.hitStop = 0;
+  g.tick(1 / 60, 0, 0);
+  expect(g.cleanChain).toBe(0);
+  expect(g.cleanKOs).toBe(166);
 });

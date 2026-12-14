@@ -3,10 +3,12 @@ import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
 export const toastSource = 22;
 export const director = 19;
-export const ranks = ["D", "C", "B", "A", "S", "SS", "SSS"];
-export const milestones = [5, 10, 20, 40, 75, 120];
+export const ranks = ["D", "C", "B", "A", "S", "SS"];
+export const milestones = [5, 10, 20, 40, 75];
+export const sssTarget = 240;
 export const comboWindow = 2.5;
-export function grade(n: number) {
+export function grade(n: number, clean: number) {
+  if (clean >= sssTarget) return "SSS";
   return ranks[milestones.filter((t) => n >= t).length];
 }
 export const badges = [

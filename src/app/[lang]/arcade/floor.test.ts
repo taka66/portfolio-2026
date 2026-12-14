@@ -147,12 +147,10 @@ it("loops the decoded intro once and cancels pending playback at battle start", 
     createBufferSource: () => source,
     decodeAudioData: vi.fn().mockResolvedValue({}),
   };
-  const load = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(8),
-    });
+  const load = vi.fn().mockResolvedValue({
+    ok: true,
+    arrayBuffer: async () => new ArrayBuffer(8),
+  });
   vi.stubGlobal("fetch", load);
   try {
     m.ctx = ctx as unknown as AudioContext;
@@ -176,4 +174,45 @@ it("loops the decoded intro once and cancels pending playback at battle start", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+function micRun(offsets: number[], moving = true) {
+  const g = new Shift();
+  g.time = 1;
+  g.spawn = 10;
+  for (const dx of offsets)
+    g.hazards.push({
+      x: g.p.x + dx,
+      y: g.p.y,
+      from: { ...g.p },
+      age: 1.095,
+      r: 35,
+    });
+  g.tick(1 / 60, 0, moving ? 1 : 0);
+  return g;
+}
+it("pays once for a moving graze and keeps the crit and combo extension", () => {
+  const g = micRun([-40, 40]);
+  expect(g.revenue).toBe(1000);
+  expect(g.floor.critical).toBe(true);
+  expect(g.comboTime).toBe(3.5);
+  g.time += 0.3;
+  g.floor.dodge(g);
+  expect(g.floor.grazes).toBe(1);
+  g.time += 0.4;
+  g.floor.dodge(g);
+  expect(g.revenue).toBe(2000);
+});
+it("excludes standing still, safe distances, overlapping hits and unscored modes", () => {
+  expect(micRun([40], false).floor.grazes).toBe(0);
+  for (const offsets of [[50], [40, 0], [0, 40]])
+    expect(micRun(offsets).floor.grazes).toBe(0);
+  const g = new Shift();
+  g.daily = 1;
+  g.floor.dodge(g);
+  g.daily = 0;
+  g.endless = true;
+  g.time += 1;
+  g.floor.dodge(g);
+  expect(g.floor.grazes).toBe(0);
 });

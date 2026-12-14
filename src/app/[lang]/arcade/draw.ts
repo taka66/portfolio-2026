@@ -29,7 +29,8 @@ import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
 import { barRoom, drawTables, drawCounterDrinks } from "./tables";
 import { drawFloor, tickets } from "./floor";
-import { grade, comboWindow, milestones } from "./encore";
+import { cleanRate, cleanStart, grazeRate } from "@/lib/sales";
+import { grade, comboWindow, milestones, sssTarget } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
@@ -1036,19 +1037,54 @@ export function draw(
         rect(x, y, 3, y < vh / 2 ? 26 : -26, "white");
       }
   }
+  const comboY = vh * 0.27;
+  const scoring = !s.daily && !s.endless;
+  const paid = scoring && s.cleanChain >= cleanStart;
+  if (scoring && !e.finish && !s.intro && s.time - floor.lastClose < 1.1) {
+    const y = comboY + 83;
+    rect(9, y - 16, 92, 40, ink);
+    rect(9, y - 16, 3, 40, gold);
+    text(en ? "GRAZE" : "紙一重", 55, y, gold, 13);
+    text("+" + grazeRate, 55, y + 18, mint, 16);
+  }
   if (s.chain > 1 && !e.finish && !s.intro) {
     const glow = s.time < e.rankUntil;
     const next = milestones.find((n) => n > s.chain);
     const color = s.chain >= 40 ? gold : mint;
-    const y = vh * 0.27;
+    const y = comboY;
     const x = 55;
     const bump = glow && !reduce ? Math.ceil((e.rankUntil - s.time) * 8) : 0;
-    rect(9, y - 37, 92, 65, "#100d23df");
-    rect(9, y - 37, 3, 65, color);
+    const height = next ? 65 : paid ? 100 : 84;
+    rect(9, y - 37, 92, height, "#100d23df");
+    rect(9, y - 37, 3, height, color);
+    if (!next) {
+      const age = s.time - s.cleanBurstAt;
+      const pulse = reduce ? 0 : Math.max(0, 1 - age / 0.18);
+      text("NO HIT", x, y + 40, "white", 11);
+      if (paid) {
+        text("+" + s.cleanKOs * cleanRate, x, y + 57, mint, 15 + pulse * 3);
+        if (age < 0.55) {
+          c.save();
+          if (!reduce) c.globalAlpha = Math.min(1, (0.55 - age) * 5);
+          text(
+            "+" + s.cleanBurst * cleanRate,
+            x + 73,
+            y + 56 - (reduce ? 0 : age * 34),
+            gold,
+            16,
+          );
+          c.restore();
+        }
+      }
+    }
     if (glow) rect(12, y - 37, 89, 3, color);
-    text(grade(s.chain), x, y - 8, color, 22 + bump);
+    text(grade(s.chain, s.cleanChain), x, y - 8, color, 22 + bump);
     text(
-      next ? s.chain + " / " + next : s.chain + " HIT",
+      next
+        ? s.chain + " / " + next
+        : s.cleanChain >= sssTarget
+          ? s.cleanChain + " HIT"
+          : s.cleanChain + " / " + sssTarget,
       x,
       y + 11,
       "white",
@@ -1144,7 +1180,7 @@ export function draw(
         );
       }
     }
-    text("SSS", mid, y + 1, gold, 27);
+    text(grade(s.chain, s.cleanChain), mid, y + 1, gold, 27);
     text(en ? "CHEERS!" : "乾杯リレー", mid, y + 17, mint, 13);
     c.restore();
   }
