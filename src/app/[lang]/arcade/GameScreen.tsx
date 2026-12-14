@@ -40,7 +40,7 @@ import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Jukebox } from "./Jukebox";
 import { Ranking, beginRun, type Run } from "./Ranking";
-import { Mixer } from "./audio";
+import { Mixer, isRewardScreen } from "./audio";
 import {
   balance,
   buy,
@@ -782,7 +782,7 @@ export default function Game({ en }: { en: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (mode !== "play" && mode !== "pick") audio.current?.stopBattle();
+    if (mode !== "play" && !isRewardScreen(mode)) audio.current?.stopBattle();
     if (!["title", "opening", "loading", "play"].includes(mode))
       audio.current?.endOpening();
   }, [mode]);
@@ -1008,7 +1008,10 @@ export default function Game({ en }: { en: boolean }) {
                 drinks: g.upgrades[round],
               });
             }
-          } else acc = 0;
+          } else {
+            acc = 0;
+            if (isRewardScreen(g.mode)) audio.current?.music(g);
+          }
           draw(
             c,
             g,

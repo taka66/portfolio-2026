@@ -69,11 +69,11 @@ export class BattleLoop {
       : 0;
     return ((this.offset + elapsed) * this.bpm) / 60;
   }
-  level(intensity: number) {
+  level(intensity: number, mix = 1) {
     const node = this.playing?.gain;
     if (node)
       node.gain.setTargetAtTime(
-        0.49 + 0.045 * intensity,
+        (0.49 + 0.045 * intensity) * mix,
         node.context.currentTime,
         0.15,
       );

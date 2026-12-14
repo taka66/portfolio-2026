@@ -25,7 +25,12 @@ const tracks = {
   },
 } as const;
 const hz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12);
+export function isRewardScreen(mode: string) {
+  return mode === "pick" || mode === "loot";
+}
 export class Mixer {
+  private rewardClock?: number;
+  private ducked = false;
   ctx?: AudioContext;
   enabled = false;
   last = new Map<string, number>();
@@ -59,6 +64,8 @@ export class Mixer {
   private nextFeverMusic = 0;
   private wasFever = false;
   stopBattle(reset = false, immediate = false) {
+    this.rewardClock = undefined;
+    this.ducked = false;
     this.endCue(immediate);
     this.superStep = -1;
     if (reset) {
@@ -425,18 +432,8 @@ export class Mixer {
       this.active?.stop(false, false, 0.04);
       return;
     }
-    if (s.mode === "pick") {
-      // The game clock (and thus the super phrase) freezes during selection.
-      if (
-        (this.cue || this.superStep >= 0) &&
-        this.enabled &&
-        this.ctx?.state === "running"
-      )
-        this.active?.play(this.ctx, this.intensity);
-      this.endCue();
-      return;
-    }
-    if (s.mode !== "play") return this.stopBattle();
+    const reward = isRewardScreen(s.mode);
+    if (!reward && s.mode !== "play") return this.stopBattle();
     this.battle();
     const previousIntensity = this.intensity;
     if (s.time < this.lastTime) {
@@ -455,7 +452,7 @@ export class Mixer {
     const cue = this.supers[hero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
       cue.preload(ctx);
-    if (move.live(s.time) && !s.intro && !s.staff.remaining) {
+    if (!reward && move.live(s.time) && !s.intro && !s.staff.remaining) {
       if (this.active) {
         this.active.stop(false, false, 0.09);
       }
@@ -540,8 +537,18 @@ export class Mixer {
       loop.play(ctx, this.intensity, crossfade ? 0.42 : undefined)
         ? loop
         : undefined;
-    if (recorded && previousIntensity !== this.intensity)
-      recorded.level(this.intensity);
+    // Allow the royal sting to sit above the track without pausing its playhead.
+    const duck = reward && !!this.release;
+    if (
+      recorded &&
+      (previousIntensity !== this.intensity || this.ducked !== duck)
+    )
+      recorded.level(this.intensity, duck ? 0.48 : 1);
+    this.ducked = !!recorded && duck;
+    // Keep synth time moving even while the simulation is frozen for a choice.
+    if (this.rewardClock !== undefined && ctx)
+      this.started -= Math.max(0, ctx.currentTime - this.rewardClock);
+    this.rewardClock = reward ? ctx?.currentTime : undefined;
     if (s.intro > 0) {
       if (this.beat !== -2) {
         this.beat = -2;

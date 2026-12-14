@@ -73,28 +73,7 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
   const { Shift } = await import("./game");
   const g = new Shift(),
     mixer = new Mixer();
-  const start = vi.fn(),
-    stop = vi.fn();
-  const ctx = {
-    currentTime: 1,
-    state: "running",
-    decodeAudioData: async () => ({ duration: 34.412 }),
-    createBufferSource: () => ({
-      start,
-      stop,
-      connect: (gain: GainNode) => gain,
-    }),
-    createGain: () => ({
-      context: ctx,
-      connect: vi.fn(),
-      gain: {
-        setValueAtTime: vi.fn(),
-        linearRampToValueAtTime: vi.fn(),
-        cancelScheduledValues: vi.fn(),
-        setTargetAtTime: vi.fn(),
-      },
-    }),
-  };
+  const { ctx, start, stop } = battleContext();
   const fetchAudio = vi.fn().mockResolvedValue({
     ok: true,
     arrayBuffer: async () => new ArrayBuffer(8),
@@ -117,7 +96,13 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     expect(start).toHaveBeenCalledOnce();
     g.mode = "pick";
     mixer.music(g);
+    ctx.currentTime = 4;
+    g.mode = "loot";
+    mixer.music(g);
+    const atChest = mixer.beats;
     ctx.currentTime = 5;
+    mixer.music(g);
+    expect(mixer.beats).toBeGreaterThan(atChest);
     expect(stop).not.toHaveBeenCalled();
     g.mode = "play";
     mixer.music(g);
@@ -327,3 +312,105 @@ it.each([
     }
   },
 );
+
+it.each(["loot", "pick"] as const)(
+  "keeps synth time and starts a late recording during %s",
+  async (mode) => {
+    const { Shift } = await import("./game");
+    const g = new Shift(),
+      mixer = new Mixer();
+    const { ctx, start, stop } = battleContext();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+      }),
+    );
+    try {
+      mixer.ctx = ctx as unknown as AudioContext;
+      mixer.enabled = true;
+      vi.spyOn(mixer, "note").mockImplementation(() => {});
+      g.mode = mode;
+      mixer.music(g);
+      ctx.currentTime += 1;
+      mixer.music(g);
+      expect(mixer.beats).toBeGreaterThan(0);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      mixer.music(g);
+      expect(start).toHaveBeenCalledOnce();
+      g.mode = "play";
+      mixer.music(g);
+      expect(stop).not.toHaveBeenCalled();
+      expect(start).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+function battleContext() {
+  const start = vi.fn(),
+    stop = vi.fn();
+  const target = vi.fn();
+  const ctx = {
+    currentTime: 1,
+    state: "running",
+    decodeAudioData: async () => ({ duration: 34.412 }),
+    createBufferSource: () => ({
+      start,
+      stop,
+      connect: (gain: GainNode) => gain,
+    }),
+    createGain: () => ({
+      context: ctx,
+      connect: vi.fn(),
+      gain: {
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        cancelScheduledValues: vi.fn(),
+        setTargetAtTime: target,
+      },
+    }),
+  };
+  return { ctx, start, stop, target };
+}
+
+it("ducks the same loop only for the royal fanfare", async () => {
+  const { Shift } = await import("./game");
+  const g = new Shift(),
+    mixer = new Mixer();
+  const { ctx, start, stop, target } = battleContext();
+  vi.stubGlobal("window", { AudioContext: class {} });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+      }),
+  );
+  try {
+    mixer.ctx = Object.assign(ctx, {
+      resume: async () => {},
+    }) as unknown as AudioContext;
+    vi.spyOn(mixer, "note").mockImplementation(() => {});
+    mixer.toggle(true);
+    mixer.music(g);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mixer.music(g);
+    g.mode = "loot";
+    const release = mixer.playRoyal();
+    mixer.music(g);
+    expect(target).toHaveBeenLastCalledWith(0.49 * 0.48, 1, 0.15);
+    expect(stop).not.toHaveBeenCalled();
+    release?.();
+    mixer.music(g);
+    expect(target).toHaveBeenLastCalledWith(0.49, 1, 0.15);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
