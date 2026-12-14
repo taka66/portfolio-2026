@@ -16,6 +16,7 @@ import { Encore, director, milestones, comboWindow } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
 import { Banter, lead } from "./story";
+import { Overtime } from "./overtime";
 import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
 export { W, H, clamp } from "./field";
@@ -338,6 +339,7 @@ export class Shift {
   costume = false;
   anniversary = false;
   endless = false;
+  overtime?: Overtime;
   daily = 0;
   seed = 0;
   spotlight = new Spotlight();
@@ -537,6 +539,15 @@ export class Shift {
     if (this.mode !== "win" || this.endless) return;
     this.paidTips = this.tips;
     this.endless = true;
+    if (
+      this.hasTables &&
+      !this.daily &&
+      !this.anniversary &&
+      !this.floor.tour
+    ) {
+      this.overtime = new Overtime();
+      this.overtime.tick(this, 0);
+    }
     this.guestKOs.fill(0);
     this.mode = "play";
   }
@@ -582,7 +593,11 @@ export class Shift {
     const baseHp = elite
       ? 600 + this.time * 7
       : [16, 10, 44, 24][kind] * (1 + this.time / 140 + (this.time / 128) ** 2);
-    const hp = this.anniversary ? Math.ceil(baseHp * 1.25) : baseHp;
+    const hp = this.anniversary
+      ? Math.ceil(baseHp * 1.25)
+      : !elite && this.overtime?.index === 2
+        ? baseHp * 1.35
+        : baseHp;
     const x = this.p.x + Math.cos(angle) * 295,
       y = this.p.y + Math.sin(angle) * 295;
     const pos = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };
@@ -1026,6 +1041,7 @@ export class Shift {
     if (this.canTalk) this.banter.tick(clockStep);
     this.night.tick(this, clockStep);
     this.floor.tick(this);
+    this.overtime?.tick(this, this.time - duration);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
@@ -1045,7 +1061,7 @@ export class Shift {
         if (t > 240) this.add(1);
       }
       this.spawn =
-        (this.anniversary ? 0.78 : 1) /
+        (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
         (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
     }
     if (this.time >= [90, 210, 360, 480, 560][this.boss]) {
@@ -1092,6 +1108,9 @@ export class Shift {
       this.time >= this.nextMic
     ) {
       const singer =
+        (this.overtime?.boss && this.overtime.boss.hp > 0
+          ? this.overtime.boss
+          : undefined) ??
         (this.finale && this.finale.hp > 0 ? this.finale : undefined) ??
         this.guests.find((g) => g.hp > 0 && g.kind === 4) ??
         this.guests.find((g) => g.hp > 0 && g.skin === 14);
@@ -1154,7 +1173,9 @@ export class Shift {
               pattern[4].push([tx - p.x, ty - p.y]);
           }
         }
-        for (const [dx, dy] of pattern[singer.regular ?? -1] ?? [[0, 0]])
+        for (const [dx, dy] of this.overtime?.boss === singer
+          ? this.overtime.volley()
+          : (pattern[singer.regular ?? -1] ?? [[0, 0]]))
           this.hazards.push({
             x: p.x + dx,
             y: p.y + dy,
@@ -1348,6 +1369,7 @@ export class Shift {
           : d < spiceRadius(u[spice])
             ? 0.65 - 0.1 * u[spice]
             : 1) *
+        (g.kind === 4 ? 1 : (this.overtime?.pace ?? 1)) *
         g.speed *
         dt *
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);

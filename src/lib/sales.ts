@@ -11,7 +11,11 @@ export function isHero(value: unknown): value is Hero {
   return typeof value === "string" && Object.hasOwn(crewNames, value);
 }
 export type Row = { name: string; score: number; hero?: Hero };
-export type Boards = { rows: Row[]; byHero: Record<Hero, Row[]> };
+export type Boards = {
+  overtime?: Row[];
+  rows: Row[];
+  byHero: Record<Hero, Row[]>;
+};
 export function qualifies(boards: Boards, hero: Hero, score: number) {
   return (
     score > 0 &&

@@ -92,6 +92,7 @@ function isStaffPreview() {
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
+    preview() === "overtime" ||
     !!eventPreview() ||
     !!storyPreview() ||
     evolutionPreviews.includes(preview() ?? "") ||
@@ -603,6 +604,17 @@ export default function Game({ en }: { en: boolean }) {
       shift.need = 999;
       shift.floor.nextEvent = Infinity;
     }
+    if (preview() === "overtime") {
+      shift.mode = "win";
+      shift.time = duration;
+      shift.boss = 5;
+      shift.night.nextWave = 5;
+      shift.upgrades.splice(0, 8, 3, 4, 6, 3, 4, 4, 2, 3);
+      shift.need = 999;
+      shift.extend();
+      shift.time += 26;
+      shift.hp = shift.maxHp;
+    }
     if (storyPreview()) {
       shift.time = 88;
       shift.night.nextWave = 1;
@@ -821,16 +833,17 @@ export default function Game({ en }: { en: boolean }) {
               if (!demo()) {
                 if (
                   ticket.current &&
-                  !g.endless &&
+                  (!g.endless || g.time >= duration + 1) &&
                   (g.mode === "win" || g.mode === "lost")
                 ) {
                   setRun({
                     ticket: ticket.current,
+                    overtime: g.endless,
                     hero: lead(g),
                     result: {
                       kills: g.kills,
                       peak: g.peak,
-                      seconds: Math.floor(g.time),
+                      seconds: Math.floor(g.time - (g.endless ? duration : 0)),
                       win: g.mode === "win",
                     },
                   });
@@ -1951,7 +1964,7 @@ export default function Game({ en }: { en: boolean }) {
                               s.revenue.toLocaleString("ja-JP")}
                           <div>
                             <span>{s.who}</span>
-                            {clock(s.time)}
+                            {clock(s.overtime ? s.time - duration : s.time)}
                           </div>
                           <div>
                             <span>{t("来店客", "Guests")}</span>
@@ -2087,6 +2100,8 @@ export default function Game({ en }: { en: boolean }) {
                               setNewGuests(0);
                               setNewSkills(0);
                               g.extend();
+                              ticket.current =
+                                g.overtime && run ? run.ticket : null;
 
                               g.mode = "play";
                               setMode("play");

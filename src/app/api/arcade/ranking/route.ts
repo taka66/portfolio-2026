@@ -11,9 +11,15 @@ import {
 } from "@/lib/sales";
 const base = "arcade:{bar-v1}:";
 const board = base + "top";
+const otBoard = board + ":overtime";
 const local = process.env.NODE_ENV !== "production" && !process.env.VERCEL;
 const cache = new Map<string, { time: number; hero?: Hero }>();
-const boards: Boards = { rows: [], byHero: { manager: [], staff: [], dj: [] } };
+const overtime: Row[] = [];
+const boards: Boards = {
+  overtime,
+  rows: [],
+  byHero: { manager: [], staff: [], dj: [] },
+};
 function place(rows: Row[], item: Row) {
   const index = position(rows, item.score);
   rows.splice(index, 0, item);
@@ -49,12 +55,14 @@ function reply(data: unknown, status = 200) {
 export async function GET() {
   try {
     if (local) return reply(boards);
-    const [all, ...individual] = await redis(
+    const [all, extra, ...individual] = await redis(
       "MGET",
       board,
+      otBoard,
       ...heroes.map(heroKey),
     );
     return reply({
+      overtime: JSON.parse(extra || "[]"),
       rows: JSON.parse(all || "[]"),
       byHero: Object.fromEntries(
         heroes.map((hero, i) => [hero, JSON.parse(individual[i] || "[]")]),
@@ -81,7 +89,7 @@ local function place(key)
 end
 local rows,rank=place(KEYS[2])
 local result={rows=rows,rank=rank}
-if hero~='' then
+if hero~='' and KEYS[2]~=KEYS[3] then
  result.heroRows,result.heroRank=place(KEYS[3])
  redis.call('MSET',KEYS[2],cjson.encode(rows),KEYS[3],cjson.encode(result.heroRows))
 else
@@ -117,31 +125,47 @@ export async function POST(req: Request) {
       if (local) {
         for (const [k, v] of cache) if (v.time < now - 7200000) cache.delete(k);
         cache.set(base + id, { time: now, hero });
+        if (hero) cache.set(base + "ot:" + id, { time: now, hero });
       } else {
         const ok = await redis(
           "EVAL",
-          "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],90) end; if n>20 then return 0 end; redis.call('SET',KEYS[2],ARGV[1],'EX',7200); return 1",
-          "2",
+          "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],90) end; if n>20 then return 0 end; redis.call('SET',KEYS[2],ARGV[1],'EX',7200); if ARGV[2]=='1' then redis.call('SET',KEYS[3],ARGV[1],'EX',7200) end; return 1",
+          "3",
           key,
           base + id,
+          base + "ot:" + id,
           hero ? now + ":" + hero : String(now),
+          hero ? "1" : "0",
         );
         if (!ok) return reply({}, 429);
       }
       return reply({ id });
     }
+    // A single start allows one sales entry and one independent overtime entry.
+    const extra = body?.overtime === true;
+    const seconds = body?.result?.seconds;
     if (
       body?.action !== "submit" ||
       typeof body.id !== "string" ||
       !/^[a-f0-9]{48}$/.test(body.id) ||
       typeof body.name !== "string" ||
       !/^[A-Z0-9]{3}$/.test(body.name) ||
-      !valid(body.result)
+      (extra
+        ? !hero ||
+          !Number.isSafeInteger(seconds) ||
+          seconds < 1 ||
+          seconds >= 6600 ||
+          body.result.win !== false
+        : !valid(body.result))
     )
       return reply({}, 400);
-    const item = { hero, name: body.name, score: sales(body.result) },
-      key = base + body.id,
-      latest = now - body.result.seconds * 1000 + 1000;
+    const item = {
+        hero,
+        name: body.name,
+        score: extra ? seconds : sales(body.result),
+      },
+      key = base + (extra ? "ot:" : "") + body.id,
+      latest = now - (seconds + (extra ? 600 : 0)) * 1000 + 1000;
     if (local) {
       const start = cache.get(key);
       if (
@@ -152,6 +176,7 @@ export async function POST(req: Request) {
       )
         return reply({}, 409);
       cache.delete(key);
+      if (extra) return reply({ rank: place(overtime, item), rows: overtime });
       const rank = place(boards.rows, item);
       if (!hero) return reply({ rows: boards.rows, rank });
       const heroRows = boards.byHero[hero];
@@ -167,8 +192,8 @@ export async function POST(req: Request) {
       insert,
       "3",
       key,
-      board,
-      hero ? heroKey(hero) : board,
+      extra ? otBoard : board,
+      extra ? otBoard : hero ? heroKey(hero) : board,
       String(latest),
       JSON.stringify(item),
       hero ?? "",

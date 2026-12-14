@@ -112,3 +112,49 @@ it("binds the character on start and ranks a score even outside the overall top 
     vi.resetModules();
   }
 });
+it("tracks overtime separately and requires elapsed time and the same hero", async () => {
+  vi.stubEnv("VERCEL", "");
+  vi.resetModules();
+  vi.useFakeTimers();
+  try {
+    const { GET, POST } = await import("./route");
+    const send = (body: unknown) =>
+      POST(
+        new Request("http://localhost/api/arcade/ranking", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+    const { id } = await (await send({ action: "start", hero: "dj" })).json();
+    const entry = {
+      action: "submit",
+      id,
+      hero: "dj",
+      name: "TAI",
+      result: { ...result, seconds: 600, win: true },
+    };
+    const ot = {
+      ...entry,
+      overtime: true,
+      result: { seconds: 67, win: false },
+    };
+    expect((await send(ot)).status).toBe(409);
+    vi.advanceTimersByTime(667000);
+    expect((await send(entry)).status).toBe(200);
+    expect((await send({ ...ot, hero: "staff" })).status).toBe(409);
+    expect(
+      (await send({ ...ot, result: { seconds: 0, win: false } })).status,
+    ).toBe(400);
+    expect((await send(ot)).status).toBe(200);
+    expect((await send(ot)).status).toBe(409);
+    const boards = await (await GET()).json();
+    expect(boards.overtime).toEqual([{ name: "TAI", hero: "dj", score: 67 }]);
+    expect(boards.rows).toEqual(boards.byHero.dj);
+    expect(boards.rows[0].score).toBe(52800);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

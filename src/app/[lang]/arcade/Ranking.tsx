@@ -29,9 +29,14 @@ export const beginRun = (hero: Hero): Promise<string | null> =>
     .catch(() => null);
 export type Run = {
   hero: Hero;
+  overtime?: boolean;
   ticket: Promise<string | null>;
   result: Result;
 };
+const elapsed = (n: number) =>
+  String(Math.floor(n / 60)).padStart(2, "0") +
+  ":" +
+  String(n % 60).padStart(2, "0");
 const yen = (n: number) => "¥" + n.toLocaleString("ja-JP");
 export function Ranking({
   en,
@@ -72,7 +77,11 @@ export function Ranking({
     [entry, setEntry] = useState(false),
     [ready, setReady] = useState(false);
   const [done, setDone] = useState(false);
-  const score = run ? sales(run.result) : 0;
+  const score = run
+    ? run.overtime
+      ? run.result.seconds
+      : sales(run.result)
+    : 0;
   useEffect(() => {
     if (((!run || done) && !open) || (open && entry)) return;
     let dead = false;
@@ -82,7 +91,13 @@ export function Ranking({
         setError(false);
         setBoards(data);
         setReady(true);
-        if (run && !open && qualifies(data, run.hero, score)) {
+        if (
+          run &&
+          !open &&
+          (run.overtime
+            ? score > 0 && position(data.overtime ?? [], score) < 10
+            : qualifies(data, run.hero, score))
+        ) {
           if (!id) {
             setError(true);
             return;
@@ -163,7 +178,9 @@ function Panel({
       heroRank: number;
       heroRows: Row[];
     }>();
-  const [tab, setTab] = useState<Hero | "all">("all");
+  const [tab, setTab] = useState<Hero | "all" | "ot">(
+    run?.overtime ? "ot" : "all",
+  );
   const typing = entry && !posted && !failed;
   const exit = useRef(close);
   useEffect(() => {
@@ -195,18 +212,25 @@ function Panel({
   useEffect(() => {
     if (typing && !seconds && !busy) exit.current();
   }, [seconds, busy, typing]);
+  const normal = run?.overtime ? undefined : posted;
+  const extra = run?.overtime ? posted : undefined;
   const list =
-    tab === "all"
-      ? (posted?.rows ?? boards.rows)
-      : tab === run?.hero && posted
-        ? posted.heroRows
-        : boards.byHero[tab];
+    tab === "ot"
+      ? (extra?.rows ?? boards.overtime ?? [])
+      : tab === "all"
+        ? (normal?.rows ?? boards.rows)
+        : tab === run?.hero && normal
+          ? normal.heroRows
+          : boards.byHero[tab];
   const mine =
-    tab === "all"
-      ? posted?.rank
-      : tab === run?.hero
-        ? posted?.heroRank
-        : undefined;
+    tab === "ot"
+      ? extra?.rank
+      : tab === "all"
+        ? normal?.rank
+        : tab === run?.hero
+          ? normal?.heroRank
+          : undefined;
+  const otLabel = en ? "OT" : "延長";
   const overall = en ? "ALL" : "総合";
   function rankLabel(rows: Row[]) {
     const rank = position(rows, score) + 1;
@@ -224,12 +248,18 @@ function Panel({
       <header>LAST CALL　/　BAR ONLY</header>
       <h2>
         {typing
-          ? "NEW HIGH SCORE!"
+          ? run?.overtime
+            ? "OVERTIME RECORD!"
+            : "NEW HIGH SCORE!"
           : mine === 1
             ? "★ NO. 1 ★"
-            : en
-              ? "ALL-TIME TOP 10"
-              : "歴代売上 TOP 10"}
+            : tab === "ot"
+              ? en
+                ? "OVERTIME TOP 10"
+                : "延長時間 TOP 10"
+              : en
+                ? "ALL-TIME TOP 10"
+                : "歴代売上 TOP 10"}
       </h2>
       {typing && run ? (
         <form
@@ -243,6 +273,7 @@ function Panel({
                 id: await run.ticket,
                 name,
                 result: run.result,
+                overtime: run.overtime,
                 hero: run.hero,
               });
               setPosted(data);
@@ -258,10 +289,19 @@ function Panel({
             }
           }}
         >
-          <strong>{yen(score)}</strong>
+          <strong>{run.overtime ? elapsed(score) : yen(score)}</strong>
           <p>
-            {en ? "Projected" : "暫定"}　{overall} {rankLabel(boards.rows)}　
-            {crewNames[run.hero]} {rankLabel(boards.byHero[run.hero])}
+            {en ? "Projected" : "暫定"}　
+            {run.overtime ? (
+              <>
+                {otLabel} {rankLabel(boards.overtime ?? [])}
+              </>
+            ) : (
+              <>
+                {overall} {rankLabel(boards.rows)}　{crewNames[run.hero]}{" "}
+                {rankLabel(boards.byHero[run.hero])}
+              </>
+            )}
           </p>
           <label>
             NAME ENTRY　{seconds}s
@@ -301,20 +341,32 @@ function Panel({
                 role="group"
                 aria-label={en ? "Leaderboard" : "ランキング切替"}
               >
-                {(["all", ...heroes] as const).map((id) => (
+                {(["all", ...heroes, "ot"] as const).map((id) => (
                   <button
                     key={id}
                     aria-pressed={tab === id}
                     onClick={() => setTab(id)}
                   >
-                    {id === "all" ? overall : crewNames[id]}
+                    {id === "all"
+                      ? overall
+                      : id === "ot"
+                        ? otLabel
+                        : crewNames[id]}
                   </button>
                 ))}
               </div>
               {mine === 11 && (
                 <p>{en ? "Outside top 10" : "このランキングでは圏外です"}</p>
               )}
-              <ol aria-label={tab === "all" ? overall : crewNames[tab]}>
+              <ol
+                aria-label={
+                  tab === "all"
+                    ? overall
+                    : tab === "ot"
+                      ? otLabel
+                      : crewNames[tab]
+                }
+              >
                 {Array.from({ length: 10 }, (_, i) => (
                   <li key={i} className={mine === i + 1 ? css.mine : undefined}>
                     <span>
@@ -324,14 +376,22 @@ function Panel({
                     <small>
                       {list[i]?.hero ? crewNames[list[i].hero] : ""}
                     </small>
-                    <span>{list[i] ? yen(list[i].score) : "—"}</span>
+                    <span>
+                      {list[i]
+                        ? (tab === "ot" ? elapsed : yen)(list[i].score)
+                        : "—"}
+                    </span>
                   </li>
                 ))}
               </ol>
               <p>
-                {en
-                  ? "KO × 500 + best combo × 100 + clear 50,000"
-                  : "KO × 500円 ＋ 最大コンボ × 100円 ＋ 完走5万円"}
+                {tab === "ot"
+                  ? en
+                    ? "Time survived after closing"
+                    : "店内クリア後に生き残った時間"
+                  : en
+                    ? "KO × 500 + best combo × 100 + clear 50,000"
+                    : "KO × 500円 ＋ 最大コンボ × 100円 ＋ 完走5万円"}
               </p>
             </>
           )}

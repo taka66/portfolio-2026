@@ -173,7 +173,7 @@ export class Encore {
       g.fx(p, 130, "#6cfff5", "ALL IN!", 0.8);
       g.sound("zing");
     }
-    if (t >= this.nextElite && g.endless) {
+    if (t >= this.nextElite && g.endless && !g.overtime) {
       this.nextElite = t + 40;
       g.add(4);
       g.sound("boss");

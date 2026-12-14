@@ -162,7 +162,8 @@ export function draw(
       top,
       vw,
       vh,
-      s.time < 220 ? "#ffae4815" : s.time < 510 ? "#5314932d" : "#ffd69e35",
+      s.overtime?.room.tint ??
+        (s.time < 220 ? "#ffae4815" : s.time < 510 ? "#5314932d" : "#ffd69e35"),
     );
     for (let i = 0; i < Math.min(20, s.kills / 40); i++) {
       c.save();
@@ -512,7 +513,7 @@ export function draw(
         3,
         big ? gold : pink,
       );
-      if (big && g !== s.finale)
+      if (big && g !== s.finale && g !== s.overtime?.boss)
         text(
           regulars[g.regular ?? -1]?.[+en] ?? "VIP",
           g.x,
@@ -976,9 +977,20 @@ export function draw(
     c.restore();
   }
   if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
-  const boss = s.finale;
+  const boss = s.overtime?.boss ?? s.finale;
+  if (s.overtime && (!boss || boss.hp <= 0) && n.until <= s.time) {
+    text(
+      "+" + s.overtime.lap + "  " + s.overtime.room.title[+en],
+      vw / 2,
+      24,
+      mint,
+      15,
+    );
+  }
   if (boss && boss.hp > 0) {
-    const title = s.headliner[+en];
+    const title = s.overtime
+      ? "+" + s.overtime.lap + "  " + s.overtime.title[+en]
+      : s.headliner[+en];
     if (s.intro > 0) {
       const slide = reduce ? 0 : Math.max(0, (s.intro - 1.8) / 0.3);
       const mid = vh / 2;
