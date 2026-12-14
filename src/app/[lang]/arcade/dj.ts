@@ -96,7 +96,7 @@ export function drawDj(
   // Frames share the same foot line. Advance gait by distance, not by render FPS.
   const lift = frame === 4 ? jump : frame === 7 ? Math.round(reach * 4) : 0;
   c.translate(x, y - lift);
-  c.scale(face, 1);
+  c.scale(face, 1.06);
   const hand = [
     [19, -38],
     [15, -35],

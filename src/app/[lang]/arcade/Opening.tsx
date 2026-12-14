@@ -14,11 +14,11 @@ const lines = [
   [
     "dj",
     2500,
-    "Megu、そのショット全部、\n何人分だよ？",
-    "Megu, how many people\nare those shots for?",
+    "今夜は朝までいくぜ！\nMegu、俺にも一杯！",
+    "All night, baby!\nMegu, pour me one!",
   ],
-  ["staff", 2100, "これ？　私の分だけど。", "These? They’re mine."],
-  ["dj", 2200, "……まだ一曲目だぞ。", "…We’re still on the first song."],
+  ["staff", 2100, "じゃ、イエガーで乾杯ね！", "Jäger shots it is!"],
+  ["dj", 2200, "……俺、麦茶で。", "…Make mine iced tea."],
   ["manager", 3400, "そんなに飲みてぇなら……", "You wanna drink that bad?"],
 ] as const;
 

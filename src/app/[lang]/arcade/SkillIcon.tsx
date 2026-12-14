@@ -1,9 +1,22 @@
+import { riff, stir } from "./mune";
 import { toast, staffIcons } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id }: { id: number }) {
+  if (id === riff || id === stir)
+    return (
+      <i
+        aria-hidden="true"
+        className={css.icon}
+        style={{
+          backgroundImage: "url(/arcade/mune-skills.webp)",
+          backgroundSize: "400% 200%",
+          backgroundPosition: id === riff ? "0 0" : "66.6667% 100%",
+        }}
+      />
+    );
   const staff = staffIcons[id - toast];
   const pose =
     staff ?? (id === sway ? 22 : id === bass ? 11 : id === slips ? 14 : null);

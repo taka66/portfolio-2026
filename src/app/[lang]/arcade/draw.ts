@@ -1,4 +1,5 @@
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
+import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -41,6 +42,7 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
       ...(staffLook ? ["staff-revive", staffLook, "staff-tools"] : []),
+      ...(!staffLook ? ["mune-skills"] : []),
       "throws",
     ].map(async (name) => {
       const img = new Image();
@@ -257,6 +259,25 @@ export function draw(
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
     const look = id < 4 ? s.drinks.getLook(s) : 0;
+    if (id < 4 && !look && !e.cut) {
+      const action = s.mune.pose(s.time, reduce);
+      if (action !== undefined) {
+        if (flash) c.globalAlpha = 0.48;
+        c.drawImage(
+          images[images.length - 2],
+          (action % 4) * 96,
+          Math.floor(action / 4) * 96,
+          96,
+          96,
+          -size / 2,
+          -size * 0.64,
+          size,
+          size,
+        );
+        c.restore();
+        return;
+      }
+    }
     if (id < 4 && e.cut) {
       // Match the owner's 64px grid: crown at 2, collar at 21, feet at 62.
       const pose = s.moving ? id : 3;
@@ -456,6 +477,7 @@ export function draw(
         );
     }
   }
+  if (!s.isDj && !s.isStaff) drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
@@ -489,8 +511,8 @@ export function draw(
       images,
       frame,
       p.x,
-      p.y,
-      76,
+      p.y - 2,
+      81,
       s.face,
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );

@@ -1,0 +1,189 @@
+import type { Guest, Point, Shift } from "./game";
+import { staffMenu, staffSource, toast } from "./staff";
+import { clearTables } from "./tables";
+
+export const riff = toast + staffMenu.length,
+  stir = riff + 1;
+export const muneSource = staffSource + staffMenu.length;
+export const muneMenu = [
+  [
+    "スラップベース",
+    "Slap bass",
+    "移動しながら低音を3連発。最後の一音は威力2倍",
+    "Three shockwaves as you move. Double damage on the last beat.",
+  ],
+  [
+    "高速ステア",
+    "Whirlwind stir",
+    "近くの客の足元に竜巻を起こし、周りの客を引き寄せて連続攻撃",
+    "Stir up a tornado under a guest. Pull others in for repeated hits.",
+  ],
+] as const;
+type Pulse = Point & {
+  start: number;
+  radius: number;
+  hit: Set<Guest>;
+  loud: boolean;
+};
+type Twister = Point & { start: number; radius: number; tick: number };
+export class MuneSkills {
+  pulses: Pulse[] = [];
+  wind?: Twister;
+  nextRiff = 0;
+  nextStir = 0;
+  start = -10;
+  action = 0;
+  beats = 0;
+  pose(time: number, reduce: boolean) {
+    const age = time - this.start;
+    if (age >= 0.84) return;
+    return (
+      this.action * 4 +
+      (reduce ? 1 : Math.floor(age * (this.action ? 19 : 10)) % 4)
+    );
+  }
+  tick(s: Shift, dt: number) {
+    const { p, time: t, upgrades: u, guests } = s;
+    if (!u[riff] && !u[stir]) return;
+    const reach = 98 + u[riff] * 22;
+    if (
+      t - this.start >= 0.84 &&
+      ((u[riff] && t >= this.nextRiff) || (u[stir] && t >= this.nextStir))
+    ) {
+      let nearest: Guest | undefined,
+        range = 265;
+      for (const g of guests) {
+        const d = Math.hypot(g.x - p.x, g.y - p.y) - g.r;
+        if (g.hp > 0 && d < range) {
+          nearest = g;
+          range = d;
+        }
+      }
+      if (nearest && u[riff] && t >= this.nextRiff && range <= reach) {
+        this.start = t;
+        this.action = 0;
+        this.beats = 3;
+        this.nextRiff = t + 4.8 - 0.45 * u[riff];
+      } else if (nearest && u[stir] && t >= this.nextStir) {
+        this.start = t;
+        this.action = 1;
+        this.nextStir = t + 6.6 - 0.5 * u[stir];
+        this.wind = {
+          x: nearest.x,
+          y: nearest.y,
+          start: t,
+          radius: 52 + 12 * u[stir],
+          tick: 0,
+        };
+        s.sound("stir");
+      }
+    }
+    if (this.beats && t - this.start >= (3 - this.beats) * 0.26) {
+      const loud = --this.beats === 0;
+      this.pulses.push({
+        x: p.x,
+        y: p.y,
+        start: t,
+        radius: reach,
+        loud,
+        hit: new Set(),
+      });
+      s.sound(loud ? "slapEnd" : "slap");
+    }
+    for (const wave of this.pulses) {
+      const front = Math.min(1, (t - wave.start) / 0.28) * wave.radius;
+      for (const g of guests) {
+        if (g.hp <= 0 || wave.hit.has(g)) continue;
+        const d = Math.hypot(g.x - wave.x, g.y - wave.y);
+        if (d <= front + g.r && d >= front - g.r - 16) {
+          wave.hit.add(g);
+          s.damage(
+            g,
+            s.power * (0.37 + 0.17 * u[riff]) * (wave.loud ? 2 : 1),
+            muneSource,
+          );
+        }
+      }
+    }
+    if (this.pulses.length)
+      this.pulses = this.pulses.filter((w) => t - w.start < 0.28);
+    const w = this.wind;
+    if (!w) return;
+    const age = t - w.start;
+    if (age >= 1.6) {
+      this.wind = undefined;
+      return;
+    }
+    const hit = age >= w.tick;
+    if (hit) w.tick += 0.32;
+    for (const g of guests) {
+      if (g.hp <= 0) continue;
+      const dx = w.x - g.x,
+        dy = w.y - g.y;
+      if (Math.hypot(dx, dy) > w.radius + g.r) continue;
+      if (g.kind !== 4) {
+        const pull = Math.min(1, dt * 2.8);
+        g.x += (dx - dy * 0.6) * pull;
+        g.y += (dy + dx * 0.6) * pull;
+        if (s.hasTables) clearTables(g, g.r);
+        g.dazed = Math.max(g.dazed, 0.12);
+      }
+      if (hit) s.damage(g, s.power * (0.23 + u[stir] * 0.14), muneSource + 1);
+    }
+  }
+}
+
+export function drawMuneSkills(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  reduce: boolean,
+) {
+  const { wind: w, pulses } = s.mune;
+  if (!w && !pulses.length) return;
+  c.save();
+  for (const v of pulses) {
+    const phase = Math.min(1, (s.time - v.start) / 0.28);
+    const r = phase * v.radius;
+    c.globalAlpha = 1 - phase * 0.6;
+    c.strokeStyle = v.loud ? "#ffcb51" : "#ff4487";
+    c.lineWidth = v.loud ? 5 : 3;
+    c.beginPath();
+    c.arc(v.x, v.y, r, 0, 2 * Math.PI);
+    c.stroke();
+    for (let j = 0; j < 6; j++) {
+      const a = (j * Math.PI) / 3 + (reduce ? 0 : phase * 0.4);
+      const x = Math.round(v.x + r * Math.cos(a)),
+        y = Math.round(v.y + r * Math.sin(a));
+      c.fillStyle = "#381434";
+      c.fillRect(x - 4, y - 2, 9, 7);
+      c.fillRect(x + 1, y - 12, 4, 14);
+      c.fillStyle = "#fff5b3";
+      c.fillRect(x - 3, y, 6, 4);
+      c.fillRect(x + 1, y - 10, 2, 12);
+      c.fillRect(x + 2, y - 10, 5, 3);
+    }
+  }
+  if (w) {
+    const age = s.time - w.start;
+    c.globalAlpha = Math.min(0.85, (1.6 - age) * 4);
+    c.strokeStyle = "#44efed";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(w.x, w.y, w.radius, 0, 2 * Math.PI);
+    c.stroke();
+    for (let i = 0; i < 120; i++) {
+      const f = i / 120,
+        a = f * 31 - (reduce ? 0 : Math.floor(age * 22) * 0.65);
+      const r = (0.1 + f * f * 0.8) * w.radius;
+      c.fillStyle =
+        Math.sin(a) < 0 ? "#359dc9" : i % 6 < 2 ? "#fffce2" : "#7fffee";
+      c.fillRect(
+        Math.round(w.x + r * Math.cos(a)) - 5,
+        Math.round(w.y + 16 - 78 * f + r * 0.22 * Math.sin(a)),
+        10,
+        4,
+      );
+    }
+  }
+  c.restore();
+}

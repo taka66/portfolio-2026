@@ -257,7 +257,7 @@ export function drawBarCrew(
           c.fillRect(x, y - 3, 2, 7);
         }
       }
-    } else if (!away) pose(8 + dj, 760, -48, 64, dip);
+    } else if (!away) pose(8 + dj, 760, -48, 68, dip);
   }
   if (reduce) return;
   for (let column = 0; column < 4; column++) {

@@ -1,13 +1,6 @@
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
-import {
-  Staff,
-  staffSource,
-  staffMenu,
-  toast,
-  bike,
-  shaker,
-  mine,
-} from "./staff";
+import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
+import { MuneSkills, muneMenu, muneSource, riff, stir } from "./mune";
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
@@ -147,6 +140,7 @@ export const menu = [
   ],
   ...djMenu,
   ...staffMenu,
+  ...muneMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -233,6 +227,7 @@ export const caps = [
   1,
   ...djMenu.map(() => 3),
   ...staffMenu.map(() => 3),
+  ...muneMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -302,6 +297,9 @@ type Fx = Point & {
   text: string;
 };
 export type Sound =
+  | "slap"
+  | "slapEnd"
+  | "stir"
   | "stop"
   | "cheers"
   | "rank"
@@ -334,6 +332,7 @@ export class Shift {
   daily = 0;
   seed = 0;
   secret = new SecretSkill();
+  mune = new MuneSkills();
   djSkills = new DjSkills();
   staff = new Staff();
   mastery = progress();
@@ -354,7 +353,7 @@ export class Shift {
   get isStaff() {
     return this.hero === crew.staff;
   }
-  totals = Array(staffSource + staffMenu.length).fill(0) as number[];
+  totals = Array(muneSource + muneMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -747,7 +746,12 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
-          (i < sway || (i < toast ? this.isDj : this.isStaff)) &&
+          (i < sway ||
+            (i < toast
+              ? this.isDj
+              : i < riff
+                ? this.isStaff
+                : this.hero === crew.manager)) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
           (i !== shirt ||
@@ -777,6 +781,10 @@ export class Shift {
       6: [shot, tea, round],
       7: [1, mule, spice],
     };
+    if (this.hero === crew.manager) {
+      featured[3] = [0, riff, fizz];
+      featured[5] = [0, 2, stir];
+    }
     if (this.isDj) {
       featured[2] = [0, 1, sway];
       featured[3] = [0, slips, fizz];
@@ -1188,6 +1196,7 @@ export class Shift {
     }
     this.spinCap(dt);
     if (this.isDj) this.djSkills.tick(this, dt);
+    else if (!this.isStaff) this.mune.tick(this, dt);
     this.shots = this.shots.filter((b) => {
       b.x += dt * b.vx;
       b.y += dt * b.vy;

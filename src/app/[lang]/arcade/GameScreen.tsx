@@ -20,6 +20,7 @@ import {
   shaker,
   mine,
 } from "./staff";
+import { muneMenu, muneSource, riff, stir } from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director } from "./encore";
@@ -86,6 +87,7 @@ function demo() {
     preview() === "rush" ||
     isStaffPreview() ||
     preview() === "staff-skills" ||
+    preview() === "mune-skills" ||
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
     preview() === "dj-set" ||
@@ -435,8 +437,11 @@ export default function Game({ en }: { en: boolean }) {
       shift.staff.nextRide = 4;
       shift.staff.nextToss = 4.2;
     }
-    if (preview() === "dj-skills") {
-      shift.upgrades[sway] = shift.upgrades[slips] = shift.upgrades[bass] = 1;
+    if (preview() === "dj-skills" || preview() === "mune-skills") {
+      if (preview() === "mune-skills") {
+        shift.upgrades[riff] = shift.upgrades[stir] = 2;
+      } else
+        shift.upgrades[sway] = shift.upgrades[slips] = shift.upgrades[bass] = 1;
       shift.time = 2;
       for (let i = 0; i < 10; i++) {
         const angle = (i * Math.PI) / 5;
@@ -444,6 +449,7 @@ export default function Game({ en }: { en: boolean }) {
         const guest = shift.guests[shift.guests.length - 1];
         guest.x = shift.p.x + Math.cos(angle) * 105;
         guest.y = shift.p.y + Math.sin(angle) * 105;
+        if (preview() === "mune-skills") guest.hp = guest.max = 240;
       }
       shift.djSkills.nextBass = 1 + shift.time;
       shift.djSkills.nextTickets = 1.7 + shift.time;
@@ -1767,11 +1773,15 @@ export default function Game({ en }: { en: boolean }) {
                                           ? t("乾杯リレー", "Cheers")
                                           : i === secretSource
                                             ? s.skill?.name[+en]
-                                            : i >= staffSource
-                                              ? staffMenu[i - staffSource][+en]
-                                              : i >= djSource
-                                                ? djMenu[i - djSource][+en]
-                                                : menu[i][+en]}
+                                            : i >= muneSource
+                                              ? muneMenu[i - muneSource][+en]
+                                              : i >= staffSource
+                                                ? staffMenu[i - staffSource][
+                                                    +en
+                                                  ]
+                                                : i >= djSource
+                                                  ? djMenu[i - djSource][+en]
+                                                  : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>

@@ -282,6 +282,18 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "slap" || id === "slapEnd") {
+      const f = id === "slap" ? 82.41 : 55;
+      this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);
+      this.note(f * 5, 0.055, 0.04, "sawtooth", 0, f * 2);
+      return;
+    }
+    if (id === "stir") {
+      for (let i = 0; i < 6; i++)
+        this.note(880 + i * 95, 0.07, 0.023, "sine", i * 0.075, 1400 + i * 80);
+      this.note(105, 0.65, 0.045, "triangle", 0, 390);
+      return;
+    }
     if (id === "burst" || id === "smash" || id === "jackpot") {
       const tier = id === "burst" ? 0 : id === "smash" ? 1 : 2;
       this.note(188 + 35 * tier, 0.26, 0.105, "sine", 0, 43);
