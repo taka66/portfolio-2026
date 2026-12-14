@@ -2,31 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Mixer } from "./audio";
 import css from "./opening.module.css";
 
-import { crewNames } from "@/lib/sales";
-
-const lines = [
-  [
-    "manager",
-    2800,
-    "おいおい、開けた途端に\n満席かよ！",
-    "We just opened and we’re\nalready packed?!",
-  ],
-  [
-    "dj",
-    2500,
-    "今夜は朝までいくぜ！\nMegu、俺にも一杯！",
-    "All night, baby!\nMegu, pour me one!",
-  ],
-  ["staff", 2100, "じゃ、イエガーで乾杯ね！", "Jäger shots it is!"],
-  ["dj", 2200, "……俺、水で。", "…Just water for me."],
-  ["manager", 3400, "そんなに飲みてぇなら……", "You wanna drink that bad?"],
-] as const;
+import { crewNames, type Hero } from "@/lib/sales";
+import { stories } from "./story";
 
 export function Opening({
+  hero,
   en,
   finish,
   audio,
 }: {
+  hero: Hero;
   en: boolean;
   finish: () => void;
   audio: () => Mixer | null;
@@ -34,7 +19,9 @@ export function Opening({
   const [beat, setBeat] = useState(0);
   const [shout, setShout] = useState(false);
   const done = useRef(false);
-  const [speaker, duration, ja, english] = lines[beat];
+  const { opening: lines, shout: finalLine } = stories[hero];
+  const [speaker, ja, english] = lines[beat];
+  const duration = [2800, 2600, 2700, 2400, 3500][beat];
   const last = beat === lines.length - 1;
   const skip = useCallback(() => {
     if (done.current) return;
@@ -85,7 +72,7 @@ export function Opening({
       <div className={css.scene} aria-hidden="true">
         <div className={css.rush} />
         <div className={css.crew} data-show={beat > 0 && !last} />
-        <div className={css.cut} data-show={last} />
+        <div className={css.cut} data-show={last} data-hero={hero} />
       </div>
       <div className={css.label}>20:00　/　LAST CALL</div>
       <div className={css.box} aria-live="polite" aria-atomic="true">
@@ -95,9 +82,7 @@ export function Opening({
           {shout && (
             <>
               <br />
-              <strong>
-                {en ? "Then let’s go all night!" : "とことん飲もうや！"}
-              </strong>
+              <strong>{finalLine[+en]}</strong>
             </>
           )}
         </p>

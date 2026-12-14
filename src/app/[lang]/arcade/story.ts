@@ -1,0 +1,175 @@
+import type { Hero } from "@/lib/sales";
+
+type Line = readonly [Hero, string, string];
+type Pair = readonly [Line, Line];
+type Story = {
+  opening: readonly [Line, Line, Line, Line, Line];
+  shout: readonly [string, string];
+  // In arrival order: mic hog, last train, chant queen, bar hopper.
+  encounters: readonly [Pair, Pair, Pair, Pair];
+  closing: readonly [Line, Line, Line];
+};
+
+export const stories = {
+  manager: {
+    opening: [
+      [
+        "manager",
+        "おいおい、開けた途端に\n満席かよ！",
+        "We just opened and we’re\nalready packed?!",
+      ],
+      [
+        "dj",
+        "朝までいくぜ！\nMegu、俺にも一杯！",
+        "All night, baby!\nMegu, pour me one!",
+      ],
+      ["staff", "じゃ、イエガーで乾杯ね！", "Jäger shots it is!"],
+      ["dj", "……俺、水で。", "…Just water for me."],
+      ["manager", "そんなに飲みてぇなら……", "You wanna drink that bad?"],
+    ],
+    shout: ["とことん飲もうや！", "Then let’s go all night!"],
+    encounters: [
+      [
+        ["staff", "部長、もう三曲目だよ。", "That’s his third song."],
+        ["manager", "一曲ごとに注文取れ。", "Take an order per song."],
+      ],
+      [
+        ["dj", "終電、あと二分だって！", "Last train in two minutes!"],
+        ["manager", "走るなら駅のほう行け！", "Run toward the station!"],
+      ],
+      [
+        ["staff", "店長コール来てるよ！", "They’re chanting your name!"],
+        ["manager", "洗い物コールも頼む。", "Get them to chant “Dishes!”"],
+      ],
+      [
+        ["dj", "あの人、今日もう五軒目。", "This is his fifth bar."],
+        ["manager", "うちだけで三回目だぞ。", "Three of them were here."],
+      ],
+    ],
+    closing: [
+      ["manager", "……で、誰が片付けんだよ。", "So who’s cleaning up?"],
+      ["staff", "とことんやるって言った人。", "Who said he’d go all night?"],
+      [
+        "manager",
+        "……水、出しっぱなしにしといて。",
+        "…Leave the tap running for me.",
+      ],
+    ],
+  },
+  staff: {
+    opening: [
+      ["staff", "ちょっと待って、あの団体……", "Hang on, that whole crowd…"],
+      ["manager", "知り合いか？", "Friends of yours?"],
+      [
+        "staff",
+        "うん。一杯だけって誘った。",
+        "Yeah. I invited them for one drink.",
+      ],
+      ["dj", "何人に送ったの、それ。", "How many people did you text?"],
+      ["staff", "え、グループに一回だけだよ。", "I only sent one group text."],
+    ],
+    shout: ["てか、まず飲もー！", "Anyway, cheers!"],
+    encounters: [
+      [
+        ["manager", "マイク、返してもらえるか？", "Can you get the mic back?"],
+        ["staff", "両手にジョッキ持たせるね。", "I’ll give him two beers."],
+      ],
+      [
+        ["dj", "あの人、終電間に合う？", "Will he make the last train?"],
+        ["staff", "始発なら余裕だよ。", "He’ll make the first one."],
+      ],
+      [
+        ["manager", "おい、張り合うなよ。", "Don’t try to outdo her."],
+        ["staff", "次、私の番だよね？", "My turn next, right?"],
+      ],
+      [
+        ["dj", "まだ次の店探してるよ。", "He’s looking for another bar."],
+        ["staff", "ラーメン屋なら知ってる！", "I know a ramen place!"],
+      ],
+    ],
+    closing: [
+      ["staff", "締めのラーメン、行く人ー？", "Who’s up for ramen?"],
+      ["dj", "またグループに送ったの？", "Did you text the group again?"],
+      [
+        "manager",
+        "店の前、もう列できてるぞ。",
+        "There’s already a line outside.",
+      ],
+    ],
+  },
+  dj: {
+    opening: [
+      ["dj", "今日、俺は一曲だけね。", "Just one track from me tonight."],
+      [
+        "manager",
+        "お、珍しい。明日早いの？",
+        "That’s new. Early start tomorrow?",
+      ],
+      [
+        "dj",
+        "いや、フロアが帰してくれたらね。",
+        "Well, if the crowd lets me go.",
+      ],
+      [
+        "staff",
+        "じゃ、一杯だけ付き合って。",
+        "Then have just one shot with me.",
+      ],
+      ["dj", "……俺、水で。", "…Just water for me."],
+    ],
+    shout: ["音は朝までいけるぜ！", "I can spin till sunrise!"],
+    encounters: [
+      [
+        ["staff", "部長がキー下げてって。", "He wants a lower key."],
+        ["dj", "これ、俺の曲なんだけど。", "That’s my track he’s singing."],
+      ],
+      [
+        ["manager", "終電いいのか、Tai？", "What about your train, Tai?"],
+        ["dj", "このつなぎ聴いてから！", "Wait till you hear this mix!"],
+      ],
+      [
+        ["staff", "一気！ 一気！", "Chug! Chug!"],
+        ["dj", "水でも一気はきついって！", "Even water’s hard to chug!"],
+      ],
+      [
+        ["manager", "次の店で回せるかって。", "Can you DJ the next bar?"],
+        ["dj", "機材ある？ ……何時から？", "Got decks? …What time?"],
+      ],
+    ],
+    closing: [
+      ["manager", "一曲だけじゃなかったっけ？", "Didn’t you say one track?"],
+      ["dj", "つないでる間は一曲だから。", "It’s one track if I never stop."],
+      [
+        "staff",
+        "じゃ、次の店までつないで。",
+        "Great. Keep it going to the next bar.",
+      ],
+    ],
+  },
+} as const satisfies Record<Hero, Story>;
+
+export const voice = {
+  manager: "#ffcf70",
+  staff: "#63ffe0",
+  dj: "#ff879c",
+} as const;
+export function lead(g: { isStaff: boolean; isDj: boolean }): Hero {
+  return g.isStaff ? "staff" : g.isDj ? "dj" : "manager";
+}
+
+export class Banter {
+  private pair?: Pair;
+  private elapsed = 0;
+  start(hero: Hero, index: number) {
+    this.pair = stories[hero].encounters[index];
+    this.elapsed = 0;
+  }
+  get line() {
+    return this.pair?.[this.elapsed < 2.6 ? 0 : 1];
+  }
+  tick(dt: number) {
+    if (!this.pair) return;
+    this.elapsed += dt;
+    if (this.elapsed >= 5.2) this.pair = undefined;
+  }
+}

@@ -1070,3 +1070,23 @@
   font-size: 12px;
   color: #ffdc7e;
 }
+
+.closing {
+  margin: 12px auto;
+  max-width: 400px;
+  padding: 8px 12px;
+  text-align: left;
+  background: #100b23;
+  border-block: 1px solid #ffcf7066;
+  font: clamp(13px, 2vmin, 16px)/1.55 var(--hum);
+  color: #fff6de;
+}
+.closing > div {
+  display: grid;
+  grid-template-columns: 3.4em 1fr;
+  gap: 6px;
+  padding: 4px 0;
+}
+.closing b {
+  font: 1.35em var(--score);
+}

@@ -14,6 +14,7 @@ import { Floor } from "./floor";
 import { Encore, director, milestones, comboWindow } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
+import { Banter, lead } from "./story";
 import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
 export { W, H, clamp } from "./field";
@@ -413,6 +414,20 @@ export class Shift {
   windowEnd = 0;
   drinks = new Drinks();
   night = new Night();
+  banter = new Banter();
+  get canTalk(): boolean {
+    return (
+      !this.intro &&
+      !this.encore.finish &&
+      !this.staff.remaining &&
+      this.time >= this.spotlight.cutUntil &&
+      this.time >= this.floor.receiptUntil &&
+      this.time >= this.encore.cheersUntil &&
+      !this.encore.evolution &&
+      !this.encore.cut &&
+      this.time >= this.night.until
+    );
+  }
   debuted = false;
   get discoveries() {
     return recipes.reduce(
@@ -1001,6 +1016,7 @@ export class Shift {
       this.night.announce(this, ["ドラム缶が倒れた！", "BARREL DOWN!"]);
       this.sound("smash");
     }
+    if (this.canTalk) this.banter.tick(clockStep);
     this.night.tick(this, clockStep);
     this.floor.tick(this);
     if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
@@ -1055,6 +1071,7 @@ export class Shift {
         return;
       }
       this.night.announce(this, regulars[this.boss - 1]);
+      this.banter.start(lead(this), this.boss - 1);
       this.nextMic = this.time;
     }
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.

@@ -33,6 +33,7 @@ import { infusions } from "./infusions";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { crewNames } from "@/lib/sales";
+import { lead, stories, voice } from "./story";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Ranking, beginRun, type Run } from "./Ranking";
@@ -69,6 +70,16 @@ function preview() {
     ? new URLSearchParams(location.search).get("preview")
     : null;
 }
+function storyPreview() {
+  switch (preview()) {
+    case "story-mune":
+      return "manager";
+    case "story-megu":
+      return "staff";
+    case "story-tai":
+      return "dj";
+  }
+}
 const evolutionPreviews = ["sparkling", "mule", "tea"];
 function isStaffPreview() {
   return preview() === "staff" || preview() === "staff-revive";
@@ -76,6 +87,7 @@ function isStaffPreview() {
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
+    !!storyPreview() ||
     evolutionPreviews.includes(preview() ?? "") ||
     preview() === "aroma" ||
     preview() === "toast" ||
@@ -114,16 +126,12 @@ function summary(g: Shift) {
   return {
     anniversary: g.anniversary,
     isStaff: g.isStaff,
-    who: g.isStaff ? "Megu" : g.isDj ? "Tai" : "Mune",
+    who: crewNames[lead(g)],
     guests: g.spotlight.visitors,
     shots: g.spotlight.shots,
     awakenings: g.spotlight.count,
     teams: g.spotlight.team,
-    ending: g.isStaff
-      ? ["ねえ、打ち上げどこ行く？", "Where’s the afterparty?"]
-      : g.isDj
-        ? ["始発？ 俺、タクシーで。", "First train? I’ll take a cab."]
-        : ["……誰が片付けんだよ。", "…Who’s cleaning this up?"],
+    ending: stories[lead(g)].closing,
     earned: { ...g.earned },
     gains: goalIds.filter(
       (id) =>
@@ -162,6 +170,8 @@ export default function Game({ en }: { en: boolean }) {
   const [mode, setMode] = useState<
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
+  const [openingHero, setOpeningHero] =
+    useState<keyof typeof stories>("manager");
   const [hero, setHero] = useState<"manager" | "dj" | "staff">("manager");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
@@ -276,13 +286,15 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "super-megu" ||
+      storyPreview() === "staff" ||
+        preview() === "super-megu" ||
         preview() === "service" ||
         isStaffPreview() ||
         preview() === "staff-skills" ||
         (hero === "staff" && staffUnlocked(record) && !daily && !demo())
         ? "staff"
-        : preview() === "super-tai" ||
+        : storyPreview() === "dj" ||
+            preview() === "super-tai" ||
             preview() === "service-tai" ||
             preview() === "dj-skills" ||
             preview() === "dj-player" ||
@@ -296,9 +308,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.stopBattle(true);
     const shift = game.current;
     ticket.current =
-      !daily && !demo() && selected === "bar"
-        ? beginRun(shift.isDj ? "dj" : shift.isStaff ? "staff" : "manager")
-        : null;
+      !daily && !demo() && selected === "bar" ? beginRun(lead(shift)) : null;
     shift.anniversary =
       selected === "anniversary" && record.clears > 0 && !demo() && !daily;
     if (!daily && !demo()) shift.mastery = record.mastery;
@@ -571,7 +581,14 @@ export default function Game({ en }: { en: boolean }) {
       g.drinks.show = 7;
       g.drinks.nextStar = 0;
     }
-    if (!retry && !demo()) {
+    if (storyPreview()) {
+      shift.time = 88;
+      shift.night.nextWave = 1;
+      shift.floor.nextEvent = Infinity;
+      shift.need = 999;
+    }
+    if (!retry && (!demo() || storyPreview())) {
+      setOpeningHero(lead(shift));
       playTheme();
       setMode("opening");
     } else {
@@ -782,7 +799,7 @@ export default function Game({ en }: { en: boolean }) {
                 ) {
                   setRun({
                     ticket: ticket.current,
-                    hero: g.isDj ? "dj" : g.isStaff ? "staff" : "manager",
+                    hero: lead(g),
                     result: {
                       kills: g.kills,
                       peak: g.peak,
@@ -940,7 +957,12 @@ export default function Game({ en }: { en: boolean }) {
         )}
       </div>
       {mode === "opening" ? (
-        <Opening en={en} finish={finishOpening} audio={getAudio} />
+        <Opening
+          hero={openingHero}
+          en={en}
+          finish={finishOpening}
+          audio={getAudio}
+        />
       ) : title ? (
         <section
           className={css.title}
@@ -1823,6 +1845,21 @@ export default function Game({ en }: { en: boolean }) {
                     ) : (
                       <>
                         {mode === "lost" && <div className={css.dawn} />}
+                        {mode === "win" && (
+                          <section
+                            className={css.closing}
+                            aria-label={t("閉店後", "After hours")}
+                          >
+                            {s.ending.map(([speaker, ja, english], i) => (
+                              <div key={i}>
+                                <b style={{ color: voice[speaker] }}>
+                                  {crewNames[speaker]}
+                                </b>
+                                <span>{en ? english : ja}</span>
+                              </div>
+                            ))}
+                          </section>
+                        )}
                         {s.timedOut && (
                           <p>
                             {t(
@@ -1861,11 +1898,7 @@ export default function Game({ en }: { en: boolean }) {
                               .join(" / ")}
                           </div>
                         )}
-                        {mode === "win" && (
-                          <p>
-                            {s.who}　{s.ending[+en]}
-                          </p>
-                        )}
+
                         <div className={css.receipt}>
                           {s.overtime
                             ? t(

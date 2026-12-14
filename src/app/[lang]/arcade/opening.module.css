@@ -162,3 +162,28 @@
     background-position-x: 90%;
   }
 }
+
+.cut[data-hero="staff"],
+.cut[data-hero="dj"] {
+  inset: 0;
+  background:
+    linear-gradient(#110822a1, #110822a1),
+    url(/arcade/crew.webp) center 35% / cover;
+  display: grid;
+  place-items: center;
+}
+.cut[data-hero="staff"]::before,
+.cut[data-hero="dj"]::before {
+  content: "";
+  width: min(100%, 153dvh);
+  aspect-ratio: 3;
+  background: url(/arcade/awakening.webp) center center / 100% 300% no-repeat;
+  box-shadow:
+    0 -3px var(--voice),
+    0 3px var(--voice),
+    0 0 35px #100a29;
+  transform: translateY(-8%);
+}
+.cut[data-hero="dj"]::before {
+  background-position: center bottom;
+}

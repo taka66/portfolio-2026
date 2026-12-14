@@ -1,3 +1,5 @@
+import { crewNames } from "@/lib/sales";
+import { voice } from "./story";
 import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
@@ -1041,6 +1043,26 @@ export function draw(
         56,
         56,
       );
+  }
+  const line = s.canTalk && s.banter.line;
+  if (line) {
+    const [speaker, ja, english] = line;
+    const color = voice[speaker];
+    const width = Math.min(vw - 20, 354),
+      x = (vw - width) / 2;
+    const y = 6;
+    c.save();
+    rect(x, y, width, 32, ink + "ed");
+    rect(x, y, 3, 32, color);
+    c.fillStyle = color;
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.font = "bold 16px " + arcadeFace;
+    c.fillText(crewNames[speaker], x + 10, y + 16, 48);
+    c.fillStyle = "#fff6de";
+    c.font = (en ? "17" : "14") + "px " + arcadeFace;
+    c.fillText(en ? english : ja, x + 65, y + 16, width - 74);
+    c.restore();
   }
   const score = s.burstScore;
   if (
