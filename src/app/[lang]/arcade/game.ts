@@ -6,7 +6,17 @@ import { water, club } from "./walk";
 import { Night, regulars } from "./night";
 import { W, H, clamp } from "./field";
 export { W, H, clamp } from "./field";
-import { Drinks, shot, tea, shirt, diva, mule, spice, round } from "./drinks";
+import {
+  spiceRadius,
+  Drinks,
+  shot,
+  tea,
+  shirt,
+  diva,
+  mule,
+  spice,
+  round,
+} from "./drinks";
 import { Specials, lemon, fizz, wine } from "./specials";
 export const crew = {
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
@@ -1016,7 +1026,7 @@ export class Shift {
               : 1) *
         (this.encore.cut || g.dazed > 0
           ? 0
-          : u[spice] && d < 95 + u[spice] * 18
+          : d < spiceRadius(u[spice])
             ? 0.65 - 0.1 * u[spice]
             : 1) *
         g.speed *

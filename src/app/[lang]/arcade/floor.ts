@@ -1,3 +1,4 @@
+import { beerWave } from "./barEffects";
 import type { Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 
@@ -246,12 +247,27 @@ export function drawFloor(
     if (f.club) c.transform(0, 1, 1, 0, 0, 0);
     const y = f.lane,
       w = f.club ? H : W,
-      color = f.club ? "#49fff2" : s.street ? "#ffbf38" : "#98eaff";
+      color = f.club ? "#49fff2" : s.street ? "#ffbf38" : "#ffb321";
     c.fillStyle = color + "46";
     c.fillRect(0, y - 42, w, 84);
     c.fillStyle = color;
     for (let x = 0; x < w; x += 25)
       for (const side of [-42, 40]) c.fillRect(x, y + side, 16, 2);
+    if (!s.street && !f.club && age < 1.65) {
+      c.fillStyle = "#ffe378";
+      for (let i = 0; i < w; i += 72) {
+        const x =
+          i +
+          (f.event % 2 ? 1 : -1) * (reduce ? 0 : Math.floor(age * 100) % 72);
+        for (let j = -2; j <= 2; j++)
+          c.fillRect(
+            x - Math.abs(j) * 4 * (f.event % 2 ? 1 : -1),
+            y + j * 4,
+            6,
+            4,
+          );
+      }
+    }
     if (age >= 1.65) {
       const x = f.front(t);
       if (s.street) {
@@ -265,7 +281,9 @@ export function drawFloor(
         c.fillRect(x - 11, y - 14, 22, 28);
         for (const j of [-19, 12])
           c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
-      } else
+      } else if (!f.club)
+        beerWave(c, x, y, f.event % 2 ? 1 : -1, reduce ? 0 : t);
+      else
         for (let i = 0; i < 12; i++) {
           c.fillStyle = i % 2 ? color : "#fff";
           c.fillRect(x + Math.sin(i * 5) * 24 - 13, y - 41 + i * 7, 26, 7);

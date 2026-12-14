@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { achievements, badges, dailySeed, director } from "./encore";
-import { shirt, diva, round } from "./drinks";
+import { spice, shirt, diva, round } from "./drinks";
 import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Opening } from "./Opening";
@@ -34,6 +34,7 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "aroma" ||
     preview() === "dj" ||
     preview() === "vibes" ||
     preview() === "skills" ||
@@ -168,6 +169,20 @@ export default function Game({ en }: { en: boolean }) {
     const shift = game.current;
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
+    if (preview() === "aroma") {
+      shift.upgrades[spice] = 2;
+      shift.floor.nextEvent = 2;
+      shift.need = 100;
+      shift.street = shift.floor.club = shift.floor.tour = false;
+      for (let i = 0; i < 6; i++) {
+        shift.add(0);
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + Math.cos(i) * 150,
+          y: shift.p.y + Math.sin(i) * 150,
+          hp: 150,
+        });
+      }
+    }
     if (preview() === "dj") {
       shift.time = 6;
       shift.p = { x: 548, y: 154 };

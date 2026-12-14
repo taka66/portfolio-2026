@@ -1,3 +1,4 @@
+import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
 import { barRoom, drawTables } from "./tables";
 import { drawFloor, tickets } from "./floor";
@@ -8,7 +9,7 @@ import { drawChest } from "./vault";
 import { walkCell, jersey } from "./walk";
 import { street, loadSigns } from "./street";
 import { booth, regulars } from "./night";
-import { pour, spice, round } from "./drinks";
+import { spiceRadius, pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
 export async function art(withClub = false) {
@@ -187,27 +188,8 @@ export function draw(
     ready ? mint : gold,
   );
   drawWine(c, s.specials, reduce);
-  if (s.upgrades[spice]) {
-    const r = 95 + s.upgrades[spice] * 18;
-    circle(s.p.x, s.p.y, r, "#48833780", 1);
-    c.fillStyle = "#71d65225";
-    c.fill();
-    for (let i = 0; i < 14; i++) {
-      const a = s.time * 0.6 + i * 2.4;
-      c.beginPath();
-      c.ellipse(
-        s.p.x + Math.cos(a) * r * 0.93,
-        s.p.y + Math.sin(a) * r * 0.93,
-        6,
-        2.6,
-        a + 1,
-        0,
-        Math.PI * 2,
-      );
-      c.fillStyle = "#4b9528ad";
-      c.fill();
-    }
-  }
+  const radius = spiceRadius(s.upgrades[spice]);
+  if (radius) aroma(c, s.p.x, s.p.y, radius, reduce ? 0 : s.time);
   for (const h of s.hazards) {
     circle(h.x, h.y, h.r, "#a80c41", 2);
     c.fillStyle = "#ff205738";
@@ -251,14 +233,51 @@ export function draw(
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
     const look = id < 4 ? s.drinks.getLook(s) : 0;
-    if (id < 4 && (e.cut || (s.costume && !look))) {
-      const pose = e.cut && !s.moving ? 3 : id;
-      const bounds = e.cut ? [0, 145, 300, 469, 640] : [0, 141, 293, 458, 640];
+    if (id < 4 && e.cut) {
+      // Match the owner's 64px grid: crown at 2, collar at 21, feet at 62.
+      const pose = s.moving ? id : 3;
+      const bounds = [0, 145, 300, 469, 640];
+      const left = bounds[pose],
+        width = bounds[pose + 1] - left;
+      const neck = [80, 231, 402, 553][pose] - left;
+      const collar = [32, 35, 35, 34][pose];
+      const pivot = [0, 5, 5, 0][pose];
+      c.translate(0, -size * 0.64 - bob);
+      c.scale(size / 64, size / 64);
+      // Keep the collar fixed while tapering from the hat to the shoulders.
+      const strip = (
+        top: number,
+        end: number,
+        y: number,
+        h: number,
+        scale: number,
+      ) => {
+        c.drawImage(
+          images[7],
+          left,
+          top,
+          width,
+          end - top,
+          pivot - neck * scale,
+          y,
+          width * scale,
+          h,
+        );
+      };
+      strip(0, collar - 7, 1, 16, 0.56);
+      strip(collar - 7, collar, 17, 4, 0.49);
+      strip(collar, 160, 21, 43, 0.41);
+      c.restore();
+      return;
+    }
+    if (id < 4 && s.costume && !look) {
+      const pose = id;
+      const bounds = [0, 141, 293, 458, 640];
       const width = bounds[pose + 1] - bounds[pose];
       c.drawImage(
         images[7],
         bounds[pose],
-        e.cut ? 0 : 160,
+        160,
         width,
         160,
         (-size * width) / 320,
@@ -364,6 +383,13 @@ export function draw(
       g.flash > 0,
       step,
     );
+    if (
+      radius &&
+      !e.cut &&
+      g.dazed <= 0 &&
+      (g.x - p.x) ** 2 + (g.y - p.y) ** 2 < radius * radius
+    )
+      slowMark(c, Math.round(g.x), Math.round(g.y + size * 0.24));
     if (big || g.hp < g.max) {
       const w = big ? 64 : 25;
       rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);

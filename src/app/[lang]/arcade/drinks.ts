@@ -163,3 +163,5 @@ export function pour(c: CanvasRenderingContext2D, s: Shift) {
   }
   c.restore();
 }
+
+export const spiceRadius = (level: number) => (level ? 95 + 18 * level : 0);
