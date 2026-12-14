@@ -58,11 +58,14 @@ export class BattleLoop {
         gain.disconnect();
       };
       source.start(0, cueAge ?? this.offset);
-      this.playing = { source, gain, start: ctx.currentTime };
+      this.playing = { source, gain, start: ctx.currentTime - (cueAge ?? 0) };
     }
     return true;
   }
   // Selection pauses the game clock, but the bar theme keeps playing.
+  phase() {
+    return this.playing ? this.playbackBeats() % 1 : undefined;
+  }
   playbackBeats() {
     const elapsed = this.playing
       ? this.playing.gain.context.currentTime - this.playing.start

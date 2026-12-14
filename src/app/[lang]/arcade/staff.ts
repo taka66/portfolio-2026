@@ -159,13 +159,13 @@ export class Staff {
     }
     if (this.invited.length && t >= this.cheersAt) {
       const guests = this.invited.filter((g) => g.hp > 0);
-      this.invited = [];
       s.earned["staff-denim"] += guests.length;
       s.spotlight.shots += guests.length;
       s.spotlight.gain(t, guests.length * 2);
       this.shotMarks = guests.map(({ x, y }) => ({ x, y }));
       for (const g of guests)
         s.damage(g, s.power * (1.8 + 0.65 * u[toast]), staffSource);
+      this.invited = [];
       if (guests.length) s.sound("cheers");
       if (guests.length >= 3 && u[mine]) {
         s.earned.nap++;

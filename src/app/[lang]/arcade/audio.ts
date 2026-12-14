@@ -442,6 +442,10 @@ export class Mixer {
       }
     }
   }
+  beatPhase() {
+    if (!this.enabled || this.ctx?.state !== "running") return;
+    return (this.cue ?? this.active)?.phase();
+  }
   music(s: Shift) {
     if (s.floor.club && s.djSet.quiet && s.mode === "play") {
       this.endCue();

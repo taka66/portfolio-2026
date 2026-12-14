@@ -561,6 +561,74 @@ export function draw(
         );
     }
   }
+  const traits = s.traits;
+  for (const b of traits.buddies) {
+    const x = Math.round(b.x),
+      y = Math.round(b.y);
+    const clink = b.clink > s.time;
+    circle(x, y + 13, 16, "#ff75b8", 2);
+    person(b.skin, x, y, b.dir, 50, 0, false, reduce ? 0 : b.step);
+    c.save();
+    c.translate(x, y - 40);
+    c.fillStyle = "#ff5594";
+    for (const [i, row] of [
+      "0110110",
+      "1111111",
+      "1111111",
+      "0111110",
+      "0011100",
+      "0001000",
+    ].entries())
+      for (let j = 0; j < 7; j++)
+        if (row[j] === "1") c.fillRect(j * 2 - 7, i * 2, 2, 2);
+    rect(-11, 14, 22, 3, ink);
+    rect(-10, 15, Math.ceil((20 * (b.until - s.time)) / 7), 1, "#ff9fc8");
+    c.restore();
+    projectile(
+      c,
+      props,
+      "shot",
+      clink ? 24 : 16,
+      x + b.dir * 17,
+      y - (clink ? 20 : 4),
+    );
+  }
+  if (s.isDj && traits.pulse) {
+    const pulse = traits.pulse,
+      age = (s.time - pulse.born) / 0.42;
+    if (age < 1) {
+      c.save();
+      c.globalAlpha = 1 - age;
+      const size = reduce ? pulse.radius : pulse.radius * (1 - (1 - age) ** 3);
+      circle(pulse.x, pulse.y, size, "#35fff2", 3);
+      circle(pulse.x, pulse.y, size * 0.89, "#fb54be", 2);
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        rect(
+          pulse.x + Math.round(Math.cos(a) * size) - 2,
+          pulse.y + Math.round(Math.sin(a) * size) - 2,
+          4,
+          4,
+          "#ffffff",
+        );
+      }
+      c.restore();
+    }
+  }
+  if (s.time < traits.until) {
+    const ready = traits.nextCounter <= s.time;
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 + (reduce ? 0 : s.time * 3);
+      rect(
+        p.x + Math.round(Math.cos(a) * 30) - 2,
+        p.y + Math.round(Math.sin(a) * 18) - 2,
+        4,
+        ready ? 7 : 3,
+        ready ? gold : "#d77452",
+      );
+    }
+    text(en ? "DRUNKEN FIST" : "酔拳", p.x, p.y - 62, gold, 14);
+  }
   if (!s.isDj && !s.isStaff) drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -623,6 +691,18 @@ export function draw(
   const hpY = p.y + (s.isDj || s.isStaff ? 35 : 28);
   rect(p.x - 19, hpY, 38, 6, ink);
   rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
+  if (s.time < traits.until) {
+    rect(p.x - 19, hpY + 7, 38, 4, ink);
+    rect(p.x - 18, hpY + 8, Math.ceil((traits.until - s.time) * 6), 2, gold);
+  } else if (s.isDj || traits.cups) {
+    const count = s.isDj ? 4 : 3,
+      lit = s.isDj ? traits.groove : traits.cups;
+    for (let i = 0; i < count; i++) {
+      const x = p.x - count * 5 + i * 10;
+      rect(x, hpY + 7, 9, 5, ink);
+      rect(x + 1, hpY + 8, 7, 3, i < lit ? (s.isDj ? mint : gold) : "#524566");
+    }
+  }
   for (let i = 0; i < s.iceCount; i++) {
     const a = orbit(s.time, i, s.iceCount);
     c.save();

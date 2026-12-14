@@ -22,6 +22,7 @@ import {
 } from "./staff";
 import { saveSlip } from "./slip";
 import { superRecipe } from "./ultimate";
+import { traitSource } from "./traits";
 import { spotlightSource } from "./spotlight";
 import { GuestBook, skillProgress } from "./GuestBook";
 import { roles, mergeCounts, addCounts } from "./guests";
@@ -346,6 +347,7 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    if (shift.isDj) shift.traits.musicPhase = () => audio.current?.beatPhase();
     ticket.current =
       !daily && !demo() && selected === "bar" ? beginRun(lead(shift)) : null;
     shift.anniversary =
@@ -555,6 +557,7 @@ export default function Game({ en }: { en: boolean }) {
       Object.assign(shift.guests[0], shift.p, { hp: 500 });
     }
     if (preview() === "staff-skills") {
+      shift.cool = 1.1;
       for (const id of [staffToast, bike, shaker, mine]) shift.upgrades[id] = 1;
       shift.time = 2;
       shift.hp -= 8;
@@ -563,6 +566,8 @@ export default function Game({ en }: { en: boolean }) {
         const a = (i * Math.PI * 2) / 9;
         shift.add(2, a);
         Object.assign(shift.guests.at(-1)!, {
+          hp: 32,
+          max: 32,
           x: shift.p.x + Math.cos(a) * 122,
           y: shift.p.y + Math.sin(a) * 122,
         });
@@ -579,18 +584,24 @@ export default function Game({ en }: { en: boolean }) {
       shift.staff.nextToss = 4.2;
     }
     if (preview() === "dj-skills" || preview() === "mune-skills") {
+      shift.time = 2;
       if (preview() === "mune-skills") {
         shift.upgrades[riff] = shift.upgrades[stir] = 2;
+        shift.traits.cups = 2;
+        shift.upgrade(round);
       } else
         shift.upgrades[sway] = shift.upgrades[slips] = shift.upgrades[bass] = 1;
-      shift.time = 2;
       for (let i = 0; i < 10; i++) {
         const angle = (i * Math.PI) / 5;
         shift.add(2, angle);
         const guest = shift.guests[shift.guests.length - 1];
         guest.x = shift.p.x + Math.cos(angle) * 105;
         guest.y = shift.p.y + Math.sin(angle) * 105;
-        if (preview() === "mune-skills") guest.hp = guest.max = 240;
+        guest.hp = guest.max = preview() === "mune-skills" ? 240 : 600;
+      }
+      if (shift.isDj) {
+        shift.traits.groove = 2;
+        shift.hurt = 10;
       }
       shift.djSkills.nextBass = 1 + shift.time;
       shift.djSkills.nextTickets = 1.7 + shift.time;
@@ -2017,17 +2028,17 @@ export default function Game({ en }: { en: boolean }) {
                           {s.who}　
                           {s.who === "Mune"
                             ? t(
-                                "自分も一杯で酔い度アップ。覚醒中は連投が加速。",
-                                "Drink to charge a rapid-fire round.",
+                                "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
+                                "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
                               )
                             : s.who === "Megu"
                               ? t(
-                                  "乾杯で酒欲アップ。覚醒すると周りの客が一斉に乾杯。",
-                                  "Serve shots to trigger a mass toast.",
+                                  "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
+                                  "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
                                 )
                               : t(
-                                  "10コンボから熱狂が加速。覚醒すると全方向に音波。",
-                                  "Chain 10 hits to build toward a sound blast.",
+                                  "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
+                                  "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
                                 )}
                         </p>
                         <p>
@@ -2282,21 +2293,37 @@ export default function Game({ en }: { en: boolean }) {
                                           ? t("乾杯リレー", "Cheers")
                                           : i === secretSource
                                             ? s.skill?.name[+en]
-                                            : i >= spotlightSource
-                                              ? [
-                                                  t("覚醒", "Awakening"),
-                                                  t("連携", "Team"),
-                                                  t("合成", "Fusion"),
-                                                ][i - spotlightSource]
-                                              : i >= muneSource
-                                                ? muneMenu[i - muneSource][+en]
-                                                : i >= staffSource
-                                                  ? staffMenu[i - staffSource][
+                                            : i === traitSource
+                                              ? s.who === "Mune"
+                                                ? t("酔拳", "Drunken fist")
+                                                : s.who === "Megu"
+                                                  ? t(
+                                                      "飲み友達",
+                                                      "Drinking buddies",
+                                                    )
+                                                  : t(
+                                                      "フロア支配",
+                                                      "Floor control",
+                                                    )
+                                              : i >= spotlightSource
+                                                ? [
+                                                    t("覚醒", "Awakening"),
+                                                    t("連携", "Team"),
+                                                    t("合成", "Fusion"),
+                                                  ][i - spotlightSource]
+                                                : i >= muneSource
+                                                  ? muneMenu[i - muneSource][
                                                       +en
                                                     ]
-                                                  : i >= djSource
-                                                    ? djMenu[i - djSource][+en]
-                                                    : menu[i][+en]}
+                                                  : i >= staffSource
+                                                    ? staffMenu[
+                                                        i - staffSource
+                                                      ][+en]
+                                                    : i >= djSource
+                                                      ? djMenu[i - djSource][
+                                                          +en
+                                                        ]
+                                                      : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>

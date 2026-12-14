@@ -27,6 +27,7 @@ export class Drinks {
     if (id === mule) this.nextKick = 0;
     if (id === round) {
       if (!s.isStaff && !s.isDj) s.spotlight.gain(s.time, 30);
+      s.traits.sip(s);
       this.sip = 1.2;
       s.fx(s.p, 50, "#ff9e48", "CHEERS!", 0.9);
       s.sound("pop");

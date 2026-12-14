@@ -1,7 +1,8 @@
+import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
 import { counts } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
-import { Spotlight, signature, spotlightSource } from "./spotlight";
+import { Spotlight, signature } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
 import { MuneSkills, muneMenu, riff, stir } from "./mune";
@@ -376,7 +377,8 @@ export class Shift {
   get isStaff() {
     return this.hero === crew.staff;
   }
-  totals = Array(spotlightSource + 3).fill(0) as number[];
+  traits = new Traits();
+  totals = Array(traitSource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -552,6 +554,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.time < this.traits.until ? 1.24 : 1 + 0.06 * this.traits.cups) *
       (this.spotlight.active && !this.isStaff && !this.isDj ? 1.35 : 1) *
       (this.floor.bonus.has(2) ? 1.15 : 1) *
       (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
@@ -742,6 +745,7 @@ export class Shift {
     }
     const elite = g.kind === 4;
     this.kills++;
+    this.traits.recruit(this, g);
     if (this.isStaff) this.earned.ramen++;
     if (g.vip && !this.endless && !this.daily) {
       this.vipKills++;
@@ -811,6 +815,7 @@ export class Shift {
         this.earned.fever++;
         if (this.upgrades[round]) {
           this.drinks.sip = 1.2;
+          this.traits.sip(this);
           this.spotlight.gain(this.time, 5);
         }
       }
@@ -1085,9 +1090,13 @@ export class Shift {
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
     const sway =
-      (this.night.rushUntil > this.time
-        ? 0
-        : u[round] + (this.encore.sway > this.time ? 2 : 0)) *
+      (this.time < this.traits.until
+        ? 0.72
+        : this.night.rushUntil > this.time
+          ? 0
+          : u[round] +
+            this.traits.cups * 0.28 +
+            (this.encore.sway > this.time ? 2 : 0)) *
       0.145 *
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
@@ -1274,6 +1283,7 @@ export class Shift {
       }
     }
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
+    this.traits.tick(this, clockStep);
     if (this.isStaff) this.staff.tick(this, dt);
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
@@ -1498,6 +1508,7 @@ export class Shift {
         !this.staff.riding &&
         dist(p, g) < g.r + 8
       ) {
+        if (this.traits.counter(this)) continue;
         if (this.takeHit(g.kind === 4 ? 25 : 10, 0.78, 0.15)) return;
       }
     }

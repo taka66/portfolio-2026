@@ -74,7 +74,7 @@ export class DjSkills {
         ...p,
         side,
         age: 0,
-        range: 132 + level * 28,
+        range: 132 + level * 28 + s.traits.groove * 12,
         half: 31 + level * 10,
         power: s.power * (0.65 + 0.65 * level),
         hit: new Set(),
@@ -88,7 +88,8 @@ export class DjSkills {
         (g) =>
           g.hp > 0 &&
           Math.abs(g.y - p.y) <= 31 + 10 * u[sway] + g.r &&
-          Math.abs(g.x - p.x) <= 132 + 28 * u[sway] + g.r,
+          Math.abs(g.x - p.x) <=
+            132 + 28 * u[sway] + s.traits.groove * 12 + g.r,
       )
     ) {
       wave(-1);
@@ -121,7 +122,9 @@ export class DjSkills {
     if (this.waves.length) this.waves = this.waves.filter((w) => w.age < 0.32);
     if (u[bass] && time >= this.nextBass) {
       const level = u[bass],
-        r = (92 + level * 20) * (unlockedGoal(s.mastery, "bass") ? 1.15 : 1);
+        r =
+          (92 + level * 20 + s.traits.groove * 8) *
+          (unlockedGoal(s.mastery, "bass") ? 1.15 : 1);
       const near = guests.filter(
         (g) => g.hp > 0 && Math.hypot(g.x - p.x, g.y - p.y) <= r + g.r,
       );
