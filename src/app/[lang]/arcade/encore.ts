@@ -2,8 +2,10 @@ import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
 export const director = 19;
 export const ranks = ["D", "C", "B", "A", "S", "SS", "SSS"];
+export const milestones = [5, 10, 20, 40, 75, 120];
+export const comboWindow = 2.5;
 export function grade(n: number) {
-  return ranks[[5, 10, 20, 40, 75, 120].filter((t) => n >= t).length];
+  return ranks[milestones.filter((t) => n >= t).length];
 }
 export const roles = [
   ["終電ダッシュ", "Sprinter"],
@@ -58,7 +60,20 @@ export class Encore {
   flash = 0;
   wet?: Point & { until: number };
   finish = 0;
-  evolution?: readonly string[];
+  rankUntil = 0;
+  private queue: (readonly string[])[] = [];
+  get evolution() {
+    return this.queue[0];
+  }
+  announceRecipe(g: Shift, name: readonly string[]) {
+    this.queue.push(name);
+    if (this.queue.length === 1) this.startRecipe(g);
+  }
+  private startRecipe(g: Shift) {
+    this.until = g.time + 1.55;
+    g.sound("mix");
+    g.fx(g.p, 115, "#ffcf49", "", 0.6);
+  }
   until = 0;
   nextElite = 640;
 
@@ -79,6 +94,10 @@ export class Encore {
   }
   tick(g: Shift, dt: number) {
     const { time: t, p, upgrades: u } = g;
+    if (this.queue.length && t >= this.until) {
+      this.queue.shift();
+      if (this.queue.length) this.startRecipe(g);
+    }
     this.flights = this.flights.filter((f) => t - f.born < 0.42);
     if (
       this.magnet &&

@@ -1,3 +1,4 @@
+import { grade, comboWindow, milestones } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
@@ -562,9 +563,62 @@ export function draw(
         rect(x, y, 3, y < vh / 2 ? 26 : -26, "white");
       }
   }
-  if (e.evolution && s.time < e.until) {
-    rect(0, vh * 0.68 - 29, vw, 46, ink);
-    text("NEW  /  " + e.evolution[+en], vw / 2, vh * 0.68, gold, 19);
+  if (s.chain > 1 && !e.finish && !s.intro) {
+    const glow = s.time < e.rankUntil;
+    const next = milestones.find((n) => n > s.chain);
+    const color = s.chain >= 40 ? gold : mint;
+    const y = vh * 0.27;
+    const x = 55;
+    const bump = glow && !reduce ? Math.ceil((e.rankUntil - s.time) * 8) : 0;
+    rect(9, y - 37, 92, 65, "#100d23df");
+    rect(9, y - 37, 3, 65, color);
+    if (glow) rect(12, y - 37, 89, 3, color);
+    text(grade(s.chain), x, y - 8, color, 22 + bump);
+    text(
+      next ? s.chain + " / " + next : s.chain + " HIT",
+      x,
+      y + 11,
+      "white",
+      12,
+    );
+    rect(17, y + 17, 76, 5, "#604562");
+    rect(
+      17,
+      y + 17,
+      Math.ceil(76 * clamp(s.comboTime / comboWindow, 0, 1)),
+      5,
+      s.comboTime < 0.6 ? pink : color,
+    );
+  }
+  if (e.evolution && s.time < e.until && !e.finish && !s.intro) {
+    const y = vh * 0.74,
+      half = Math.min(vw * 0.46, 178);
+    const k = reduce
+      ? 1
+      : Math.min(1, (1.55 - e.until + s.time) * 9, (e.until - s.time) * 7);
+    c.save();
+    c.globalAlpha = clamp(k, 0, 1);
+    rect(vw / 2 - half, y - 30, half * 2, 57, "#140d25ee");
+    for (const sign of [-1, 1]) {
+      rect(vw / 2 + sign * 55, y - 17, sign * (half - 64), 2, gold);
+      for (let j = 0; j < 3; j++)
+        rect(
+          vw / 2 + sign * (half - 9 + j * 4),
+          y + 13 - j * 7,
+          sign * 5,
+          6,
+          mint,
+        );
+    }
+    text("MIX  READY", vw / 2, y - 12, mint, 11);
+    text(
+      e.evolution[+en],
+      vw / 2,
+      y + 15,
+      gold,
+      Math.min(20, (half * 1.55) / e.evolution[+en].length),
+    );
+    c.restore();
   }
   if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
   const boss = s.finale;

@@ -77,6 +77,18 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "rank" || id === "top" || id === "mix") {
+      const notes =
+        id === "mix"
+          ? [67, 71, 74, 79, 83]
+          : id === "top"
+            ? [76, 79, 83, 88]
+            : [72, 79];
+      notes.forEach((n, i) =>
+        this.note(hz(n), 0.16, 0.044, "triangle", i * 0.057),
+      );
+      return;
+    }
     if (id === "stop") this.note(480, 0.74, 0.1, "triangle", 0, 38);
     if (id === "crit") this.note(960, 0.105, 0.068, "square", 0, 100);
     if (id === "bass") {

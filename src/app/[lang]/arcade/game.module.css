@@ -833,3 +833,25 @@
     clip-path: inset(0);
   }
 }
+.shell .choices button[data-mix] {
+  border-color: #ffdb73;
+  background: linear-gradient(155deg, #493123, #1c112c 62%);
+  box-shadow:
+    0 4px #a05c23,
+    inset 0 0 0 2px #71441b;
+}
+.shell .choices .mix {
+  grid-column: 1/-1;
+  align-self: end;
+  color: #ffdb73;
+  font-size: 13px;
+  line-height: 1.45;
+  border-top: 1px dashed #e9b75599;
+  padding-top: 5px;
+}
+.mix em {
+  display: block;
+  font-style: normal;
+  color: #fff5da;
+  font-weight: 500;
+}

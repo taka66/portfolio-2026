@@ -1,7 +1,7 @@
 import { balance, buy, restore } from "./ledger";
 import { booth } from "./night";
 import { expect, it, vi } from "vitest";
-import { Shift, duration, caps } from "./game";
+import { Shift, duration, caps, finishes, bottleEvolution } from "./game";
 const run = (g: Shift, n: number, x = 0) => {
   for (let i = 0; i < n; i++) g.tick(1 / 60, x, 0);
 };
@@ -489,4 +489,54 @@ it("freezes nearby customers with tea on ice", () => {
   run(g, 1);
   expect(g.guests[0].dazed).toBeGreaterThan(1);
   expect(g.totals[13]).toBeGreaterThan(0);
+});
+it("shows both simultaneous mixes in order and holds their timers on pause", () => {
+  const g = new Shift();
+  g.time = 2;
+  g.spawn = 10;
+  g.upgrades[9] = g.upgrades[10] = 1;
+  const ready = finishes(g.upgrades, 3);
+  expect(ready).toHaveLength(2);
+  g.upgrade(3);
+  expect(g.encore.evolution).toEqual(ready[0].name);
+  g.mode = "pause";
+  run(g, 120);
+  expect(g.encore.evolution).toEqual(ready[0].name);
+  g.mode = "play";
+  run(g, 94);
+  expect(g.encore.evolution).toEqual(ready[1].name);
+  run(g, 94);
+  expect(g.encore.evolution).toBeUndefined();
+  expect(finishes(g.upgrades, 3)).toHaveLength(0);
+});
+it("previews the cascade only when a rare double upgrade crosses its threshold", () => {
+  const g = new Shift();
+  g.upgrades[3] = 3;
+  g.upgrades[0] = 1;
+  expect(finishes(g.upgrades, 0)).toHaveLength(0);
+  expect(finishes(g.upgrades, 0, 2).map((r) => r.name)).toEqual([
+    bottleEvolution.name,
+  ]);
+  g.mode = "pick";
+  g.choices = [0];
+  g.rareChoice = 0;
+  g.pick(0);
+  expect(g.cascade).toBe(true);
+  expect(g.encore.evolution).toEqual(bottleEvolution.name);
+});
+it("signals S once when crossing forty and clears the chain after inactivity", () => {
+  const g = new Shift();
+  g.time = 1;
+  g.spawn = 8;
+  g.chain = 39;
+  g.sound = vi.fn();
+  for (let i = 0; i < 2; i++) {
+    g.add(0);
+    g.damage(g.guests[i], 999);
+  }
+  expect(
+    vi.mocked(g.sound).mock.calls.filter(([id]) => id === "top"),
+  ).toHaveLength(1);
+  run(g, 160);
+  expect(g.chain).toBe(0);
 });

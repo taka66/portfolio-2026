@@ -1,4 +1,4 @@
-import { Encore, director } from "./encore";
+import { Encore, director, milestones, comboWindow } from "./encore";
 import { Vault } from "./vault";
 import { water, club } from "./walk";
 import { Night, regulars } from "./night";
@@ -229,6 +229,24 @@ export const bottleEvolution = {
   requires: [0, 3],
   level: 3,
 } as const;
+export const combos = [
+  ...recipes.map((r) => ({ ...r, level: 1 })),
+  {
+    ...bottleEvolution,
+    base: bottleEvolution.requires[0],
+    partner: bottleEvolution.requires[1],
+    effect: ["瓶が次の客へ連鎖する", "Bottles chain to nearby guests"] as const,
+  },
+];
+export function finishes(levels: readonly number[], id: number, amount = 1) {
+  return combos.filter(
+    ({ base, partner, level }) =>
+      (id === base || id === partner) &&
+      levels[id] < level &&
+      levels[id] + amount >= level &&
+      levels[id === base ? partner : base] >= level,
+  );
+}
 export type Point = { x: number; y: number };
 export type Guest = Point & {
   role?: number;
@@ -268,6 +286,9 @@ type Fx = Point & {
 };
 export type Sound =
   | "stop"
+  | "rank"
+  | "top"
+  | "mix"
   | "crit"
   | "bass"
   | "hit"
@@ -516,7 +537,11 @@ export class Shift {
     }
     this.chain++;
     this.peak = Math.max(this.peak, this.chain);
-    this.comboTime = 2.5;
+    this.comboTime = comboWindow;
+    if (milestones.includes(this.chain)) {
+      this.encore.rankUntil = this.time + 0.64;
+      this.sound(this.chain >= 40 ? "top" : "rank");
+    }
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
     this.sound("glass");
     if (!this.fever)
@@ -644,27 +669,16 @@ export class Shift {
     this.fx(this.p, 65, "#51fff4");
   }
   upgrade(i: number) {
-    const hadCascade = this.cascade;
-    if (i === 8) this.hp = Math.min(this.maxHp, this.hp + 35);
-    else this.upgrades[i]++;
-    for (const { base, partner, name } of recipes) {
-      if (
-        (i === base || i === partner) &&
-        this.upgrades[i] === 1 &&
-        this.upgrades[base] &&
-        this.upgrades[partner]
-      ) {
-        this.encore.evolution = name;
-        this.encore.until = this.time + 1.5;
-        this.specials.reset(base);
-        this.specials.reset(partner);
-        this.fx(this.p, 115, "#ffcf49", name[1], 1.25);
-        this.sound("fever");
-      }
+    if (i === 8) {
+      this.hp = Math.min(this.maxHp, this.hp + 35);
+      return;
     }
-    if (!hadCascade && this.cascade) {
-      this.fx(this.p, 145, "#ffc047", bottleEvolution.name[1], 1.25);
-      this.sound("fever");
+    const completed = finishes(this.upgrades, i);
+    this.upgrades[i]++;
+    for (const { name, base, partner } of completed) {
+      this.encore.announceRecipe(this, name);
+      this.specials.reset(base);
+      this.specials.reset(partner);
     }
     this.specials.reset(i);
     this.drinks.reset(this, i);

@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { achievements, badges, dailySeed, grade, director } from "./encore";
+import { achievements, badges, dailySeed, director } from "./encore";
 import { shirt, diva, round } from "./drinks";
-import { Shift, menu, duration, recipes, bottleEvolution } from "./game";
+import { Shift, menu, duration, recipes, combos, finishes } from "./game";
 import { art, draw, type Stick } from "./draw";
 import { Mixer } from "./audio";
 import { balance, buy, fittings, restore, type Ledger } from "./ledger";
@@ -22,6 +22,7 @@ function preview() {
 }
 function demo() {
   return (
+    preview() === "mix" ||
     preview() === "director" ||
     preview() === "closing" ||
     preview() === "showtime" ||
@@ -126,6 +127,21 @@ export default function Game({ en }: { en: boolean }) {
       shift.daily = shift.seed = day;
       shift.street = false;
       shift.upgrades[[1, 3, 4, 5, 9, 10, 11][day % 7]] = 1;
+    }
+    if (preview() === "mix") {
+      shift.upgrades[9] = shift.upgrades[10] = 1;
+      shift.level = 1;
+      shift.upgrades[3] = 0;
+      shift.cool = 1;
+      shift.specials.timers.fill(1);
+      shift.xp = shift.need;
+      shift.chain = shift.peak = 38;
+      shift.comboTime = 2.5;
+      shift.add(0, 0);
+      shift.add(0, 0.2);
+      shift.guests.forEach((a, i) =>
+        Object.assign(a, { x: shift.p.x + 80, y: shift.p.y + i * 21, hp: 1 }),
+      );
     }
     if (preview() === "director") {
       shift.time = 180;
@@ -617,7 +633,7 @@ export default function Game({ en }: { en: boolean }) {
               {hud.fever
                 ? "FEVER!"
                 : hud.chain > 1
-                  ? grade(hud.chain) + "  " + hud.chain + " COMBO"
+                  ? hud.chain + " COMBO"
                   : "LAST CALL"}
             </span>
           </div>
@@ -648,97 +664,102 @@ export default function Game({ en }: { en: boolean }) {
                 {mode === "pick" ? (
                   <>
                     <div className={css.choices}>
-                      {s.choices.map((id, i) => (
-                        <button
-                          key={id}
-                          onClick={() => pick(id)}
-                          className={id === s.rareChoice ? css.rare : undefined}
-                        >
-                          {id === director ? (
-                            <span
-                              className={css.preview}
-                              style={{
-                                background:
-                                  "url(/arcade/costumes.webp) 100% 0 / 400% 200%",
-                              }}
-                            />
-                          ) : id === diva || id === shirt ? (
-                            <span
-                              className={css.preview}
-                              style={{
-                                backgroundImage:
-                                  id === diva
-                                    ? "url(/arcade/diva.webp)"
-                                    : "url(/arcade/manager.webp)",
-                                backgroundPosition:
-                                  id === diva
-                                    ? "0 0"
-                                    : s.upgrades[shirt]
-                                      ? "0 100%"
-                                      : "0 50%",
-                                backgroundSize:
-                                  id === diva ? "400% 100%" : "400% 300%",
-                              }}
-                            />
-                          ) : (
-                            <span>{menu[id][4]}</span>
-                          )}
-                          <strong>
-                            {i + 1}.{" "}
-                            {id === shirt
-                              ? s.upgrades[shirt]
-                                ? t("上裸になる", "Shirt off")
-                                : t("タンクトップ 66", "Tank top 66")
-                              : menu[id][en ? 1 : 0]}{" "}
-                            {id === 8
-                              ? ""
-                              : "Lv." +
-                                (s.upgrades[id] +
-                                  (id === s.rareChoice ? 2 : 1))}
-                          </strong>
-                          <small>{menu[id][en ? 3 : 2]}</small>
-                          {id === s.rareChoice && (
-                            <b className={css.recipe}>
-                              ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}
-                            </b>
-                          )}
-                          {(id === 0 || id === 3) &&
-                            s.upgrades[id] < bottleEvolution.level && (
+                      {s.choices.map((id, i) => {
+                        const complete = finishes(
+                          s.upgrades,
+                          id,
+                          id === s.rareChoice ? 2 : 1,
+                        );
+                        return (
+                          <button
+                            key={id}
+                            data-mix={complete.length > 0 || undefined}
+                            onClick={() => pick(id)}
+                            className={
+                              id === s.rareChoice ? css.rare : undefined
+                            }
+                          >
+                            {id === director ? (
+                              <span
+                                className={css.preview}
+                                style={{
+                                  background:
+                                    "url(/arcade/costumes.webp) 100% 0 / 400% 200%",
+                                }}
+                              />
+                            ) : id === diva || id === shirt ? (
+                              <span
+                                className={css.preview}
+                                style={{
+                                  backgroundImage:
+                                    id === diva
+                                      ? "url(/arcade/diva.webp)"
+                                      : "url(/arcade/manager.webp)",
+                                  backgroundPosition:
+                                    id === diva
+                                      ? "0 0"
+                                      : s.upgrades[shirt]
+                                        ? "0 100%"
+                                        : "0 50%",
+                                  backgroundSize:
+                                    id === diva ? "400% 100%" : "400% 300%",
+                                }}
+                              />
+                            ) : (
+                              <span>{menu[id][4]}</span>
+                            )}
+                            <strong>
+                              {i + 1}.{" "}
+                              {id === shirt
+                                ? s.upgrades[shirt]
+                                  ? t("上裸になる", "Shirt off")
+                                  : t("タンクトップ 66", "Tank top 66")
+                                : menu[id][en ? 1 : 0]}{" "}
+                              {id === 8
+                                ? ""
+                                : "Lv." +
+                                  (s.upgrades[id] +
+                                    (id === s.rareChoice ? 2 : 1))}
+                            </strong>
+                            <small>{menu[id][en ? 3 : 2]}</small>
+                            {id === s.rareChoice && (
                               <b className={css.recipe}>
-                                {t(
-                                  "連投と炭酸割りがLv.3で連鎖攻撃",
-                                  "Both bottle skills at Lv.3 enable chain hits",
-                                )}
+                                ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}
                               </b>
                             )}
-                          {recipes.map(({ base, partner, name, effect }) => {
-                            if (
-                              s.upgrades[id] ||
-                              (id !== base && id !== partner)
-                            )
-                              return null;
-                            const other = id === base ? partner : base;
-                            return (
-                              <b
-                                className={css.recipe}
-                                key={base + "-" + partner}
-                              >
-                                {s.upgrades[other] ? (
-                                  <>
-                                    ✦ {name[+en]}
-                                    <br />
-                                    {effect[+en]}
-                                  </>
-                                ) : (
-                                  <>
-                                    ＋{menu[other][+en]} → {name[+en]}
-                                  </>
-                                )}
+                            {complete.length > 0 ? (
+                              <b className={css.mix}>
+                                {t("この一手で完成", "MIX READY")}　×
+                                {complete.length}
+                                {complete.map((r) => (
+                                  <em key={r.name[1]}>
+                                    {r.name[+en]} · {r.effect[+en]}
+                                  </em>
+                                ))}
                               </b>
-                            );
-                          })}
-                        </button>
-                      ))}
+                            ) : (
+                              combos
+                                .filter(
+                                  (r) =>
+                                    (r.base === id || r.partner === id) &&
+                                    s.upgrades[id] < r.level,
+                                )
+                                .map((r) => {
+                                  const other =
+                                    r.base === id ? r.partner : r.base;
+                                  return (
+                                    <b className={css.recipe} key={r.name[1]}>
+                                      {r.level > 1
+                                        ? t("両方Lv.3", "Both Lv.3")
+                                        : ""}{" "}
+                                      ＋{menu[other][+en]} → {r.name[+en]}
+                                    </b>
+                                  );
+                                })
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                     <button
                       className={css.redraw}
@@ -768,26 +789,30 @@ export default function Game({ en }: { en: boolean }) {
                               "SECRET MENU　/　PAIR TO ACTIVATE",
                             )}
                           </label>
-                          {recipes.map(({ base, partner, name, effect }) => (
-                            <div key={base + "-" + partner}>
-                              <span>
-                                {s.upgrades[base] ? "✓ " : ""}
-                                {menu[base][+en]} ＋{" "}
-                                {s.upgrades[partner] ? "✓ " : ""}
-                                {menu[partner][+en]}
-                              </span>
-                              <strong
-                                className={
-                                  s.upgrades[base] && s.upgrades[partner]
-                                    ? css.ready
-                                    : undefined
-                                }
-                              >
-                                {name[+en]}
-                              </strong>
-                              <small>{effect[+en]}</small>
-                            </div>
-                          ))}
+                          {combos.map(
+                            ({ base, partner, name, effect, level }) => (
+                              <div key={base + "-" + partner}>
+                                <span>
+                                  {s.upgrades[base] >= level ? "✓ " : ""}
+                                  {menu[base][+en]} ＋{" "}
+                                  {s.upgrades[partner] >= level ? "✓ " : ""}
+                                  {menu[partner][+en]}
+                                  {level > 1 ? " (Lv.3 × 2)" : ""}
+                                </span>
+                                <strong
+                                  className={
+                                    s.upgrades[base] >= level &&
+                                    s.upgrades[partner] >= level
+                                      ? css.ready
+                                      : undefined
+                                  }
+                                >
+                                  {name[+en]}
+                                </strong>
+                                <small>{effect[+en]}</small>
+                              </div>
+                            ),
+                          )}
                           <small>
                             {t(
                               "VIPを倒すと引き直しが1回増えます",
