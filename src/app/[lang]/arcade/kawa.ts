@@ -75,9 +75,6 @@ export class Kawa {
   rested = false;
   remaining = 0;
   private startHp = 0;
-  get hpBeforeRest() {
-    return this.startHp;
-  }
   startRest(s: Shift) {
     this.rested = true;
     this.remaining = restDuration;

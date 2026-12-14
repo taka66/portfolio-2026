@@ -652,6 +652,21 @@ export function draw(
       74,
       74,
     );
+    if (!reduce && f === 2) {
+      c.save();
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3 + 1 - ((s.kawa.remaining * 1.6) % 1)) % 1;
+        c.globalAlpha = 1 - a;
+        rect(
+          Math.round(p.x + 1 + Math.sin(a * 6) * 2),
+          Math.round(p.y - 35 - 9 * a),
+          2,
+          2,
+          "#fffaf1",
+        );
+      }
+      c.restore();
+    }
   } else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
   else if (s.isStaff)
     drawStaff(
@@ -948,6 +963,15 @@ export function draw(
       );
     } else if (f.text)
       text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+  }
+  if (s.kawa.remaining) {
+    text(
+      en ? "SMOKE BREAK" : "大の字で一服",
+      clamp(p.x, left + 62, left + vw - 62),
+      Math.max(top + 48, p.y - 52),
+      gold,
+      14,
+    );
   }
   c.restore();
   c.save();
@@ -1296,43 +1320,6 @@ export function draw(
     reduce,
     text,
   );
-  if (s.kawa.remaining) {
-    const f = s.kawa.restFrame,
-      scale = Math.min(3, vw / 130, vh / 123);
-    rect(0, 0, vw, vh, "#110d22c9");
-    c.save();
-    c.translate(vw / 2, vh / 2);
-    c.scale(scale, scale);
-    text(en ? "SMOKE BREAK" : "大の字で一服", 0, -37, gold, 10);
-    c.drawImage(
-      images[images.length - 7],
-      (f % 2) * 64,
-      Math.floor(f / 2) * 64,
-      64,
-      64,
-      -32,
-      -32,
-      64,
-      64,
-    );
-    if (!reduce && f === 2) {
-      const age = 2.4 - s.kawa.remaining;
-      for (let i = 0; i < 3; i++) {
-        const a = (age * 1.6 + i / 3) % 1;
-        c.globalAlpha = 1 - a;
-        rect(
-          Math.round(1 + Math.sin(a * 6) * 2),
-          Math.round(-27 - 8 * a),
-          2,
-          2,
-          "#fffaf1",
-        );
-      }
-      c.globalAlpha = 1;
-    }
-    text("+" + (s.hp - s.kawa.hpBeforeRest) + " HP", 0, 41, mint, 11);
-    c.restore();
-  }
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();
