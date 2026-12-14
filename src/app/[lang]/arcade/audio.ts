@@ -36,6 +36,8 @@ export class Mixer {
   private lastTime = -1;
   private pitchStep = 0;
   private theme?: HTMLAudioElement;
+  private loopSource?: AudioBufferSourceNode;
+  private openingLoad?: AbortController;
   wake = () => {
     if (!this.enabled || document.hidden) return;
     const c = this.ctx;
@@ -45,10 +47,49 @@ export class Mixer {
   battle() {
     if (!this.enabled) return;
     if (this.ctx?.state === "running") {
-      if (this.theme) this.endOpening();
+      this.endOpening();
     } else if (!this.theme) this.opening();
   }
   opening() {
+    if (!this.enabled || this.loopSource || this.openingLoad) return;
+    const ctx = this.ctx;
+    // Use the audio clock for sample-accurate looping. Keep the immediate
+    // media-element path for devices still waiting for audio unlock.
+    if (!ctx || ctx.state !== "running" || this.theme) {
+      this.mediaOpening();
+      return;
+    }
+    const request = new AbortController();
+    this.openingLoad = request;
+    void fetch("/arcade/lounge.mp3", { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw Error("Opening unavailable");
+        return response.arrayBuffer();
+      })
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        if (request.signal.aborted) return;
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        gain.gain.value = 0.72;
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(gain).connect(ctx.destination);
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+        };
+        source.start();
+        this.loopSource = source;
+      })
+      .catch(() => {
+        if (!request.signal.aborted) this.mediaOpening();
+      })
+      .finally(() => {
+        if (this.openingLoad === request) this.openingLoad = undefined;
+      });
+  }
+  private mediaOpening() {
     if (this.theme) {
       if (this.theme.paused) void this.theme.play().catch(() => {});
       return;
@@ -62,6 +103,10 @@ export class Mixer {
     });
   }
   endOpening() {
+    this.openingLoad?.abort();
+    this.openingLoad = undefined;
+    this.loopSource?.stop();
+    this.loopSource = undefined;
     this.theme?.pause();
     this.theme = undefined;
   }

@@ -131,3 +131,49 @@ it("adds layers without resetting the song, then releases them gradually", () =>
   m.music(g);
   expect(m.intensity).toBe(2);
 });
+
+it("loops the decoded intro once and cancels pending playback at battle start", async () => {
+  const m = new Mixer();
+  const gain = { gain: { value: 0 }, connect: vi.fn() };
+  const source = {
+    start: vi.fn(),
+    stop: vi.fn(),
+    connect: () => gain,
+    loop: false,
+  };
+  const ctx = {
+    state: "running",
+    createGain: () => gain,
+    createBufferSource: () => source,
+    decodeAudioData: vi.fn().mockResolvedValue({}),
+  };
+  const load = vi
+    .fn()
+    .mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    });
+  vi.stubGlobal("fetch", load);
+  try {
+    m.ctx = ctx as unknown as AudioContext;
+    m.opening();
+    expect(load).not.toHaveBeenCalled();
+    m.enabled = true;
+    m.opening();
+    m.opening();
+    await vi.waitFor(() => expect(source.start).toHaveBeenCalledOnce());
+    expect(source.loop).toBe(true);
+    expect(load).toHaveBeenCalledOnce();
+    m.battle();
+    m.battle();
+    expect(source.stop).toHaveBeenCalledOnce();
+    m.opening();
+    m.battle();
+    await vi.waitFor(() =>
+      expect(ctx.decodeAudioData).toHaveBeenCalledTimes(2),
+    );
+    expect(source.start).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
