@@ -1,4 +1,4 @@
-import { calls, drawHoldout } from "./holdout";
+import { calls, drawBossScene } from "./holdout";
 import { drawRelay } from "./relay";
 import { dimRoom, drawHappening, drawEventHud } from "./happenings";
 import { crewNames } from "@/lib/sales";
@@ -36,7 +36,11 @@ import { booth, regulars } from "./night";
 import { spiceRadius, pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
-export async function art(withClub = false, staffLook?: StaffLook) {
+export async function art(
+  withClub = false,
+  staffLook?: StaffLook,
+  bossArt: Shift["bossArt"] = "holdout",
+) {
   loadSigns();
   return Promise.all(
     [
@@ -50,7 +54,7 @@ export async function art(withClub = false, staffLook?: StaffLook) {
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      "holdout",
+      bossArt,
       "relay",
       "mune-service",
       "awakening",
@@ -1004,11 +1008,12 @@ export function draw(
     text(en ? "CHEERS!" : "乾杯リレー", mid, y + 17, mint, 13);
     c.restore();
   }
-  if (s.holdout && (s.intro || e.finish)) {
-    drawHoldout(
+  if (s.finale && (s.intro || e.finish)) {
+    drawBossScene(
       c,
       images[images.length - (s.isStaff ? 9 : 6)],
-      e.finish ? 2 : s.holdout.second ? 1 : 0,
+      s.bossArt,
+      s.bossScene,
       e.finish || s.intro,
       vw,
       vh,
@@ -1034,49 +1039,6 @@ export function draw(
     const title = s.overtime
       ? "+" + s.overtime.lap + "  " + s.overtime.title[+en]
       : s.headliner[+en];
-    if (s.intro > 0) {
-      const slide = reduce ? 0 : Math.max(0, (s.intro - 1.8) / 0.3);
-      const mid = vh / 2;
-      rect(0, 0, vw, vh, "#110921bc");
-      rect(0, mid - 95, vw, 190, "#350d31");
-      for (let i = 0; i < 12; i++) {
-        rect(0, mid - 90 + i * 15, vw, 3, "#601337");
-        rect(
-          (i * 71 + (reduce ? 0 : s.intro * 320)) % vw,
-          mid - 90 + i * 15,
-          55,
-          3,
-          "#ff385f",
-        );
-      }
-      for (const y of [mid - 98, mid + 95]) rect(0, y, vw, 4, gold);
-      const margin = Math.min(105, vw * 0.22);
-      c.save();
-      c.translate(-left, -top);
-      if (s.floor.club)
-        drawFloorDj(
-          c,
-          images,
-          s.djSet.repeat ? 15 : 4,
-          left + margin,
-          top + mid,
-          Math.min(192, vw * 0.45),
-        );
-      else person(boss.skin, left + margin, top + mid + 24, 1, 164, 0, false);
-      c.restore();
-      const center = vw * 0.675 + slide * vw;
-      text("FINAL BOSS", center, mid - 26, gold, Math.min(vw * 0.086, 42));
-      text(title, center, mid + 13, "white", Math.min(vw * 0.062, 28));
-      text(
-        en ? "Beat the boss before closing!" : "閉店までにボスを倒せ！",
-        center,
-        mid + 50,
-        pink,
-        Math.min(18, vw * 0.039),
-      );
-      c.restore();
-      return;
-    }
     const width = Math.min(340, vw * 0.66);
     rect((vw - width) / 2 - 3, 28, width + 6, 12, ink);
     rect(

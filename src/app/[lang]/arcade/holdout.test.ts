@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { Shift } from "./game";
-import { drawHoldout } from "./holdout";
+import { drawBossScene } from "./holdout";
 function start(venue = "bar") {
   const g = new Shift();
   g.street = venue === "street";
@@ -79,14 +79,56 @@ it("keeps the three portraits in their own sprite rows at mobile sizes", () => {
     [320, 560],
     [680, 280],
   ])
-    for (let i = 0; i < 3; i++) {
-      drawHoldout(c, {} as HTMLImageElement, i, 1, w, h, false, true, noop);
-      const [, x, y, sw, sh, l, t, dw, dh] = drawImage.mock.calls.at(-1)!;
-      expect(x + sw).toBe(576);
-      expect(y).toBeGreaterThanOrEqual(i * 192);
-      expect(y + sh).toBeLessThanOrEqual((i + 1) * 192);
-      expect(l).toBeGreaterThanOrEqual(0);
-      expect(l + dw).toBeLessThanOrEqual(w);
-      expect(t + dh + 32).toBeLessThan(h);
-    }
+    for (const venue of ["holdout", "queen", "tai-boss"] as const)
+      for (let i = 0; i < 3; i++) {
+        drawBossScene(
+          c,
+          {} as HTMLImageElement,
+          venue,
+          i,
+          1,
+          w,
+          h,
+          false,
+          true,
+          noop,
+        );
+        const [, x, y, sw, sh, l, t, dw, dh] = drawImage.mock.calls.at(-1)!;
+        expect(x + sw).toBe(576);
+        expect(y).toBeGreaterThanOrEqual(i * 192);
+        expect(y + sh).toBeLessThanOrEqual((i + 1) * 192);
+        expect(l).toBeGreaterThanOrEqual(0);
+        expect(l + dw).toBeLessThanOrEqual(w);
+        expect(t + dh + 32).toBeLessThan(h);
+      }
+});
+it.each(["street", "club"])(
+  "shows all three %s scenes once and suspends the clock",
+  (venue) => {
+    const g = start(venue),
+      b = g.finale!;
+    expect(g.bossArt).toBe(venue === "street" ? "queen" : "tai-boss");
+    expect(g.bossScene).toBe(0);
+    const time = g.time;
+    while (g.intro > 0) g.tick(1 / 60, 0, 0);
+    if (venue === "street") {
+      b.hp = b.max / 2;
+      g.tick(1 / 60, 0, 0, true);
+    } else g.damage(b, b.max);
+    expect(g.bossScene).toBe(1);
+    expect(g.intro).toBeGreaterThan(0);
+    while (g.intro > 0) g.tick(1 / 60, 0, 0);
+    expect(g.time).toBe(time);
+    g.tick(1 / 60, 0, 0);
+    expect(g.intro).toBe(0);
+    g.damage(b, 100000);
+    expect(g.bossScene).toBe(2);
+    expect(g.encore.finish).toBe(1.25);
+    expect(g.vault.drops).toHaveLength(1);
+  },
+);
+it("loads Tai for the final tour stop regardless of the opening venue", () => {
+  const g = new Shift();
+  g.floor.tour = true;
+  expect(g.bossArt).toBe("tai-boss");
 });

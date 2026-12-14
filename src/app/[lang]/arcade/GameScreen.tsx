@@ -91,6 +91,9 @@ function isStaffPreview() {
   return preview() === "staff" || preview() === "staff-revive";
 }
 const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
+function bossPreview() {
+  return ["holdout", "queen", "tai-boss"].includes(preview() ?? "");
+}
 function demo() {
   return (
     ["super-mune", "super-megu", "super-tai"].includes(preview() ?? "") ||
@@ -121,7 +124,7 @@ function demo() {
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
     preview() === "dj-set" ||
-    preview() === "holdout" ||
+    bossPreview() ||
     preview() === "boss" ||
     preview() === "lemon"
   );
@@ -622,8 +625,10 @@ export default function Game({ en }: { en: boolean }) {
           y: g.p.y + 125 * Math.sin(i),
         });
       }
-    } else if (preview() === "holdout") {
-      shift.street = shift.floor.club = shift.floor.tour = false;
+    } else if (bossPreview()) {
+      shift.street = preview() === "queen";
+      shift.floor.club = preview() === "tai-boss";
+      shift.floor.tour = false;
       shift.boss = 4;
       shift.time = 559.6;
       shift.night.nextWave = 5;
@@ -838,7 +843,7 @@ export default function Game({ en }: { en: boolean }) {
     document.addEventListener("visibilitychange", blur);
     const toast = preview() === "toast";
     const service = preview() === "service" || preview() === "service-tai";
-    const showHoldout = preview() === "holdout";
+    const showBoss = bossPreview();
     const watchDj = preview() === "dj" || toast;
     art(
       !!(
@@ -847,6 +852,7 @@ export default function Game({ en }: { en: boolean }) {
         game.current?.floor.tour
       ),
       game.current?.isStaff ? look : undefined,
+      game.current?.bossArt,
     )
       .then((images) => {
         if (dead) return;
@@ -891,15 +897,19 @@ export default function Game({ en }: { en: boolean }) {
               else {
                 g.tick(1 / 60, x, y, reduced);
                 if (
-                  showHoldout &&
+                  showBoss &&
                   g.mode === "play" &&
                   g.finale &&
                   g.finale.hp > 0 &&
                   !g.intro
                 ) {
                   if (g.time >= 570) g.damage(g.finale, g.finale.max);
-                  else if (g.time >= 562.5)
-                    g.finale.hp = Math.min(g.finale.hp, g.finale.max / 2);
+                  else if (g.time >= 562.5) {
+                    if (g.floor.club) {
+                      if (!g.djSet.repeat) g.damage(g.finale, g.finale.max);
+                    } else
+                      g.finale.hp = Math.min(g.finale.hp, g.finale.max / 2);
+                  }
                 }
               }
               acc -= 1 / 60;

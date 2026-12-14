@@ -47,32 +47,81 @@ export class Holdout {
   }
 }
 
-const scenes = [
-  [
-    "FINAL BOSS",
-    "帰らない幹事",
-    "The Holdout",
-    "一曲だけ！ 一曲だけだから！",
-    "Just one song, I swear!",
+const scenes = {
+  queen: [
+    [
+      "FINAL BOSS",
+      "終電を止める女王",
+      "Midnight Queen",
+      "終電？ 私が止めとく！",
+      "I'll stop the last train!",
+    ],
+    [
+      "EXPRESS",
+      "まさかの通過",
+      "Nonstop Express",
+      "ちょっと！ 止まりなさいよ！",
+      "Hey! Hit the brakes!",
+    ],
+    [
+      "K.O.!",
+      "終電終了",
+      "Last train gone",
+      "……始発まで、もう一軒。",
+      "…One more bar till dawn.",
+    ],
   ],
-  [
-    "SIDE B",
-    "幹事、熱唱中",
-    "Power Ballad",
-    "サビからもう一回！",
-    "From the chorus, one more time!",
+  "tai-boss": [
+    [
+      "FINAL BOSS",
+      "泥酔DJ・Tai",
+      "DJ Tai",
+      "朝までいけるっしょ！",
+      "We can go all night!",
+    ],
+    [
+      "REMIX",
+      "もう一曲だけ！",
+      "One more track!",
+      "負けた分、ここで取り返す！",
+      "Time to win it all back!",
+    ],
+    [
+      "K.O.!",
+      "本日の音止め",
+      "Set over",
+      "……俺、水で。",
+      "…Just water for me.",
+    ],
   ],
-  [
-    "K.O.!",
-    "マイク回収！",
-    "Mic reclaimed!",
-    "……お会計、お願いします。",
-    "…Check, please.",
+  holdout: [
+    [
+      "FINAL BOSS",
+      "帰らない幹事",
+      "The Holdout",
+      "一曲だけ！ 一曲だけだから！",
+      "Just one song, I swear!",
+    ],
+    [
+      "SIDE B",
+      "幹事、熱唱中",
+      "Power Ballad",
+      "サビからもう一回！",
+      "From the chorus, one more time!",
+    ],
+    [
+      "K.O.!",
+      "マイク回収！",
+      "Mic reclaimed!",
+      "……お会計、お願いします。",
+      "…Check, please.",
+    ],
   ],
-];
-export function drawHoldout(
+};
+export function drawBossScene(
   c: CanvasRenderingContext2D,
   art: HTMLImageElement,
+  venue: Shift["bossArt"],
   row: number,
   remaining: number,
   vw: number,
@@ -81,8 +130,14 @@ export function drawHoldout(
   reduce: boolean,
   text: (t: string, x: number, y: number, col: string, size: number) => void,
 ) {
-  const [tag, ja, eng, line, english] = scenes[row];
-  const color = ["#ffd462", "#ff62c2", "#5dffe1"][row];
+  const [tag, ja, eng, line, english] = scenes[venue][row];
+  const color = (
+    venue === "queen"
+      ? ["#ffdb44", "#ff635e", "#78bfff"]
+      : venue === "tai-boss"
+        ? ["#55eaff", "#ff64c1", "#86eaff"]
+        : ["#ffd462", "#ff62c2", "#5dffe1"]
+  )[row];
   const mid = vw / 2,
     y = vh / 2,
     w = Math.min(570, vw * 0.94, vh * 1.7),
@@ -96,6 +151,23 @@ export function drawHoldout(
   c.fillStyle = color;
   c.fillRect(mid - w / 2 - 2, y - h / 2 - 3, w + 4, h + 6);
   c.drawImage(art, 0, row * 192 + 2, 576, 188, mid - w / 2, y - h / 2, w, h);
+  if (venue === "tai-boss" && row !== 2) {
+    for (let i = 0; i < 12; i++) {
+      const height =
+        (3 +
+          Math.round(
+            8 * Math.abs(Math.sin(i * 1.9 + (reduce ? 0 : remaining * 12))),
+          )) *
+        scale;
+      for (const side of [-1, 1])
+        c.fillRect(
+          mid + side * (86 + i * 5) * scale - 1,
+          y - h / 2 - 8 * scale - height,
+          3 * scale,
+          height,
+        );
+    }
+  }
   if (row === 2 && !reduce) {
     for (let i = 0; i < 36; i++) {
       const t = 1.25 - remaining;

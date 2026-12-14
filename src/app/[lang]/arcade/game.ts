@@ -478,6 +478,17 @@ export class Shift {
   spawn = 0;
   boss = 0;
   holdout?: Holdout;
+  queenSecond = false;
+  get bossArt() {
+    if (this.floor.club || this.floor.tour) return "tai-boss" as const;
+    return this.street ? ("queen" as const) : ("holdout" as const);
+  }
+  get bossScene() {
+    if (this.encore.finish) return 2;
+    return this.holdout?.second || this.queenSecond || this.djSet.repeat
+      ? 1
+      : 0;
+  }
   finale?: Guest;
   intro = 0;
   djSet = new DjSet();
@@ -805,11 +816,9 @@ export class Shift {
       this.shake = 0.24;
       this.vault.drop(g, this.time, g === this.finale ? 0.95 : this.random());
       if (g === this.finale) {
-        if (this.holdout) {
-          this.encore.finish = 1.25;
-          this.hazards = this.hazards.filter((h) => !h.call);
-          this.hurt = Math.max(this.hurt, 0.8);
-        }
+        this.encore.finish = 1.25;
+        this.hazards = this.hazards.filter((h) => !h.call);
+        this.hurt = Math.max(this.hurt, 0.8);
         this.night.announce(this, ["大トリ撃破！", "BOSS DOWN!"]);
         this.sound("level");
       }
@@ -1021,6 +1030,20 @@ export class Shift {
       return;
     }
     if (this.holdout?.change(this, reduce)) return;
+    if (
+      this.bossArt === "queen" &&
+      !this.queenSecond &&
+      this.finale &&
+      this.finale.hp > 0 &&
+      this.finale.hp <= this.finale.max / 2
+    ) {
+      this.queenSecond = true;
+      this.intro = reduce ? 0.85 : 1.45;
+      this.nextMic = this.time + 0.55;
+      this.hazards.length = 0;
+      this.sound("boss");
+      return;
+    }
     const clockStep = dt;
     this.time += clockStep;
     if (!this.endless && this.time >= duration) {
