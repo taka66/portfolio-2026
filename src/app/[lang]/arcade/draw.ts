@@ -21,7 +21,7 @@ export async function art(withClub = false) {
       "manager",
       "diva",
       "steps",
-      "crew-shift",
+      "night-shift",
       "costumes",
       ...(withClub ? ["club"] : []),
     ].map(async (name) => {
@@ -51,6 +51,7 @@ export function draw(
   reduce: boolean,
   en = false,
   beats = 0,
+  watchDj = false,
 ) {
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
@@ -114,6 +115,8 @@ export function draw(
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
       !!trip,
+      s.time,
+      watchDj,
     );
   const e = s.encore;
   if (!s.street && !s.floor.club) {

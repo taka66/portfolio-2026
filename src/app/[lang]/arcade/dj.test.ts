@@ -1,3 +1,4 @@
+import { counterPose } from "./barCrew";
 import { it, expect } from "vitest";
 import { djTrip, onDrum } from "./dj";
 import { tables, radius } from "./tables";
@@ -23,4 +24,22 @@ it("keeps the DJ clear of all drums and at the decks with reduced motion", () =>
     expect(djTrip(t, true)).toBeNull();
     expect(onDrum(t, true)).toBe(true);
   }
+});
+it("alternates drinks during the shift and shows both in the preview", () => {
+  const frames = (start: number, seconds: number, preview: boolean) =>
+    new Set(
+      Array.from(
+        { length: seconds * 30 },
+        (_, i) => counterPose(start + i / 30, i, false, preview).frame,
+      ),
+    );
+  const first = frames(0, 30, false),
+    second = frames(30, 30, false),
+    demo = frames(6, 15, true);
+  for (let i = 20; i <= 27; i++) {
+    expect(first.has(i)).toBe(i < 24);
+    expect(second.has(i)).toBe(i >= 24);
+    expect(demo.has(i)).toBe(true);
+  }
+  for (let i = 28; i < 36; i++) expect(first.has(i)).toBe(true);
 });

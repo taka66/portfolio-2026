@@ -481,7 +481,16 @@ export default function Game({ en }: { en: boolean }) {
               });
             }
           } else acc = 0;
-          draw(c, g, images, stick.current, reduced, en, audio.current?.beats);
+          draw(
+            c,
+            g,
+            images,
+            stick.current,
+            reduced,
+            en,
+            audio.current?.beats,
+            watchDj,
+          );
           frame = requestAnimationFrame(run);
         }
         frame = requestAnimationFrame(run);
