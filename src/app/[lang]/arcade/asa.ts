@@ -23,8 +23,8 @@ export const asaMenu = [
   [
     "飛び込みスマッシュ",
     "Jump smash",
-    "跳び上がって一直線に打ち抜く。減速中の客に威力アップ",
-    "Leap and drive through a line of guests. Bonus against slowed guests.",
+    "打球を追って自動で飛び込む。減速中の客に威力アップ",
+    "Automatically lunge after a piercing smash. Bonus against slowed guests.",
   ],
   [
     "締切前の作曲",
@@ -76,7 +76,58 @@ const lines = [
   ["それ、サビ待ち？", "Still waiting for the chorus?"],
   ["今の、二回目。", "You said that already."],
 ] as const;
+const impact = 0.36;
+const dashTime = 0.24;
+const dashDistance = 90;
 export class Asa {
+  private aim = { x: 1, y: 0 };
+  private dash?: { start: number; progress: number };
+  // Integrate the easing curve in game time so frame rate and hit stop
+  // don't change the travel distance. The normal movement pass handles walls.
+  smashStep(time: number) {
+    if (!this.dash) return;
+    const t = Math.min(1, (time - this.dash.start) / dashTime);
+    const progress = 1 - (1 - t) ** 2;
+    const step = dashDistance * (progress - this.dash.progress);
+    this.dash.progress = progress;
+    if (t >= 1) this.dash = undefined;
+    return { x: this.aim.x * step, y: this.aim.y * step };
+  }
+  private lineUp(p: Point, target: Point) {
+    const d = dist(target, p);
+    this.aim = d
+      ? { x: (target.x - p.x) / d, y: (target.y - p.y) / d }
+      : { x: this.face, y: 0 };
+    if (this.aim.x) this.face = Math.sign(this.aim.x);
+  }
+  private smash(s: Shift, source: number, lv: number) {
+    const { x: dx, y: dy } = this.aim;
+    const p = s.p;
+    this.beat++;
+    this.dash = { start: s.time, progress: 0 };
+    s.face = this.face;
+    this.trail.push({
+      a: { ...p },
+      b: { x: p.x + dx * 330, y: p.y + dy * 330 },
+      time: s.time,
+      fast: true,
+    });
+    s.sound("smash");
+    for (const a of s.guests) {
+      const x = a.x - p.x,
+        y = a.y - p.y,
+        dot = x * dx + y * dy;
+      if (
+        a.hp > 0 &&
+        dot >= 0 &&
+        dot <= 330 &&
+        Math.abs(x * dy - y * dx) < a.r + 14 + 3 * lv
+      ) {
+        const bonus = this.slow(s, dist(a, p), false) < 1 ? 1.5 : 1;
+        s.damage(a, s.power * (2 + 0.5 * lv) * 1.15 * bonus, source);
+      }
+    }
+  }
   next = [0, 0, 0, 0];
   nextCurry = 0;
   nextBiryani = 0;
@@ -220,6 +271,13 @@ export class Asa {
         this.face = s.face;
         this.hits.clear();
         this.last = undefined;
+        if (i === 2) {
+          // Keep a direction even when another attack clears the lane mid-jump.
+          const nearest = s.guests
+            .filter((a) => a.hp > 0)
+            .reduce((a, b) => (dist(a, p) <= dist(b, p) ? a : b));
+          this.lineUp(p, nearest);
+        }
         if (i === 0) {
           this.spinEnd = t + 3.6;
           s.sound("mix");
@@ -244,7 +302,7 @@ export class Asa {
     const fast = i === 2;
     if (
       fast
-        ? this.beat > 0 || age < 0.36
+        ? this.beat > 0 || age < impact
         : this.beat >= lv + 1 || age < 0.24 + this.beat * 0.14
     )
       return;
@@ -259,41 +317,23 @@ export class Asa {
         nearest = d;
       }
     }
+    if (fast) {
+      if (target) {
+        this.lineUp(p, target);
+        s.fx(target, 38, "#ffb237", "", 0.28);
+      }
+      this.smash(s, source + i, lv);
+      return;
+    }
     if (!target) return;
     if (!this.beat) this.face = target.x >= p.x ? 1 : -1;
     this.beat++;
-    const dx = (target.x - origin.x) / (nearest || 1),
-      dy = (target.y - origin.y) / (nearest || 1);
-    const to = fast
-      ? { x: p.x + dx * 330, y: p.y + dy * 330 }
-      : { x: target.x, y: target.y };
-    this.trail.push({ a: { x: origin.x, y: origin.y }, b: to, time: t, fast });
+    const to = { x: target.x, y: target.y };
+    this.trail.push({ a: { ...origin }, b: to, time: t, fast: false });
     this.last = to;
-    s.sound(fast ? "smash" : "ping");
-    if (!fast) {
-      this.hits.add(target);
-      s.damage(target, s.power * (1 + 0.22 * lv), source + i);
-      return;
-    }
-    s.fx(target, 38, "#ffb237", "", 0.28);
-    for (const a of s.guests) {
-      const x = a.x - p.x,
-        y = a.y - p.y,
-        dot = x * dx + y * dy;
-      if (
-        a.hp > 0 &&
-        dot >= 0 &&
-        dot <= 330 &&
-        Math.abs(x * dy - y * dx) < a.r + 14 + 3 * lv
-      )
-        s.damage(
-          a,
-          s.power *
-            (2 + 0.5 * lv) *
-            (this.slow(s, dist(a, p), false) < 1 ? 1.5 : 1),
-          source + i,
-        );
-    }
+    s.sound("ping");
+    this.hits.add(target);
+    s.damage(target, s.power * (1 + 0.22 * lv), source + i);
   }
   turn = 0;
   pose(s: Shift, reduce: boolean) {
@@ -303,8 +343,22 @@ export class Asa {
 
     if (t < this.duetEnd || (this.action === 3 && t < this.end))
       return reduce ? 13 : 12 + [0, 1, 2, 3, 2, 1][Math.floor(t * 14) % 6];
-    if (t < this.end)
-      return [7, a < 0.2 ? 8 : 9, a < 0.36 ? 10 : 11][this.action];
+    if (t < this.end && this.action === 2) {
+      if (reduce) return a < impact ? 17 : 20;
+      return (
+        16 +
+        (a < impact
+          ? Math.floor((a * 4) / impact)
+          : a < impact + 0.08
+            ? 4
+            : a < impact + 0.18
+              ? 5
+              : a < impact + dashTime
+                ? 6
+                : 7)
+      );
+    }
+    if (t < this.end) return this.action === 0 ? 7 : a < 0.2 ? 8 : 9;
     return s.spotlight.active
       ? 6
       : s.throwing > 0
@@ -349,6 +403,7 @@ export function drawAsa(
   img: HTMLImageElement,
   kawa: HTMLImageElement,
   kitchen: HTMLImageElement,
+  smashSheet: HTMLImageElement,
   reduce: boolean,
 ) {
   const k = s.asa,
@@ -387,11 +442,17 @@ export function drawAsa(
   }
   if (t < k.duetEnd)
     actor(kawa, 8 + (reduce ? 0 : Math.floor(t * 8) % 2), p.x - 52, p.y - 4, 1);
-  const jump =
-    !reduce && frame === 10
-      ? Math.sin((Math.PI * (t - k.start)) / 0.36) * 24
-      : 0;
-  actor(img, frame, p.x, p.y - jump, t < k.end ? k.face : s.face);
+  if (frame >= 16) {
+    const flight = Math.max(0, Math.min(1, (t - k.start - 0.16) / 0.4));
+    const jump = reduce ? 0 : 4 * flight * (1 - flight) * 20;
+    c.save();
+    c.fillStyle = "#1c102860";
+    c.beginPath();
+    c.ellipse(p.x, p.y + 16, 18 - jump * 0.3, 4, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    actor(smashSheet, frame - 16, p.x, p.y - jump, k.face);
+  } else actor(img, frame, p.x, p.y, t < k.end ? k.face : s.face);
   for (const v of k.trail) {
     const age = (t - v.time) / 0.23;
     c.save();

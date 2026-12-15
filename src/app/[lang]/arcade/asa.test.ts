@@ -61,8 +61,8 @@ it("smashes through a line with a bonus inside the grooves", () => {
   g.upgrades[smash] = 1;
   g.asa.spinEnd = 4;
   tick(1, 1.37);
-  expect(a.hp).toBeLessThan(b.hp);
-  expect(b.hp).toBeLessThan(5000);
+  expect(a.hp).toBe(5000 - 69);
+  expect(b.hp).toBe(5000 - 46);
   expect(c.hp).toBe(5000);
 });
 it("plays eight electric notes", () => {
@@ -146,4 +146,37 @@ it("serves only ordinary guests and credits friendly attacks to biryani without 
   g.time = 8.2;
   g.traits.tick(g, 1 / 60);
   expect(g.traits.buddies).toHaveLength(0);
+});
+
+it.each([30, 60, 120])(
+  "forces a 90px smash at %i fps and returns control",
+  (fps) => {
+    const { g, tick } = setup();
+    g.upgrades[smash] = 1;
+    g.cool = g.spawn = 20;
+    const start = { ...g.p };
+    tick(1);
+    g.guests.length = 0;
+    tick(1.37);
+    for (let i = 0; i < Math.ceil(fps * 0.24); i++) g.tick(1 / fps, -1, 0);
+    expect(g.p.x).toBeCloseTo(start.x + 90);
+    expect(g.p.y).toBe(start.y);
+    g.tick(1 / fps, -1, 0);
+    expect(g.p.x).toBeLessThan(start.x + 90);
+  },
+);
+it.each([
+  [800, 275, 845],
+  [155, 145, 183],
+])("respects obstacles when smashing from x=%i", (x, y, stop) => {
+  const { g, guests, tick } = setup();
+  g.p = { x, y };
+  g.upgrades[smash] = 1;
+  g.cool = g.spawn = 20;
+  Object.assign(guests[0], { x: x + 50, y });
+  tick(1, 1.37);
+  g.guests.length = 0;
+  for (let i = 0; i < 16; i++) g.tick(1 / 60, 0, 0);
+  expect(g.p.x).toBeCloseTo(stop);
+  expect(g.p.y).toBe(y);
 });

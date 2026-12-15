@@ -1190,12 +1190,16 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    p.x = clamp(p.x + (x * forward - y * side) * speed, 15, W - 15);
-    p.y = clamp(p.y + (y * forward + x * side) * speed, 15, H - 15);
+    const dash = this.isAsa ? this.asa.smashStep(this.time) : undefined;
+    const dx = dash ? dash.x : (x * forward - y * side) * speed;
+    const dy = dash ? dash.y : (y * forward + x * side) * speed;
+    p.x = clamp(p.x + dx, 15, W - 15);
+    p.y = clamp(p.y + dy, 15, H - 15);
     if (this.hasTables) clearTables(p, 13, this.toppled);
-    this.moving = !!(x || y);
+    this.moving = !!dash || !!(x || y);
     if (this.moving) this.stride += dt * 13;
-    if (x) this.face = Math.sign(x);
+    if (dash) this.face = this.asa.face;
+    else if (x) this.face = Math.sign(x);
     if (this.toppled && this.time - clockStep < 360) {
       this.night.announce(this, ["ドラム缶が倒れた！", "BARREL DOWN!"]);
       this.sound("smash");

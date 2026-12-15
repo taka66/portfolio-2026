@@ -62,7 +62,11 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(asa ? ["asa-kitchen", "kawa"] : kawa ? ["kawa-rest"] : []),
+      ...(asa
+        ? ["asa-smash", "asa-kitchen", "kawa"]
+        : kawa
+          ? ["kawa-rest"]
+          : []),
       bossArt,
       "team-acts",
       "mune-service",
@@ -694,6 +698,7 @@ export function draw(
       images[images.length - 2],
       images[images.length - 7],
       images[images.length - 8],
+      images[images.length - 9],
       reduce,
     );
   else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);

@@ -15,10 +15,10 @@ export const kawaMenu = [
     "Sit still to stun nearby guests or move to sing forward.",
   ],
   [
-    "懐メロ熱唱",
-    "Oldies night",
+    "熱唱",
+    "Belt It Out",
     "両手でマイクを握り、遠くの客まで響く一曲",
-    "Belt out a classic that reaches the back row.",
+    "Sing loud enough to reach the back row.",
   ],
   [
     "げち楽しい",
