@@ -45,6 +45,38 @@ export const asaMenu = [
     "Win over ordinary guests with biryani. They fight alongside you for 7 seconds.",
   ],
 ] as const;
+export const asaPaths = [
+  {
+    key: "rally",
+    id: serve,
+    name: ["卓球の鬼", "Rally ace"],
+    effect: [
+      "7秒以内に返球をつなぐと加速。6ヒットごとに分身2人が交差スマッシュ",
+      "Chain hits within 7s to speed up. Every sixth hit calls two clones for a cross smash.",
+    ],
+    skills: [serve, smash],
+  },
+  {
+    key: "band",
+    id: electric,
+    name: ["天才作曲家", "One-man band"],
+    effect: [
+      "演奏ごとにベース、ドラム、鍵盤が加入。演奏開始地点で合奏して追撃",
+      "Bass, drums and keys join one per riff. The band keeps playing where you started.",
+    ],
+    skills: [electric, vinyl],
+  },
+  {
+    key: "spice",
+    id: biryani,
+    name: ["スパイスの魔術師", "Spice wizard"],
+    effect: [
+      "ビリヤニの仲間が2人増加。激辛カレーを食べると仲間の周りにも炎",
+      "Recruit two extra diners. Eat hot curry to surround every ally with fire.",
+    ],
+    skills: [curry, biryani],
+  },
+] as const;
 export const suzu = pixelItem(
   [
     ".##########.",
@@ -79,7 +111,104 @@ const lines = [
 const impact = 0.36;
 const dashTime = 0.24;
 const dashDistance = 90;
+const instrumentColors = ["#ffbf4c", "#ff6464", "#c797ff"];
 export class Asa {
+  path?: (typeof asaPaths)[number];
+  rally = 0;
+  private rallyUntil = 0;
+  clones: Point[] = [];
+  cloneStart = -1;
+  layers = 0;
+  band: Point[] = [];
+  bandUntil = 0;
+  private bandBeat = 0;
+  get extraDiners() {
+    return this.path?.key === "spice" ? 2 : 0;
+  }
+  private returnBall(s: Shift, source: number, target: Point) {
+    this.rallyUntil = s.time + 7;
+    if (++this.rally < 6) {
+      s.fx(target, 18, "#68eaff", this.rally + "/6", 0.32);
+      return;
+    }
+    this.rally = 0;
+    this.cloneStart = s.time;
+    this.clones = [-1, 1].map((side) => ({
+      x: s.p.x + side * 56,
+      y: s.p.y - 28,
+    }));
+    const hit = new Set<Guest>();
+    for (const a of this.clones) {
+      const d = dist(a, target) || 1;
+      const dx = (target.x - a.x) / d,
+        dy = (target.y - a.y) / d;
+      this.trail.push({
+        a,
+        b: { x: target.x + dx * 105, y: target.y + dy * 105 },
+        time: s.time,
+        fast: true,
+      });
+      for (const g of s.guests) {
+        if (hit.has(g) || g.hp <= 0) continue;
+        const x = g.x - a.x,
+          y = g.y - a.y,
+          along = x * dx + y * dy;
+        if (
+          along >= 0 &&
+          along <= d + 105 &&
+          Math.abs(x * dy - y * dx) < g.r + 23
+        ) {
+          hit.add(g);
+          s.damage(g, s.power * (2.5 + 0.5 * s.upgrades[smash]), source);
+        }
+      }
+    }
+    s.fx(target, 60, "#ffd362", "CROSS!", 0.4);
+    s.sound("smash");
+  }
+  private startBand(s: Shift) {
+    this.layers = Math.min(3, this.layers + 1);
+    this.band = [
+      [-66, 0],
+      [0, -65],
+      [66, 0],
+    ]
+      .slice(0, this.layers)
+      .map(([x, y]) => ({ x: s.p.x + x, y: s.p.y + y }));
+    this.bandUntil = s.time + 2.4;
+    this.bandBeat = 0;
+    s.fx(
+      s.p,
+      60,
+      "#ffda64",
+      ["BASS", "DRUMS", "FULL BAND!"][this.layers - 1],
+      0.55,
+    );
+  }
+  private playBand(s: Shift, source: number) {
+    if (
+      s.time >= this.bandUntil ||
+      s.time < this.bandUntil - 2.4 + this.bandBeat * 0.3
+    )
+      return;
+    const beat = this.bandBeat++;
+    for (const [i, at] of this.band.entries()) {
+      if (
+        (i === 0 && beat % 2 !== 0) ||
+        (i === 1 && beat % 2 !== 1) ||
+        (i === 2 && beat % 4 !== 3)
+      )
+        continue;
+      const radius = [96, 78, 155][i];
+      s.sound(i === 0 ? "asaBass" : i === 1 ? "asaDrum" : "asaKeys");
+      s.fx(at, radius, instrumentColors[i], "♫", 0.29);
+      for (const g of s.guests)
+        if (g.hp > 0 && dist(g, at) <= radius + g.r) {
+          if (i === 1 && g.kind !== 4) g.dazed = Math.max(g.dazed, 0.28);
+          s.damage(g, s.power * [0.5, 0.4, 0.9][i], source);
+        }
+    }
+  }
   private aim = { x: 1, y: 0 };
   private dash?: { start: number; progress: number };
   // Integrate the easing curve in game time so frame rate and hit stop
@@ -142,7 +271,9 @@ export class Asa {
     const t = s.time,
       p = s.p;
     const spice = s.upgrades[curry],
-      portions = s.upgrades[biryani];
+      portions = s.upgrades[biryani]
+        ? s.upgrades[biryani] + this.extraDiners
+        : 0;
     if (
       (!spice && !portions) ||
       t < this.mealUntil ||
@@ -172,7 +303,7 @@ export class Asa {
         this.meal = biryani;
         this.mealStart = t;
         this.mealUntil = t + 0.85;
-        this.nextBiryani = t + 10;
+        this.nextBiryani = t + (this.extraDiners ? 7 : 10);
         s.sound("stir");
         for (const a of diners) {
           a.hp = 0; // Leave the hostile roster without awarding a KO or XP.
@@ -233,10 +364,19 @@ export class Asa {
   tick(s: Shift, source: number) {
     const t = s.time,
       p = s.p;
+    if (t >= this.rallyUntil) this.rally = 0;
+    this.playBand(s, source + 3);
     this.cook(s, source);
     if (t < this.hotUntil) {
       for (const a of s.guests)
-        if (a.hp > 0 && dist(a, p) <= this.heatRadius(s) + a.r)
+        if (
+          a.hp > 0 &&
+          (dist(a, p) <= this.heatRadius(s) + a.r ||
+            (this.extraDiners &&
+              s.traits.buddies.some(
+                (b) => b.until > t && dist(a, b) <= 48 + a.r,
+              )))
+        )
           s.ignite(a, source + 4);
     }
     if (this.trail.length)
@@ -271,6 +411,7 @@ export class Asa {
         this.face = s.face;
         this.hits.clear();
         this.last = undefined;
+        if (i === 3 && this.path?.key === "band") this.startBand(s);
         if (i === 2) {
           // Keep a direction even when another attack clears the lane mid-jump.
           const nearest = s.guests
@@ -303,7 +444,10 @@ export class Asa {
     if (
       fast
         ? this.beat > 0 || age < impact
-        : this.beat >= lv + 1 || age < 0.24 + this.beat * 0.14
+        : this.beat >= lv + 1 ||
+          (this.path?.key === "rally" && this.beat
+            ? t < this.nextReturn
+            : age < 0.24 + this.beat * 0.14)
     )
       return;
     const origin = this.last ?? p;
@@ -334,7 +478,10 @@ export class Asa {
     s.sound("ping");
     this.hits.add(target);
     s.damage(target, s.power * (1 + 0.22 * lv), source + i);
+    if (this.path?.key === "rally") this.returnBall(s, source + i, to);
+    this.nextReturn = t + 0.14 - this.rally * 0.015;
   }
+  private nextReturn = 0;
   turn = 0;
   pose(s: Shift, reduce: boolean) {
     const t = s.time,
@@ -404,6 +551,7 @@ export function drawAsa(
   kawa: HTMLImageElement,
   kitchen: HTMLImageElement,
   smashSheet: HTMLImageElement,
+  bandSheet: HTMLImageElement,
   reduce: boolean,
 ) {
   const k = s.asa,
@@ -432,6 +580,45 @@ export function drawAsa(
       74,
       74,
     );
+    c.restore();
+  }
+  if (t < k.bandUntil) {
+    const pose = reduce
+      ? 0
+      : Math.floor(Math.max(0, t - k.bandUntil + 2.4) / 0.15) % 4;
+    for (const [i, b] of k.band.entries()) {
+      c.save();
+      c.strokeStyle = instrumentColors[i];
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(
+        b.x,
+        b.y + 20,
+        reduce
+          ? 30
+          : 32 +
+              3 * Math.sin(((t - k.bandUntil) * Math.PI) / 0.3 + i * Math.PI),
+        7,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      c.stroke();
+      c.restore();
+      actor(bandSheet, i * 4 + pose, b.x, b.y, i === 2 ? -1 : 1);
+    }
+  }
+  if (t - k.cloneStart < 0.36) {
+    c.save();
+    c.globalAlpha = 0.75;
+    for (const [i, a] of k.clones.entries())
+      actor(
+        smashSheet,
+        reduce ? 4 : 4 + Math.floor((t - k.cloneStart) / 0.12),
+        a.x,
+        a.y,
+        i === 0 ? 1 : -1,
+      );
     c.restore();
   }
   if (t < k.mealUntil && t >= k.duetEnd && t >= k.glareEnd) {

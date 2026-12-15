@@ -1,4 +1,5 @@
 import { beat, takes, performer, stageAt, type Stage } from "./musicVideo";
+import { lemon, fizz, wine } from "./specials";
 import { VintageCar } from "./car";
 import type { Guest, Point, Shift } from "./game";
 import { staffMenu, staffSource, toast } from "./staff";
@@ -40,16 +41,88 @@ export const muneMenu = [
     "Film for 4s. Kawa and Asa trade sound waves and hit the last chord together.",
   ],
 ] as const;
+export const munePaths = [
+  {
+    key: "director",
+    id: mv,
+    name: ["MV監督", "MV director"],
+    effect: [
+      "画角に客を収めるほど音波を強化。5人同時に撮ると最後に全員集合！",
+      "Frame more guests to amplify the band. Capture five together for a cast finale.",
+    ],
+    skills: [mv, riff],
+  },
+  {
+    key: "bar",
+    id: stir,
+    name: ["世界一のバーテンダー", "Master bartender"],
+    effect: [
+      "ステアでカクテルを作る。レモンで足止め、泡で範囲拡大、赤ワインで延焼。3種で乾杯！",
+      "Stir a cocktail. Lemon stuns, champagne widens the splash, wine ignites. Mix all three for a toast!",
+    ],
+    skills: [stir, riff],
+  },
+  {
+    key: "garage",
+    id: vintage,
+    name: ["旧車マニア", "Vintage tuner"],
+    effect: [
+      "走行中に大きく曲がるとドリフト攻撃。3回改造で故障しても爆発ダメージなし",
+      "Turn sharply to drift and upgrade your ride. Three upgrades protect you from breakdown damage.",
+    ],
+    skills: [vintage, riff],
+  },
+] as const;
+export const ingredients = [lemon, fizz, wine] as const;
+export const frameWidth = 180,
+  frameHeight = 126;
 type Pulse = Point & {
   start: number;
   radius: number;
   hit: Set<Guest>;
   loud: boolean;
   band?: boolean;
+  gain?: number;
 };
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
   car = new VintageCar();
+  path?: (typeof munePaths)[number];
+  framed = 0;
+  bestShot = 0;
+  finaleUntil = 0;
+  private transformAt = -Infinity;
+  transform(id: number, time: number) {
+    if (this.path?.id === id && time - this.transformAt >= 1)
+      this.transformAt = time;
+  }
+  transformFrame(time: number, reduce: boolean) {
+    const age = time - this.transformAt;
+    if (!this.path || age < 0 || age >= 0.48 || reduce) return;
+    return munePaths.indexOf(this.path) * 4 + Math.floor(age / 0.12);
+  }
+  private mix(s: Shift, w: Twister) {
+    const u = s.upgrades,
+      full = ingredients.every((id) => u[id] > 0);
+    const radius = w.radius + (u[fizz] ? 82 : 32);
+    s.fx(
+      w,
+      radius,
+      full ? "#ffd34c" : u[wine] ? "#ff607a" : "#70ffee",
+      full ? "CHEERS!" : "MIX!",
+      0.55,
+    );
+    s.sound(full ? "cheers" : "pop");
+    for (const g of s.guests) {
+      if (g.hp <= 0 || Math.hypot(w.x - g.x, w.y - g.y) > radius + g.r)
+        continue;
+      if (u[lemon] && g.kind !== 4) g.dazed = Math.max(g.dazed, 1.5);
+      if (u[wine]) s.ignite(g, muneSource + 1);
+      if (full) s.drinks.glasses.push({ x: g.x, y: g.y, age: 0 });
+      s.damage(g, s.power * (full ? 3 : 1.3), muneSource + 1);
+    }
+    if (full) s.spotlight.gain(s.time, 12);
+  }
   throwFace = 1;
 
   // Four walking frames, then idle, wind-up, release and recoil.
@@ -90,6 +163,8 @@ export class MuneSkills {
       )
     ) {
       this.stage = stageAt(s.p, t);
+      this.transform(mv, t);
+      this.bestShot = 0;
       this.nextShoot = t + 17 - level;
       s.fx(s.p, 60, "#ff5073", "● REC", 0.7);
     }
@@ -98,11 +173,30 @@ export class MuneSkills {
     const age = t - stage.start;
     if (age >= takes * beat) {
       this.stage = undefined;
+      this.framed = 0;
       return;
     }
+    if (this.path?.key === "director") {
+      stage.x = s.p.x + (frameWidth / 2) * s.face;
+      stage.y = s.p.y;
+      this.framed = 0;
+      for (const g of s.guests)
+        if (
+          g.hp > 0 &&
+          Math.abs(g.x - stage.x) <= frameWidth / 2 &&
+          Math.abs(g.y - stage.y) <= frameHeight / 2
+        )
+          this.framed++;
+    }
+    this.bestShot = Math.max(this.bestShot, this.framed);
     if (age < stage.count * beat) return;
     const right = stage.count++ % 2 === 1;
     const loud = stage.count === takes;
+    if (loud && this.bestShot >= 5) {
+      this.finaleUntil = t + 1.15;
+      s.floor.burst(s, stage, 225, 3, "ALL CAST!", "#ffd94c", muneSource + 3);
+      s.sound("cheers");
+    }
     for (const side of loud ? [false, true] : [right]) {
       this.pulses.push({
         ...performer(stage, side),
@@ -110,6 +204,7 @@ export class MuneSkills {
         radius: 145 + 25 * level,
         loud,
         band: true,
+        gain: 1 + Math.min(5, this.framed) * 0.2,
         hit: new Set(),
       });
     }
@@ -157,6 +252,7 @@ export class MuneSkills {
       } else if (nearest && u[stir] && t >= this.nextStir) {
         this.start = t;
         this.action = 1;
+        this.transform(stir, t);
         this.nextStir = t + 6.6 - 0.5 * u[stir];
         this.wind = {
           x: nearest.x,
@@ -194,7 +290,8 @@ export class MuneSkills {
             g,
             s.power *
               (wave.band ? 0.36 + 0.12 * u[mv] : 0.37 + 0.17 * u[riff]) *
-              (wave.loud ? 2 : 1),
+              (wave.loud ? 2 : 1) *
+              (wave.gain ?? 1),
             wave.band ? muneSource + 3 : muneSource,
           );
         }
@@ -221,6 +318,7 @@ export class MuneSkills {
       }
     }
     if (age >= 1.6) {
+      if (this.path?.key === "bar") this.mix(s, w);
       this.wind = undefined;
       return;
     }
@@ -249,6 +347,30 @@ export function drawMuneSkills(
   reduce: boolean,
 ) {
   const { wind: w, pulses } = s.mune;
+  if (s.mune.stage && s.mune.path?.key === "director") {
+    const { x, y } = s.mune.stage;
+    c.save();
+    c.translate(x, y);
+    c.strokeStyle = s.mune.framed >= 5 ? "#ffde4c" : "#fff";
+    c.lineWidth = 2;
+    for (const side of [-1, 1])
+      for (const v of [-1, 1]) {
+        const a = (side * frameWidth) / 2,
+          b = (v * frameHeight) / 2;
+        c.beginPath();
+        c.moveTo(a - side * 22, b);
+        c.lineTo(a, b);
+        c.lineTo(a, b - v * 18);
+        c.stroke();
+      }
+    c.fillStyle = "#ff3958";
+    c.fillRect(-21, -frameHeight / 2, 6, 6);
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = i < s.mune.framed ? "#ffda54" : "#473951";
+      c.fillRect(-10 + i * 8, -frameHeight / 2, 6, 6);
+    }
+    c.restore();
+  }
   if (!w && !pulses.length) return;
   c.save();
   for (const v of pulses) {
@@ -276,6 +398,22 @@ export function drawMuneSkills(
   if (w) {
     const age = s.time - w.start;
     c.globalAlpha = Math.min(0.85, (1.6 - age) * 4);
+    if (s.mune.path?.key === "bar") {
+      ingredients.forEach((id, i) => {
+        if (!s.upgrades[id]) return;
+        const a = (i * Math.PI * 2) / 3 + (reduce ? 0 : age * 5);
+        c.fillStyle = ["#ffee58", "#82f5ff", "#ff446c"][i];
+        c.beginPath();
+        c.arc(
+          w.x + w.radius * Math.cos(a),
+          w.y + w.radius * Math.sin(a),
+          6,
+          0,
+          2 * Math.PI,
+        );
+        c.fill();
+      });
+    }
     c.strokeStyle = "#44efed";
     c.lineWidth = 2;
     c.beginPath();

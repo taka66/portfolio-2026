@@ -3,12 +3,24 @@ import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
 import { acoustic, cigarette } from "./kawa";
 import { riff, stir, vintage, mv } from "./mune";
-import { toast, staffIcons } from "./staff";
+import { toast, staffIcons, pachinko, boatRace } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === pachinko || id === boatRace)
+    return (
+      <i
+        className={css.icon}
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url(/arcade/megu-luck.webp)",
+          backgroundSize: "400% 200%",
+          backgroundPosition: id === pachinko ? "66.6667% 0" : "33.3333% 100%",
+        }}
+      />
+    );
   if (id === petToast)
     return (
       <i

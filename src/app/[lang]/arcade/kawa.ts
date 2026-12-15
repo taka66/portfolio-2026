@@ -39,6 +39,38 @@ export const kawaMenu = [
     "Toss a lit cigarette at a nearby guest. The burn keeps dealing damage.",
   ],
 ] as const;
+export const kawaPaths = [
+  {
+    key: "live",
+    id: acoustic,
+    name: ["伝説の路上ミュージシャン", "Busker legend"],
+    effect: [
+      "立ち止まると毎秒観客が増加。3人ごとに投げ銭、8人で大ライブ！",
+      "Stand still to gather a fan per second. Tips every three fans, big show at eight.",
+    ],
+    skills: [acoustic, karaoke],
+  },
+  {
+    key: "sing",
+    id: karaoke,
+    name: ["カラオケの帝王", "Karaoke king"],
+    effect: [
+      "熱唱で巻き込む人数が多いほど高得点。90点で威力倍増、100点で大合唱",
+      "Hit more guests to score higher. Double damage at 90, a chorus at 100.",
+    ],
+    skills: [karaoke, acoustic],
+  },
+  {
+    key: "dance",
+    id: stomp,
+    name: ["げち楽しい", "Dance fever"],
+    effect: [
+      "足踏みのたびにフロアが拡大。周囲の客も踊って足止め",
+      "Each stomp expands the dance floor and makes nearby guests dance in place.",
+    ],
+    skills: [stomp, hug],
+  },
+] as const;
 export const corn = pixelItem(
   [
     "...####...",
@@ -76,9 +108,47 @@ const shouts = [
   ["死ねっ！", "Drop dead!"],
   ["しゃばい曲歌いやがって", "What a lame song!"],
 ] as const;
-export const men = new Set([4, 6, 8, 10, 11, 14, 16, 17]);
+export const men = new Set([4, 6, 8, 10, 11, 14, 16, 17, 18, 19]);
 const restDuration = 2.4;
 export class Kawa {
+  path?: (typeof kawaPaths)[number];
+  fans = 0;
+  tips = 0;
+  tipAt = -10;
+  private gatherAt = 0;
+  private nextShow = 0;
+  score = 0;
+  floorUntil = 0;
+  floorSize = 0;
+  private busk(s: Shift, source: number) {
+    const t = s.time;
+    if (s.moving) {
+      this.fans = 0;
+      this.gatherAt = 0;
+      return;
+    }
+    if (!this.gatherAt) this.gatherAt = t + 1;
+    if (
+      t < this.gatherAt ||
+      !s.guests.some(
+        (g) => g.hp > 0 && Math.hypot(g.x - s.p.x, g.y - s.p.y) < 270,
+      )
+    )
+      return;
+    this.gatherAt = t + 1;
+    if (this.fans < 8) this.fans++;
+    if (this.fans % 3 === 0 && t - this.tipAt >= 3) {
+      this.tips++;
+      this.tipAt = t;
+      s.sound("glass");
+      s.fx(s.p, 44, "#ffdb57", "+1 TIP", 0.6);
+    }
+    if (this.fans === 8 && t >= this.nextShow) {
+      this.nextShow = t + 4;
+      s.floor.burst(s, s.p, 255, 3, "LIVE!", "#ffcf51", source);
+      s.sound("strum");
+    }
+  }
   rested = false;
   remaining = 0;
   private startHp = 0;
@@ -132,7 +202,7 @@ export class Kawa {
       this.frame = 12;
       this.until = s.time + 0.48;
     }
-    const range = superMove ? 305 : 168;
+    const range = superMove ? 305 : s.moving ? 168 : 210;
     s.fx(s.p, range, "#ff5d39", "♪", 0.45);
     s.sound("bass");
     for (const a of s.guests)
@@ -143,16 +213,24 @@ export class Kawa {
     const t = s.time,
       p = s.p,
       u = s.upgrades;
+    if (this.path?.key === "live") this.busk(s, source);
     const distance = (a: typeof p) => Math.hypot(a.x - p.x, a.y - p.y);
     if (this.steps && t >= this.nextStep) {
       this.steps--;
       this.nextStep = t + 0.115;
       this.frame = 13 + (this.steps % 2);
-      const r = 65 + u[stomp] * 14;
+      const dance = this.path?.key === "dance";
+      const r = 65 + u[stomp] * 14 + (dance ? (6 - this.steps) * 18 : 0);
+      if (dance) {
+        this.floorSize = r;
+        this.floorUntil = t + 0.65;
+      }
       s.fx(p, r, "#ffb544", this.steps === 5 ? "げち楽しい" : "", 0.28);
       for (const a of s.guests)
-        if (a.hp > 0 && distance(a) < r + a.r)
+        if (a.hp > 0 && distance(a) < r + a.r) {
+          if (dance && a.kind !== 4) a.dazed = Math.max(a.dazed, 0.65);
           s.damage(a, s.power * (0.27 + u[stomp] * 0.11), source + 2);
+        }
       s.sound(this.steps ? "slap" : "slapEnd");
     }
     if (
@@ -192,7 +270,8 @@ export class Kawa {
       const lv = u[acoustic + i];
       if (!lv || t < this.next[i]) continue;
       const sit = i === 0 && !s.moving;
-      const radius = [sit ? 105 : 220, 240, 76, 82][i] + lv * 13;
+      const radius =
+        [sit ? 105 + this.fans * 10 : 220, 240, 76, 82][i] + lv * 13;
       const targets = s.guests.filter(
         (a) =>
           a.hp > 0 &&
@@ -221,19 +300,79 @@ export class Kawa {
         s.sound("cheers");
         return;
       }
+      const singing = i === 1 && this.path?.key === "sing";
+      if (singing) {
+        this.score = Math.min(100, 75 + targets.length * 5);
+        s.fx({ ...p, y: p.y - 44 }, 38, "#ffde60", this.score + "/100", 0.8);
+        if (this.score === 100) {
+          s.floor.burst(s, p, 340, 2, "CHORUS!", "#f9a0fa", source + 1);
+          s.sound("cheers");
+        }
+      }
       s.fx(p, radius, i ? "#e490ff" : "#ffcd72", i ? "♫" : "♪", 0.49);
       s.sound(i ? "oldies" : "strum");
       for (const a of targets) {
         if (sit && a.kind !== 4) a.dazed = Math.max(a.dazed, 0.4 + 0.15 * lv);
         s.damage(
           a,
-          s.power * ((i ? 1.2 : sit ? 0.62 : 1) + 0.34 * lv),
+          s.power *
+            (singing && this.score >= 90 ? 2 : 1) *
+            ((i ? 1.2 : sit ? 0.62 : 1) + 0.34 * lv),
           source + i,
         );
       }
       return;
     }
   }
+}
+export function drawShow(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  sheet: HTMLImageElement,
+  reduce: boolean,
+) {
+  const { p, time: t, kawa: k } = s;
+  c.save();
+  c.translate(p.x, p.y);
+  if (t < k.floorUntil) {
+    const r = k.floorSize;
+    c.beginPath();
+    c.arc(0, 0, r, 0, 2 * Math.PI);
+    c.clip();
+    c.globalAlpha = 0.24;
+    for (let x = -7; x <= 7; x++)
+      for (let y = -7; y <= 7; y++) {
+        c.fillStyle = ["#47edff", "#fe63ae", "#ae76ff", "#ffce46"][
+          (x + 2 * y + 24 + (reduce ? 0 : Math.floor(t * 4))) % 4
+        ];
+        c.fillRect(x * 32 - 15, y * 32 - 15, 30, 30);
+      }
+  }
+  for (let i = 0; i < k.fans; i++) {
+    const angle = ((i % 2 ? 1 : -1) * (Math.floor(i / 2) + 0.5) * Math.PI) / 4;
+    const x = Math.sin(angle) * 98,
+      y = Math.cos(angle) * 74;
+    const f = reduce ? 0 : Math.floor(t * 6 + i) % 4;
+    c.save();
+    c.translate(x, y);
+    if (x > 0) c.scale(-1, 1);
+    c.drawImage(sheet, f * 96, (i % 4) * 96, 96, 96, -25, -38, 50, 50);
+    c.restore();
+    const age = (t - k.tipAt) / 0.6;
+    if (i === 2 && age >= 0 && age < 1 && !reduce) {
+      c.fillStyle = "#ffd752";
+      c.beginPath();
+      c.arc(
+        x * (1 - age),
+        y * (1 - age) - 30 - 42 * Math.sin(age * Math.PI),
+        5,
+        0,
+        2 * Math.PI,
+      );
+      c.fill();
+    }
+  }
+  c.restore();
 }
 export function drawKawa(
   c: CanvasRenderingContext2D,
@@ -251,11 +390,13 @@ export function drawKawa(
         ? k.frame + (k.frame === 8 || k.frame === 10 ? anim : 0)
         : s.spotlight.active && t < s.spotlight.next - 0.67
           ? 7
-          : s.throwing > 0
-            ? 5
-            : s.moving
-              ? Math.floor(s.stride * 0.7) % 4
-              : 4;
+          : k.fans
+            ? 8 + anim
+            : s.throwing > 0
+              ? 5
+              : s.moving
+                ? Math.floor(s.stride * 0.7) % 4
+                : 4;
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
   c.scale(s.face, 1);
@@ -281,7 +422,7 @@ export function drawKawa(
   if (f >= 8 && f <= 12) {
     c.fillStyle = f === 12 ? "#a535bc" : "#b63d12";
     for (let i = 0; i < 4; i++) {
-      const phase = reduce ? 0.5 : ((k.until - t) / 0.62 + i * 0.22) % 1;
+      const phase = reduce ? 0.5 : (t / 0.62 + i * 0.22) % 1;
       const x =
         Math.round((1 - phase) * (f >= 10 && f < 12 ? 145 : 63)) *
         ((f >= 10 && f < 12) || i % 2 ? 1 : -1);

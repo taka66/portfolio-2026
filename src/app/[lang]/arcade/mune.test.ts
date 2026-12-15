@@ -1,6 +1,14 @@
 import { it, expect } from "vitest";
 import { Shift } from "./game";
-import { riff, stir, vintage, mv, muneSource } from "./mune";
+import {
+  munePaths,
+  ingredients,
+  riff,
+  stir,
+  vintage,
+  mv,
+  muneSource,
+} from "./mune";
 
 function setup() {
   const s = new Shift();
@@ -224,4 +232,94 @@ it("films a stationary duet with alternating beats and a two-wave finale", () =>
   expect(s.totals[muneSource + 3]).toBe(2000 - target.hp);
   expect(s.totals[muneSource + 3]).toBeGreaterThan(0);
   expect(s.totals[muneSource]).toBe(0);
+});
+it("offers a free Mune path before the level five upgrade", () => {
+  for (const path of munePaths) {
+    const { s } = setup();
+    s.level = 4;
+    s.xp = s.need;
+    s.tick(1 / 60, 0, 0);
+    expect(s.choices).toEqual([mv, stir, vintage]);
+    expect(s.canRedraw).toBe(false);
+    s.pick(path.id);
+    expect(s.mune.path).toBe(path);
+    const start = s.time;
+    const first = munePaths.indexOf(path) * 4;
+    s.mune.transform(path.id, start + 0.1);
+    expect(
+      [0, 0.13, 0.25, 0.37, 0.49].map((dt) =>
+        s.mune.transformFrame(start + dt, false),
+      ),
+    ).toEqual([first, first + 1, first + 2, first + 3, undefined]);
+    expect(s.mune.transformFrame(start, true)).toBeUndefined();
+    s.mune.transform(path.id, start + 2);
+    expect(s.mune.transformFrame(start + 2, false)).toBe(first);
+    expect(s.upgrades[path.id]).toBe(1);
+    expect(s.mode).toBe("pick");
+    s.pick(s.choices[0]);
+    expect(s.mode).toBe("play");
+  }
+});
+it("counts only living guests in front and saves a five-person take for the finale", () => {
+  const { s, target } = setup();
+  s.mune.path = munePaths[0];
+  s.upgrades[mv] = 1;
+  s.face = 1;
+  for (let i = 0; i < 4; i++)
+    s.guests.push({ ...target, x: target.x + i * 10 });
+  s.guests.push({ ...target, y: target.y + 90 }, { ...target, hp: 0 });
+  advance(s, 1);
+  expect(s.mune.framed).toBe(5);
+  expect(s.mune.pulses[0].gain).toBe(2);
+  s.face = -1;
+  advance(s, 32);
+  expect(s.mune.framed).toBe(0);
+  expect(s.mune.bestShot).toBe(5);
+  advance(s, 185);
+  expect(s.mune.finaleUntil).toBeGreaterThan(s.time);
+  advance(s, 30);
+  expect(s.mune.stage).toBeUndefined();
+});
+it("offers missing cocktail ingredients, then stuns, ignites and serves the expanded area", () => {
+  const { s, target } = setup();
+  s.mune.path = munePaths[1];
+  s.upgrades[stir] = 1;
+  for (const [i, id] of ingredients.entries()) {
+    s.level = 6 + i * 3;
+    s.offer();
+    expect(s.choices).toContain(id);
+    s.pick(id);
+  }
+  const far = { ...target, x: target.x + 130 };
+  s.guests.push(far);
+  advance(s, 100);
+  expect(far.dazed).toBe(1.5);
+  expect(far.burn?.source).toBe(muneSource + 1);
+  expect(s.drinks.glasses).toHaveLength(2);
+  expect(far.hp).toBeLessThan(2000);
+});
+it("upgrades the vintage car only on turns and protects the driver after three drifts", () => {
+  const { s } = setup();
+  s.mune.path = munePaths[2];
+  s.upgrades[vintage] = 1;
+  s.random = () => 0.04;
+  const car = s.mune.car;
+  car.drive(s, true, 1);
+  function move(t: number, x: number, y: number) {
+    s.time = t;
+    car.tick(s, x, y, 1, muneSource + 2);
+  }
+  move(0, 1, 0);
+  move(0.1, 1, 0);
+  expect(car.mods).toBe(0);
+  move(0.2, 0, 1);
+  move(0.3, 1, 0);
+  expect(car.mods).toBe(1);
+  move(1.2, 0, 1);
+  move(2.2, 1, 0);
+  expect(car.mods).toBe(3);
+  move(car.trouble, 1, 0);
+  expect(car.riding).toBe(false);
+  expect(car.blast).toBeDefined();
+  expect(s.hp).toBe(s.maxHp);
 });

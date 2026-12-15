@@ -14,14 +14,16 @@ function Sprite({
   return (
     <i aria-hidden="true" className={css.sprite}>
       {(animated ? [0, 1, 2, 3] : [0]).map((step) => {
-        const { frame, steps } = guestFrame(profiles[index].skin, step);
-        const rows = steps ? 6 : 3;
+        const { frame, steps, sheet } = guestFrame(profiles[index].skin, step);
+        const rows = sheet ? 4 : steps ? 6 : 3;
         return (
           <i
             key={step}
             style={{
               backgroundImage:
-                "url(/arcade/" + (steps ? "steps" : "stride") + ".webp)",
+                "url(/arcade/" +
+                (sheet ?? (steps ? "steps" : "stride")) +
+                ".webp)",
               backgroundSize: "400% " + rows * 100 + "%",
               backgroundPosition:
                 ((frame % 4) * 100) / 3 +

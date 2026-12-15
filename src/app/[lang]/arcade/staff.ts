@@ -15,7 +15,9 @@ export function readLook(value: string | null): StaffLook {
 export const toast = sway + djMenu.length,
   bike = toast + 1,
   shaker = toast + 2,
-  mine = toast + 3;
+  mine = toast + 3,
+  pachinko = toast + 4,
+  boatRace = toast + 5;
 export const staffSource = djSource + djMenu.length;
 export const staffMenu = [
   [
@@ -42,6 +44,50 @@ export const staffMenu = [
     "3人以上で乾杯すると自分も飲んでHP回復",
     "Recover HP after a toast with at least three guests.",
   ],
+  [
+    "銀玉ラッシュ",
+    "Silver rush",
+    "7ヒットで大当たり！ 6秒間の確変中は3ヒットで再当選。強化で連鎖数アップ",
+    "Hit 7 times for a jackpot. During the next 6s, hit 3 times to win again. Upgrades add bounces.",
+  ],
+  [
+    "全速ターン",
+    "Full throttle",
+    "最大3艇で2周。万舟券で大波とチップ＋5。2連敗で6秒間ブチギレ、攻撃力1.5倍",
+    "Race two laps with up to 3 boats. A long shot pays 5 tips and a tidal wave. Lose twice in a row for 1.5× power for 6s.",
+  ],
+] as const;
+export const staffPaths = [
+  {
+    key: "rush",
+    id: pachinko,
+    name: ["確変の女王", "Jackpot queen"],
+    effect: [
+      "7ヒットで大当たり。6秒間の確変中は銀玉2ヒットで再当選！",
+      "Hit 7 times for a jackpot. During the 6s rush, win again every 2 hits.",
+    ],
+    skills: [pachinko, shaker],
+  },
+  {
+    key: "tide",
+    id: boatRace,
+    name: ["水上の女王", "Queen of the waves"],
+    effect: [
+      "通常の的中でも大波で周囲を攻撃。万舟券なら威力が倍に！",
+      "Every winning ticket sends out a wave. A long shot doubles its damage.",
+    ],
+    skills: [boatRace, bike],
+  },
+  {
+    key: "rounds",
+    id: toast,
+    name: ["乾杯の音頭", "Toastmaster"],
+    effect: [
+      "招待範囲が拡大。3人以上を誘うと乾杯時に衝撃波。誘った人数が多いほど広範囲に",
+      "Invite guests from farther away. Invite 3+ to trigger a shockwave at cheers. More invites increase its range.",
+    ],
+    skills: [toast, mine],
+  },
 ] as const;
 export const staffIcons = [9, 13, 10, 7];
 type Toss = Point & {
@@ -51,7 +97,195 @@ type Toss = Point & {
   age: number;
 };
 export type Recovery = "ramen" | "nap";
+const cutins = [
+  ["激アツ！", "HOT!", "あと1発", "One more hit"],
+  ["確変突入！", "RUSH!", "3発で再当選", "3 hits to win"],
+  ["万舟券！", "LONG SHOT!", "大波 ＋5 TIP", "Wave +5 tips"],
+  ["ブチギレ覚醒", "RAGE!", "攻撃力 ×1.5", "Power ×1.5"],
+] as const;
+type Cue = 0 | 1 | 2 | 3;
+type LuckCue = { id: Cue; start: number; end: number };
 export class Staff {
+  path?: (typeof staffPaths)[number];
+  get rushTarget() {
+    return this.path?.key === "rush" ? 2 : 3;
+  }
+  rushUntil = 0;
+  rageUntil = 0;
+  losses = 0;
+  raceTips = 0;
+  wave?: Point & { start: number };
+  pachinkoCue?: LuckCue;
+  raceCue?: LuckCue;
+  private show(t: number, id: Cue) {
+    const cue = { id, start: t, end: t + (id === 0 ? 0.58 : 1.25) };
+    if (id < 2) this.pachinkoCue = cue;
+    else this.raceCue = cue;
+  }
+  private settleRace(s: Shift) {
+    const roll = s.random();
+    if (roll < 0.5) {
+      this.losses = 0;
+      const longShot = roll < 0.15;
+      if (longShot || this.path?.key === "tide") {
+        this.raceTips += longShot ? 5 : 1;
+        this.wave = { ...s.p, start: s.time };
+        if (longShot) this.show(s.time, 2);
+        s.floor.burst(
+          s,
+          s.p,
+          290,
+          longShot ? 4 : 2,
+          longShot ? "+5 TIP" : "+1 TIP",
+          "#53eaff",
+          staffSource + 5,
+        );
+        s.sound(longShot ? "jackpot" : "bell");
+      } else {
+        this.raceTips++;
+        s.fx(s.p, 80, "#ffe36c", "+1 TIP", 0.8);
+        s.sound("bell");
+      }
+    } else if (++this.losses === 2) {
+      this.losses = 0;
+      this.rageUntil = s.time + 6;
+      this.show(s.time, 3);
+      if (!this.invited.length) this.nextRound = s.time;
+      s.floor.burst(s, s.p, 165, 1.5, "!!", "#ff4261", staffSource + 5);
+      s.sound("smash");
+    } else {
+      s.fx(s.p, 60, "#ff7a90", "MISS 1/2", 0.8);
+      s.sound("stop");
+    }
+  }
+  silver?: Toss;
+  private nextSilver = 0;
+  silverHits = 0;
+  jackpotAt = -10;
+  private nextRace = 0;
+  raceStart = -10;
+  center?: Point;
+  boats: (Point & { dir: number })[] = [];
+  wake: (Point & { until: number })[] = [];
+  private nextWake = 0;
+  private waveHits = new Map<Guest, number>();
+  private race(s: Shift, lv: number) {
+    const t = s.time;
+    if (
+      t >= this.nextRace &&
+      s.guests.some(
+        (g) => g.hp > 0 && Math.hypot(g.x - s.p.x, g.y - s.p.y) < 215,
+      )
+    ) {
+      this.center = { ...s.p };
+      this.raceStart = t;
+      this.nextRace = t + 10;
+      this.boats = Array.from({ length: lv }, () => ({ ...s.p, dir: 1 }));
+      s.sound("engine");
+    }
+    const age = t - this.raceStart;
+    if (!this.center) return;
+    if (age >= 4 && this.boats.length) {
+      this.boats = [];
+      this.settleRace(s);
+    }
+    if (age >= 4.55) {
+      this.center = undefined;
+      this.wake = [];
+      this.waveHits.clear();
+      return;
+    }
+    const trail = t >= this.nextWake;
+    if (trail) {
+      this.nextWake = t + 0.08;
+      this.wake = this.wake.filter((w) => w.until > t);
+    }
+    for (const [i, b] of this.boats.entries()) {
+      const a = age * Math.PI + (i * 2 * Math.PI) / this.boats.length;
+      b.x = this.center.x + Math.sin(a) * 132;
+      b.y = this.center.y + Math.cos(a) * 73;
+      b.dir = Math.cos(a) >= 0 ? 1 : -1;
+      if (trail) this.wake.push({ x: b.x, y: b.y, until: t + 0.55 });
+    }
+    for (const g of s.guests) {
+      if (g.hp <= 0 || t < (this.waveHits.get(g) ?? 0)) continue;
+      const near = (b: Point) => Math.hypot(g.x - b.x, g.y - b.y) < g.r + 23;
+      const hit = this.boats.some(near);
+      if (!hit && !this.wake.some((w) => w.until > t && near(w))) continue;
+      this.waveHits.set(g, t + 0.6);
+      if (g.kind !== 4) g.dazed = Math.max(g.dazed, 0.45);
+      s.damage(g, s.power * (hit ? 1.8 : 0.48), staffSource + 5);
+    }
+  }
+  private playSilver(s: Shift, dt: number, lv: number) {
+    const t = s.time;
+    if (!this.silver && t >= this.nextSilver) {
+      const seen = new Set<Guest>(),
+        target = this.nearest(s, s.p, seen, 300);
+      if (!target) return;
+      this.nextSilver = t + (t < this.rushUntil ? 1.8 : 3.6);
+      this.silver = { ...s.p, target, seen, age: 0, remaining: 2 + 2 * lv };
+    }
+    this.advanceToss(s, dt, "silver");
+  }
+  private advanceToss(s: Shift, dt: number, kind: "silver" | "toss") {
+    const b = this[kind];
+    if (!b) return;
+    const silver = kind === "silver",
+      speed = silver ? 550 : 490;
+    b.age += dt;
+    if (b.age > (silver ? 3 : 2.5)) {
+      this[kind] = undefined;
+      return;
+    }
+    if (b.target.hp <= 0) {
+      const next = this.nearest(s, b, b.seen, 210);
+      if (!next) {
+        this[kind] = undefined;
+        return;
+      }
+      b.target = next;
+    }
+    const g = b.target,
+      dx = g.x - b.x,
+      dy = g.y - b.y,
+      d = Math.hypot(dx, dy);
+    const step = Math.min(1, (speed * dt) / (d || 1));
+    b.x += dx * step;
+    b.y += dy * step;
+    if (d > g.r + (silver ? 7 : 9) + dt * speed) return;
+    b.seen.add(g);
+    if (silver) {
+      s.damage(g, s.power * 0.88, staffSource + 4);
+      s.sound("ping");
+      const rush = s.time < this.rushUntil;
+      this.silverHits++;
+      if (!rush && this.silverHits === 6) {
+        this.show(s.time, 0);
+        s.sound("zing");
+      }
+      if (this.silverHits >= (rush ? this.rushTarget : 7)) {
+        if (!rush) {
+          this.rushUntil = s.time + 6;
+          this.nextSilver = Math.min(this.nextSilver, s.time + 1.8);
+          this.show(s.time, 1);
+        }
+        this.silverHits = 0;
+        this.jackpotAt = s.time;
+        s.floor.burst(s, g, 195, 3.5, "777", "#ffd747", staffSource + 4);
+        s.sound("jackpot");
+      }
+    } else {
+      s.damage(g, s.power * (0.95 + 0.2 * s.upgrades[shaker]), staffSource + 2);
+      s.sound("glass");
+    }
+    const next =
+      --b.remaining > 0
+        ? this.nearest(s, b, b.seen, silver ? 210 : 172)
+        : undefined;
+    if (next) b.target = next;
+    else this[kind] = undefined;
+  }
   recovery?: Recovery;
   outfitRow = 0;
   spent = false;
@@ -126,6 +360,11 @@ export class Staff {
   }
   tick(s: Shift, dt: number) {
     const { p, time: t, upgrades: u } = s;
+    if (this.pachinkoCue && t >= this.pachinkoCue.end)
+      this.pachinkoCue = undefined;
+    if (this.raceCue && t >= this.raceCue.end) this.raceCue = undefined;
+    if (u[pachinko]) this.playSilver(s, dt, u[pachinko]);
+    if (u[boatRace]) this.race(s, u[boatRace]);
     if (this.riding && s.moving) {
       for (const g of s.guests) {
         if (
@@ -141,7 +380,8 @@ export class Staff {
       }
     }
     if (!this.riding && t >= this.nextRound) {
-      const radius = 145 + u[toast] * 16;
+      const radius =
+        145 + u[toast] * 16 + (this.path?.key === "rounds" ? 32 : 0);
       this.invited = s.guests
         .filter((g) => g.hp > 0 && Math.hypot(g.x - p.x, g.y - p.y) <= radius)
         .sort(
@@ -158,6 +398,8 @@ export class Staff {
       }
     }
     if (this.invited.length && t >= this.cheersAt) {
+      // The wave counts invitations. Healing and mastery still require live guests.
+      const invitedCount = this.invited.length;
       const guests = this.invited.filter((g) => g.hp > 0);
       s.earned["staff-denim"] += guests.length;
       s.spotlight.shots += guests.length;
@@ -167,6 +409,16 @@ export class Staff {
         s.damage(g, s.power * (1.8 + 0.65 * u[toast]), staffSource);
       this.invited = [];
       if (guests.length) s.sound("cheers");
+      if (invitedCount >= 3 && this.path?.key === "rounds")
+        s.floor.burst(
+          s,
+          p,
+          215 + 10 * invitedCount,
+          1.6,
+          "CHEERS!",
+          "#ff93bc",
+          staffSource,
+        );
       if (guests.length >= 3 && u[mine]) {
         s.earned.nap++;
         const before = s.hp;
@@ -191,36 +443,7 @@ export class Staff {
         s.sound("throw");
       }
     }
-    const b = this.toss;
-    if (!b) return;
-    b.age += dt;
-    if (b.age > 2.5) {
-      this.toss = undefined;
-      return;
-    }
-    if (b.target.hp <= 0) {
-      const next = this.nearest(s, b, b.seen, 210);
-      if (!next) {
-        this.toss = undefined;
-        return;
-      }
-      b.target = next;
-    }
-    const g = b.target,
-      dx = g.x - b.x,
-      dy = g.y - b.y,
-      d = Math.hypot(dx, dy);
-    const k = Math.min(1, (490 * dt) / (d || 1));
-    b.x += dx * k;
-    b.y += dy * k;
-    if (d > g.r + 9 + 490 * dt) return;
-    b.seen.add(g);
-    s.damage(g, s.power * (0.95 + 0.2 * u[shaker]), staffSource + 2);
-    s.sound("glass");
-    const next =
-      --b.remaining > 0 ? this.nearest(s, b, b.seen, 172) : undefined;
-    if (next) b.target = next;
-    else this.toss = undefined;
+    this.advanceToss(s, dt, "toss");
   }
 }
 
@@ -315,6 +538,25 @@ export function drawStaff(
       c.fillRect(-42 - ((i * 11 + t * 120) % 33), 10 + i * 4, 9 + i, 2);
     }
   }
+  // Celebrate at the current player position without affecting movement or hitboxes.
+  if (!reduce && !a.riding && !s.spotlight.superMove.live(t)) {
+    const cue =
+      a.raceCue && (!a.pachinkoCue || a.raceCue.start >= a.pachinkoCue.start)
+        ? a.raceCue
+        : a.pachinkoCue;
+    if (cue && t - cue.start < 0.36) {
+      const phase = (t - cue.start) / 0.36;
+      const lift = Math.sin(phase * Math.PI);
+      if (cue.id === 3)
+        c.translate(Math.round(3 * Math.sin(phase * Math.PI * 6) * lift), 0);
+      else if (cue.id === 0) c.rotate(0.12 * lift);
+      else {
+        c.translate(0, -Math.round(10 * lift));
+        if (!a.invited.length && !cheers && !a.toss)
+          frame = phase < 0.35 ? 5 : 9;
+      }
+    }
+  }
   if (s.hurt && Math.sin(t * 38) > 0) c.filter = "brightness(1.65)";
   c.drawImage(
     atlas,
@@ -399,4 +641,181 @@ export function drawRecovery(
     standingSize,
   );
   c.restore();
+}
+
+export function drawLuck(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  sheet: HTMLImageElement,
+  reduce: boolean,
+) {
+  const { staff: k, time: t, p } = s;
+  c.save();
+  if (k.wave && t - k.wave.start < 0.8) {
+    const f = (t - k.wave.start) / 0.8;
+    c.save();
+    c.globalAlpha = 1 - f;
+    for (let i = 0; i < 3; i++) {
+      c.lineWidth = 5 - i;
+      c.strokeStyle = i === 1 ? "#efffff" : "#44d6ff";
+      c.beginPath();
+      c.arc(
+        k.wave.x,
+        k.wave.y,
+        Math.max(1, 290 * (reduce ? 1 : f) - i * 12),
+        0,
+        Math.PI * 2,
+      );
+      c.stroke();
+    }
+    c.restore();
+  }
+  if (t < k.rageUntil) {
+    c.save();
+    c.translate(p.x, p.y);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const h = reduce ? 16 : 14 + 8 * Math.sin(t * 12 + i);
+      c.fillStyle = i % 2 ? "#ff375ddd" : "#ffb336dd";
+      c.fillRect(31 * Math.cos(a), 18 * Math.sin(a) + 5 - h, 4, h);
+    }
+    c.restore();
+  }
+  for (const w of k.wake) {
+    c.globalAlpha = Math.max(0, w.until - t);
+    c.fillStyle = "#57caff";
+    c.beginPath();
+    c.ellipse(w.x, w.y, 24, 12, 0, 0, 2 * Math.PI);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  for (const b of k.boats) {
+    c.save();
+    c.translate(b.x, b.y);
+    c.scale(b.dir, 1);
+    c.drawImage(
+      sheet,
+      reduce ? 0 : (Math.floor(t * 12) % 4) * 96,
+      96,
+      96,
+      96,
+      -42,
+      -49,
+      84,
+      84,
+    );
+    c.restore();
+  }
+  if (k.silver) {
+    const b = k.silver;
+    c.fillStyle = "#7b90bc";
+    c.beginPath();
+    c.arc(b.x, b.y, 8, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.arc(b.x - 2, b.y - 2, 5, 0, Math.PI * 2);
+    c.fill();
+  }
+  const age = t - k.jackpotAt;
+  if (s.upgrades[pachinko]) {
+    const count = t < k.rushUntil ? k.rushTarget : 7;
+    for (let i = 0; i < count; i++) {
+      c.fillStyle = "#241736";
+      c.fillRect(p.x - count * 3 + i * 6, p.y - 54, 6, 7);
+      c.fillStyle =
+        i < k.silverHits ? (count < 7 ? "#ffda45" : "#effaff") : "#605977";
+      c.fillRect(p.x - count * 3 + 1 + i * 6, p.y - 53, 4, 5);
+    }
+  }
+  if (age < 1.2) {
+    const f = reduce ? 2 : Math.floor(age / 0.3);
+    c.drawImage(sheet, f * 96, 0, 96, 96, p.x - 105, p.y - 96, 94, 94);
+  }
+  c.restore();
+}
+
+export function drawLuckCue(
+  c: CanvasRenderingContext2D,
+  s: Shift,
+  sheet: HTMLImageElement,
+  vw: number,
+  vh: number,
+  reduce: boolean,
+  en: boolean,
+  text: (
+    label: string,
+    x: number,
+    y: number,
+    color: string,
+    size: number,
+  ) => void,
+) {
+  const { staff: k, time: t } = s;
+
+  const x = vw - 9;
+  let y = vh - 18;
+  for (const [until, ja, eng, color] of [
+    [k.rageUntil, "怒り", "RAGE", "#ff7791"],
+    [k.rushUntil, "確変", "RUSH", "#ffda45"],
+  ] as const) {
+    if (until <= t) continue;
+    text(
+      (en ? eng : ja) + " " + Math.ceil(until - t) + "s",
+      x - 43,
+      y,
+      color,
+      13,
+    );
+    y -= 19;
+  }
+  const size = Math.min(54, Math.floor(vh * 0.15), Math.floor(vw * 0.16));
+  const w = size * 2.85;
+  let top = Math.floor(vh * 0.19);
+  for (const cue of [k.pachinkoCue, k.raceCue]) {
+    if (!cue || t >= cue.end) continue;
+    const { id, start, end } = cue;
+    const color = ["#ff8a37", "#fff057", "#57e8ff", "#ff4461"][id];
+    const labels = cutins[id];
+
+    c.save();
+    const f = reduce ? 1 : Math.min(1, (t - start) / 0.1, (end - t) / 0.15);
+    c.globalAlpha = f;
+    c.translate(x - w + 16 * (1 - f), top);
+    c.fillStyle = color;
+    c.fillRect(-2, -2, w + 4, size + 4);
+    c.fillStyle = "#180f29";
+    c.fillRect(0, 0, w, size);
+    c.drawImage(
+      sheet,
+      (id % 2) * 256,
+      Math.floor(id / 2) * 256,
+      256,
+      256,
+      0,
+      0,
+      size,
+      size,
+    );
+    text(
+      labels[+en],
+      size * 1.92,
+      size * 0.44,
+      color,
+      size * (en ? 0.19 : 0.28),
+    );
+    text(
+      id === 1 && k.rushTarget === 2
+        ? en
+          ? "2 hits to win"
+          : "2発で再当選"
+        : labels[2 + Number(en)],
+      size * 1.92,
+      size * 0.77,
+      "#fff",
+      Math.max(10, size * 0.19),
+    );
+    c.restore();
+    top += size + 8;
+  }
 }

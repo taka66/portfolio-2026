@@ -1,4 +1,4 @@
-import { profiles, roles } from "./guests";
+import { profiles, roles, firstExtra } from "./guests";
 import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
 export const toastSource = 22;
@@ -188,7 +188,7 @@ export class Encore {
       g.guests.length < 150
     ) {
       this.nextSpecial = t + Math.max(6, 17 - t / 60);
-      const role = this.specialIndex++ % roles.length;
+      const role = this.specialIndex++ % firstExtra;
       g.add(1);
       const a = g.guests[g.guests.length - 1];
       a.skin = profiles[role].skin;
@@ -253,6 +253,7 @@ export class Encore {
   }
   act(g: Shift, a: Guest, d: number) {
     if (
+      a.special ||
       a.role === undefined ||
       a.role === 11 ||
       a.acted ||

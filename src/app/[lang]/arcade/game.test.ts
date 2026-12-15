@@ -1,3 +1,4 @@
+import { riff } from "./mune";
 import { grade } from "./encore";
 import { balance, buy, restore, settle, wardrobeMask } from "./ledger";
 import { booth } from "./night";
@@ -85,12 +86,13 @@ it("makes standing still risky and allows a moving build to finish", () => {
       for (let i = 0; i < (duration + 6) * 60; i++) {
         if (g.mode === "booking") g.night.house.answer(g, false);
         if (g.mode === "loot") g.vault.resume(g);
+        if (g.choosingPath) g.pick(g.choices[0]);
         if (g.mode === "pick")
           g.pick(
             [
               0, 3, 1, 2, 4, 5, 10, 14, 15, 18, 13, 12, 9, 11, 16, 17, 7, 6, 8,
               19,
-            ].find((id) => g.choices.includes(id))!,
+            ].find((id) => g.choices.includes(id)) ?? g.choices[0],
           );
         if (g.mode !== "play") break;
         const a = g.time * 0.73;
@@ -229,7 +231,7 @@ it("opens with projectiles and locks Showtime even on redraw until halfway", () 
   const g = new Shift();
   g.level = 2;
   g.offer();
-  expect(g.choices).toEqual([0, 1, 3]);
+  expect(g.choices).toEqual([riff, 0, 1]);
   g.redraw();
   expect(g.choices).not.toContain(15);
   g.pick(g.choices[0]);

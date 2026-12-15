@@ -8,11 +8,18 @@ import { voice } from "./story";
 import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
-import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
+import {
+  drawRecovery,
+  drawStaff,
+  drawLuck,
+  drawLuckCue,
+  tool,
+  type StaffLook,
+} from "./staff";
 import { drawTen, tenSprite } from "./ten";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
-import { corn, drawKawa } from "./kawa";
+import { corn, drawKawa, drawShow } from "./kawa";
 import { drawCar, drawExhaust, drawCarBlast } from "./car";
 import { drawBand, drawCamera } from "./musicVideo";
 import { drawMuneSkills, muneArt, type MuneLook } from "./mune";
@@ -38,6 +45,7 @@ import { grade, comboWindow, milestones, sssTarget } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
+import { drawRegular } from "./regulars";
 import { guestFrame } from "./guests";
 import { jersey } from "./walk";
 import { street, loadSigns } from "./street";
@@ -55,8 +63,11 @@ export async function art(
   ten = false,
 ) {
   loadSigns();
-  return Promise.all(
+  const [hoodie, mohawk, backbar, ...images] = await Promise.all(
     [
+      "hoodie",
+      "mohawk",
+      "backbar",
       "room",
       muneArt("mune-walk", muneLook),
       "stride",
@@ -70,12 +81,18 @@ export async function art(
       ...(ten
         ? ["ten-summon", "ten-parade", "ten-wardrobe"]
         : asa
-          ? ["asa-smash", "asa-kitchen", "kawa"]
+          ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
           : kawa
-            ? ["kawa-rest"]
+            ? ["kawa-fans", "kawa-rest"]
             : staffLook
-              ? []
-              : ["mune-mv", "asa", "kawa", muneArt("mune-car", muneLook)]),
+              ? ["megu-fever", "megu-luck"]
+              : [
+                  muneArt("mune-transform", muneLook),
+                  "mune-mv",
+                  "asa",
+                  "kawa",
+                  muneArt("mune-car", muneLook),
+                ]),
       bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
@@ -105,6 +122,7 @@ export async function art(
       return img;
     }),
   );
+  return { hoodie, mohawk, backbar, images };
 }
 export type Stick = {
   id: number;
@@ -120,13 +138,14 @@ const ink = "#170f29",
 export function draw(
   c: CanvasRenderingContext2D,
   s: Shift,
-  images: HTMLImageElement[],
+  artSet: Awaited<ReturnType<typeof art>>,
   stick: Stick | null,
   reduce: boolean,
   en = false,
   beats = 0,
   watchDj = false,
 ) {
+  const { images } = artSet;
   const props = images[images.length - 1];
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
@@ -174,7 +193,11 @@ export function draw(
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.imageSmoothingEnabled = false;
   c.drawImage(
-    s.street ? street() : s.floor.club ? images[9] : barRoom(images[0]),
+    s.street
+      ? street()
+      : s.floor.club
+        ? images[9]
+        : barRoom(images[0], artSet.backbar),
     -150,
     -173,
     W + 300,
@@ -196,7 +219,7 @@ export function draw(
       s.isStaff,
       s.isDj,
     );
-    drawCounterDrinks(c, images[0]);
+    drawCounterDrinks(c, artSet.backbar);
     if (s.isStaff || s.isDj) drawServiceMune(c, images, s.time, s.isDj, reduce);
   }
   const e = s.encore;
@@ -480,7 +503,22 @@ export function draw(
       c.restore();
       return;
     }
-    const { frame, steps } = guestFrame(id, step);
+    const { frame, steps, sheet } = guestFrame(id, step);
+    if (sheet) {
+      c.drawImage(
+        artSet[sheet],
+        frame * 96,
+        0,
+        96,
+        96,
+        -size / 2,
+        -size * 0.64,
+        size,
+        size,
+      );
+      c.restore();
+      return;
+    }
     c.drawImage(
       images[steps ? 5 : 2],
       (frame % 4) * 48,
@@ -518,18 +556,22 @@ export function draw(
   drawExhaust(c, s, reduce);
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
-    if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
+    if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
     const isDj = s.floor.club && g === s.finale;
-    const size = isDj
-      ? 110
-      : g === s.finale
-        ? 128
-        : big
-          ? 94
-          : g.kind === 2
-            ? 68
-            : 56;
+    const size = g.special
+      ? g.special.type === "hoodie"
+        ? 86
+        : 70
+      : isDj
+        ? 110
+        : g === s.finale
+          ? 128
+          : big
+            ? 94
+            : g.kind === 2
+              ? 68
+              : 56;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
     if (g === s.finale && s.holdout?.second) {
@@ -544,13 +586,21 @@ export function draw(
         );
       }
     }
-    if (groove && !big) {
+    const sway =
+      !reduce &&
+      s.time < s.kawa.floorUntil &&
+      g.dazed > 0 &&
+      Math.hypot(g.x - p.x, g.y - p.y) <= s.kawa.floorSize + g.r
+        ? Math.sin(s.time * 15 + g.seed) * 1.5
+        : groove;
+    if (sway && !big) {
       c.save();
       c.translate(g.x, g.y + size * 0.32);
-      c.rotate(groove * 0.19);
+      c.rotate(sway * 0.19);
       c.translate(-g.x, -g.y - size * 0.32);
     }
-    if (isDj)
+    if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
+    else if (isDj)
       drawFloorDj(
         c,
         images,
@@ -572,7 +622,7 @@ export function draw(
         g.flash > 0,
         step,
       );
-    if (groove && !big) c.restore();
+    if (sway && !big) c.restore();
     if (
       radius &&
       !e.cut &&
@@ -691,6 +741,8 @@ export function draw(
       images[images.length - 8],
       reduce,
     );
+  if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
+  if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   if (s.isAsa) grooves(c, s, reduce);
   else if (!s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce);
@@ -699,7 +751,40 @@ export function draw(
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  if (s.mune.car.riding) drawCar(c, s, images[images.length - 7], reduce);
+  const morph = s.mune.transformFrame(s.time, reduce);
+  if (!reduce && s.time < s.mune.finaleUntil) {
+    const age = 1.15 - (s.mune.finaleUntil - s.time);
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6 + age;
+      const r = 26 + age * 48;
+      rect(
+        p.x + Math.cos(angle) * r,
+        p.y - 12 + Math.sin(angle) * r,
+        3,
+        3,
+        i % 2 ? mint : pink,
+      );
+    }
+  }
+  if (morph !== undefined) {
+    c.save();
+    c.globalAlpha = s.hurt && Math.sin(s.time * 38) > 0 ? 0.5 : 1;
+    c.translate(p.x, p.y);
+    c.scale(s.face, 1);
+    c.drawImage(
+      images[images.length - 11],
+      (morph % 4) * 96,
+      Math.floor(morph / 4) * 96,
+      96,
+      96,
+      -37,
+      -47,
+      74,
+      74,
+    );
+    c.restore();
+  } else if (s.mune.car.riding)
+    drawCar(c, s, images[images.length - 7], reduce);
   else if (s.kawa.remaining) {
     const f = s.kawa.restFrame;
     c.drawImage(
@@ -748,6 +833,7 @@ export function draw(
       images[images.length - 7],
       images[images.length - 8],
       images[images.length - 9],
+      images[images.length - 10],
       reduce,
     );
   else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
@@ -859,8 +945,26 @@ export function draw(
         -b.vy * 0.014 * i - 2,
         6 - i,
         6 - i,
-        b.ember ? "#ff9421" : b.cascade ? gold : s.fever ? pink : "#13ae9b",
+        b.ember
+          ? "#ff9421"
+          : b.cascade || b.basic === "smash" || b.basic === "note"
+            ? gold
+            : b.basic === "record" || b.basic === "suzu"
+              ? mint
+              : s.fever || b.basic === "mug"
+                ? pink
+                : "#13ae9b",
       );
+    if (b.basic === "note") {
+      rect(-6, 0, 10, 8, ink);
+      rect(0, -11, 4, 15, ink);
+      rect(3, -11, 7, 6, ink);
+      rect(-5, 1, 8, 5, gold);
+      rect(1, -10, 2, 14, gold);
+      rect(3, -10, 6, 4, gold);
+      c.restore();
+      continue;
+    }
     if (!reduce) c.rotate(s.time * 10);
     if (b.tenItem === "bowl")
       tenSprite(c, images[images.length - 2], 15, 0, 0, 32);
@@ -869,21 +973,34 @@ export function draw(
       rect(-3, -11, 6, 22, ink);
       rect(-2, -10, 4, 16, "#fef7f2");
       rect(-2, 5, 4, 4, "#ff9867");
-    } else if (s.isTen && b.source === undefined && !b.star && !b.cascade) {
+    } else if (b.basic === "paw") {
       circle(0, 3, 3, pink, 6);
       for (let i = -1; i <= 1; i++)
         circle(i * 6, -5 + Math.abs(i) * 2, 1.5, "#ffc4da", 3);
+    } else if (b.basic === "record") {
+      circle(0, 0, 5, ink, 9);
+      circle(0, 0, 9, mint, 1.5);
+      circle(0, 0, 2, pink, 4);
+      rect(-1, -1, 2, 2, ink);
+      rect(5, -2, 2, 4, "#fff");
     } else if (b.ember) litTip(c, 0, 0);
     else if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
       circle(0, 0, 7, "#f8e490", 2);
       rect(-3, -5, 3, 3, "white");
     } else if (b.source === spotlightSource + 1)
       projectile(c, props, "jager", 34);
-    else if (s.isAsa && !b.cascade && !b.star && b.source === undefined)
+    else if (
+      b.basic === "suzu" ||
+      (s.isAsa && !b.cascade && b.source === undefined)
+    )
       suzu(c, 0, 0);
-    else if (s.isKawa && !b.cascade && !b.star && b.source === undefined)
+    else if (
+      b.basic === "corn" ||
+      (s.isKawa && !b.cascade && b.source === undefined)
+    )
       corn(c, 0, 0);
-    else if (s.isStaff && !b.cascade) tool(c, images[images.length - 2], 0, 34);
+    else if (b.basic === "mug" || (s.isStaff && !b.cascade))
+      tool(c, images[images.length - 2], 0, 34);
     else projectile(c, props, b.cascade ? "cascade" : "bottle");
     c.restore();
   }
@@ -1482,6 +1599,8 @@ export function draw(
       16,
     );
   }
+  if (s.isStaff && !s.staff.remaining)
+    drawLuckCue(c, s, images[images.length - 11], vw, vh, reduce, en, text);
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();

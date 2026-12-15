@@ -7,10 +7,10 @@ import { skillProgress } from "./GuestBook";
 it("keeps previous unlocks without inventing totals and sanitizes counters", () => {
   const old = restore({ seen: 4095, book: 255, badges: 31 });
   expect(old.seen).toBe(4095);
-  expect(old.guestKOs).toEqual(Array(12).fill(0));
+  expect(old.guestKOs).toEqual(Array(profiles.length).fill(0));
   expect(restore({ guestKOs: [3, -2, 1.1, "8", null] }).guestKOs).toEqual([
     3,
-    ...Array(11).fill(0),
+    ...Array(profiles.length - 1).fill(0),
   ]);
   expect(skillProgress(old.badges)).toBe("5/5 · 100%");
   expect(skillProgress(9)).toBe("2/5 · 40%");
@@ -57,9 +57,21 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
   const g = new Shift();
   g.time = 42;
   for (const [index, p] of profiles.entries()) {
-    g.encore.nextSpecial = 0;
-    g.encore.tick(g, 1 / 60);
-    expect(g.guests.at(-1)).toMatchObject({ role: index, skin: p.skin });
+    if (p.skin >= 18) {
+      g.guests = [];
+      g.night.nextWave = 1;
+      g.time = p.skin === 18 ? 35 : 65;
+      g.spawn = 0;
+      g.encore.nextSpecial = Infinity;
+      g.tick(1 / 60, 0, 0);
+    } else {
+      g.encore.nextSpecial = 0;
+      g.encore.tick(g, 1 / 60);
+    }
+    expect(g.guests.find((a) => a.role === index)).toMatchObject({
+      role: index,
+      skin: p.skin,
+    });
     for (let i = 0; i < 4; i++) {
       const { frame, steps } = guestFrame(p.skin, i);
       expect(frame).toBeGreaterThanOrEqual(0);

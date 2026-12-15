@@ -71,7 +71,7 @@ export function toastTime(time: number, reduce: boolean) {
   const t = (time - 30) % 96;
   return !reduce && t >= 0 && t < 12 ? t : null;
 }
-// Coordinates follow the back edge of the aluminium counter in room.webp.
+// Coordinates follow the back edge of the aluminium counter in backbar.webp.
 export function drawBarCrew(
   c: CanvasRenderingContext2D,
   atlas: HTMLImageElement,

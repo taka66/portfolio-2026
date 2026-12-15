@@ -110,10 +110,35 @@ export const profiles = [
       "Comes back once at half health and moves faster. Finish the job.",
     ],
   },
+  {
+    name: ["黒パーカーの巨漢", "Heavyweight"],
+    skin: 18,
+    quote: ["もう一杯だけ……", "Just one more…"],
+    tip: [
+      "突進は横へ。飲んで赤くなったら着地点を離れよう。寝ている間は触れても平気。",
+      "Sidestep the charge. Leave the landing circle when he turns red. He is harmless while asleep.",
+    ],
+  },
+  {
+    name: ["モヒカンのギタリスト", "Mohawk guitarist"],
+    skin: 19,
+    quote: ["もう一曲いく？", "One more song?"],
+    tip: [
+      "投げたモヒカンは戻ってくる。アコギを構えたら音符の間を抜けよう。",
+      "Watch for the returning mohawk. Slip between the notes when he strums.",
+    ],
+  },
 ] as const;
+export const extraSkins = new Map<number, "hoodie" | "mohawk">([
+  [18, "hoodie"],
+  [19, "mohawk"],
+]);
+export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
 export const roles = profiles.map((p) => p.name);
 
 export function guestFrame(skin: number, step: number) {
+  const sheet = extraSkins.get(skin);
+  if (sheet) return { frame: Math.floor(step) % 4, steps: false, sheet };
   const cell = walkCell(skin, step);
   const frame = cell >= 0 ? cell : skin < 8 ? skin + 4 : skin - 8;
   return { frame, steps: cell >= 0 };

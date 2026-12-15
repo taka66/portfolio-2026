@@ -148,7 +148,6 @@ function nearest(
   return target;
 }
 export class Ten {
-  choosing = false;
   path?: (typeof tenPaths)[number];
   cups = companions.map(() => 0);
   get evolved() {

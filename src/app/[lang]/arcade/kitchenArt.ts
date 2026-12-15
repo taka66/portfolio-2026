@@ -126,6 +126,19 @@ export function drawHeat(
   const r = asa.heatRadius(s),
     t = reduce ? 0 : time;
   c.save();
+  if (asa.extraDiners)
+    for (const b of s.traits.buddies) {
+      for (let i = 0; i < 12; i++) {
+        const angle = (i * Math.PI) / 6 + t;
+        plume(
+          c,
+          b.x + 46 * Math.cos(angle),
+          b.y + 46 * Math.sin(angle),
+          10,
+          t + i * 0.38,
+        );
+      }
+    }
   const halo = r + 14;
   const light = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, halo);
   light.addColorStop(0, "#ff701826");

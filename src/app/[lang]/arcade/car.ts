@@ -12,6 +12,10 @@ const blastRadius = 136;
 
 export class VintageCar {
   riding = false;
+  mods = 0;
+  private heading?: number;
+  private nextDrift = 0;
+  driftUntil = 0;
   private nextRide = 0;
   private end = 0;
   private nextPuff = 0;
@@ -30,8 +34,11 @@ export class VintageCar {
         (g) => g.hp > 0 && Math.hypot(g.x - s.p.x, g.y - s.p.y) < 210,
       )
     ) {
+      this.heading = undefined;
+      if (s.mune.path?.key === "garage")
+        s.mune.transform(s.mune.path.id, s.time);
       this.end = s.time + 3 + 0.5 * level;
-      this.nextRide = s.time + 14;
+      this.nextRide = s.time + 14 - this.mods;
       this.nextPuff = s.time + 0.25;
       // One roll per outing, independent of frame rate or steering.
       this.trouble = s.random() < 0.1 ? this.end - 0.6 : Infinity;
@@ -39,7 +46,7 @@ export class VintageCar {
       s.sound("engine");
     }
     this.riding = s.time < this.end;
-    return this.riding ? 1.35 : 1;
+    return this.riding ? 1.35 + this.mods * 0.08 : 1;
   }
 
   tick(s: Shift, dx: number, dy: number, level: number, source: number) {
@@ -52,11 +59,34 @@ export class VintageCar {
       this.bumped.clear();
       s.floor.burst(s, p, blastRadius, 5 + level, "BOOM!", "#ffb431", source);
       s.sound("bass");
-      s.fx({ x: p.x, y: p.y + 38 }, 10, "#ff635a", "-10 HP", 0.45);
-      if (s.takeHit(10, Math.max(0.8, s.hurt), 0.24)) return true;
+      if (this.mods === 3) s.fx(p, 35, "#53ffcd", "SAFE!", 0.6);
+      else {
+        s.fx({ x: p.x, y: p.y + 38 }, 10, "#ff635a", "-10 HP", 0.45);
+        if (s.takeHit(10, Math.max(0.8, s.hurt), 0.24)) return true;
+      }
     }
     const length = Math.hypot(dx, dy);
     if (this.riding && length > 0) {
+      if (s.mune.path?.key === "garage") {
+        const angle = Math.atan2(dy, dx);
+        if (this.heading === undefined) this.heading = angle;
+        if (Math.cos(angle - this.heading) < 0.45 && t >= this.nextDrift) {
+          this.mods = Math.min(3, this.mods + 1);
+          this.driftUntil = t + 0.4;
+          this.nextDrift = t + 0.9;
+          s.floor.burst(
+            s,
+            p,
+            85 + this.mods * 16,
+            1.5 + 0.35 * this.mods,
+            "DRIFT " + this.mods,
+            "#ffbe52",
+            source,
+          );
+          s.sound("engine");
+        }
+        if (t < this.nextDrift) this.heading = angle;
+      }
       for (const g of s.guests) {
         if (
           g.hp <= 0 ||
@@ -170,7 +200,13 @@ export function drawCar(
     c.rotate(Math.sin(s.stride * 1.7) * 0.026);
     c.translate(0, Math.round(Math.sin(s.stride * 2) * 1.5));
   }
+  if (t < s.mune.car.driftUntil && !reduce)
+    c.rotate((s.mune.car.driftUntil - t) * 0.8);
   c.drawImage(img, -48, -47, 96, 72);
+  for (let i = 0; i < s.mune.car.mods; i++) {
+    c.fillStyle = ["#ffba36", "#57ffed", "#fe5791"][i];
+    c.fillRect(-19 + 12 * i, 22, 10, 3);
+  }
   if (moving) {
     for (const x of [-33, 5]) {
       const a = s.stride * 1.8;

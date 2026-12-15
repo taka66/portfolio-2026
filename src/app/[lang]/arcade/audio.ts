@@ -102,24 +102,46 @@ export class Mixer {
   wake = () => {
     if (!this.enabled || document.hidden) return;
     const c = this.ctx;
-    if (c && c.state !== "running") void c.resume().catch(() => {});
+    if (c && c.state !== "running") this.resumeAudio(c);
     if (this.theme?.paused) this.tryTheme(this.theme);
   };
+  private resumeAudio(ctx: AudioContext) {
+    void ctx
+      .resume()
+      .then(() => {
+        if (this.ctx === ctx && ctx.state === "running" && !this.theme)
+          this.onBlocked?.(false);
+      })
+      .catch(() => {});
+  }
+  private context() {
+    if (
+      (!this.ctx || this.ctx.state === "closed") &&
+      typeof window !== "undefined" &&
+      window.AudioContext
+    ) {
+      try {
+        this.ctx = new window.AudioContext();
+      } catch {
+        return;
+      }
+    }
+    return this.ctx;
+  }
   battle() {
     if (!this.enabled) return;
-    if (this.ctx?.state === "running") {
-      this.endOpening();
-    } else if (!this.theme) this.opening();
+    if (!this.theme || this.ctx?.state === "running") this.endOpening();
   }
   opening() {
     if (!this.enabled || this.loopSource || this.openingLoad) return;
-    const ctx = this.ctx;
-    // Use the audio clock for sample-accurate looping. Keep the immediate
-    // media-element path for devices still waiting for audio unlock.
-    if (!ctx || ctx.state !== "running" || this.theme) {
+    // Queue the loop on the audio clock even before the first gesture.
+    const ctx = this.context();
+    if (!ctx?.decodeAudioData || this.theme) {
       this.mediaOpening();
       return;
     }
+    this.onBlocked?.(ctx.state !== "running");
+    if (ctx.state === "suspended") this.resumeAudio(ctx);
     const request = new AbortController();
     this.openingLoad = request;
     void fetch("/arcade/lounge.mp3", { signal: request.signal })
@@ -261,12 +283,7 @@ export class Mixer {
       } catch {
         /* Optional on WebKit */
       }
-      try {
-        if (!this.ctx || this.ctx.state === "closed")
-          this.ctx = new window.AudioContext();
-      } catch {
-        return;
-      }
+      if (!this.context() || !this.ctx) return;
       if (this.ctx.createBuffer) {
         const unlock = this.ctx.createBufferSource();
         unlock.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
@@ -274,7 +291,7 @@ export class Mixer {
         unlock.start();
       }
       this.warmup(this.ctx);
-      void this.ctx.resume().catch(() => {});
+      this.resumeAudio(this.ctx);
     } else if (this.ctx) {
       this.release?.();
       void this.ctx.suspend();
@@ -313,6 +330,22 @@ export class Mixer {
     this.last.set(id, t);
     if (id === "ping") {
       this.note(1150, 0.065, 0.06, "sine", 0, 750);
+      return;
+    }
+    if (id === "asaBass") {
+      this.note(hz(40), 0.26, 0.085, "triangle");
+      this.note(hz(47), 0.12, 0.045, "triangle", 0.15);
+      return;
+    }
+    if (id === "asaDrum") {
+      this.note(165, 0.14, 0.11, "sine", 0, 46);
+      this.note(1540, 0.042, 0.013, "square", 0.15, 830);
+      return;
+    }
+    if (id === "asaKeys") {
+      [67, 71, 76].forEach((n, i) =>
+        this.note(hz(n), 0.31, 0.023, "sine", i * 0.036),
+      );
       return;
     }
     if (id === "electric") {

@@ -1,14 +1,7 @@
 "use client";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
-import {
-  tenPaths,
-  companions,
-  plush,
-  tenMenu,
-  petToast,
-  toastDuration,
-} from "./ten";
+import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { caps, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
@@ -39,6 +32,7 @@ import { GuestBook, skillProgress } from "./GuestBook";
 import { roles, mergeCounts, addCounts } from "./guests";
 import {
   muneArt,
+  ingredients,
   type MuneLook,
   muneMenu,
   muneSource,
@@ -51,7 +45,16 @@ import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director, sssTarget } from "./encore";
 import { spice, shirt, diva, round } from "./drinks";
 import { infusions } from "./infusions";
-import { Shift, menu, duration, recipes, remaining, finishes } from "./game";
+import {
+  Shift,
+  startingSkill,
+  isPersonal,
+  menu,
+  duration,
+  recipes,
+  remaining,
+  finishes,
+} from "./game";
 import { art, draw, type Stick } from "./draw";
 import {
   cleanStart,
@@ -268,7 +271,19 @@ function summary(g: Shift) {
     offer: g.night.house.offer,
     prizes: g.vault.prizes,
     choices: [...g.choices],
-    tenChoosing: g.ten.choosing,
+    paths: g.choosingPath ? g.paths : null,
+    staffPath: g.staff.path,
+    munePath: g.mune.path,
+    bestShot: g.mune.bestShot,
+    mods: g.mune.car.mods,
+    kawaPath: g.kawa.path,
+    fans: g.kawa.fans,
+    liveTips: g.kawa.tips,
+    karaokeScore: g.kawa.score,
+    asaPath: g.asa.path,
+    rally: g.asa.rally,
+    layers: g.asa.layers,
+    diners: g.traits.buddies.length,
     tenPath: g.ten.path,
     evolved: g.ten.evolved,
     rounds: g.ten.rounds,
@@ -304,27 +319,27 @@ export default function Game({ en }: { en: boolean }) {
         )
       : name === "Asa"
         ? t(
-            "水割りの命中で曇りがたまり、6秒間、威力と連投速度が上がる。レコードと作曲をLv.2にするとKawaと共演。",
-            "Land Suzu hits for 6s of boosted power and speed. Level both Slow spin and Deadline riff to 2 for a duet with Kawa.",
+            "レコードで客を減速。そこに水割りを当てると近くの客に跳ね、曇りが倍たまる。満タンで6秒間、威力と連投速度が上がる。",
+            "Hit a slowed guest to bounce Suzu and build double fog. Fill the gauge for 6s of faster, stronger throws.",
           )
         : name === "Kawa"
           ? t(
-              "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
-              "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
+              "歩くとウィスキー、止まると2人を貫く音符。7連投で一杯。3杯で6秒間、怒鳴り声で攻撃。止まると遠くまで響く。瀕死で一度だけ一服して回復。",
+              "Move to throw whiskey. Stop to hit two with a note. Drink every 7 volleys. After 3 drinks, shout for 6s with extra reach when still. Rest once at low HP.",
             )
           : name === "Mune"
             ? t(
-                "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
-                "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
+                "移動中に3回投げるごとに瓶が炸裂して一杯。3杯で6秒間の酔拳。移動中に客に触れると自動で反撃する。",
+                "Every third moving volley bursts and earns a drink. After 3 drinks, counter on contact while moving for 6s.",
               )
             : name === "Megu"
               ? t(
-                  "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
-                  "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+                  "乾杯に誘った客を優先してジョッキで狙う。威力は1.5倍。乾杯で倒した一般客は7秒間、飲み友達として一緒に戦う。最大3人。",
+                  "Mugs target invited guests first for 1.5× damage. Defeat regulars during a toast to recruit up to 3 buddies for 7s.",
                 )
               : t(
-                  "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
-                  "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
+                  "レコードが当たると周囲も攻撃。4拍ごとの音波に客3人かボスを巻き込むと、音波が強くなりレコードの攻撃範囲も広がる。",
+                  "Records hit nearby guests too. Catch 3 guests or a boss in the four-beat pulse to boost its power and widen record blasts.",
                 );
   const [choosing, setChoosing] = useState(false);
   const [muneLook, setMuneLook] = useState<MuneLook>("ivory");
@@ -1757,9 +1772,8 @@ export default function Game({ en }: { en: boolean }) {
                       ))}
                   </div>
                   <p aria-live="polite">
-                    {hero === "ten" && (
-                      <strong>★ {menu[plush][+en]} Lv.1　</strong>
-                    )}
+                    <strong>★ {menu[startingSkill[hero]][+en]} Lv.1</strong>
+                    {"　"}
                     {traitDescription(crewNames[hero])}
                   </p>
                 </>
@@ -2180,8 +2194,8 @@ export default function Game({ en }: { en: boolean }) {
                 <label>LAST CALL　 /　 LV {s.level}</label>
                 <h2>
                   {mode === "pick"
-                    ? s.tenChoosing
-                      ? t("Ten の分岐進化", "Ten’s evolution")
+                    ? s.paths
+                      ? t(s.who + " の分岐進化", s.who + "’s evolution")
                       : s.choices.includes(diva) && !s.upgrades[diva]
                         ? "SHOW TIME!"
                         : "LEVEL UP!"
@@ -2191,6 +2205,58 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {s.munePath && (
+                  <p>
+                    {s.munePath.name[+en]}　
+                    {s.munePath.key === "director"
+                      ? t("直近の最多人数", "Last shot peak") +
+                        " " +
+                        s.bestShot +
+                        "/5"
+                      : s.munePath.key === "garage"
+                        ? t("改造", "Mods") + " " + s.mods + "/3"
+                        : ingredients
+                            .map(
+                              (id) =>
+                                (s.upgrades[id] ? "✓ " : "○ ") + menu[id][+en],
+                            )
+                            .join(" · ")}
+                  </p>
+                )}
+                {s.kawaPath && (
+                  <p>
+                    {s.kawaPath.name[+en]}　
+                    {s.kawaPath.key === "live"
+                      ? t("観客", "Fans") +
+                        " " +
+                        s.fans +
+                        "/8　+" +
+                        s.liveTips +
+                        " TIP"
+                      : s.kawaPath.key === "sing"
+                        ? s.karaokeScore + "/100"
+                        : t("6連ステップ", "Six steps")}
+                  </p>
+                )}
+                {s.asaPath && (
+                  <p>
+                    {s.asaPath.name[+en]}　
+                    {s.asaPath.key === "rally"
+                      ? t("ラリー", "Rally") + " " + s.rally + "/6"
+                      : s.asaPath.key === "band"
+                        ? t("合奏", "Band") + " " + (1 + s.layers) + "/4"
+                        : t("仲間", "Allies") +
+                          " " +
+                          s.diners +
+                          "/" +
+                          (s.upgrades[s.asaPath.id] + 2)}
+                  </p>
+                )}
+                {s.staffPath && (
+                  <p>
+                    {s.staffPath.name[+en]}　{s.staffPath.effect[+en]}
+                  </p>
+                )}
                 {s.tenPath && (
                   <p>
                     {s.tenPath.name[+en]}　
@@ -2201,7 +2267,7 @@ export default function Game({ en }: { en: boolean }) {
                         : t("扇の輪 4秒", "Fan ring 4s")}
                   </p>
                 )}
-                {mode === "pick" && s.tenChoosing ? (
+                {mode === "pick" && s.paths ? (
                   <>
                     <p>
                       {t(
@@ -2210,7 +2276,7 @@ export default function Game({ en }: { en: boolean }) {
                       )}
                     </p>
                     <div className={css.choices}>
-                      {tenPaths.map(({ key, id, name, effect }, i) => (
+                      {s.paths.map(({ key, id, name, effect }, i) => (
                         <button key={key} onClick={() => pick(id)}>
                           <span className={css.skillArt}>
                             <SkillIcon id={id} />
@@ -2304,7 +2370,7 @@ export default function Game({ en }: { en: boolean }) {
                               </span>
                             )}
                             <strong>
-                              {id >= plush && (
+                              {isPersonal(id) && (
                                 <em className={css.personal}>{s.who}</em>
                               )}
                               {needed ? "★ " : ""}
@@ -2321,47 +2387,65 @@ export default function Game({ en }: { en: boolean }) {
                                     (id === s.rareChoice ? 2 : 1))}
                             </strong>
                             <small>
-                              {id === petToast
+                              {s.staffPath?.key === "rush" &&
+                              id === s.staffPath.id
                                 ? t(
-                                    `${toastDuration}秒ごとに${nextLevel}匹ずつおごって得意技を強化。覚醒中は全員に乾杯`,
-                                    `Boost ${nextLevel} friend(s) every ${toastDuration}s. All join during awakening.`,
+                                    "強化で銀玉の連鎖数アップ。確変中は2ヒットで再当選！",
+                                    "Add more bounces. Win every 2 hits during rush.",
                                   )
-                                : id === plush
-                                  ? companions
-                                      .slice(s.upgrades[id], nextLevel)
-                                      .map((pair) => pair[+en])
-                                      .join(" ＋ ")
-                                  : s.who === "Ten" && id === round
-                                    ? t(
-                                        "一杯ごとに攻撃力＋25%。Tenはふらつかない",
-                                        "Gain 25% power per drink without staggering",
-                                      )
-                                    : s.who === "Ten" && id === 0
+                                : id === petToast
+                                  ? t(
+                                      `${toastDuration}秒ごとに${nextLevel}匹ずつおごって得意技を強化。覚醒中は全員に乾杯`,
+                                      `Boost ${nextLevel} friend(s) every ${toastDuration}s. All join during awakening.`,
+                                    )
+                                  : id === plush
+                                    ? companions
+                                        .slice(s.upgrades[id], nextLevel)
+                                        .map((pair) => pair[+en])
+                                        .join(" ＋ ")
+                                    : s.who === "Ten" && id === round
                                       ? t(
-                                          "肉球を一度にもう1つ飛ばす",
-                                          "Fire an extra paw print",
+                                          "一杯ごとに攻撃力＋25%。Tenはふらつかない",
+                                          "Gain 25% power per drink without staggering",
                                         )
-                                      : s.who === "Asa" && id === 0
+                                      : s.who === "Ten" && id === 0
                                         ? t(
-                                            "一度に投げるSuzuの水割りが1杯増える",
-                                            "Throw one extra glass of Suzu",
+                                            "肉球を一度にもう1つ飛ばす",
+                                            "Fire an extra paw print",
                                           )
-                                        : s.who === "Kawa" && id === 0
+                                        : s.who === "Tai" && id === 0
                                           ? t(
-                                              "一度に投げるコーンウィスキーが1本増える",
-                                              "Throw one more corn whiskey per volley",
+                                              "一度に投げるレコードが1枚増える",
+                                              "Throw one more record per volley",
                                             )
-                                          : s.isStaff && id === 0
+                                          : s.who === "Asa" && id === 0
                                             ? t(
-                                                "一度に配るジョッキが1杯増える",
-                                                "One more mug per throw",
+                                                "一度に投げるSuzuの水割りが1杯増える",
+                                                "Throw one extra glass of Suzu",
                                               )
-                                            : s.isStaff && id === 3
+                                            : s.who === "Kawa" && id === 0
                                               ? t(
-                                                  "ジョッキが割れて周囲にもダメージ",
-                                                  "Add or expand splash damage",
+                                                  "ウィスキーか音符を一度にもう1つ放つ",
+                                                  "One more whiskey or note per volley",
                                                 )
-                                              : menu[id][en ? 3 : 2]}
+                                              : s.isStaff && id === 0
+                                                ? t(
+                                                    "一度に配るジョッキが1杯増える",
+                                                    "One more mug per throw",
+                                                  )
+                                                : id === 3 &&
+                                                    !s.isStaff &&
+                                                    s.who !== "Mune"
+                                                  ? t(
+                                                      "通常攻撃が当たると周囲にもダメージ",
+                                                      "Basic hits also damage nearby guests",
+                                                    )
+                                                  : s.isStaff && id === 3
+                                                    ? t(
+                                                        "ジョッキが割れて周囲にもダメージ",
+                                                        "Add or expand splash damage",
+                                                      )
+                                                    : menu[id][en ? 3 : 2]}
                             </small>
                             {id === s.rareChoice && (
                               <b className={css.recipe}>

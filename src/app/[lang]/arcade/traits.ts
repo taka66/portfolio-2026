@@ -107,7 +107,15 @@ export class Traits {
       if (target && range <= 50 && t >= b.next) {
         b.next = t + 1.45;
         b.clink = t + 0.3;
-        s.floor.burst(s, target, 54, 0.78, "", "#ff8fbc", b.source);
+        s.floor.burst(
+          s,
+          target,
+          54,
+          s.isStaff ? 1 : 0.78,
+          "",
+          "#ff8fbc",
+          b.source,
+        );
         s.sound("glass");
       }
     }
@@ -143,7 +151,7 @@ export class Traits {
     this.pulse = { ...s.p, radius, born: s.time };
     s.sound("bass");
     for (const a of listeners)
-      s.damage(a, s.power * (0.45 + 0.12 * this.groove), traitSource);
+      s.damage(a, s.power * (0.45 + 0.18 * this.groove), traitSource);
     if (this.groove === 4) s.fx(s.p, radius, "#65efff", "DROP!", 0.38);
   }
 }

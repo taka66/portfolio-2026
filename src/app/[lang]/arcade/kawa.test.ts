@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift, kawaSource } from "./game";
-import { acoustic, karaoke, stomp, hug, cigarette } from "./kawa";
+import { kawaPaths, acoustic, karaoke, stomp, hug, cigarette } from "./kawa";
 import { round } from "./drinks";
 import { lead } from "./story";
 import { spotlightSource } from "./spotlight";
@@ -147,6 +147,7 @@ it("survives a lethal blow only with Kawa's unused rest", () => {
 
 it("throws one lit cigarette per level and burns targets after impact", () => {
   const { g, guests } = setup();
+  g.random = () => 0.6; // Test normal picks without a rare double level.
   g.level = 6;
   g.offer();
   expect(g.choices).toContain(cigarette);
@@ -163,4 +164,68 @@ it("throws one lit cigarette per level and burns targets after impact", () => {
   expect(initial).toBeGreaterThan(0);
   for (let i = 0; i < 32; i++) step();
   expect(g.totals[kawaSource + 4]).toBeGreaterThan(initial);
+});
+it("offers Kawa a free path before the regular level five reward", () => {
+  for (const path of kawaPaths) {
+    const { g } = setup();
+    g.level = 4;
+    g.street = true;
+    g.xp = g.need;
+    g.tick(1 / 60, 0, 0);
+    expect(g.choices).toEqual([acoustic, karaoke, stomp]);
+    expect(g.canRedraw).toBe(false);
+    g.pick(path.id);
+    expect(g.kawa.path).toBe(path);
+    expect(g.upgrades[path.id]).toBe(1);
+    expect(g.mode).toBe("pick");
+    g.pick(g.choices[0]);
+    expect(g.mode).toBe("play");
+  }
+});
+it("builds an audience, pays tips and starts over when Kawa moves", () => {
+  const { g, guests } = setup();
+  g.kawa.path = kawaPaths[0];
+  g.upgrades[acoustic] = 1;
+  guests[1].x = g.p.x + 245;
+  for (let t = 1; t <= 9; t++) {
+    g.time = t;
+    g.kawa.tick(g, kawaSource);
+  }
+  expect(g.kawa.fans).toBe(8);
+  expect(g.tips).toBe(2);
+  expect(guests[1].hp).toBeLessThan(5000);
+  g.moving = true;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.fans).toBe(0);
+  expect(g.tips).toBe(2);
+});
+it("scores a crowded song and reaches beyond the mic with a perfect chorus", () => {
+  const { g } = setup();
+  g.kawa.path = kawaPaths[1];
+  g.upgrades[karaoke] = 1;
+  for (let i = 0; i < 4; i++) {
+    g.add(0);
+    Object.assign(g.guests.at(-1)!, {
+      x: g.p.x + (i === 3 ? 315 : 90),
+      y: g.p.y,
+      hp: 5000,
+    });
+  }
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.score).toBe(100);
+  expect(g.guests.at(-1)!.hp).toBeLessThan(5000);
+});
+it("expands the dance floor over six steps without stunning bosses", () => {
+  const { g, guests } = setup();
+  g.kawa.path = kawaPaths[2];
+  g.upgrades[stomp] = 1;
+  guests[0].kind = 4;
+  guests[1].x = g.p.x + 180;
+  g.kawa.tick(g, kawaSource);
+  for (let i = 0; i < 6; i++) {
+    g.time += 0.12;
+    g.kawa.tick(g, kawaSource);
+  }
+  expect(guests[0].dazed).toBe(0);
+  expect(guests[1].dazed).toBeGreaterThan(0);
 });

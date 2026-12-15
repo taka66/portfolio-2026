@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift, asaSource } from "./game";
-import { vinyl, serve, smash, electric, curry, biryani } from "./asa";
+import { asaPaths, vinyl, serve, smash, electric, curry, biryani } from "./asa";
 import { spotlightSource } from "./spotlight";
 
 function setup() {
@@ -91,6 +91,7 @@ it("fogs up, plays ten duet beats with Kawa and clears the lenses", () => {
 
 it("offers curry and biryani on consecutive levels", () => {
   const { g } = setup();
+  g.random = () => 0.6; // Test normal picks without a rare double level.
   for (const [level, id] of [
     [6, curry],
     [7, biryani],
@@ -179,4 +180,90 @@ it.each([
   for (let i = 0; i < 16; i++) g.tick(1 / 60, 0, 0);
   expect(g.p.x).toBeCloseTo(stop);
   expect(g.p.y).toBe(y);
+});
+
+function evolve(id: number) {
+  const { g } = setup();
+  g.street = true;
+  g.spawn = Infinity;
+  g.level = 4;
+  g.xp = g.need;
+  g.tick(1 / 60, 0, 0);
+  expect(g.choosingPath).toBe(true);
+  expect(g.canRedraw).toBe(false);
+  g.redraw();
+  expect(g.choices).toEqual([serve, electric, biryani]);
+  g.pick(id);
+  expect(g.asa.path?.id).toBe(id);
+  expect(g.upgrades[id]).toBe(1);
+  expect(g.choosingPath).toBe(false);
+  expect(g.mode).toBe("pick");
+  g.pick(g.choices[0]);
+  expect(g.mode).toBe("play");
+  return g;
+}
+it("offers Asa one exclusive path in addition to the normal level 5 reward", () => {
+  for (const id of [serve, electric, biryani]) {
+    const g = evolve(id);
+    g.level = 6;
+    g.offer();
+    expect(g.asa.path?.skills.some((i) => g.choices.includes(i))).toBe(true);
+    if (id === biryani) expect(g.choices).toContain(curry);
+  }
+});
+it("accelerates returns, then fires two crossing smashes on the sixth hit", () => {
+  const { g, tick, guests } = setup();
+  g.asa.path = asaPaths[0];
+  g.upgrades[serve] = 1;
+  for (const t of [1, 4, 7]) {
+    tick(t, t + 0.25, t + 0.38);
+  }
+  expect(g.asa.rally).toBe(0);
+  expect(g.asa.clones).toHaveLength(2);
+  expect(g.asa.trail.filter((v) => v.fast)).toHaveLength(2);
+  expect(guests[2].hp).toBeLessThan(5000);
+  tick(10, 10.25);
+  expect(g.asa.rally).toBe(1);
+  tick(18);
+  expect(g.asa.rally).toBe(0);
+});
+it("adds one instrument per riff and leaves the band at the starting position", () => {
+  const { g, tick, guests } = setup();
+  g.asa.path = asaPaths[1];
+  g.upgrades[electric] = 1;
+  tick(1);
+  expect(g.asa.layers).toBe(1);
+  tick(6, 11, 16);
+  expect(g.asa.band).toHaveLength(3);
+  const hp = guests[0].hp;
+  g.p.x += 400;
+  tick(16.01, 16.32, 16.63, 16.93);
+  expect(guests[0].hp).toBeLessThan(hp);
+  const after = guests[0].hp;
+  tick(18.5);
+  expect(guests[0].hp).toBe(after);
+});
+it("shares heat with two extra diners and leaves VIPs hostile", () => {
+  const { g, tick, guests } = setup();
+  g.asa.path = asaPaths[2];
+  g.upgrades[biryani] = 1;
+  g.upgrades[curry] = 1;
+  for (const a of guests) {
+    a.vip = false;
+    a.role = undefined;
+  }
+  g.add(0);
+  const vip = Object.assign(g.guests.at(-1)!, {
+    x: g.p.x + 20,
+    y: g.p.y,
+    vip: true,
+  });
+  tick(1);
+  expect(g.traits.buddies).toHaveLength(3);
+  expect(vip.hp).toBeGreaterThan(0);
+  tick(2);
+  g.add(0);
+  const far = Object.assign(g.guests.at(-1)!, { x: g.p.x + 200, y: g.p.y });
+  tick(2.1);
+  expect(far.burn?.source).toBe(asaSource + 4);
 });

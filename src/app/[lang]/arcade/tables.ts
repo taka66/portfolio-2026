@@ -51,7 +51,7 @@ export function approach(
 }
 
 let cached: HTMLCanvasElement | undefined;
-export function barRoom(img: HTMLImageElement) {
+export function barRoom(img: HTMLImageElement, backbar: HTMLImageElement) {
   if (cached) return cached;
   const tile = document.createElement("canvas");
   tile.width = 1160;
@@ -66,26 +66,18 @@ export function barRoom(img: HTMLImageElement) {
     c.drawImage(img, 656, 128, 112, 350, 1048, y, 112, 297);
   }
   c.drawImage(img, 0, 482, 768, 30, 0, 766, 1160, 30);
-  // Continue the worktop through the side bays, keeping the decks at x=755.
-  c.drawImage(img, 0, 0, 67, 126, 0, 27, 78, 146);
-  c.drawImage(img, 132, 0, 195, 126, 78, 27, 227, 146);
-  c.drawImage(img, 67, 0, 675, 126, 305, 27, 783, 146);
-  c.drawImage(img, 712, 0, 56, 126, 1088, 27, 72, 146);
-  c.fillStyle = "#25182b";
-  c.fillRect(0, 0, 1160, 27);
-  c.fillStyle = "#624154";
-  c.fillRect(0, 23, 1160, 3);
+  // One continuous wall with the decks centred over the booth at world x=755.
+  c.drawImage(backbar, 0, 0);
   cached = tile;
   return tile;
 }
-// Restore only the foreground silhouettes from the same pixel-aligned room tile.
+// Restore only the foreground silhouettes from the same pixel-aligned counter.
 export function drawCounterDrinks(
   c: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  backbar: HTMLImageElement,
 ) {
-  const tile = barRoom(img);
   function strip(x: number, y: number, w: number, h: number) {
-    c.drawImage(tile, x + 150, y + 173, w, h, x, y, w, h);
+    c.drawImage(backbar, x + 150, y + 173, w, h, x, y, w, h);
   }
   // Pint rim, glass, tumbler and the bottle lying on the worktop.
   strip(509, -66, 12, 2);

@@ -110,25 +110,15 @@ it("activates the tuna circle from fan dance and bowls", () => {
   expect(s.ten.circleUntil).toBeGreaterThan(s.time);
   expect(a.hp).toBeLessThan(5000);
 });
-it("offers Ten two personal skills every fifth level", () => {
-  const { s } = start();
-  s.equipStarter();
-  s.level = 5;
-  s.offer();
-  expect(s.choices.filter((i) => i >= plush)).toHaveLength(2);
-  expect(new Set(s.choices).size).toBe(3);
-});
-
-it.each(heroes.filter((hero) => hero !== "ten"))(
-  "keeps the existing %s starting loadout and excludes Ten's offers",
-  (hero) => {
-    const s = new Shift(0, hero);
-    const starting = [...s.upgrades];
+it.each(heroes)(
+  "gives %s alternate personal skills every fifth level",
+  (id) => {
+    const s = new Shift(0, id);
     s.equipStarter();
-    expect(s.upgrades).toEqual(starting);
     s.level = 5;
     s.offer();
-    expect(s.choices.every((id) => id < plush)).toBe(true);
+    expect(s.choices.filter((i) => i >= 20)).toHaveLength(2);
+    expect(new Set(s.choices).size).toBe(3);
   },
 );
 
@@ -319,13 +309,13 @@ function branch(id: number) {
   s.level = 4;
   s.xp = s.need;
   s.tick(1 / 60, 0, 0);
-  expect(s.ten.choosing).toBe(true);
+  expect(s.choosingPath).toBe(true);
   expect(s.canRedraw).toBe(false);
   s.redraw();
   expect(s.choices).toEqual([petToast, kleiner, dance]);
   s.pick(id);
   expect(s.mode).toBe("pick");
-  expect(s.ten.choosing).toBe(false);
+  expect(s.choosingPath).toBe(false);
   expect(s.upgrades[id]).toBe(1);
   s.pick(s.choices[0]);
   expect(s.mode).toBe("play");

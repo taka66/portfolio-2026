@@ -225,6 +225,7 @@ it("retries a blocked title loop on the first gesture and respects mute", async 
 it.each([
   ["manager", "mune", 160, 160],
   ["staff", "megu", 100, 100],
+  ["ten", "ten", 100, 120],
   ["dj", "tai", 144, 144],
   ["kawa", "kawa", 94, 158.25],
   ["asa", "asa", 106.44, 172],
@@ -410,6 +411,60 @@ it("ducks the same loop only for the royal fanfare", async () => {
     expect(target).toHaveBeenLastCalledWith(0.49, 1, 0.15);
     expect(start).toHaveBeenCalledTimes(2);
     expect(stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("queues one title buffer before audio unlock and resumes it on a gesture", async () => {
+  const m = new Mixer();
+  const source = {
+    start: vi.fn(),
+    stop: vi.fn(),
+    loop: false,
+    connect: () => gain,
+  };
+  const gain = { gain: { value: 0 }, connect: vi.fn() };
+  const ctx = {
+    state: "suspended",
+    resume: vi.fn().mockResolvedValue(undefined),
+    decodeAudioData: vi.fn().mockResolvedValue({}),
+    createGain: () => gain,
+    createBufferSource: () => source,
+  };
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("window", {
+    AudioContext: class {
+      constructor() {
+        return ctx;
+      }
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(8),
+      }),
+  );
+  try {
+    m.enabled = true;
+    m.onBlocked = vi.fn();
+    m.opening();
+    m.opening();
+    await vi.waitFor(() => expect(source.start).toHaveBeenCalledOnce());
+    expect(m.onBlocked).toHaveBeenLastCalledWith(true);
+    expect(source.loop).toBe(true);
+    ctx.resume.mockImplementationOnce(async () => {
+      ctx.state = "running";
+    });
+    m.wake();
+    await vi.waitFor(() => expect(m.onBlocked).toHaveBeenLastCalledWith(false));
+    expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
+    m.battle();
+    expect(source.stop).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
   }

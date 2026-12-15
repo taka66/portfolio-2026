@@ -8,7 +8,10 @@ import {
   bike,
   shaker,
   mine,
+  pachinko,
+  boatRace,
   staffSource,
+  staffPaths,
 } from "./staff";
 import { sway } from "./djSkills";
 
@@ -172,4 +175,227 @@ it("reserves the second chance for lethal hits on staff", () => {
     other.takeHit(500, 0.9, 0.13);
     expect(other.mode).toBe("lost");
   }
+});
+it("features both new Megu skills in one run", () => {
+  const s = setup();
+  for (const [i, id] of [pachinko, boatRace].entries()) {
+    s.level = 6 + i;
+    s.offer();
+    expect(s.choices).toContain(id);
+    s.pick(id);
+    for (const hero of ["manager", "kawa", "asa", "ten", "dj"] as const)
+      expect(new Shift(0, hero).available([])).not.toContain(id);
+  }
+  expect(s.upgrades[pachinko] + s.upgrades[boatRace]).toBe(2);
+});
+it("triggers 777 on the seventh silver hit and counts the next ball", () => {
+  const s = setup();
+  s.staff.nextRound = Infinity;
+  s.upgrades[pachinko] = 3;
+  for (let i = 0; i < 8; i++) target(s, 40 + i * 10);
+  for (let i = 0; i < 7; i++) {
+    s.time += 0.1;
+    s.staff.tick(s, 0.1);
+  }
+  expect(s.staff.jackpotAt).toBe(s.time);
+  expect(s.staff.silverHits).toBe(0);
+  expect(s.guests[7].hp).toBeLessThan(900);
+  s.time += 0.1;
+  s.staff.tick(s, 0.1);
+  expect(s.staff.silverHits).toBe(1);
+});
+it("runs two laps, leaves a damaging wake and clears the race", () => {
+  const s = setup();
+  s.staff.nextRound = Infinity;
+  s.upgrades[boatRace] = 3;
+  const a = target(s, 0, 73);
+  s.staff.tick(s, 0.01);
+  expect(s.staff.boats).toHaveLength(3);
+  expect(a.hp).toBeLessThan(900);
+  const b = target(s, 0, 73);
+  s.time += 0.4;
+  s.staff.tick(s, 0.01);
+  expect(b.dazed).toBeGreaterThan(0);
+  expect(b.hp).toBeGreaterThan(a.hp);
+  s.time += 4.2;
+  s.staff.tick(s, 0.01);
+  expect(s.staff.boats).toHaveLength(0);
+  expect(s.staff.wake).toHaveLength(0);
+});
+it("replaces the hot cue immediately on rush, and repeat jackpots do not extend it", () => {
+  const s = setup();
+  s.upgrades[pachinko] = 3;
+  s.staff.nextRound = Infinity;
+  for (let i = 0; i < 10; i++) target(s, 40 + i * 10);
+  const step = (t: number) => {
+    s.time = t;
+    s.staff.tick(s, 0.1);
+  };
+  for (let i = 0; i < 6; i++) step(2 + i * 0.1);
+  expect(s.staff.pachinkoCue?.id).toBe(0);
+  step(2.6);
+  const until = s.staff.rushUntil;
+  expect(until).toBeCloseTo(8.6);
+  expect(s.staff.pachinkoCue?.id).toBe(1);
+  step(2.7);
+  step(3.2);
+  expect(s.staff.pachinkoCue?.id).toBe(1);
+  step(4.41);
+  step(4.52);
+  expect(s.staff.jackpotAt).toBe(4.52);
+  expect(s.staff.rushUntil).toBe(until);
+  step(9);
+  step(9.1);
+  step(9.2);
+  expect(s.staff.jackpotAt).toBe(4.52);
+});
+function raceNight() {
+  const s = setup();
+  s.upgrades[boatRace] = 1;
+  s.staff.nextRound = Infinity;
+  const guest = target(s, 40);
+  const race = (t: number, roll: number) => {
+    s.random = () => roll;
+    for (const time of [t, t + 4, t + 4.1, t + 4.6]) {
+      s.time = time;
+      s.staff.tick(s, 1 / 60);
+    }
+  };
+  return { s, guest, race };
+}
+it("pays the long shot only once per finish and sends a wave", () => {
+  const { s, guest, race } = raceNight();
+  race(2, 0.1);
+  expect(s.tips).toBe(5);
+  expect(guest.hp).toBeLessThan(900);
+  expect(s.staff.raceCue?.id).toBe(2);
+  expect(s.staff.wave?.start).toBe(6);
+});
+it("breaks a losing streak on a normal win", () => {
+  const { s, race } = raceNight();
+  race(2, 0.8);
+  race(12, 0.4);
+  race(22, 0.8);
+  expect(s.staff.raceTips).toBe(1);
+  expect(s.staff.losses).toBe(1);
+  expect(s.staff.rageUntil).toBe(0);
+});
+it("awakens on two losses, boosts power for six seconds and preserves the existing gauge", () => {
+  const { s, race } = raceNight();
+  const power = s.power;
+  s.spotlight.charge = 41;
+  race(2, 0.8);
+  race(12, 0.8);
+  expect(s.staff.raceCue?.id).toBe(3);
+  expect(s.staff.losses).toBe(0);
+  expect(s.power).toBeCloseTo(power * 1.5);
+  expect(s.spotlight.charge).toBe(41);
+  s.time = 22;
+  expect(s.power).toBe(power);
+});
+
+it("shows a boat payout alongside rush and expires each independently", () => {
+  const { s, race } = raceNight();
+  race(2, 0.1);
+  s.upgrades[pachinko] = 3;
+  s.staff.silverHits = 6;
+  s.time = 6.7;
+  s.staff.tick(s, 0.1);
+  expect(s.staff.pachinkoCue?.id).toBe(1);
+  expect(s.staff.raceCue?.id).toBe(2);
+  s.time = 7.3;
+  s.staff.tick(s, 0.1);
+  expect(s.staff.raceCue).toBeUndefined();
+  expect(s.staff.pachinkoCue?.id).toBe(1);
+  s.time = 8;
+  s.staff.tick(s, 0.1);
+  expect(s.staff.pachinkoCue).toBeUndefined();
+});
+
+it.each(staffPaths)(
+  "grants $key before the regular level-five pick",
+  (path) => {
+    const s = setup();
+    s.level = 4;
+    s.xp = s.need;
+    run(s, 1);
+    expect(s.choices).toEqual([pachinko, boatRace, toast]);
+    expect(s.canRedraw).toBe(false);
+    const level = s.upgrades[path.id];
+    s.pick(path.id);
+    expect(s.staff.path).toBe(path);
+    expect(s.upgrades[path.id]).toBe(level + 1);
+    expect(s.mode).toBe("pick");
+    expect(s.choosingPath).toBe(false);
+    s.pick(s.choices[0]);
+    expect(s.mode).toBe("play");
+    s.level = 6;
+    s.offer();
+    expect(
+      s.choices.some((id) => path.skills.some((skill) => skill === id)),
+    ).toBe(true);
+  },
+);
+
+it("wins again on the second rush hit without extending the timer", () => {
+  const s = setup();
+  s.staff.path = staffPaths[0];
+  s.upgrades[pachinko] = 1;
+  s.staff.rushUntil = 7;
+  s.staff.nextRound = Infinity;
+  target(s, 30);
+  target(s, 55);
+  s.staff.tick(s, 0.1);
+  expect(s.staff.silverHits).toBe(1);
+  s.time = 2.1;
+  s.staff.tick(s, 0.1);
+  expect(s.staff.jackpotAt).toBe(2.1);
+  expect(s.staff.rushUntil).toBe(7);
+});
+it("sends a wave on a normal win without paying the long-shot bonus", () => {
+  const { s, race } = raceNight();
+  s.staff.path = staffPaths[1];
+  const outside = target(s, 250);
+  race(2, 0.4);
+  expect(s.staff.wave?.start).toBe(6);
+  expect(s.staff.raceTips).toBe(1);
+  expect(s.staff.raceCue).toBeUndefined();
+  expect(outside.hp).toBe(900 - 2 * s.power);
+});
+it("reaches beyond the invitation radius only with three or more invitations", () => {
+  for (const n of [2, 3]) {
+    const s = setup();
+    s.staff.path = staffPaths[2];
+    s.upgrades[toast] = 1;
+    for (let i = 0; i < n; i++) target(s, 60 + i);
+    const outside = target(s, 230);
+    run(s, 51);
+    expect(outside.hp < 900).toBe(n === 3);
+  }
+});
+it("keeps the wave when an invitee falls before cheers without granting extra healing or mastery", () => {
+  const s = setup();
+  s.staff.path = staffPaths[2];
+  s.upgrades[toast] = 1;
+  s.upgrades[mine] = 1;
+  s.hp = 50;
+  target(s, 65);
+  target(s, 90);
+  const third = target(s, 185);
+  const inside = target(s, 240);
+  const outside = target(s, 250);
+  s.staff.tick(s, 1 / 60);
+  expect(s.staff.invited).toHaveLength(3);
+  third.hp = 0;
+  s.time += 0.76;
+  s.staff.tick(s, 1 / 60);
+  expect(inside.hp).toBeLessThan(900);
+  expect(outside.hp).toBe(900);
+  expect(s.hp).toBe(50);
+  expect(s.earned["staff-denim"]).toBe(2);
+  expect(s.spotlight.shots).toBe(2);
+  const hp = inside.hp;
+  s.time += 0.1;
+  s.staff.tick(s, 1 / 60);
+  expect(inside.hp).toBe(hp);
 });

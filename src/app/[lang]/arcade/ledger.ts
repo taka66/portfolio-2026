@@ -1,4 +1,4 @@
-import { counts } from "./guests";
+import { counts, profiles } from "./guests";
 import { progress, type Mastery } from "./mastery";
 import { equipped, type Secret } from "./secrets";
 // Persisted bit positions are append-only.
@@ -102,7 +102,7 @@ export function restore(value: unknown): Ledger {
   return {
     anniversaryBest: valid(a.anniversaryBest),
     guestKOs: counts(a.guestKOs),
-    seen: valid(a.seen) & 0xfff,
+    seen: valid(a.seen) & ((1 << profiles.length) - 1),
     overtimeBest: valid(a.overtimeBest),
     mastery: progress(a.mastery),
     revenue: a.revenue === undefined ? valid(a.best) * 500 : valid(a.revenue),
