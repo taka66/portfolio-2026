@@ -1,3 +1,4 @@
+import { tuna, dance } from "./ten";
 import { vinyl, electric } from "./asa";
 import { karaoke, stomp } from "./kawa";
 import type { Shift, Point } from "./game";
@@ -62,9 +63,22 @@ export const ultimates = [
       "Super · Trade ten guitar riffs with Kawa",
     ],
   },
+  {
+    base: tuna,
+    partner: dance,
+    level: 2,
+    name: ["ネギトロ魔法陣", "Tuna constellation"],
+    line: ["小鉢、そこに置いといて！", "Put those bowls right there!"],
+    effect: [
+      "日本舞踊で小鉢をつなぎ、魔法陣から10連撃",
+      "Dance among the bowls to cast ten magic pulses.",
+    ],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
-  return ultimates[g.isAsa ? 4 : g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0];
+  return ultimates[
+    g.isTen ? 5 : g.isAsa ? 4 : g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0
+  ];
 }
 export class Ultimate {
   unlocked = false;
@@ -92,6 +106,10 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isTen) {
+      g.ten.magic(g, source, beat);
+      return;
+    }
     if (g.isAsa) {
       g.asa.duet(g, source, beat);
       return;
@@ -161,7 +179,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isAsa || g.isKawa || age >= 6 || age < 1) return;
+  if (g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

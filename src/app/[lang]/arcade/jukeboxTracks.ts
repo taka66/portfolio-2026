@@ -58,6 +58,21 @@ export function jukeboxTracks(record: Ledger): Track[] {
       lock: !bar && afterBar,
     },
     {
+      file: "ten",
+      art: { image: "ten-scenes", panel: "top" },
+      title: ["夏の終電", "Last Train of Summer"],
+      tag: "TEN · 100",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "ten-super",
+      art: { image: "ten-scenes", panel: "center" },
+      title: ["白い天井まで", "To the White Ceiling"],
+      tag: "TEN · SUPER",
+      short: true,
+      lock: !bar && afterBar,
+    },
+    {
       file: "tai",
       art: tai,
       title: ["Tai", "Tai"],

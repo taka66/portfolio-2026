@@ -1,7 +1,15 @@
 "use client";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
-import { asaSource, kawaSource } from "./game";
+import {
+  tenPaths,
+  companions,
+  plush,
+  tenMenu,
+  petToast,
+  toastDuration,
+} from "./ten";
+import { caps, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -120,6 +128,7 @@ function bossPreview() {
   return ["holdout", "queen", "tai-boss"].includes(preview() ?? "");
 }
 const losses = {
+  ten: [100, "……夢の中でも飲んでた。", "Even in my dreams…"],
   asa: [100, "……針、上げといて。", "…Lift the needle for me."],
   kawa: [100, "……もう一曲だけ。", "…Just one more song."],
   manager: [
@@ -259,6 +268,10 @@ function summary(g: Shift) {
     offer: g.night.house.offer,
     prizes: g.vault.prizes,
     choices: [...g.choices],
+    tenChoosing: g.ten.choosing,
+    tenPath: g.ten.path,
+    evolved: g.ten.evolved,
+    rounds: g.ten.rounds,
     redraws: g.redraws,
     canRedraw: g.canRedraw,
     upgrades: [...g.upgrades],
@@ -284,30 +297,35 @@ export default function Game({ en }: { en: boolean }) {
     useState<keyof typeof stories>("manager");
   const [hero, setHero] = useState<Hero>("manager");
   const traitDescription = (name: string) =>
-    name === "Asa"
+    name === "Ten"
       ? t(
-          "水割りの命中で曇りがたまり、6秒間、威力と連投速度が上がる。レコードと作曲をLv.2にするとKawaと共演。",
-          "Land Suzu hits for 6s of boosted power and speed. Level both Slow spin and Deadline riff to 2 for a duet with Kawa.",
+          "服から最大6匹を召喚。酔うほど目が閉じ、満タンで6秒間覚醒。酔ってもふらつかない。小鉢と日本舞踊をLv.2にするとネギトロ魔法陣が完成。",
+          "Summon up to six pets. Eyes close as you drink, then awaken for 6s. Never stagger. Raise Tuna bowls and Fan dance to Lv.2 to cast Tuna constellation.",
         )
-      : name === "Kawa"
+      : name === "Asa"
         ? t(
-            "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
-            "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
+            "水割りの命中で曇りがたまり、6秒間、威力と連投速度が上がる。レコードと作曲をLv.2にするとKawaと共演。",
+            "Land Suzu hits for 6s of boosted power and speed. Level both Slow spin and Deadline riff to 2 for a duet with Kawa.",
           )
-        : name === "Mune"
+        : name === "Kawa"
           ? t(
-              "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
-              "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
+              "7連投で一杯。3杯で6秒間、怒鳴り声で周囲を攻撃。HP30%以下で一度だけ大の字で一服。最大HPの40%回復。",
+              "Drink every 7 volleys. After 3 drinks, shout for 6s, then stagger briefly. Once per run at 30% HP, rest to heal 40% of max HP.",
             )
-          : name === "Megu"
+          : name === "Mune"
             ? t(
-                "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
-                "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+                "自分も一杯で酔拳。3杯目から6秒間、移動中に客に触れると自動反撃。再使用は1.5秒後。",
+                "Every third drink grants 6s of moving counters. Cooldown 1.5s.",
               )
-            : t(
-                "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
-                "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
-              );
+            : name === "Megu"
+              ? t(
+                  "乾杯に誘ってからショットまでに倒した一般客が7秒間、飲み友達に。最大3人。",
+                  "Defeat regular guests during a toast to recruit up to 3 drinking buddies for 7s.",
+                )
+              : t(
+                  "4拍ごとに音波。客3人かボスを巻き込むと、音波・横揺れ・爆音の範囲が広がる。",
+                  "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
+                );
   const [choosing, setChoosing] = useState(false);
   const [muneLook, setMuneLook] = useState<MuneLook>("ivory");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
@@ -438,41 +456,44 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      preview() === "asa" ||
-        preview() === "super-asa" ||
-        preview() === "lost-asa" ||
-        (hero === "asa" && staffUnlocked(record) && !daily && !demo())
-        ? "asa"
-        : preview() === "super-kawa" ||
-            preview() === "kawa" ||
-            preview() === "kawa-rest" ||
-            preview() === "lost-kawa" ||
-            (hero === "kawa" && staffUnlocked(record) && !daily && !demo())
-          ? "kawa"
-          : storyPreview() === "staff" ||
-              preview() === "lost-megu" ||
-              preview() === "team-water" ||
-              preview() === "super-megu" ||
-              preview() === "service" ||
-              isStaffPreview() ||
-              preview() === "staff-skills" ||
-              (hero === "staff" && staffUnlocked(record) && !daily && !demo())
-            ? "staff"
-            : storyPreview() === "dj" ||
-                preview() === "lost-tai" ||
-                preview() === "super-tai" ||
-                preview() === "service-tai" ||
-                preview() === "dj-skills" ||
-                preview() === "dj-player" ||
-                (hero === "dj" && djUnlocked(record) && !daily && !demo())
-              ? "dj"
-              : "manager",
+      hero === "ten" && staffUnlocked(record) && !daily && !demo()
+        ? "ten"
+        : preview() === "asa" ||
+            preview() === "super-asa" ||
+            preview() === "lost-asa" ||
+            (hero === "asa" && staffUnlocked(record) && !daily && !demo())
+          ? "asa"
+          : preview() === "super-kawa" ||
+              preview() === "kawa" ||
+              preview() === "kawa-rest" ||
+              preview() === "lost-kawa" ||
+              (hero === "kawa" && staffUnlocked(record) && !daily && !demo())
+            ? "kawa"
+            : storyPreview() === "staff" ||
+                preview() === "lost-megu" ||
+                preview() === "team-water" ||
+                preview() === "super-megu" ||
+                preview() === "service" ||
+                isStaffPreview() ||
+                preview() === "staff-skills" ||
+                (hero === "staff" && staffUnlocked(record) && !daily && !demo())
+              ? "staff"
+              : storyPreview() === "dj" ||
+                  preview() === "lost-tai" ||
+                  preview() === "super-tai" ||
+                  preview() === "service-tai" ||
+                  preview() === "dj-skills" ||
+                  preview() === "dj-player" ||
+                  (hero === "dj" && djUnlocked(record) && !daily && !demo())
+                ? "dj"
+                : "manager",
       audio.current.fx,
       daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
       selected === "street",
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    shift.equipStarter();
     if (shift.isDj) shift.traits.musicPhase = () => audio.current?.beatPhase();
     ticket.current =
       !daily && !demo() && selected === "bar" ? beginRun(lead(shift)) : null;
@@ -484,7 +505,7 @@ export default function Game({ en }: { en: boolean }) {
     if (!daily && !demo())
       shift.secret.id = equipped(record.secret, record.badges);
     shift.wardrobe =
-      shift.isDj || shift.isStaff || shift.isKawa || shift.isAsa
+      shift.isDj || shift.isStaff || shift.isKawa || shift.isAsa || shift.isTen
         ? 0
         : demo()
           ? 15
@@ -981,6 +1002,7 @@ export default function Game({ en }: { en: boolean }) {
       const g = game.current;
       if (!g) return;
       g.pick(id);
+      if (g.mode === "pick") show(summary(g));
       if (
         (session.current.book | g.discoveries) !== session.current.book &&
         !demo()
@@ -1123,6 +1145,7 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.isKawa,
       game.current?.isAsa,
       muneLook,
+      game.current?.isTen,
     )
       .then((images) => {
         if (dead) return;
@@ -1716,12 +1739,14 @@ export default function Game({ en }: { en: boolean }) {
                             style={{
                               backgroundImage:
                                 "url(/arcade/" +
-                                (id === "manager"
-                                  ? muneArt("mune-walk", muneLook)
-                                  : id === "dj"
-                                    ? "dj-floor"
-                                    : "select-" +
-                                      (id === "staff" ? look : id)) +
+                                (id === "ten"
+                                  ? "ten"
+                                  : id === "manager"
+                                    ? muneArt("mune-walk", muneLook)
+                                    : id === "dj"
+                                      ? "dj-floor"
+                                      : "select-" +
+                                        (id === "staff" ? look : id)) +
                                 ".webp)",
                             }}
                           >
@@ -1731,7 +1756,12 @@ export default function Game({ en }: { en: boolean }) {
                         </button>
                       ))}
                   </div>
-                  <p aria-live="polite">{traitDescription(crewNames[hero])}</p>
+                  <p aria-live="polite">
+                    {hero === "ten" && (
+                      <strong>★ {menu[plush][+en]} Lv.1　</strong>
+                    )}
+                    {traitDescription(crewNames[hero])}
+                  </p>
                 </>
               ) : (
                 <>
@@ -2150,16 +2180,54 @@ export default function Game({ en }: { en: boolean }) {
                 <label>LAST CALL　 /　 LV {s.level}</label>
                 <h2>
                   {mode === "pick"
-                    ? s.choices.includes(diva) && !s.upgrades[diva]
-                      ? "SHOW TIME!"
-                      : "LEVEL UP!"
+                    ? s.tenChoosing
+                      ? t("Ten の分岐進化", "Ten’s evolution")
+                      : s.choices.includes(diva) && !s.upgrades[diva]
+                        ? "SHOW TIME!"
+                        : "LEVEL UP!"
                     : mode === "pause"
                       ? "PAUSE"
                       : mode === "win"
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
-                {mode === "pick" ? (
+                {s.tenPath && (
+                  <p>
+                    {s.tenPath.name[+en]}　
+                    {s.tenPath.key === "pack"
+                      ? t("進化", "Evolved") + " " + s.evolved + "/6"
+                      : s.tenPath.key === "party"
+                        ? t("乾杯", "Rounds") + " " + s.rounds + "/3"
+                        : t("扇の輪 4秒", "Fan ring 4s")}
+                  </p>
+                )}
+                {mode === "pick" && s.tenChoosing ? (
+                  <>
+                    <p>
+                      {t(
+                        "今夜の進化はひとつだけ。選んだ後に通常のレベルアップもできます。",
+                        "Pick one path for tonight. Your regular level-up follows.",
+                      )}
+                    </p>
+                    <div className={css.choices}>
+                      {tenPaths.map(({ key, id, name, effect }, i) => (
+                        <button key={key} onClick={() => pick(id)}>
+                          <span className={css.skillArt}>
+                            <SkillIcon id={id} />
+                          </span>
+                          <strong>
+                            {i + 1}. {name[+en]}
+                          </strong>
+                          <small>{effect[+en]}</small>
+                          <small>
+                            {menu[id][+en]}{" "}
+                            {s.upgrades[id] < caps[id] ? "+1" : "MAX"}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : mode === "pick" ? (
                   <>
                     {s.target &&
                       (remaining(s.target, s.upgrades, s.target.base) > 0 ||
@@ -2185,6 +2253,8 @@ export default function Game({ en }: { en: boolean }) {
                       )}
                     <div className={css.choices}>
                       {s.choices.map((id, i) => {
+                        const nextLevel =
+                          s.upgrades[id] + (id === s.rareChoice ? 2 : 1);
                         const needed =
                           s.target && remaining(s.target, s.upgrades, id);
                         const complete = finishes(
@@ -2230,10 +2300,13 @@ export default function Game({ en }: { en: boolean }) {
                               />
                             ) : (
                               <span className={css.skillArt}>
-                                <SkillIcon id={id} />
+                                <SkillIcon id={id} level={nextLevel} />
                               </span>
                             )}
                             <strong>
+                              {id >= plush && (
+                                <em className={css.personal}>{s.who}</em>
+                              )}
                               {needed ? "★ " : ""}
                               {i + 1}.{" "}
                               {id === shirt
@@ -2248,27 +2321,47 @@ export default function Game({ en }: { en: boolean }) {
                                     (id === s.rareChoice ? 2 : 1))}
                             </strong>
                             <small>
-                              {s.who === "Asa" && id === 0
+                              {id === petToast
                                 ? t(
-                                    "一度に投げるSuzuの水割りが1杯増える",
-                                    "Throw one extra glass of Suzu",
+                                    `${toastDuration}秒ごとに${nextLevel}匹ずつおごって得意技を強化。覚醒中は全員に乾杯`,
+                                    `Boost ${nextLevel} friend(s) every ${toastDuration}s. All join during awakening.`,
                                   )
-                                : s.who === "Kawa" && id === 0
-                                  ? t(
-                                      "一度に投げるコーンウィスキーが1本増える",
-                                      "Throw one more corn whiskey per volley",
-                                    )
-                                  : s.isStaff && id === 0
+                                : id === plush
+                                  ? companions
+                                      .slice(s.upgrades[id], nextLevel)
+                                      .map((pair) => pair[+en])
+                                      .join(" ＋ ")
+                                  : s.who === "Ten" && id === round
                                     ? t(
-                                        "一度に配るジョッキが1杯増える",
-                                        "One more mug per throw",
+                                        "一杯ごとに攻撃力＋25%。Tenはふらつかない",
+                                        "Gain 25% power per drink without staggering",
                                       )
-                                    : s.isStaff && id === 3
+                                    : s.who === "Ten" && id === 0
                                       ? t(
-                                          "ジョッキが割れて周囲にもダメージ",
-                                          "Add or expand splash damage",
+                                          "肉球を一度にもう1つ飛ばす",
+                                          "Fire an extra paw print",
                                         )
-                                      : menu[id][en ? 3 : 2]}
+                                      : s.who === "Asa" && id === 0
+                                        ? t(
+                                            "一度に投げるSuzuの水割りが1杯増える",
+                                            "Throw one extra glass of Suzu",
+                                          )
+                                        : s.who === "Kawa" && id === 0
+                                          ? t(
+                                              "一度に投げるコーンウィスキーが1本増える",
+                                              "Throw one more corn whiskey per volley",
+                                            )
+                                          : s.isStaff && id === 0
+                                            ? t(
+                                                "一度に配るジョッキが1杯増える",
+                                                "One more mug per throw",
+                                              )
+                                            : s.isStaff && id === 3
+                                              ? t(
+                                                  "ジョッキが割れて周囲にもダメージ",
+                                                  "Add or expand splash damage",
+                                                )
+                                              : menu[id][en ? 3 : 2]}
                             </small>
                             {id === s.rareChoice && (
                               <b className={css.recipe}>
@@ -2471,11 +2564,13 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Asa"
-                                    ? "url(/arcade/asa-scenes.webp)"
-                                    : s.who === "Kawa"
-                                      ? "url(/arcade/kawa-scenes.webp)"
-                                      : undefined,
+                                  s.who === "Ten"
+                                    ? "url(/arcade/ten-scenes.webp)"
+                                    : s.who === "Asa"
+                                      ? "url(/arcade/asa-scenes.webp)"
+                                      : s.who === "Kawa"
+                                        ? "url(/arcade/kawa-scenes.webp)"
+                                        : undefined,
                                 backgroundPosition: "center " + s.loss[0] + "%",
                               }}
                             />
@@ -2627,13 +2722,20 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Asa"
-                                      ? t("Suzuの水割り", "Suzu")
-                                      : s.who === "Kawa"
-                                        ? t("コーンウィスキー", "Corn whiskey")
-                                        : s.isStaff
-                                          ? t("生ビール", "Draft beer")
-                                          : t("ボトル", "Bottle")
+                                    ? s.who === "Ten"
+                                      ? t("肉球", "Paw prints")
+                                      : s.who === "Asa"
+                                        ? t("Suzuの水割り", "Suzu")
+                                        : s.who === "Kawa"
+                                          ? t(
+                                              "ウィスキーと音符",
+                                              "Whiskey & notes",
+                                            )
+                                          : s.isStaff
+                                            ? t("生ビール", "Draft beer")
+                                            : s.who === "Tai"
+                                              ? t("レコード", "Records")
+                                              : t("ボトル", "Bottle")
                                     : i === 20
                                       ? "DJ"
                                       : i === 21
@@ -2654,31 +2756,36 @@ export default function Game({ en }: { en: boolean }) {
                                                       "フロア支配",
                                                       "Floor control",
                                                     )
-                                              : i >= asaSource
-                                                ? asaMenu[i - asaSource][+en]
-                                                : i >= kawaSource
-                                                  ? kawaMenu[i - kawaSource][
-                                                      +en
-                                                    ]
-                                                  : i >= spotlightSource
-                                                    ? [
-                                                        t("覚醒", "Awakening"),
-                                                        t("連携", "Team"),
-                                                        t("合成", "Fusion"),
-                                                      ][i - spotlightSource]
-                                                    : i >= muneSource
-                                                      ? muneMenu[
-                                                          i - muneSource
-                                                        ][+en]
-                                                      : i >= staffSource
-                                                        ? staffMenu[
-                                                            i - staffSource
+                                              : i >= tenSource
+                                                ? tenMenu[i - tenSource][+en]
+                                                : i >= asaSource
+                                                  ? asaMenu[i - asaSource][+en]
+                                                  : i >= kawaSource
+                                                    ? kawaMenu[i - kawaSource][
+                                                        +en
+                                                      ]
+                                                    : i >= spotlightSource
+                                                      ? [
+                                                          t(
+                                                            "覚醒",
+                                                            "Awakening",
+                                                          ),
+                                                          t("連携", "Team"),
+                                                          t("合成", "Fusion"),
+                                                        ][i - spotlightSource]
+                                                      : i >= muneSource
+                                                        ? muneMenu[
+                                                            i - muneSource
                                                           ][+en]
-                                                        : i >= djSource
-                                                          ? djMenu[
-                                                              i - djSource
+                                                        : i >= staffSource
+                                                          ? staffMenu[
+                                                              i - staffSource
                                                             ][+en]
-                                                          : menu[i][+en]}
+                                                          : i >= djSource
+                                                            ? djMenu[
+                                                                i - djSource
+                                                              ][+en]
+                                                            : menu[i][+en]}
                                 </span>
                                 {Math.round(v)} DMG
                               </div>
@@ -2706,8 +2813,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu、Kawa、Asaが参戦！ 営業開始後に選べます",
-                                "Megu, Kawa and Asa unlocked! Choose after OPEN BAR.",
+                                "Megu、Kawa、Asa、Tenが参戦！ 営業開始後に選べます",
+                                "Megu, Kawa, Asa and Ten unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
                           )}

@@ -1,4 +1,5 @@
 import { smoke, colors } from "./kitchenArt";
+import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
 import { acoustic, cigarette } from "./kawa";
 import { riff, stir, vintage, mv } from "./mune";
@@ -7,7 +8,46 @@ import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
-export function SkillIcon({ id }: { id: number }) {
+export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === petToast)
+    return (
+      <i
+        className={css.icon}
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url(/arcade/throws.webp)",
+          backgroundSize: "500% 200%",
+          backgroundPosition: "75% 0",
+        }}
+      />
+    );
+  if (id >= plush && id < plush + tenIcons.length) {
+    const extra = id === plush && level > 3;
+    const rows = extra ? 55 : 4;
+    const frame =
+      id === plush
+        ? extra
+          ? 212 + level - 4
+          : 12 + level - 1
+        : tenIcons[id - plush];
+    return (
+      <i
+        className={css.icon}
+        aria-hidden="true"
+        style={{
+          backgroundImage: extra
+            ? "url(/arcade/ten-wardrobe.webp)"
+            : "url(/arcade/ten.webp)",
+          backgroundSize: "400% " + rows * 100 + "%",
+          backgroundPosition:
+            ((frame % 4) * 100) / 3 +
+            "% " +
+            (Math.floor(frame / 4) * 100) / (rows - 1) +
+            "%",
+        }}
+      />
+    );
+  }
   if (id === curry || id === biryani)
     return (
       <i

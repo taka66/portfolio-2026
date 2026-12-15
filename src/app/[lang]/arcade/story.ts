@@ -11,6 +11,44 @@ type Story = {
 };
 
 export const stories = {
+  ten: {
+    opening: [
+      ["manager", "Ten、今日は何杯まで？", "How many tonight, Ten?"],
+      ["ten", "数えてない。", "I lost count."],
+      ["staff", "そのクマ、今動いた？", "Did your bear just move?"],
+      ["manager", "え、シャツの柄だろ？", "Isn't that a print?"],
+      ["ten", "この子も飲むよ。", "He drinks too."],
+    ],
+    shout: ["小鉢、人数分ね！", "A bowl for everyone!"],
+    encounters: [
+      [
+        [
+          "manager",
+          "マイク返してくれないんだよ。",
+          "He won't give back the mic.",
+        ],
+        ["ten", "じゃ、飲み比べしよ。", "Let's have a drinking contest."],
+      ],
+      [
+        ["kawa", "終電だよ！", "Last train!"],
+        ["ten", "始発でいいよ。", "I'll take the first one."],
+      ],
+      [
+        ["staff", "また怒ってる？", "Mad again?"],
+        ["ten", "親指立ててるじゃん。", "See? Thumbs up."],
+      ],
+      [
+        ["dj", "次どこ行く？", "Where next?"],
+        ["ten", "Mune連れて帰る。", "I'm taking Mune home."],
+      ],
+    ],
+    closing: [
+      ["ten", "白い天井……。", "A white ceiling…"],
+      ["ten", "よかった、夢か。", "Oh good, just a dream."],
+      ["manager", "じゃあこの小鉢は？", "Then what's with all these bowls?"],
+    ],
+  },
+
   asa: {
     opening: [
       ["kawa", "Asa、新曲できた？", "Asa, is the song done?"],
@@ -226,6 +264,7 @@ export const voice = {
   manager: "#ffcf70",
   kawa: "#ffad55",
   asa: "#76ebff",
+  ten: "#ff99cb",
   staff: "#63ffe0",
   dj: "#ff879c",
 } as const;
@@ -234,16 +273,19 @@ export function lead(g: {
   isDj: boolean;
   isKawa?: boolean;
   isAsa?: boolean;
+  isTen?: boolean;
 }): Hero {
-  return g.isAsa
-    ? "asa"
-    : g.isKawa
-      ? "kawa"
-      : g.isStaff
-        ? "staff"
-        : g.isDj
-          ? "dj"
-          : "manager";
+  return g.isTen
+    ? "ten"
+    : g.isAsa
+      ? "asa"
+      : g.isKawa
+        ? "kawa"
+        : g.isStaff
+          ? "staff"
+          : g.isDj
+            ? "dj"
+            : "manager";
 }
 
 export class Banter {

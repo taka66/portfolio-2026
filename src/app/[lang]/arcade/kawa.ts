@@ -76,7 +76,7 @@ const shouts = [
   ["死ねっ！", "Drop dead!"],
   ["しゃばい曲歌いやがって", "What a lame song!"],
 ] as const;
-const men = new Set([4, 6, 8, 10, 11, 14, 16, 17]);
+export const men = new Set([4, 6, 8, 10, 11, 14, 16, 17]);
 const restDuration = 2.4;
 export class Kawa {
   rested = false;

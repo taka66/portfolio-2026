@@ -74,7 +74,7 @@ export function Ranking({
   }, [run, open]);
   const [boards, setBoards] = useState<Boards>({
       rows: [],
-      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [] },
+      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [], ten: [] },
     }),
     [error, setError] = useState(false),
     [entry, setEntry] = useState(false),

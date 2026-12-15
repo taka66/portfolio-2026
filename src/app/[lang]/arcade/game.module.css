@@ -291,6 +291,15 @@
   font-weight: 900;
   font-size: 17px;
 }
+.choices .personal {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0.1em 0.4em;
+  border-radius: 3px;
+  font: bold 0.78em var(--hum);
+  background: #72ffe2;
+  color: #190e32;
+}
 .choices small {
   font-size: 13px;
   color: #ded6eb;
@@ -1222,13 +1231,25 @@
 .roster button {
   --accent: #ffd06c;
   position: relative;
-  width: min(17vw, 28vh, 190px);
+  width: min(14vw, 28vh, 190px);
   background: #130e29ea;
   border: 2px solid #635682;
   color: #cbc3df;
   font: bold clamp(16px, 3vmin, 26px) var(--hum);
   padding: 8px 0 12px;
   box-shadow: 0 5px #09061b;
+}
+.roster [data-hero="ten"] {--accent:#ffa5cf;}
+.roster [data-hero="ten"] i {
+  background-position: 0 33.33333%;
+  background-size:400% 400%;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .roster [data-hero="ten"][aria-pressed="true"] i {animation: tenPose 1.5s step-end infinite;}
+}
+@keyframes tenPose {
+  0%,100%{background-position:0 33.33333%;}
+  40%{background-position:33.33333% 33.33333%;}
 }
 .roster [data-hero="staff"] {
   --accent: #ff87bc;

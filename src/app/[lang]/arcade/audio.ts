@@ -41,6 +41,7 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
+    ten: new BattleLoop("ten", 100),
     asa: new BattleLoop("asa", 106.44),
     kawa: new BattleLoop("kawa", 94),
     manager: new BattleLoop("mune", 160),
@@ -52,6 +53,7 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    ten: new BattleLoop("ten-super", 120),
     asa: new BattleLoop("asa-super", 172),
     kawa: new BattleLoop("kawa-super", 158.25),
     manager: new BattleLoop("mune-super", this.loops.manager.bpm),

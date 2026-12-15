@@ -9,6 +9,7 @@ import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
+import { drawTen, tenSprite } from "./ten";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa } from "./kawa";
@@ -51,6 +52,7 @@ export async function art(
   kawa = false,
   asa = false,
   muneLook: MuneLook = "ivory",
+  ten = false,
 ) {
   loadSigns();
   return Promise.all(
@@ -65,18 +67,32 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(asa
-        ? ["asa-smash", "asa-kitchen", "kawa"]
-        : kawa
-          ? ["kawa-rest"]
-          : staffLook
-            ? []
-            : ["mune-mv", "asa", "kawa", muneArt("mune-car", muneLook)]),
+      ...(ten
+        ? ["ten-summon", "ten-parade", "ten-wardrobe"]
+        : asa
+          ? ["asa-smash", "asa-kitchen", "kawa"]
+          : kawa
+            ? ["kawa-rest"]
+            : staffLook
+              ? []
+              : ["mune-mv", "asa", "kawa", muneArt("mune-car", muneLook)]),
       bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      asa ? "asa-scenes" : kawa ? "kawa-scenes" : "awakening",
-      asa ? "asa" : kawa ? "kawa" : muneArt("mune-skills", muneLook),
+      ten
+        ? "ten-scenes"
+        : asa
+          ? "asa-scenes"
+          : kawa
+            ? "kawa-scenes"
+            : "awakening",
+      ten
+        ? "ten"
+        : asa
+          ? "asa"
+          : kawa
+            ? "kawa"
+            : muneArt("mune-skills", muneLook),
       ...(staffLook
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
@@ -676,7 +692,8 @@ export function draw(
       reduce,
     );
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isDj && !s.isStaff && !s.isKawa) drawMuneSkills(c, s, reduce);
+  else if (!s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+    drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
@@ -711,7 +728,19 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isAsa)
+  } else if (s.isTen)
+    drawTen(
+      c,
+      s,
+      images[images.length - 2],
+      images[images.length - 7],
+      images[images.length - 8],
+      images[images.length - 9],
+      images[1],
+      props,
+      reduce,
+    );
+  else if (s.isAsa)
     drawAsa(
       c,
       s,
@@ -833,7 +862,18 @@ export function draw(
         b.ember ? "#ff9421" : b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     if (!reduce) c.rotate(s.time * 10);
-    if (b.ember) litTip(c, 0, 0);
+    if (b.tenItem === "bowl")
+      tenSprite(c, images[images.length - 2], 15, 0, 0, 32);
+    else if (b.tenItem === "mini") projectile(c, props, "jager", 24);
+    else if (b.tenItem === "stick") {
+      rect(-3, -11, 6, 22, ink);
+      rect(-2, -10, 4, 16, "#fef7f2");
+      rect(-2, 5, 4, 4, "#ff9867");
+    } else if (s.isTen && b.source === undefined && !b.star && !b.cascade) {
+      circle(0, 3, 3, pink, 6);
+      for (let i = -1; i <= 1; i++)
+        circle(i * 6, -5 + Math.abs(i) * 2, 1.5, "#ffc4da", 3);
+    } else if (b.ember) litTip(c, 0, 0);
     else if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
       circle(0, 0, 7, "#f8e490", 2);
       rect(-3, -5, 3, 3, "white");
@@ -1419,7 +1459,29 @@ export function draw(
     en,
     reduce,
     text,
+    s.isTen ? images[images.length - 7] : undefined,
   );
+  if (s.ten.sleeping > 0) {
+    rect(0, 0, vw, vh, "#ffebf2c0");
+    c.drawImage(
+      images[images.length - 3],
+      0,
+      408,
+      612,
+      204,
+      0,
+      vh / 2 - vw / 6,
+      vw,
+      vw / 3,
+    );
+    text(
+      en ? "Just a dream…  +50% HP" : "白い天井……夢か。 HP＋50%",
+      vw / 2,
+      vh / 2 + vw / 6 + 18,
+      "#411746",
+      16,
+    );
+  }
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();
