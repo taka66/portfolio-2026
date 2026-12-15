@@ -1724,7 +1724,9 @@ export default function Game({ en }: { en: boolean }) {
                                       (id === "staff" ? look : id)) +
                                 ".webp)",
                             }}
-                          />
+                          >
+                            {id === "kawa" && <span />}
+                          </i>
                           {crewNames[id]}
                         </button>
                       ))}

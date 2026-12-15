@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift } from "./game";
-import { riff, stir, vintage, muneSource } from "./mune";
+import { riff, stir, vintage, mv, muneSource } from "./mune";
 
 function setup() {
   const s = new Shift();
@@ -27,6 +27,7 @@ it("features Mune's skills at levels three and five and keeps them exclusive", (
     [riff, 3],
     [stir, 5],
     [vintage, 7],
+    [mv, 8],
   ]) {
     const s = new Shift();
     s.level = level;
@@ -191,4 +192,36 @@ it("releases the throw pose even between fast late-game volleys", () => {
   }
   expect(frames.has(5)).toBe(true);
   expect(frames.has(6)).toBe(true);
+});
+
+it("films a stationary duet with alternating beats and a two-wave finale", () => {
+  const { s, target } = setup();
+  const sounds: string[] = [];
+  s.sound = (id) => sounds.push(id);
+  s.upgrade(mv);
+  advance(s, 1);
+  const stage = s.mune.stage!;
+  expect(s.mune.pulses[0].x).toBeLessThan(stage.x);
+  s.p.x -= 200;
+  advance(s, 31);
+  expect(s.mune.pulses[0].x).toBeGreaterThan(stage.x);
+  advance(s, 180);
+  expect(s.mune.pulses).toHaveLength(2);
+  expect(s.mune.stage).toBe(stage);
+  advance(s, 32);
+  expect(s.mune.stage).toBeUndefined();
+  expect(s.mune.pulses).toHaveLength(0);
+  expect(sounds.filter((id) => id.startsWith("mv"))).toEqual([
+    "mvRhythm",
+    "mvLead",
+    "mvRhythm",
+    "mvLead",
+    "mvRhythm",
+    "mvLead",
+    "mvRhythm",
+    "mvEnd",
+  ]);
+  expect(s.totals[muneSource + 3]).toBe(2000 - target.hp);
+  expect(s.totals[muneSource + 3]).toBeGreaterThan(0);
+  expect(s.totals[muneSource]).toBe(0);
 });

@@ -332,6 +332,25 @@ export class Mixer {
       );
       return;
     }
+    if (id === "mvRhythm" || id === "mvLead" || id === "mvEnd") {
+      const chord =
+        id === "mvEnd"
+          ? [45, 52, 57, 64, 69]
+          : id === "mvLead"
+            ? [64, 69, 72]
+            : [45, 52, 60];
+      chord.forEach((n, i) =>
+        this.note(
+          hz(n),
+          id === "mvEnd" ? 0.44 : 0.22,
+          0.045,
+          "triangle",
+          i * 0.022,
+        ),
+      );
+      this.note(125, 0.13, 0.075, "sine", 0, 42);
+      return;
+    }
     if (id === "slap" || id === "slapEnd") {
       const f = id === "slap" ? 82.41 : 55;
       this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);

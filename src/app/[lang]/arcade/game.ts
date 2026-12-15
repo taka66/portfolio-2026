@@ -24,7 +24,15 @@ import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
-import { MuneSkills, muneMenu, muneSource, vintage, riff, stir } from "./mune";
+import {
+  MuneSkills,
+  muneMenu,
+  muneSource,
+  vintage,
+  mv,
+  riff,
+  stir,
+} from "./mune";
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
@@ -352,6 +360,9 @@ export type Sound =
   | "strum"
   | "slap"
   | "slapEnd"
+  | "mvLead"
+  | "mvRhythm"
+  | "mvEnd"
   | "stir"
   | "stop"
   | "cheers"
@@ -972,6 +983,7 @@ export class Shift {
       featured[3] = [0, riff, fizz];
       featured[5] = [0, 2, stir];
       featured[7] = [vintage, mule, spice];
+      featured[8] = [mv, 0, 3];
     }
     if (this.isAsa) {
       featured[2] = [0, 1, vinyl];

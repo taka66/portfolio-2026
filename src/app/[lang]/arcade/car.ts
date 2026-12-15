@@ -23,6 +23,7 @@ export class VintageCar {
   drive(s: Shift, moving: boolean, level: number) {
     if (
       moving &&
+      !s.mune.stage &&
       s.time >= this.nextRide &&
       !s.spotlight.superMove.live(s.time) &&
       s.guests.some(

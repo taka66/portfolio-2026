@@ -1,3 +1,4 @@
+import { beat, takes, performer, stageAt, type Stage } from "./musicVideo";
 import { VintageCar } from "./car";
 import type { Guest, Point, Shift } from "./game";
 import { staffMenu, staffSource, toast } from "./staff";
@@ -10,7 +11,8 @@ export function muneArt(name: string, look: MuneLook) {
 
 export const riff = toast + staffMenu.length,
   stir = riff + 1,
-  vintage = riff + 2;
+  vintage = riff + 2,
+  mv = riff + 3;
 export const muneSource = staffSource + staffMenu.length;
 export const muneMenu = [
   [
@@ -31,12 +33,19 @@ export const muneMenu = [
     "移動中に愛車で客をはね、排気ガスで追っ手を攻撃。たまに爆発して自分もHP−10",
     "Drive through guests and leave exhaust behind. A rare explosion costs you 10 HP.",
   ],
+  [
+    "MVカメラマン",
+    "Music video shoot",
+    "大型カメラを担いで4秒間撮影。KawaとAsaが交互に音波を放ち、最後は二人で決める",
+    "Film for 4s. Kawa and Asa trade sound waves and hit the last chord together.",
+  ],
 ] as const;
 type Pulse = Point & {
   start: number;
   radius: number;
   hit: Set<Guest>;
   loud: boolean;
+  band?: boolean;
 };
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
@@ -65,6 +74,48 @@ export class MuneSkills {
     };
   }
 
+  stage?: Stage;
+  nextShoot = 0;
+  private shoot(s: Shift, level: number) {
+    const t = s.time;
+    if (
+      !this.stage &&
+      t >= this.nextShoot &&
+      !this.car.riding &&
+      !s.encore.cut &&
+      !s.drinks.show &&
+      !s.spotlight.superMove.live(t) &&
+      s.guests.some(
+        (g) => g.hp > 0 && Math.hypot(g.x - s.p.x, g.y - s.p.y) < 180,
+      )
+    ) {
+      this.stage = stageAt(s.p, t);
+      this.nextShoot = t + 17 - level;
+      s.fx(s.p, 60, "#ff5073", "● REC", 0.7);
+    }
+    const stage = this.stage;
+    if (!stage) return;
+    const age = t - stage.start;
+    if (age >= takes * beat) {
+      this.stage = undefined;
+      return;
+    }
+    if (age < stage.count * beat) return;
+    const right = stage.count++ % 2 === 1;
+    const loud = stage.count === takes;
+    for (const side of loud ? [false, true] : [right]) {
+      this.pulses.push({
+        ...performer(stage, side),
+        start: t,
+        radius: 145 + 25 * level,
+        loud,
+        band: true,
+        hit: new Set(),
+      });
+    }
+    s.sound(loud ? "mvEnd" : right ? "mvLead" : "mvRhythm");
+  }
+
   pulses: Pulse[] = [];
   wind?: Twister;
   nextRiff = 0;
@@ -82,7 +133,8 @@ export class MuneSkills {
   }
   tick(s: Shift, dt: number) {
     const { p, time: t, upgrades: u, guests } = s;
-    if (!u[riff] && !u[stir]) return;
+    if (u[mv]) this.shoot(s, u[mv]);
+    if (!u[riff] && !u[stir] && !this.pulses.length) return;
     const reach = 98 + u[riff] * 22;
     if (
       t - this.start >= 0.84 &&
@@ -140,8 +192,10 @@ export class MuneSkills {
           wave.hit.add(g);
           s.damage(
             g,
-            s.power * (0.37 + 0.17 * u[riff]) * (wave.loud ? 2 : 1),
-            muneSource,
+            s.power *
+              (wave.band ? 0.36 + 0.12 * u[mv] : 0.37 + 0.17 * u[riff]) *
+              (wave.loud ? 2 : 1),
+            wave.band ? muneSource + 3 : muneSource,
           );
         }
       }
@@ -201,7 +255,7 @@ export function drawMuneSkills(
     const phase = Math.min(1, (s.time - v.start) / 0.28);
     const r = phase * v.radius;
     c.globalAlpha = 1 - phase * 0.6;
-    c.strokeStyle = v.loud ? "#ffcb51" : "#ff4487";
+    c.strokeStyle = v.loud ? "#ffcb51" : v.band ? "#53eaff" : "#ff4487";
     c.lineWidth = v.loud ? 5 : 3;
     c.beginPath();
     c.arc(v.x, v.y, r, 0, 2 * Math.PI);

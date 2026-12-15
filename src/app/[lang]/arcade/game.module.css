@@ -1258,9 +1258,76 @@
   background-size: 400% auto;
   image-rendering: pixelated;
 }
+/* All three layers share the selected frame of the 96px Kawa sprite.
+   Anchor the neck at the collar so the body and guitar stay in place. */
+.roster [data-hero="kawa"] i {
+  position: relative;
+  isolation: isolate;
+  background-size: 0 0;
+}
+.roster [data-hero="kawa"] i::before,
+.roster [data-hero="kawa"] i > span,
+.roster [data-hero="kawa"] i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: inherit;
+  background-position: inherit;
+  background-size: 400% auto;
+  image-rendering: pixelated;
+}
+.roster [data-hero="kawa"] i::before {
+  clip-path: inset(0 0 var(--head-bottom, 71.875%));
+  transform-origin: top center;
+  transform: scale(0.90625);
+}
+.roster [data-hero="kawa"] i > span {
+  z-index: -1;
+  clip-path: var(--neck-strip, inset(25% 45% 71.875% 41%));
+  transform-origin: 50% var(--collar, 28.125%);
+  transform: scale(0.8125, var(--neck-scale, 1.666667));
+}
+.roster [data-hero="kawa"] i::after {
+  clip-path: var(--body-clip, inset(28.125% 0 0));
+  transform: scaleX(0.8125);
+}
 @media (prefers-reduced-motion: no-preference) {
   .roster [aria-pressed="true"] i {
     animation: crewPose 0.72s steps(4) infinite;
+  }
+  .roster [data-hero="kawa"][aria-pressed="true"] i {
+    animation: kawaPose 0.72s step-end infinite;
+  }
+}
+/* The bowed chin extends to row 33. Only stretch the collar underneath it,
+   leaving the shoulders and guitar at the same height across frames. */
+@keyframes kawaPose {
+  0%, 25%, 75%, 100% {
+    --head-bottom: 71.875%;
+    --neck-strip: inset(25% 45% 71.875% 41%);
+    --collar: 28.125%;
+    --neck-scale: 1.666667;
+    --body-clip: inset(28.125% 0 0);
+  }
+  0%, 100% {
+    background-position: 0 0;
+  }
+  25% {
+    background-position: 33.333333% 0;
+  }
+  50% {
+    background-position: 66.666667% 0;
+    --head-bottom: 65.625%;
+    --neck-strip: inset(34.375% 40% 62.5% 41%);
+    --collar: 37.5%;
+    --neck-scale: 2;
+    --body-clip: polygon(
+      0 28.125%, 41% 28.125%, 41% 37.5%, 60% 37.5%,
+      60% 28.125%, 100% 28.125%, 100% 100%, 0 100%
+    );
+  }
+  75% {
+    background-position: 100% 0;
   }
 }
 @keyframes crewPose {

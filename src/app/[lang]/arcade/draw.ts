@@ -13,6 +13,7 @@ import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa } from "./kawa";
 import { drawCar, drawExhaust, drawCarBlast } from "./car";
+import { drawBand, drawCamera } from "./musicVideo";
 import { drawMuneSkills, muneArt, type MuneLook } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
@@ -70,7 +71,7 @@ export async function art(
           ? ["kawa-rest"]
           : staffLook
             ? []
-            : [muneArt("mune-car", muneLook)]),
+            : ["mune-mv", "asa", "kawa", muneArt("mune-car", muneLook)]),
       bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
@@ -329,6 +330,14 @@ export function draw(
     c.beginPath();
     c.ellipse(0, size * 0.36, size * 0.32, 5, 0, 0, Math.PI * 2);
     c.fill();
+    if (id < 4 && s.mune.stage) {
+      if ((s.mune.stage.x - x) * dir < -5) c.scale(-1, 1);
+      c.translate(0, -bob);
+      if (flash) c.globalAlpha = 0.55;
+      drawCamera(c, s, reduce, images[images.length - 10]);
+      c.restore();
+      return;
+    }
     const look = id < 4 ? s.drinks.getLook(s) : 0;
     const solo = id < 4 && s.spotlight.superMove.live(s.time);
     if (id < 4 && (solo || (!look && !e.cut))) {
@@ -657,6 +666,15 @@ export function draw(
     }
     text(en ? "DRUNKEN FIST" : "酔拳", p.x, p.y - 62, gold, 14);
   }
+  if (s.mune.stage)
+    drawBand(
+      c,
+      s.mune.stage,
+      s.time,
+      images[images.length - 9],
+      images[images.length - 8],
+      reduce,
+    );
   if (s.isAsa) grooves(c, s, reduce);
   else if (!s.isDj && !s.isStaff && !s.isKawa) drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);

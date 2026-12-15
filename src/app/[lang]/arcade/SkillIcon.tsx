@@ -1,7 +1,7 @@
 import { smoke, colors } from "./kitchenArt";
 import { vinyl, curry, biryani } from "./asa";
 import { acoustic, cigarette } from "./kawa";
-import { riff, stir, vintage } from "./mune";
+import { riff, stir, vintage, mv } from "./mune";
 import { toast, staffIcons } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
@@ -64,6 +64,18 @@ export function SkillIcon({ id }: { id: number }) {
       />
     );
   }
+  if (id === mv)
+    return (
+      <i
+        className={css.icon}
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url(/arcade/mune-mv.webp)",
+          backgroundSize: "200% 200%",
+          backgroundPosition: "100% 100%",
+        }}
+      />
+    );
   if (id === vintage)
     return (
       <i
