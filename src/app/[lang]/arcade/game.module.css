@@ -1242,20 +1242,22 @@
 .roster [data-hero="ten"] {
   --accent: #ffa5cf;
 }
-.roster [data-hero="ten"] i {
-  background-size: 200% auto;
-  background-position: 0 0;
-}
 @media (prefers-reduced-motion: no-preference) {
   .roster [data-hero="ten"][aria-pressed="true"] i {
-    animation: tenPose 1.5s step-end infinite;
+    animation: tenPose 2s step-end infinite;
   }
 }
 @keyframes tenPose {
   0%, 100% {
     background-position: 0 0;
   }
-  40% {
+  30% {
+    background-position: 33.3333% 0;
+  }
+  37.5% {
+    background-position: 66.6667% 0;
+  }
+  70% {
     background-position: 100% 0;
   }
 }

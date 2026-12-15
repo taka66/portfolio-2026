@@ -9,6 +9,11 @@ import { clamp, W, H } from "./field";
 const standingSize = 75;
 const standingY = -10.5;
 const spriteScale = standingSize / 96;
+// The wardrobe mixes 96px portraits and dance art with Megu-sized action sprites.
+const actionSize = 64;
+const actionScale = standingSize / actionSize;
+const gripX = 43;
+const gripY = 20;
 
 export const plush = vinyl + asaMenu.length,
   kleiner = plush + 1,
@@ -294,15 +299,15 @@ export class Ten {
     );
   }
 
-  // Ten's fist (55,42) holds Mune's wrist (26,45) in the 96px cells.
+  // Ten's 64px pose holds Mune's wrist (26,45) in his 96px cell.
   // Both the hit centre and the artwork pivot around that same grip.
   dragPose(p: Point, t: number, reduce = false) {
     const phase = (this.poseUntil - t) * Math.PI * 2 / 0.8;
     const pull = reduce ? 0 : Math.sin(phase);
-    const angle = 0.08 + (reduce ? 0 : 0.24 * Math.sin(phase - 0.65));
+    const angle = 0.61 + (reduce ? 0 : 0.14 * Math.sin(phase - 0.65));
     const scale = spriteScale;
-    const handX = (55 - 38) * scale - 2 * pull;
-    const handY = standingY + (42 - 48) * scale + 0.55 * pull;
+    const handX = (gripX - 32) * actionScale - 2 * pull;
+    const handY = standingY + (gripY - 32) * actionScale + 0.55 * pull;
     return {
       handX,
       handY,
@@ -577,13 +582,15 @@ export function tenSprite(
   x: number,
   y: number,
   size: number,
+  sourceSize = 96,
 ) {
+  const inset = (96 - sourceSize) / 2;
   c.drawImage(
     img,
-    (f % 4) * 96,
-    Math.floor(f / 4) * 96,
-    96,
-    96,
+    (f % 4) * 96 + inset,
+    Math.floor(f / 4) * 96 + inset,
+    sourceSize,
+    sourceSize,
     x - size / 2,
     y - size / 2,
     size,
@@ -696,7 +703,7 @@ export function drawTen(
     c.restore();
   }
   if (k.sleeping) {
-    tenSprite(c, sheet, 10, p.x, p.y - 10, 78);
+    tenSprite(c, wardrobe, 114, p.x, p.y - 10, 78, actionSize);
     c.restore();
     return;
   }
@@ -712,22 +719,26 @@ export function drawTen(
   c.scale(frame === 8 ? k.danceFacing : frame === 11 ? k.dragSide : s.face, 1);
   if (s.hurt > 0 && !reduce && Math.sin(t * 32) > 0) c.globalAlpha = 0.62;
   if (frame < 8)
-    tenSprite(c, wardrobe, k.sweaterFrame(s, frame), 0, standingY, standingSize);
+    tenSprite(
+      c, wardrobe, k.sweaterFrame(s, frame),
+      0, standingY, standingSize, actionSize,
+    );
   else if (frame === 8)
     tenSprite(c, wardrobe, k.danceFrame(t, reduce), 0, standingY, standingSize);
   else if (frame === 11) {
     const { handX, handY, angle } = k.dragPose(p, t, reduce);
     c.translate(handX, handY);
-    c.scale(spriteScale, spriteScale);
     c.save();
+    c.scale(spriteScale, spriteScale);
     c.rotate(angle);
     c.drawImage(mune, 288, 96, 96, 96, -26, -45, 96, 96);
     c.restore();
-    const closed = k.expression(s) >= 2;
-    const art = closed ? wardrobe : sheet;
-    const sx = closed ? 0 : 288;
-    const sy = closed ? 28 * 96 : 192;
-    c.drawImage(art, sx, sy, 96, 96, -55, -42, 96, 96);
+    c.scale(actionScale, actionScale);
+    const gripFrame = k.expression(s) >= 2 ? 112 : 113;
+    tenSprite(
+      c, wardrobe, gripFrame,
+      32 - gripX, 32 - gripY, actionSize, actionSize,
+    );
   } else tenSprite(c, sheet, frame, 0, standingY, standingSize);
   c.restore();
 }
