@@ -8,24 +8,31 @@ export function Marquee() {
       <div className={css.fridge} />
       <div className={css.reflection} />
       <svg viewBox="0 0 1672 941" width="100%" height="100%" fill="none">
-        <g className={css.blink} strokeLinejoin="round">
+        <g className={css.blink}>
           <path
             fill="#b35432"
-            d="M1188 171Q1193 138 1241 161L1216 167L1190 172Z"
+            d="M1215 193Q1219 158 1272 184Q1244 191 1215 193Z"
           />
           <path
             fill="#eb8851"
-            d="M1192 169Q1203 148 1236 161Q1214 163 1192 169Z"
+            d="M1218 191Q1226 165 1267 184Q1241 191 1218 191Z"
           />
           <path
-            fill="#170e18"
-            d="M1188 169Q1213 166 1241 159Q1228 167 1188 171Z"
+            fill="#231019"
+            d="M1215 192Q1240 192 1272 182Q1247 195 1215 192Z"
           />
           <path
-            fill="#8f4428"
-            d="M1121 190Q1123 165 1149 179L1146 184L1126 194Z"
+            fill="#913e23"
+            d="M1147 214Q1136 183 1181 201Q1168 211 1147 214Z"
           />
-          <path fill="#1b0c17" d="M1122 190Q1132 191 1148 181Q1135 194 1124 193Z" />
+          <path
+            fill="#d97340"
+            d="M1148 212Q1144 190 1179 201Q1161 211 1148 212Z"
+          />
+          <path
+            fill="#240e17"
+            d="M1146 213Q1158 211 1180 200Q1165 213 1146 213Z"
+          />
         </g>
         <g className={css.dew}>
           <path fill="#252338" d="M833 437h4v7h2v6h-2v3h-5v-2h-2v-7h3z" />
