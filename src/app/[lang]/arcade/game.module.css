@@ -1239,17 +1239,25 @@
   padding: 8px 0 12px;
   box-shadow: 0 5px #09061b;
 }
-.roster [data-hero="ten"] {--accent:#ffa5cf;}
-.roster [data-hero="ten"] i {
-  background-position: 0 33.33333%;
-  background-size:400% 400%;
+.roster [data-hero="ten"] {
+  --accent: #ffa5cf;
 }
-@media (prefers-reduced-motion:no-preference) {
- .roster [data-hero="ten"][aria-pressed="true"] i {animation: tenPose 1.5s step-end infinite;}
+.roster [data-hero="ten"] i {
+  background-size: 200% auto;
+  background-position: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roster [data-hero="ten"][aria-pressed="true"] i {
+    animation: tenPose 1.5s step-end infinite;
+  }
 }
 @keyframes tenPose {
-  0%,100%{background-position:0 33.33333%;}
-  40%{background-position:33.33333% 33.33333%;}
+  0%, 100% {
+    background-position: 0 0;
+  }
+  40% {
+    background-position: 100% 0;
+  }
 }
 .roster [data-hero="staff"] {
   --accent: #ff87bc;

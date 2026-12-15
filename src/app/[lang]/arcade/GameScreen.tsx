@@ -1754,14 +1754,12 @@ export default function Game({ en }: { en: boolean }) {
                             style={{
                               backgroundImage:
                                 "url(/arcade/" +
-                                (id === "ten"
-                                  ? "ten"
-                                  : id === "manager"
-                                    ? muneArt("mune-walk", muneLook)
-                                    : id === "dj"
-                                      ? "dj-floor"
-                                      : "select-" +
-                                        (id === "staff" ? look : id)) +
+                                (id === "manager"
+                                  ? muneArt("mune-walk", muneLook)
+                                  : id === "dj"
+                                    ? "dj-floor"
+                                    : "select-" +
+                                      (id === "staff" ? look : id)) +
                                 ".webp)",
                             }}
                           >
