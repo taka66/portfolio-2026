@@ -41,9 +41,9 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
-    ten: new BattleLoop("ten", 100),
+    ten: new BattleLoop("ten", 102.69),
     asa: new BattleLoop("asa", 106.44),
-    kawa: new BattleLoop("kawa", 94),
+    kawa: new BattleLoop("kawa", 130.26),
     manager: new BattleLoop("mune", 160),
     staff: new BattleLoop("megu", 100),
     dj: new BattleLoop("tai", 144),
@@ -54,8 +54,8 @@ export class Mixer {
   };
   private readonly supers = {
     ten: new BattleLoop("ten-super", 120),
-    asa: new BattleLoop("asa-super", 172),
-    kawa: new BattleLoop("kawa-super", 158.25),
+    asa: new BattleLoop("asa-super", 120.67),
+    kawa: new BattleLoop("kawa-super", 135.14),
     manager: new BattleLoop("mune-super", this.loops.manager.bpm),
     staff: new BattleLoop("megu-super", this.loops.staff.bpm),
     dj: new BattleLoop("tai-super", this.loops.dj.bpm),
@@ -618,8 +618,16 @@ export class Mixer {
       this.active &&
       this.active !== loop &&
       key !== "boss" &&
-      this.active !== this.loops.boss &&
-      (key === "rush" || this.active === this.loops.rush);
+      this.active !== this.loops.boss;
+    // Keep the current song playing until the next recording is decoded.
+    // If a download fails, fall through to the existing synth fallback.
+    if (ctx && crossfade && !s.intro && this.active?.phase() !== undefined) {
+      loop.preload(ctx);
+      if (loop.pending) {
+        this.beats = this.active.playbackBeats();
+        return;
+      }
+    }
     if (this.active !== loop) {
       this.active?.stop(
         this.active === this.loops.rush,

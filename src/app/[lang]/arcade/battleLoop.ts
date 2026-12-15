@@ -17,6 +17,9 @@ export class BattleLoop {
     start: number;
   };
 
+  get pending() {
+    return this.loading;
+  }
   preload(ctx: AudioContext) {
     if (!this.buffer) {
       if (!this.loading && ctx.currentTime >= this.retryAt) {

@@ -2242,7 +2242,7 @@ export default function Game({ en }: { en: boolean }) {
                     {s.asaPath.key === "rally"
                       ? t("ラリー", "Rally") + " " + s.rally + "/6"
                       : s.asaPath.key === "band"
-                        ? t("合奏", "Band") + " " + (1 + s.layers) + "/4"
+                        ? t("重ね録り", "Layers") + " " + s.layers + "/3"
                         : t("仲間", "Allies") +
                           " " +
                           s.diners +

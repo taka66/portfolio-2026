@@ -116,7 +116,8 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     expect(start).toHaveBeenLastCalledWith(0, 5);
     g.street = true;
     mixer.music(g);
-    expect(stop).toHaveBeenCalledTimes(2);
+    // Keep Mune playing while the alley track is loading.
+    expect(stop).toHaveBeenCalledOnce();
     expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/alley.mp3");
     expect(fetchAudio).toHaveBeenCalledWith("/arcade/mune.mp3");
     g.add(4);
@@ -152,8 +153,10 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     g.floor.club = true;
     mixer.music(g);
     expect(fetchAudio).toHaveBeenLastCalledWith("/arcade/club.mp3");
+    expect(stop).toHaveBeenCalledTimes(4);
     await new Promise((resolve) => setTimeout(resolve, 0));
     mixer.music(g);
+    expect(stop).toHaveBeenLastCalledWith(ctx.currentTime + 0.42);
     expect(mixer.track).toBe("club");
     g.time = 7;
     ctx.currentTime += 7;
@@ -225,10 +228,10 @@ it("retries a blocked title loop on the first gesture and respects mute", async 
 it.each([
   ["manager", "mune", 160, 160],
   ["staff", "megu", 100, 100],
-  ["ten", "ten", 100, 120],
+  ["ten", "ten", 102.69, 120],
   ["dj", "tai", 144, 144],
-  ["kawa", "kawa", 94, 158.25],
-  ["asa", "asa", 106.44, 172],
+  ["kawa", "kawa", 130.26, 135.14],
+  ["asa", "asa", 106.44, 120.67],
 ] as const)(
   "plays only %s's bar theme and seeks the super after a pick",
   async (hero, file, bpm, superBpm) => {

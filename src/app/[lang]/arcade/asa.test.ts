@@ -1,6 +1,15 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { Shift, asaSource } from "./game";
-import { asaPaths, vinyl, serve, smash, electric, curry, biryani } from "./asa";
+import {
+  drawAsa,
+  asaPaths,
+  vinyl,
+  serve,
+  smash,
+  electric,
+  curry,
+  biryani,
+} from "./asa";
 import { spotlightSource } from "./spotlight";
 
 function setup() {
@@ -227,21 +236,74 @@ it("accelerates returns, then fires two crossing smashes on the sixth hit", () =
   tick(18);
   expect(g.asa.rally).toBe(0);
 });
-it("adds one instrument per riff and leaves the band at the starting position", () => {
+it.each(["guitar", "bass", "drums", "keys"] as const)(
+  "draws only one performer for %s and keeps the choice for a phrase",
+  (instrument) => {
+    const { g, tick, guests } = setup();
+    g.upgrades[electric] = 1;
+    g.asa.path = asaPaths[1];
+    for (const a of guests) {
+      a.kind = 0;
+      a.r = 10;
+      a.x =
+        g.p.x +
+        (instrument === "keys" ? 150 : instrument === "drums" ? 45 : 100);
+      a.y = g.p.y;
+    }
+    if (instrument === "bass") guests[0].kind = 4;
+    tick(1);
+    expect(g.asa.instrument).toBe(instrument);
+    expect(guests[0].hp).toBeLessThan(5000);
+    if (instrument === "drums") expect(guests[0].dazed).toBeGreaterThan(0);
+    g.p.x += 400;
+    tick(1.2);
+    expect(g.asa.instrument).toBe(instrument);
+    const sheet = {} as HTMLImageElement,
+      band = {} as HTMLImageElement;
+    for (const reduce of [false, true]) {
+      const drawImage = vi.fn();
+      const c = {
+        save: vi.fn(),
+        restore: vi.fn(),
+        translate: vi.fn(),
+        scale: vi.fn(),
+        drawImage,
+      };
+      drawAsa(
+        c as unknown as CanvasRenderingContext2D,
+        g,
+        sheet,
+        sheet,
+        sheet,
+        sheet,
+        band,
+        reduce,
+      );
+      expect(drawImage).toHaveBeenCalledOnce();
+      expect(drawImage.mock.calls[0][0]).toBe(
+        instrument === "guitar" ? sheet : band,
+      );
+    }
+  },
+);
+it("builds up to three layers with echoes following Asa", () => {
   const { g, tick, guests } = setup();
   g.asa.path = asaPaths[1];
   g.upgrades[electric] = 1;
   tick(1);
   expect(g.asa.layers).toBe(1);
   tick(6, 11, 16);
-  expect(g.asa.band).toHaveLength(3);
+  expect(g.asa.layers).toBe(3);
   const hp = guests[0].hp;
   g.p.x += 400;
-  tick(16.01, 16.32, 16.63, 16.93);
-  expect(guests[0].hp).toBeLessThan(hp);
-  const after = guests[0].hp;
+  guests[1].x = g.p.x;
+  const near = guests[1].hp;
+  tick(17.3);
+  expect(guests[0].hp).toBe(hp);
+  expect(guests[1].hp).toBeLessThan(near);
+  const after = guests[1].hp;
   tick(18.5);
-  expect(guests[0].hp).toBe(after);
+  expect(guests[1].hp).toBe(after);
 });
 it("shares heat with two extra diners and leaves VIPs hostile", () => {
   const { g, tick, guests } = setup();

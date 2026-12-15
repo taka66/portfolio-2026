@@ -29,8 +29,8 @@ export const asaMenu = [
   [
     "締切前の作曲",
     "Deadline riff",
-    "座ってエレキを速弾き。音を重ねて周囲を連続攻撃",
-    "Sit and shred a rapid riff that hits nearby guests repeatedly.",
+    "通常はエレキ。密集時はドラムで足止め、ボスにはベース、遠くには鍵盤",
+    "Play guitar, stun crowds on drums, hit bosses with bass or reach distant guests with keys.",
   ],
   [
     "激辛カレー",
@@ -61,8 +61,8 @@ export const asaPaths = [
     id: electric,
     name: ["天才作曲家", "One-man band"],
     effect: [
-      "演奏ごとにベース、ドラム、鍵盤が加入。演奏開始地点で合奏して追撃",
-      "Bass, drums and keys join one per riff. The band keeps playing where you started.",
+      "演奏ごとに最大3回まで重ね録り。移動中も残響が周囲を追撃",
+      "Layer up to three takes. Echoes follow you and strike nearby guests.",
     ],
     skills: [electric, vinyl],
   },
@@ -111,7 +111,14 @@ const lines = [
 const impact = 0.36;
 const dashTime = 0.24;
 const dashDistance = 90;
-const instrumentColors = ["#ffbf4c", "#ff6464", "#c797ff"];
+// Rows 0–2 are in asa-band. Guitar uses the original seated animation.
+const instruments = {
+  guitar: { row: -1, color: "#64fbe4", sound: "electric" },
+  bass: { row: 0, color: "#ffbf4c", sound: "asaBass" },
+  drums: { row: 1, color: "#ff6464", sound: "asaDrum" },
+  keys: { row: 2, color: "#c797ff", sound: "asaKeys" },
+} as const;
+type Instrument = keyof typeof instruments;
 export class Asa {
   path?: (typeof asaPaths)[number];
   rally = 0;
@@ -119,7 +126,7 @@ export class Asa {
   clones: Point[] = [];
   cloneStart = -1;
   layers = 0;
-  band: Point[] = [];
+  instrument: Instrument = "guitar";
   bandUntil = 0;
   private bandBeat = 0;
   get extraDiners() {
@@ -166,24 +173,26 @@ export class Asa {
     s.fx(target, 60, "#ffd362", "CROSS!", 0.4);
     s.sound("smash");
   }
-  private startBand(s: Shift) {
+  // Pick once per phrase so a moving guest cannot cause pose flicker.
+  private startRiff(s: Shift) {
+    let close = 0,
+      nearest = Infinity,
+      boss = false;
+    for (const g of s.guests) {
+      if (g.hp <= 0) continue;
+      const d = dist(g, s.p) - g.r;
+      nearest = Math.min(nearest, d);
+      if (d <= 80) close++;
+      if (g.kind === 4 && d <= 160) boss = true;
+    }
+    this.instrument =
+      close >= 3 ? "drums" : boss ? "bass" : nearest > 100 ? "keys" : "guitar";
+    const { color } = instruments[this.instrument];
+    s.fx(s.p, 60, color, this.instrument.toUpperCase(), 0.55);
+    if (this.path?.key !== "band") return;
     this.layers = Math.min(3, this.layers + 1);
-    this.band = [
-      [-66, 0],
-      [0, -65],
-      [66, 0],
-    ]
-      .slice(0, this.layers)
-      .map(([x, y]) => ({ x: s.p.x + x, y: s.p.y + y }));
     this.bandUntil = s.time + 2.4;
     this.bandBeat = 0;
-    s.fx(
-      s.p,
-      60,
-      "#ffda64",
-      ["BASS", "DRUMS", "FULL BAND!"][this.layers - 1],
-      0.55,
-    );
   }
   private playBand(s: Shift, source: number) {
     if (
@@ -192,22 +201,15 @@ export class Asa {
     )
       return;
     const beat = this.bandBeat++;
-    for (const [i, at] of this.band.entries()) {
-      if (
-        (i === 0 && beat % 2 !== 0) ||
-        (i === 1 && beat % 2 !== 1) ||
-        (i === 2 && beat % 4 !== 3)
-      )
-        continue;
-      const radius = [96, 78, 155][i];
-      s.sound(i === 0 ? "asaBass" : i === 1 ? "asaDrum" : "asaKeys");
-      s.fx(at, radius, instrumentColors[i], "♫", 0.29);
-      for (const g of s.guests)
-        if (g.hp > 0 && dist(g, at) <= radius + g.r) {
-          if (i === 1 && g.kind !== 4) g.dazed = Math.max(g.dazed, 0.28);
-          s.damage(g, s.power * [0.5, 0.4, 0.9][i], source);
-        }
-    }
+    // Preserve the old per-phrase damage totals (2, 3.6, 5.4) without
+    // stacking two overlapping attacks or drawing extra performers.
+    if (this.layers === 1 && beat % 2) return;
+    const power = this.layers === 1 ? 0.5 : this.layers === 2 ? 0.45 : 0.675;
+    const radius = this.instrument === "keys" ? 170 : 96;
+    s.fx(s.p, radius, instruments[this.instrument].color, "♫", 0.29);
+    for (const g of s.guests)
+      if (g.hp > 0 && dist(g, s.p) <= radius + g.r)
+        s.damage(g, s.power * power, source);
   }
   private aim = { x: 1, y: 0 };
   private dash?: { start: number; progress: number };
@@ -411,7 +413,7 @@ export class Asa {
         this.face = s.face;
         this.hits.clear();
         this.last = undefined;
-        if (i === 3 && this.path?.key === "band") this.startBand(s);
+        if (i === 3) this.startRiff(s);
         if (i === 2) {
           // Keep a direction even when another attack clears the lane mid-jump.
           const nearest = s.guests
@@ -433,11 +435,20 @@ export class Asa {
       lv = s.upgrades[vinyl + i];
     if (i === 3 && this.beat < 8 && age >= this.beat * 0.135) {
       this.beat++;
-      if (this.beat % 2) s.sound("electric");
-      s.fx(p, 85 + lv * 25, "#64fbe4", "♪", 0.22);
-      for (const a of s.guests)
-        if (a.hp > 0 && dist(a, p) < 85 + lv * 25 + a.r)
-          s.damage(a, s.power * (0.22 + 0.075 * lv), source + i);
+      const { color, sound } = instruments[this.instrument];
+      if (this.beat % 2) s.sound(sound);
+      const radius = Math.max(
+        85 + lv * 25,
+        this.instrument === "keys" || this.instrument === "bass" ? 160 : 0,
+      );
+      s.fx(p, radius, color, "♪", 0.22);
+      for (const a of s.guests) {
+        if (a.hp <= 0 || dist(a, p) > radius + a.r) continue;
+        if (this.instrument === "drums" && a.kind !== 4 && this.beat % 4 === 1)
+          a.dazed = Math.max(a.dazed, 0.28);
+        const bonus = this.instrument === "bass" && a.kind === 4 ? 1.25 : 1;
+        s.damage(a, s.power * (0.22 + 0.075 * lv) * bonus, source + i);
+      }
     }
     if (i !== 1 && i !== 2) return;
     const fast = i === 2;
@@ -582,32 +593,6 @@ export function drawAsa(
     );
     c.restore();
   }
-  if (t < k.bandUntil) {
-    const pose = reduce
-      ? 0
-      : Math.floor(Math.max(0, t - k.bandUntil + 2.4) / 0.15) % 4;
-    for (const [i, b] of k.band.entries()) {
-      c.save();
-      c.strokeStyle = instrumentColors[i];
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.ellipse(
-        b.x,
-        b.y + 20,
-        reduce
-          ? 30
-          : 32 +
-              3 * Math.sin(((t - k.bandUntil) * Math.PI) / 0.3 + i * Math.PI),
-        7,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      c.stroke();
-      c.restore();
-      actor(bandSheet, i * 4 + pose, b.x, b.y, i === 2 ? -1 : 1);
-    }
-  }
   if (t - k.cloneStart < 0.36) {
     c.save();
     c.globalAlpha = 0.75;
@@ -629,7 +614,11 @@ export function drawAsa(
   }
   if (t < k.duetEnd)
     actor(kawa, 8 + (reduce ? 0 : Math.floor(t * 8) % 2), p.x - 52, p.y - 4, 1);
-  if (frame >= 16) {
+  const row = instruments[k.instrument].row;
+  if (frame >= 12 && frame < 16 && t >= k.duetEnd && row >= 0) {
+    const pose = reduce ? 0 : Math.floor((t - k.start) / 0.15) % 4;
+    actor(bandSheet, row * 4 + pose, p.x, p.y, k.face);
+  } else if (frame >= 16) {
     const flight = Math.max(0, Math.min(1, (t - k.start - 0.16) / 0.4));
     const jump = reduce ? 0 : 4 * flight * (1 - flight) * 20;
     c.save();
