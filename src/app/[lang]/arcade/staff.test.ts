@@ -12,6 +12,8 @@ import {
   boatRace,
   staffSource,
   staffPaths,
+  drawStaff,
+  drawLuck,
 } from "./staff";
 import { sway } from "./djSkills";
 
@@ -398,4 +400,33 @@ it("keeps the wave when an invitee falls before cheers without granting extra he
   s.time += 0.1;
   s.staff.tick(s, 1 / 60);
   expect(inside.hp).toBe(hp);
+});
+
+it("renders one Megu during a jackpot with three racing boats", () => {
+  const s = setup();
+  const luck = {} as HTMLImageElement;
+  const atlas = {} as HTMLImageElement;
+  s.staff.jackpotAt = s.time;
+  s.staff.boats = [1, -1, 1].map((dir) => ({ ...s.p, dir }));
+  const calls: unknown[][] = [];
+  const c = new Proxy(
+    { drawImage: (...args: unknown[]) => calls.push(args) },
+    { get: (obj, key) => Reflect.get(obj, key) ?? (() => {}) },
+  ) as unknown as CanvasRenderingContext2D;
+  for (const reduce of [false, true]) {
+    for (const riding of [false, true]) {
+      calls.length = 0;
+      s.staff.riding = riding;
+      drawLuck(c, s, luck, reduce);
+      drawStaff(c, s, luck, atlas, atlas, atlas, reduce, false, "");
+      const bodies = calls.filter(([img, , y]) => img === atlas || Number(y) < 96);
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0][0]).toBe(riding ? atlas : luck);
+      for (const [img, x, y, w] of calls) {
+        if (img !== luck || Number(y) < 96) continue;
+        const left = Number(x) % 96;
+        expect(Number(y) >= 158 || left + Number(w) <= 25 || left >= 65).toBe(true);
+      }
+    }
+  }
 });

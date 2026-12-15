@@ -427,7 +427,7 @@ it.each([-1, 1])("keeps Mune anchored on side %i through a turn", (side) => {
     const m = s.ten.dragPose(s.p, s.time);
     const dx = side * (m.x - s.p.x) - m.handX;
     const dy = m.y - s.p.y - m.handY;
-    expect(Math.hypot(dx, dy)).toBeCloseTo((71 / 96) * Math.hypot(22, 3));
+    expect(Math.hypot(dx, dy)).toBeCloseTo((75 / 96) * Math.hypot(22, 3));
   }
   expect(a.hp).toBeLessThan(5000);
   expect(s.ten.dragging(s.ten.poseUntil)).toBe(false);

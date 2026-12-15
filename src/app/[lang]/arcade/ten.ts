@@ -5,6 +5,11 @@ import { vinyl, asaMenu } from "./asa";
 import { men } from "./kawa";
 import { clamp, W, H } from "./field";
 
+// Match Megu's visible idle height (~69px) and foot line (+24px).
+const standingSize = 75;
+const standingY = -10.5;
+const spriteScale = standingSize / 96;
+
 export const plush = vinyl + asaMenu.length,
   kleiner = plush + 1,
   duel = plush + 2,
@@ -295,9 +300,9 @@ export class Ten {
     const phase = (this.poseUntil - t) * Math.PI * 2 / 0.8;
     const pull = reduce ? 0 : Math.sin(phase);
     const angle = 0.08 + (reduce ? 0 : 0.24 * Math.sin(phase - 0.65));
-    const scale = 71 / 96;
+    const scale = spriteScale;
     const handX = (55 - 38) * scale - 2 * pull;
-    const handY = -8 + (42 - 48) * scale + 0.55 * pull;
+    const handY = standingY + (42 - 48) * scale + 0.55 * pull;
     return {
       handX,
       handY,
@@ -706,13 +711,14 @@ export function drawTen(
   c.translate(p.x, p.y);
   c.scale(frame === 8 ? k.danceFacing : frame === 11 ? k.dragSide : s.face, 1);
   if (s.hurt > 0 && !reduce && Math.sin(t * 32) > 0) c.globalAlpha = 0.62;
-  if (frame < 8) tenSprite(c, wardrobe, k.sweaterFrame(s, frame), 0, -8, 71);
+  if (frame < 8)
+    tenSprite(c, wardrobe, k.sweaterFrame(s, frame), 0, standingY, standingSize);
   else if (frame === 8)
-    tenSprite(c, wardrobe, k.danceFrame(t, reduce), 0, -8, 71);
+    tenSprite(c, wardrobe, k.danceFrame(t, reduce), 0, standingY, standingSize);
   else if (frame === 11) {
     const { handX, handY, angle } = k.dragPose(p, t, reduce);
     c.translate(handX, handY);
-    c.scale(71 / 96, 71 / 96);
+    c.scale(spriteScale, spriteScale);
     c.save();
     c.rotate(angle);
     c.drawImage(mune, 288, 96, 96, 96, -26, -45, 96, 96);
@@ -724,6 +730,6 @@ export function drawTen(
     // Omit the old rope beyond the fist, retaining the entire stride below.
     c.drawImage(art, sx, sy, 58, 48, -55, -42, 58, 48);
     c.drawImage(art, sx, sy + 48, 96, 48, -55, 6, 96, 48);
-  } else tenSprite(c, sheet, frame, 0, -8, 71);
+  } else tenSprite(c, sheet, frame, 0, standingY, standingSize);
   c.restore();
 }

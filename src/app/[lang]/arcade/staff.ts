@@ -475,6 +475,7 @@ const standingTop = -standingSize * 0.64;
 export function drawStaff(
   c: CanvasRenderingContext2D,
   s: Shift,
+  luck: HTMLImageElement,
   atlas: HTMLImageElement,
   tools: HTMLImageElement,
   props: HTMLImageElement,
@@ -558,17 +559,24 @@ export function drawStaff(
     }
   }
   if (s.hurt && Math.sin(t * 38) > 0) c.filter = "brightness(1.65)";
-  c.drawImage(
-    atlas,
-    (frame % 4) * grid,
-    Math.floor(frame / 4) * grid,
-    grid,
-    grid,
-    -size / 2,
-    a.riding ? 32 - size * 0.94 : standingTop,
-    size,
-    size,
-  );
+  const age = t - a.jackpotAt;
+  if (age >= 0 && age < 1.2 && !a.riding && !s.spotlight.superMove.live(t)) {
+    // The seated pose includes Megu. Anchor her seat at the player's feet.
+    const f = reduce ? 2 : Math.floor(age / 0.3);
+    c.drawImage(luck, f * 96, 0, 96, 96, -34, -65, 94, 94);
+  } else {
+    c.drawImage(
+      atlas,
+      (frame % 4) * grid,
+      Math.floor(frame / 4) * grid,
+      grid,
+      grid,
+      -size / 2,
+      a.riding ? 32 - size * 0.94 : standingTop,
+      size,
+      size,
+    );
+  }
   c.restore();
   if (a.invited.length || cheers) {
     c.save();
@@ -693,17 +701,34 @@ export function drawLuck(
     c.save();
     c.translate(b.x, b.y);
     c.scale(b.dir, 1);
-    c.drawImage(
-      sheet,
-      reduce ? 0 : (Math.floor(t * 12) % 4) * 96,
-      96,
-      96,
-      96,
-      -42,
-      -49,
-      84,
-      84,
-    );
+    // Keep the animated hull, motor, flag and spray. Omit the rider.
+    const sx = reduce ? 0 : (Math.floor(t * 12) % 4) * 96;
+    c.translate(-42, -49);
+    c.scale(84 / 96, 84 / 96);
+    c.drawImage(sheet, sx, 158, 96, 34, 0, 62, 96, 34);
+    c.drawImage(sheet, sx, 128, 25, 30, 0, 32, 25, 30);
+    c.drawImage(sheet, sx + 65, 128, 31, 30, 65, 32, 31, 30);
+    // Low, stepped windscreen over an empty cockpit.
+    c.fillStyle = "#211526";
+    c.fillRect(24, 59, 41, 5);
+    c.fillRect(28, 55, 6, 5);
+    c.fillRect(45, 54, 9, 6);
+    c.fillRect(53, 56, 5, 5);
+    c.fillRect(58, 58, 5, 4);
+    c.fillStyle = "#733632";
+    c.fillRect(29, 56, 4, 5);
+    c.fillRect(34, 60, 11, 2);
+    c.fillStyle = "#5285ab";
+    c.fillRect(47, 55, 5, 5);
+    c.fillRect(52, 57, 4, 4);
+    c.fillRect(56, 59, 4, 2);
+    c.fillStyle = "#c3f5ff";
+    c.fillRect(47, 55, 5, 1);
+    c.fillRect(52, 57, 3, 1);
+    c.fillStyle = "#b22721";
+    c.fillRect(25, 62, 40, 2);
+    c.fillStyle = "#fff0ce";
+    c.fillRect(25, 62, 40, 1);
     c.restore();
   }
   if (k.silver) {
@@ -717,7 +742,6 @@ export function drawLuck(
     c.arc(b.x - 2, b.y - 2, 5, 0, Math.PI * 2);
     c.fill();
   }
-  const age = t - k.jackpotAt;
   if (s.upgrades[pachinko]) {
     const count = t < k.rushUntil ? k.rushTarget : 7;
     for (let i = 0; i < count; i++) {
@@ -727,10 +751,6 @@ export function drawLuck(
         i < k.silverHits ? (count < 7 ? "#ffda45" : "#effaff") : "#605977";
       c.fillRect(p.x - count * 3 + 1 + i * 6, p.y - 53, 4, 5);
     }
-  }
-  if (age < 1.2) {
-    const f = reduce ? 2 : Math.floor(age / 0.3);
-    c.drawImage(sheet, f * 96, 0, 96, 96, p.x - 105, p.y - 96, 94, 94);
   }
   c.restore();
 }

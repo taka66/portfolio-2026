@@ -841,6 +841,7 @@ export function draw(
     drawStaff(
       c,
       s,
+      images[images.length - 10],
       images[images.length - 3],
       images[images.length - 2],
       props,
