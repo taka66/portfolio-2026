@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift, asaSource } from "./game";
-import { vinyl, serve, smash, electric } from "./asa";
+import { vinyl, serve, smash, electric, curry, biryani } from "./asa";
 import { spotlightSource } from "./spotlight";
 
 function setup() {
@@ -29,7 +29,7 @@ function setup() {
 }
 it("reserves Asa's moves for Asa", () => {
   const { g } = setup();
-  for (const id of [vinyl, serve, smash, electric]) {
+  for (const id of [vinyl, serve, smash, electric, curry, biryani]) {
     expect(g.available([])).toContain(id);
     for (const other of ["manager", "staff", "dj", "kawa"] as const)
       expect(new Shift(0, other).available([])).not.toContain(id);
@@ -87,4 +87,63 @@ it("fogs up, plays ten duet beats with Kawa and clears the lenses", () => {
   g.time = 7.2;
   g.spotlight.tick(g);
   expect(g.spotlight.active).toBe(false);
+});
+
+it("offers curry and biryani on consecutive levels", () => {
+  const { g } = setup();
+  for (const [level, id] of [
+    [6, curry],
+    [7, biryani],
+  ]) {
+    g.level = level;
+    g.offer();
+    expect(g.choices).toContain(id);
+    g.pick(id);
+    expect(g.upgrades[id]).toBe(1);
+  }
+});
+it("lights nearby guests without hurting Asa, then lets the fire die out", () => {
+  const { g, guests } = setup();
+  g.upgrades[curry] = 1;
+  g.cool = g.spawn = 20;
+  for (const a of guests) a.speed = 0;
+  const step = () => g.tick(1 / 60, 0, 0);
+  step();
+  expect(guests[0].burn).toBeDefined();
+  expect(guests[1].burn).toBeUndefined();
+  expect(g.hp).toBe(g.maxHp);
+  const initial = g.totals[asaSource + 4];
+  expect(initial).toBeGreaterThan(0);
+  guests[0].x += 150;
+  guests[1].x -= 120;
+  for (let i = 0; i < 40; i++) step();
+  expect(guests[1].burn).toBeDefined();
+  expect(g.totals[asaSource + 4]).toBeGreaterThan(initial);
+  for (let i = 0; i < 290; i++) step();
+  expect(guests.every((a) => !a.burn)).toBe(true);
+  expect(g.hp).toBe(g.maxHp);
+});
+it("serves only ordinary guests and credits friendly attacks to biryani without free KOs", () => {
+  const { g, guests, tick } = setup();
+  g.upgrades[biryani] = 3;
+  guests[0].vip = true;
+  guests[1].role = 1;
+  guests[2].kind = 4;
+  tick(1);
+  expect(g.traits.buddies).toHaveLength(0);
+  for (let i = 0; i < 4; i++) {
+    g.add(0);
+    Object.assign(g.guests.at(-1)!, { x: g.p.x + 40 + i, y: g.p.y, hp: 500 });
+  }
+  tick(1.1);
+  expect(g.traits.buddies).toHaveLength(3);
+  expect(g.guests.filter((a) => a.hp > 0)).toHaveLength(4);
+  expect(g.kills).toBe(0);
+  expect(g.xp).toBe(0);
+  g.time = 1.6;
+  g.traits.tick(g, 1 / 60);
+  expect(g.totals[asaSource + 5]).toBeGreaterThan(0);
+  g.time = 8.2;
+  g.traits.tick(g, 1 / 60);
+  expect(g.traits.buddies).toHaveLength(0);
 });

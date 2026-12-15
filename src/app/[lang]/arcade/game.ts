@@ -1,5 +1,22 @@
-import { Asa, asaMenu, vinyl, serve, smash, electric } from "./asa";
-import { Kawa, kawaMenu, acoustic, karaoke, stomp, hug } from "./kawa";
+import {
+  Asa,
+  asaMenu,
+  vinyl,
+  serve,
+  smash,
+  electric,
+  curry,
+  biryani,
+} from "./asa";
+import {
+  Kawa,
+  kawaMenu,
+  acoustic,
+  karaoke,
+  stomp,
+  hug,
+  cigarette,
+} from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
 import { counts } from "./guests";
@@ -286,6 +303,7 @@ export type Point = { x: number; y: number };
 export type Guest = Point & {
   vip?: boolean;
   swept?: number;
+  burn?: { until: number; next: number; source: number };
   role?: number;
   acted?: boolean;
   lastHit?: Fx;
@@ -305,6 +323,7 @@ export type Guest = Point & {
 };
 type Bottle = Point & {
   bubble?: boolean;
+  ember?: boolean;
   star?: boolean;
   source?: number;
   cascade?: boolean;
@@ -711,6 +730,10 @@ export class Shift {
         accent,
       });
   }
+  ignite(g: Guest, source: number) {
+    if (g.burn && g.burn.until > this.time) g.burn.until = this.time + 2;
+    else g.burn = { until: this.time + 2, next: this.time, source };
+  }
   damage(g: Guest, power: number, source = 0) {
     if (g.hp <= 0 || (this.intro > 0 && this.djSet.repeat && g === this.finale))
       return;
@@ -954,12 +977,15 @@ export class Shift {
       featured[3] = [0, serve, fizz];
       featured[4] = [1, 3, smash];
       featured[5] = [0, 2, electric];
+      featured[6] = [curry, tea, round];
+      featured[7] = [biryani, mule, spice];
     }
     if (this.isKawa) {
       featured[2] = [0, 1, acoustic];
       featured[3] = [0, karaoke, fizz];
       featured[4] = [1, 3, stomp];
       featured[5] = [0, 2, hug];
+      featured[6] = [cigarette, tea, round];
     }
     if (this.isDj) {
       featured[2] = [0, 1, sway];
@@ -1447,6 +1473,7 @@ export class Shift {
       b.life -= dt;
       const hit = this.guests.find((g) => g.hp > 0 && dist(b, g) < g.r + 6);
       if (!hit) return b.life > 0;
+      if (b.ember && b.source !== undefined) this.ignite(hit, b.source);
       const bottle =
         b.source === undefined && this.hero === crew.manager && !b.star;
       if (bottle) this.earned.bottle++;
@@ -1508,6 +1535,14 @@ export class Shift {
     const cells = new Map<number, Guest[]>();
     for (const g of this.guests) {
       if (g.hp <= 0) continue;
+      if (g.burn) {
+        if (this.time >= g.burn.until) g.burn = undefined;
+        else if (this.time >= g.burn.next) {
+          g.burn.next = this.time + 0.5;
+          this.damage(g, this.power * 0.4, g.burn.source);
+          if (g.hp <= 0) continue;
+        }
+      }
       g.flash -= dt;
       g.ice -= dt;
       g.dazed -= dt;

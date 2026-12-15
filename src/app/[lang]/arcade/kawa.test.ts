@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift, kawaSource } from "./game";
-import { acoustic, karaoke, stomp, hug } from "./kawa";
+import { acoustic, karaoke, stomp, hug, cigarette } from "./kawa";
 import { round } from "./drinks";
 import { lead } from "./story";
 import { spotlightSource } from "./spotlight";
@@ -23,9 +23,9 @@ function setup() {
 it("keeps the Kawa songbook exclusive", () => {
   const { g } = setup();
   expect(lead(g)).toBe("kawa");
-  for (const id of [acoustic, karaoke, stomp, hug]) {
+  for (const id of [acoustic, karaoke, stomp, hug, cigarette]) {
     expect(g.available([])).toContain(id);
-    for (const hero of ["manager", "staff", "dj"] as const)
+    for (const hero of ["manager", "staff", "dj", "asa"] as const)
       expect(new Shift(0, hero).available([])).not.toContain(id);
   }
 });
@@ -143,4 +143,24 @@ it("survives a lethal blow only with Kawa's unused rest", () => {
     expect(g.hp).toBe(id === "kawa" ? Math.round(g.maxHp * 0.4) : 0);
     expect(g.mode).toBe(id === "kawa" ? "play" : "lost");
   }
+});
+
+it("throws one lit cigarette per level and burns targets after impact", () => {
+  const { g, guests } = setup();
+  g.level = 6;
+  g.offer();
+  expect(g.choices).toContain(cigarette);
+  g.pick(cigarette);
+  g.upgrade(cigarette);
+  g.spawn = g.cool = 20;
+  const step = () => g.tick(1 / 60, 0, 0);
+  step();
+  expect(g.shots.filter((b) => b.ember)).toHaveLength(2);
+  expect(guests.every((a) => !a.burn)).toBe(true);
+  for (let i = 0; i < 14; i++) step();
+  expect(guests.every((a) => a.burn)).toBe(true);
+  const initial = g.totals[kawaSource + 4];
+  expect(initial).toBeGreaterThan(0);
+  for (let i = 0; i < 32; i++) step();
+  expect(g.totals[kawaSource + 4]).toBeGreaterThan(initial);
 });

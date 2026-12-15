@@ -1,5 +1,6 @@
-import { vinyl } from "./asa";
-import { acoustic } from "./kawa";
+import { smoke, colors } from "./kitchenArt";
+import { vinyl, curry, biryani } from "./asa";
+import { acoustic, cigarette } from "./kawa";
 import { riff, stir } from "./mune";
 import { toast, staffIcons } from "./staff";
 import { sway, bass, slips } from "./djSkills";
@@ -7,6 +8,45 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id }: { id: number }) {
+  if (id === curry || id === biryani)
+    return (
+      <i
+        aria-hidden="true"
+        className={css.icon}
+        style={{
+          backgroundImage: "url(/arcade/asa-kitchen.webp)",
+          backgroundSize: "400% 300%",
+          backgroundPosition: id === curry ? "0 100%" : "33.3333% 100%",
+        }}
+      />
+    );
+  if (id === cigarette)
+    return (
+      <svg
+        className={css.icon}
+        style={{ background: "none" }}
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        shapeRendering="crispEdges"
+      >
+        <g transform="rotate(-30 8 8) translate(0 2)">
+          {smoke.map((line, y) =>
+            Array.from(line, (color, x) =>
+              color === "." ? null : (
+                <rect
+                  key={y * 16 + x}
+                  x={x}
+                  y={y}
+                  width="1"
+                  height="1"
+                  fill={colors[color]}
+                />
+              ),
+            ),
+          )}
+        </g>
+      </svg>
+    );
   if (id >= acoustic && id < vinyl + 4) {
     const f =
       id >= vinyl ? [7, 9, 11, 13][id - vinyl] : [8, 12, 13, 15][id - acoustic];

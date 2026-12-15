@@ -11,6 +11,7 @@ type Buddy = Point & {
   step: number;
   dir: number;
   clink: number;
+  source: number;
 };
 export class Traits {
   cups = 0;
@@ -58,7 +59,11 @@ export class Traits {
       !s.staff.invited.includes(a)
     )
       return;
+    this.addBuddy(s, a, traitSource);
+  }
+  addBuddy(s: Shift, a: Guest, source: number) {
     this.buddies.push({
+      source,
       x: a.x,
       y: a.y,
       skin: a.skin,
@@ -102,16 +107,13 @@ export class Traits {
       if (target && range <= 50 && t >= b.next) {
         b.next = t + 1.45;
         b.clink = t + 0.3;
-        s.floor.burst(s, target, 54, 0.78, "", "#ff8fbc", traitSource);
+        s.floor.burst(s, target, 54, 0.78, "", "#ff8fbc", b.source);
         s.sound("glass");
       }
     }
   }
   tick(s: Shift, dt: number) {
-    if (s.isStaff) {
-      if (this.buddies.length) this.help(s, dt);
-      return;
-    }
+    if (this.buddies.length) this.help(s, dt);
     if (!s.isDj) return;
     const bpm =
       s.finale && s.finale.hp > 0

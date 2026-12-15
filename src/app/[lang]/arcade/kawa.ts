@@ -5,7 +5,8 @@ import { pixelItem } from "./itemArt";
 export const acoustic = riff + muneMenu.length,
   karaoke = acoustic + 1,
   stomp = acoustic + 2,
-  hug = acoustic + 3;
+  hug = acoustic + 3,
+  cigarette = acoustic + 4;
 export const kawaMenu = [
   [
     "アコギ弾き語り",
@@ -30,6 +31,12 @@ export const kawaMenu = [
     "Big hug",
     "近くの男性客を抱きしめて足止めし、ダメージ",
     "Hug a nearby male guest for damage and a stun.",
+  ],
+  [
+    "タバコ投げ",
+    "Ember toss",
+    "近くの客にタバコを投げて火をつける。強化すると本数が増える",
+    "Toss a lit cigarette at a nearby guest. The burn keeps dealing damage.",
   ],
 ] as const;
 export const corn = pixelItem(
@@ -105,7 +112,7 @@ export class Kawa {
   held?: Guest;
   frame = 4;
   until = 0;
-  next = [0, 0, 0, 0];
+  next = [0, 0, 0, 0, 0];
   steps = 0;
   nextStep = 0;
   drinkUntil = 0;
@@ -155,6 +162,32 @@ export class Kawa {
       t < s.spotlight.cutUntil
     )
       return;
+    const level = u[cigarette];
+    if (level && t >= this.next[4]) {
+      const targets = s.guests
+        .filter((a) => a.hp > 0 && distance(a) < 250)
+        .sort((a, b) => distance(a) - distance(b))
+        .slice(0, level);
+      if (targets.length) {
+        this.next[4] = t + 2.4;
+        this.until = t + 0.3;
+        this.frame = 5;
+        s.face = targets[0].x >= p.x ? 1 : -1;
+        for (const a of targets) {
+          const angle = Math.atan2(a.y - p.y, a.x - p.x);
+          s.shots.push({
+            ...p,
+            vx: 350 * Math.cos(angle),
+            vy: 350 * Math.sin(angle),
+            life: 0.82,
+            source: source + 4,
+            ember: true,
+          });
+        }
+        s.sound("ping");
+        return;
+      }
+    }
     for (const i of [3, 2, 1, 0]) {
       const lv = u[acoustic + i];
       if (!lv || t < this.next[i]) continue;
@@ -226,6 +259,13 @@ export function drawKawa(
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
   c.scale(s.face, 1);
+  // The usual throwing pose includes a bottle above the extended hand.
+  if (f === 5 && t < k.until) {
+    c.beginPath();
+    c.rect(-37, -48, 41, 74);
+    c.rect(4, -27, 33, 53);
+    c.clip();
+  }
   const cell = img.naturalWidth / 4;
   c.drawImage(
     img,

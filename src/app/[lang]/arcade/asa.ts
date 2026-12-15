@@ -4,7 +4,9 @@ import { pixelItem } from "./itemArt";
 export const vinyl = acoustic + kawaMenu.length,
   serve = vinyl + 1,
   smash = vinyl + 2,
-  electric = vinyl + 3;
+  electric = vinyl + 3,
+  curry = vinyl + 4,
+  biryani = vinyl + 5;
 export const asaMenu = [
   [
     "回転数、落とすよ",
@@ -29,6 +31,18 @@ export const asaMenu = [
     "Deadline riff",
     "座ってエレキを速弾き。音を重ねて周囲を連続攻撃",
     "Sit and shred a rapid riff that hits nearby guests repeatedly.",
+  ],
+  [
+    "激辛カレー",
+    "Extra hot curry",
+    "ひと口で全身から火が噴き出す。近づいた客にも燃え移る",
+    "One bite sets you ablaze. Ignite nearby guests without losing HP.",
+  ],
+  [
+    "自家製ビリヤニ",
+    "House biryani",
+    "食べた客が味方になり、7秒間一緒に戦う。強化すると人数が増える",
+    "Win over ordinary guests with biryani. They fight alongside you for 7 seconds.",
   ],
 ] as const;
 export const suzu = pixelItem(
@@ -64,6 +78,73 @@ const lines = [
 ] as const;
 export class Asa {
   next = [0, 0, 0, 0];
+  nextCurry = 0;
+  nextBiryani = 0;
+  hotUntil = 0;
+  mealStart = 0;
+  mealUntil = 0;
+  meal = curry;
+  heatRadius(s: Shift) {
+    return 55 + 15 * s.upgrades[curry];
+  }
+  private cook(s: Shift, source: number) {
+    const t = s.time,
+      p = s.p;
+    const spice = s.upgrades[curry],
+      portions = s.upgrades[biryani];
+    if (
+      (!spice && !portions) ||
+      t < this.mealUntil ||
+      t < this.end ||
+      t < this.duetEnd ||
+      t < this.glareEnd ||
+      t < s.spotlight.cutUntil
+    )
+      return;
+    if (
+      portions &&
+      t >= this.nextBiryani &&
+      s.traits.buddies.length < portions
+    ) {
+      const diners = s.guests
+        .filter(
+          (a) =>
+            a.hp > 0 &&
+            a.kind !== 4 &&
+            !a.vip &&
+            a.role === undefined &&
+            dist(a, p) <= 180,
+        )
+        .sort((a, b) => dist(a, p) - dist(b, p))
+        .slice(0, portions - s.traits.buddies.length);
+      if (diners.length) {
+        this.meal = biryani;
+        this.mealStart = t;
+        this.mealUntil = t + 0.85;
+        this.nextBiryani = t + 10;
+        s.sound("stir");
+        for (const a of diners) {
+          a.hp = 0; // Leave the hostile roster without awarding a KO or XP.
+          s.traits.addBuddy(s, a, source + 5);
+        }
+        s.fx(diners[0], 36, "#ffca53", "うまっ！", 0.48);
+        return;
+      }
+    }
+    if (
+      spice &&
+      t >= this.nextCurry &&
+      s.guests.some((a) => a.hp > 0 && dist(a, p) < 150)
+    ) {
+      this.meal = curry;
+      this.mealStart = t;
+      this.mealUntil = t + 0.62;
+      this.hotUntil = t + 2.6 + 0.4 * spice;
+      this.nextCurry = t + 7;
+      s.sound("stir");
+      s.fx({ ...p, y: p.y - 32 }, 12, "#ff8424", "HOT!", 0.45);
+    }
+  }
   action = -1;
   start = -10;
   end = 0;
@@ -101,9 +182,20 @@ export class Asa {
   tick(s: Shift, source: number) {
     const t = s.time,
       p = s.p;
+    this.cook(s, source);
+    if (t < this.hotUntil) {
+      for (const a of s.guests)
+        if (a.hp > 0 && dist(a, p) <= this.heatRadius(s) + a.r)
+          s.ignite(a, source + 4);
+    }
     if (this.trail.length)
       this.trail = this.trail.filter((v) => t - v.time < 0.23);
-    if (t < this.duetEnd || t < this.glareEnd || t < s.spotlight.cutUntil)
+    if (
+      t < this.mealUntil ||
+      t < this.duetEnd ||
+      t < this.glareEnd ||
+      t < s.spotlight.cutUntil
+    )
       return;
     if (t >= this.end) {
       this.action = -1;
@@ -208,6 +300,7 @@ export class Asa {
     const t = s.time,
       a = t - this.start;
     if (t < this.glareEnd) return 6;
+
     if (t < this.duetEnd || (this.action === 3 && t < this.end))
       return reduce ? 13 : 12 + [0, 1, 2, 3, 2, 1][Math.floor(t * 14) % 6];
     if (t < this.end)
@@ -255,6 +348,7 @@ export function drawAsa(
   s: Shift,
   img: HTMLImageElement,
   kawa: HTMLImageElement,
+  kitchen: HTMLImageElement,
   reduce: boolean,
 ) {
   const k = s.asa,
@@ -284,6 +378,12 @@ export function drawAsa(
       74,
     );
     c.restore();
+  }
+  if (t < k.mealUntil && t >= k.duetEnd && t >= k.glareEnd) {
+    const progress = (t - k.mealStart) / (k.mealUntil - k.mealStart);
+    const frame = reduce ? 2 : Math.min(3, Math.floor(progress * 4));
+    actor(kitchen, (k.meal === curry ? 0 : 4) + frame, p.x, p.y, s.face);
+    return;
   }
   if (t < k.duetEnd)
     actor(kawa, 8 + (reduce ? 0 : Math.floor(t * 8) % 2), p.x - 52, p.y - 4, 1);

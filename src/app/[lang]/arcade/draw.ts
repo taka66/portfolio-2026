@@ -10,6 +10,7 @@ import { drawSpotlight, spotlightSource } from "./spotlight";
 import { drawServiceMune } from "./service";
 import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
 import { drawAsa, grooves, suzu } from "./asa";
+import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa } from "./kawa";
 import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
@@ -61,7 +62,7 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(asa ? ["kawa"] : kawa ? ["kawa-rest"] : []),
+      ...(asa ? ["asa-kitchen", "kawa"] : kawa ? ["kawa-rest"] : []),
       bossArt,
       "team-acts",
       "mune-service",
@@ -549,6 +550,7 @@ export function draw(
       (g.x - p.x) ** 2 + (g.y - p.y) ** 2 < radius * radius
     )
       slowMark(c, Math.round(g.x), Math.round(g.y + size * 0.24));
+    if (g.burn) drawBurn(c, g, s.time, reduce);
     if (!isDj && (big || g.hp < g.max)) {
       const w = big ? 64 : 25;
       rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);
@@ -591,14 +593,28 @@ export function draw(
     rect(-11, 14, 22, 3, ink);
     rect(-10, 15, Math.ceil((20 * (b.until - s.time)) / 7), 1, "#ff9fc8");
     c.restore();
-    projectile(
-      c,
-      props,
-      "shot",
-      clink ? 24 : 16,
-      x + b.dir * 17,
-      y - (clink ? 20 : 4),
-    );
+    if (s.isAsa) {
+      const size = clink ? 30 : 21;
+      c.drawImage(
+        images[images.length - 8],
+        96,
+        192,
+        96,
+        96,
+        x + b.dir * 17 - size / 2,
+        y - (clink ? 20 : 4) - size / 2,
+        size,
+        size,
+      );
+    } else
+      projectile(
+        c,
+        props,
+        "shot",
+        clink ? 24 : 16,
+        x + b.dir * 17,
+        y - (clink ? 20 : 4),
+      );
   }
   if (s.isDj && traits.pulse) {
     const pulse = traits.pulse,
@@ -672,7 +688,14 @@ export function draw(
       c.restore();
     }
   } else if (s.isAsa)
-    drawAsa(c, s, images[images.length - 2], images[images.length - 7], reduce);
+    drawAsa(
+      c,
+      s,
+      images[images.length - 2],
+      images[images.length - 7],
+      images[images.length - 8],
+      reduce,
+    );
   else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
   else if (s.isStaff)
     drawStaff(
@@ -727,6 +750,7 @@ export function draw(
       s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
+  if (s.isAsa) drawHeat(c, s, reduce);
   const hpY = p.y + (s.isDj || (s.isStaff && s.staff.riding) ? 35 : 28);
   rect(p.x - 19, hpY, 38, 6, ink);
   rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
@@ -774,10 +798,11 @@ export function draw(
         -b.vy * 0.014 * i - 2,
         6 - i,
         6 - i,
-        b.cascade ? gold : s.fever ? pink : "#13ae9b",
+        b.ember ? "#ff9421" : b.cascade ? gold : s.fever ? pink : "#13ae9b",
       );
     if (!reduce) c.rotate(s.time * 10);
-    if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
+    if (b.ember) litTip(c, 0, 0);
+    else if (b.bubble || (b.source === spotlightSource + 2 && !s.isStaff)) {
       circle(0, 0, 7, "#f8e490", 2);
       rect(-3, -5, 3, 3, "white");
     } else if (b.source === spotlightSource + 1)
