@@ -41,6 +41,30 @@ type Pulse = Point & {
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
   car = new VintageCar();
+  throwFace = 1;
+
+  // Four walking frames, then idle, wind-up, release and recoil.
+  body(s: Shift, reduce: boolean) {
+    if (!reduce && s.hurt > 0.62) return { frame: 7, face: s.face };
+    if (s.throwing > 0) return { frame: 6, face: this.throwFace };
+    if (!reduce && s.cool > 0 && s.cool < 0.085) {
+      let nearest = 220;
+      let face = s.face;
+      for (const g of s.guests) {
+        if (g.hp <= 0) continue;
+        const distance = Math.hypot(g.x - s.p.x, g.y - s.p.y);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        face = Math.sign(g.x - s.p.x) || s.face;
+      }
+      if (nearest < 220) return { frame: 5, face };
+    }
+    return {
+      frame: s.moving && !reduce ? Math.floor((s.stride * 2) / Math.PI) % 4 : 4,
+      face: s.face,
+    };
+  }
+
   pulses: Pulse[] = [];
   wind?: Twister;
   nextRiff = 0;
@@ -50,7 +74,7 @@ export class MuneSkills {
   beats = 0;
   pose(time: number, reduce: boolean) {
     const age = time - this.start;
-    if (age >= 0.84) return;
+    if (age < 0 || age >= 0.84) return;
     return (
       this.action * 4 +
       (reduce ? 1 : Math.floor(age * (this.action ? 19 : 10)) % 4)

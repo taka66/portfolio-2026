@@ -1455,10 +1455,14 @@ export class Shift {
           life: 0.78,
           cascade: this.cascade,
         });
-        if (!i) this.face = g.x > p.x ? 1 : -1;
+        if (!i) {
+          // A backwards volley must not flip Mune's car or interrupt a solo.
+          if (this.hero === crew.manager)
+            this.mune.throwFace = Math.sign(g.x - p.x) || this.face;
+          else this.face = g.x > p.x ? 1 : -1;
+        }
       }
       this.sound("throw");
-      this.throwing = 0.16;
       this.cool =
         this.hero.delay *
         (this.spotlight.active && !this.isStaff && !this.isDj ? 0.52 : 1) *
@@ -1469,6 +1473,8 @@ export class Shift {
         (this.night.beats ? 0.72 : 1) *
         (this.fever ? 0.76 : 1) *
         (this.lastRound ? 0.65 : 1);
+      this.throwing =
+        this.hero === crew.manager ? Math.min(0.16, this.cool * 0.45) : 0.16;
     }
     if (u[5] && this.bell <= 0) {
       const radius = 95 + u[5] * 23;

@@ -24,7 +24,7 @@ export function servicePose(
         ...mix,
         action: "walk",
         x,
-        frame: [1, 2, 3, 2][Math.floor((x - home) / 11) % 4],
+        frame: Math.floor((x - home) / 11) % 4,
         flip: t > 14,
       };
     return {

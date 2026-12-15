@@ -55,7 +55,7 @@ export async function art(
   return Promise.all(
     [
       "room",
-      muneArt("owner", muneLook),
+      muneArt("mune-walk", muneLook),
       "stride",
       "manager",
       "diva",
@@ -354,6 +354,10 @@ export function draw(
         return;
       }
     }
+    if (id === 3 && (e.cut || look || s.costume) && s.mune.throwFace !== dir) {
+      c.scale(-1, 1);
+      dir = s.mune.throwFace;
+    }
     if (id < 4 && e.cut) {
       // Match the costume’s 64px grid: crown at 2, collar at 21, feet at 62.
       const pose = s.moving ? id : 3;
@@ -411,22 +415,12 @@ export function draw(
     }
 
     if (flash) c.globalAlpha = 0.48;
-    if (id < 4 && s.moving)
+    if (id < 4 && s.moving && !reduce)
       c.rotate(0.04 * s.upgrades[round] * Math.sin(s.time * 4.3));
     if (id < 4 && !look) {
-      const pose =
-        !reduce && s.hurt > 0.62
-          ? 6
-          : id === 3
-            ? 5
-            : !reduce &&
-                s.cool > 0 &&
-                s.cool < 0.085 &&
-                s.guests.some((g) => Math.hypot(g.x - s.p.x, g.y - s.p.y) < 220)
-              ? 4
-              : s.moving && !reduce
-                ? [1, 2, 3, 2][Math.floor((s.stride * 2) / Math.PI) % 4]
-                : 0;
+      const { frame: pose, face } = s.mune.body(s, reduce);
+      if (face !== dir) c.scale(-1, 1);
+      if (pose > 4) bob = 0;
       c.drawImage(
         images[1],
         (pose % 4) * 96,
@@ -760,7 +754,11 @@ export function draw(
       p.y,
       s.face,
       74,
-      s.moving ? Math.abs(Math.cos(s.stride)) * 4 : Math.sin(s.time * 4),
+      reduce
+        ? 0
+        : s.moving
+          ? Math.abs(Math.sin(s.stride)) * 2
+          : Math.sin(s.time * 4),
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
   if (s.isAsa) drawHeat(c, s, reduce);

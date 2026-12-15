@@ -130,3 +130,65 @@ it("rolls once per ride, warns, then damages the driver and nearby guests only o
   s.tick(1 / 60, 1, 0);
   expect(s.hp).toBe(s.maxHp - 10);
 });
+
+it("cycles through both strides and passing poses, then settles to idle", () => {
+  const { s } = setup();
+  const frame = () => s.mune.body(s, false).frame;
+  expect(frame()).toBe(4);
+  s.moving = true;
+  for (let i = 0; i < 8; i++) {
+    s.stride = ((i + 0.1) * Math.PI) / 2;
+    expect(frame()).toBe(i % 4);
+    expect(s.mune.body(s, true).frame).toBe(4);
+  }
+  s.hurt = 0.78;
+  expect(frame()).toBe(7);
+  s.hurt = 0;
+  s.moving = false;
+  expect(frame()).toBe(4);
+});
+
+it("keeps a backwards throw facing the target until release without reversing travel", () => {
+  const { s, target } = setup();
+  s.time = 1;
+  s.spawn = 20;
+  s.cool = 0.04;
+  target.x = s.p.x - 85;
+  expect(s.mune.body(s, false)).toEqual({ frame: 5, face: -1 });
+  for (let i = 0; i < 10; i++) {
+    s.tick(1 / 60, 1, 0);
+    expect(s.face).toBe(1);
+    if (i >= 2) expect(s.mune.body(s, false)).toEqual({ frame: 6, face: -1 });
+  }
+  for (let i = 0; i < 5; i++) s.tick(1 / 60, 1, 0);
+  expect(s.mune.body(s, false).face).toBe(1);
+  expect(s.mune.body(s, false).frame).toBeLessThan(4);
+});
+
+it("does not turn the car around to auto-fire at a following guest", () => {
+  const { s, target } = setup();
+  target.x = s.p.x - 100;
+  s.time = 1;
+  s.upgrade(vintage);
+  s.tick(1 / 60, 1, 0);
+  expect(s.mune.car.riding).toBe(true);
+  expect(s.mune.throwFace).toBe(-1);
+  expect(s.face).toBe(1);
+});
+
+it("releases the throw pose even between fast late-game volleys", () => {
+  const { s } = setup();
+  s.time = 540;
+  s.fever = 1;
+  s.upgrades[1] = 5;
+  s.tick(1 / 60, 0, 0);
+  expect(s.throwing).toBeGreaterThan(0);
+  expect(s.throwing).toBeLessThan(s.cool);
+  const frames = new Set<number>();
+  for (let i = 0; i < 24; i++) {
+    frames.add(s.mune.body(s, false).frame);
+    s.tick(1 / 60, 0, 0);
+  }
+  expect(frames.has(5)).toBe(true);
+  expect(frames.has(6)).toBe(true);
+});

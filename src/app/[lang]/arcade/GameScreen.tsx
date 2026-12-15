@@ -1717,7 +1717,7 @@ export default function Game({ en }: { en: boolean }) {
                               backgroundImage:
                                 "url(/arcade/" +
                                 (id === "manager"
-                                  ? muneArt("owner", muneLook)
+                                  ? muneArt("mune-walk", muneLook)
                                   : id === "dj"
                                     ? "dj-floor"
                                     : "select-" +
