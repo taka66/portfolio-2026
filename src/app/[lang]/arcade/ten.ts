@@ -727,9 +727,7 @@ export function drawTen(
     const art = closed ? wardrobe : sheet;
     const sx = closed ? 0 : 288;
     const sy = closed ? 28 * 96 : 192;
-    // Omit the old rope beyond the fist, retaining the entire stride below.
-    c.drawImage(art, sx, sy, 58, 48, -55, -42, 58, 48);
-    c.drawImage(art, sx, sy + 48, 96, 48, -55, 6, 96, 48);
+    c.drawImage(art, sx, sy, 96, 96, -55, -42, 96, 96);
   } else tenSprite(c, sheet, frame, 0, standingY, standingSize);
   c.restore();
 }
