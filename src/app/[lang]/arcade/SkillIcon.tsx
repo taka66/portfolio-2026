@@ -70,7 +70,7 @@ export function SkillIcon({ id }: { id: number }) {
         aria-hidden="true"
         className={css.icon}
         style={{
-          backgroundImage: "url(/arcade/mune-car.webp)",
+          backgroundImage: "var(--mune-car, url(/arcade/mune-car.webp))",
           backgroundSize: "contain",
           backgroundPosition: "center",
         }}
@@ -82,7 +82,7 @@ export function SkillIcon({ id }: { id: number }) {
         aria-hidden="true"
         className={css.icon}
         style={{
-          backgroundImage: "url(/arcade/mune-skills.webp)",
+          backgroundImage: "var(--mune-skills, url(/arcade/mune-skills.webp))",
           backgroundSize: "400% 200%",
           backgroundPosition: id === riff ? "0 0" : "66.6667% 100%",
         }}

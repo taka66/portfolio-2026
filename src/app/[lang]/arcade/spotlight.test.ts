@@ -34,7 +34,7 @@ it("keeps each service frame inside the correct sprite sheet", () => {
       width: 0,
       height: 0,
     }));
-    frames[1] = { width: 192, height: 128 };
+    frames[1] = { width: 384, height: 192 };
     frames[frames.length - (tai ? 4 : 7)] = { width: 384, height: 384 };
     frames[frames.length - (tai ? 2 : 5)] = { width: 384, height: 192 };
     const noop = () => {};

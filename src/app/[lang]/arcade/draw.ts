@@ -13,7 +13,7 @@ import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa } from "./kawa";
 import { drawCar, drawExhaust, drawCarBlast } from "./car";
-import { drawMuneSkills } from "./mune";
+import { drawMuneSkills, muneArt, type MuneLook } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -49,12 +49,13 @@ export async function art(
   bossArt: Shift["bossArt"] = "holdout",
   kawa = false,
   asa = false,
+  muneLook: MuneLook = "ivory",
 ) {
   loadSigns();
   return Promise.all(
     [
       "room",
-      "owner",
+      muneArt("owner", muneLook),
       "stride",
       "manager",
       "diva",
@@ -69,12 +70,12 @@ export async function art(
           ? ["kawa-rest"]
           : staffLook
             ? []
-            : ["mune-car"]),
+            : [muneArt("mune-car", muneLook)]),
       bossArt,
       "team-acts",
-      "mune-service",
+      muneArt("mune-service", muneLook),
       asa ? "asa-scenes" : kawa ? "kawa-scenes" : "awakening",
-      asa ? "asa" : kawa ? "kawa" : "mune-skills",
+      asa ? "asa" : kawa ? "kawa" : muneArt("mune-skills", muneLook),
       ...(staffLook
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
@@ -354,7 +355,7 @@ export function draw(
       }
     }
     if (id < 4 && e.cut) {
-      // Match the owner's 64px grid: crown at 2, collar at 21, feet at 62.
+      // Match the costume’s 64px grid: crown at 2, collar at 21, feet at 62.
       const pose = s.moving ? id : 3;
       const bounds = [0, 145, 300, 469, 640];
       const left = bounds[pose],
@@ -415,21 +416,23 @@ export function draw(
     if (id < 4 && !look) {
       const pose =
         !reduce && s.hurt > 0.62
-          ? 5
+          ? 6
           : id === 3
-            ? 4
+            ? 5
             : !reduce &&
                 s.cool > 0 &&
                 s.cool < 0.085 &&
                 s.guests.some((g) => Math.hypot(g.x - s.p.x, g.y - s.p.y) < 220)
-              ? 3
-              : id;
+              ? 4
+              : s.moving && !reduce
+                ? [1, 2, 3, 2][Math.floor((s.stride * 2) / Math.PI) % 4]
+                : 0;
       c.drawImage(
         images[1],
-        (pose % 3) * 64,
-        Math.floor(pose / 3) * 64,
-        64,
-        64,
+        (pose % 4) * 96,
+        Math.floor(pose / 4) * 96,
+        96,
+        96,
         -size / 2,
         -size * 0.64 - bob,
         size,

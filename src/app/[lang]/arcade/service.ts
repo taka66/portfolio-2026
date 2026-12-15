@@ -24,7 +24,7 @@ export function servicePose(
         ...mix,
         action: "walk",
         x,
-        frame: 1 + (Math.floor((x - home) / 11) % 2),
+        frame: [1, 2, 3, 2][Math.floor((x - home) / 11) % 4],
         flip: t > 14,
       };
     return {
@@ -69,7 +69,7 @@ export function drawServiceMune(
   const atlas = images[images.length - (taiPlaying ? 4 : 7)];
   const bass = action === "bass",
     walking = action === "walk",
-    cell = walking ? 64 : 96;
+    cell = 96;
   c.save();
   c.translate(x, Math.round(y));
   if (flip) c.scale(-1, 1);

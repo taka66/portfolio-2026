@@ -3,6 +3,11 @@ import type { Guest, Point, Shift } from "./game";
 import { staffMenu, staffSource, toast } from "./staff";
 import { clearTables } from "./tables";
 
+export type MuneLook = "ivory" | "plum";
+export function muneArt(name: string, look: MuneLook) {
+  return look === "plum" ? name + "-plum" : name;
+}
+
 export const riff = toast + staffMenu.length,
   stir = riff + 1,
   vintage = riff + 2;

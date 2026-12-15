@@ -29,7 +29,15 @@ import { traitSource } from "./traits";
 import { spotlightSource } from "./spotlight";
 import { GuestBook, skillProgress } from "./GuestBook";
 import { roles, mergeCounts, addCounts } from "./guests";
-import { muneMenu, muneSource, riff, stir, vintage } from "./mune";
+import {
+  muneArt,
+  type MuneLook,
+  muneMenu,
+  muneSource,
+  riff,
+  stir,
+  vintage,
+} from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director, sssTarget } from "./encore";
@@ -74,6 +82,11 @@ import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
 import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
+const muneLookKey = "lastcall.mune.look";
+const muneLooks = [
+  ["ivory", "白シャツ", "White shirt"],
+  ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
+] as const;
 const lookKey = "lastcall.staff.look";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
@@ -296,6 +309,7 @@ export default function Game({ en }: { en: boolean }) {
                 "Hit 3 guests or a boss every 4 beats to widen your pulse, Sidechain and Bass overload.",
               );
   const [choosing, setChoosing] = useState(false);
+  const [muneLook, setMuneLook] = useState<MuneLook>("ivory");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
   const rescue = useRef<HTMLDialogElement>(null);
@@ -998,6 +1012,7 @@ export default function Game({ en }: { en: boolean }) {
         setHero("staff");
       }
       try {
+        if (localStorage.getItem(muneLookKey) === "plum") setMuneLook("plum");
         setLook(readLook(localStorage.getItem(lookKey)));
       } catch {
         // Private browsing can disable storage.
@@ -1107,6 +1122,7 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.bossArt,
       game.current?.isKawa,
       game.current?.isAsa,
+      muneLook,
     )
       .then((images) => {
         if (dead) return;
@@ -1298,12 +1314,16 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [answer, active, en, pick, save, resumeLoot, look]);
+  }, [answer, active, en, pick, save, resumeLoot, look, muneLook]);
   const title = !active && mode !== "opening";
   return (
     <main
       style={
         {
+          "--mune-skills":
+            "url(/arcade/" + muneArt("mune-skills", muneLook) + ".webp)",
+          "--mune-car":
+            "url(/arcade/" + muneArt("mune-car", muneLook) + ".webp)",
           "--staff-atlas": "url(/arcade/" + look + ".webp)",
         } as React.CSSProperties
       }
@@ -1697,7 +1717,7 @@ export default function Game({ en }: { en: boolean }) {
                               backgroundImage:
                                 "url(/arcade/" +
                                 (id === "manager"
-                                  ? "mune-service"
+                                  ? muneArt("owner", muneLook)
                                   : id === "dj"
                                     ? "dj-floor"
                                     : "select-" +
@@ -1926,6 +1946,33 @@ export default function Game({ en }: { en: boolean }) {
                   )}
                 </>
               )}
+              {(choosing
+                ? hero === "manager"
+                : !staffUnlocked(record) || daily) &&
+                !staffPreview && (
+                  <div
+                    className={css.venues}
+                    role="group"
+                    aria-label={t("Muneの衣装", "Mune outfits")}
+                  >
+                    {muneLooks.map(([id, ja, english]) => (
+                      <button
+                        key={id}
+                        aria-pressed={muneLook === id}
+                        onClick={() => {
+                          setMuneLook(id);
+                          try {
+                            localStorage.setItem(muneLookKey, id);
+                          } catch {
+                            // Storage may be unavailable in private browsing.
+                          }
+                        }}
+                      >
+                        {t(ja, english)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               {choosing ? (
                 <div className={css.confirmCrew}>
                   <button onClick={() => setChoosing(false)}>
