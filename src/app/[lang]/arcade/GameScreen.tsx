@@ -29,7 +29,7 @@ import { traitSource } from "./traits";
 import { spotlightSource } from "./spotlight";
 import { GuestBook, skillProgress } from "./GuestBook";
 import { roles, mergeCounts, addCounts } from "./guests";
-import { muneMenu, muneSource, riff, stir } from "./mune";
+import { muneMenu, muneSource, riff, stir, vintage } from "./mune";
 import { djMenu, djSource, sway, slips, bass } from "./djSkills";
 import { secrets, secretSource, equipped } from "./secrets";
 import { achievements, badges, dailySeed, director, sssTarget } from "./encore";
@@ -168,6 +168,7 @@ function demo() {
     preview() === "rush" ||
     isStaffPreview() ||
     preview() === "staff-skills" ||
+    preview() === "mune-car" ||
     preview() === "mune-skills" ||
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
@@ -763,6 +764,22 @@ export default function Game({ en }: { en: boolean }) {
       }
       shift.staff.nextRide = 4;
       shift.staff.nextToss = 4.2;
+    }
+    if (preview() === "mune-car") {
+      shift.time = 2;
+      shift.need = 999;
+      shift.upgrades[vintage] = 1;
+      for (let i = 0; i < 10; i++) {
+        shift.add(0, 0);
+        Object.assign(shift.guests[i], {
+          x: shift.p.x + (i - 4) * 70,
+          y: shift.p.y + (i % 2 ? 36 : -35),
+          hp: 120,
+          max: 120,
+        });
+      }
+      shift.mune.car.drive(shift, true, 1);
+      shift.mune.car.trouble = shift.time + 2.9;
     }
     if (preview() === "dj-skills" || preview() === "mune-skills") {
       shift.time = 2;

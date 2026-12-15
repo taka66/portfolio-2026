@@ -24,7 +24,7 @@ import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
 import { Staff, staffMenu, toast, bike, shaker, mine } from "./staff";
-import { MuneSkills, muneMenu, riff, stir } from "./mune";
+import { MuneSkills, muneMenu, muneSource, vintage, riff, stir } from "./mune";
 import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
@@ -971,6 +971,7 @@ export class Shift {
     if (this.hero === crew.manager) {
       featured[3] = [0, riff, fizz];
       featured[5] = [0, 2, stir];
+      featured[7] = [vintage, mule, spice];
     }
     if (this.isAsa) {
       featured[2] = [0, 1, vinyl];
@@ -1171,7 +1172,12 @@ export class Shift {
     this.encore.tick(this, clockStep);
     this.secret.tick(this);
     this.spotlight.tick(this);
-    const throttle = this.isStaff ? this.staff.drive(this, !!(x || y)) : 1;
+    const carLevel = this.hero === crew.manager ? u[vintage] : 0;
+    const throttle = this.isStaff
+      ? this.staff.drive(this, !!(x || y))
+      : carLevel
+        ? this.mune.car.drive(this, !!(x || y), carLevel)
+        : 1;
     const speed =
       (throttle *
         (this.isDj && this.time < this.spotlight.rest ? 0.78 : 1) *
@@ -1193,6 +1199,8 @@ export class Shift {
     const dash = this.isAsa ? this.asa.smashStep(this.time) : undefined;
     const dx = dash ? dash.x : (x * forward - y * side) * speed;
     const dy = dash ? dash.y : (y * forward + x * side) * speed;
+    const oldX = p.x,
+      oldY = p.y;
     p.x = clamp(p.x + dx, 15, W - 15);
     p.y = clamp(p.y + dy, 15, H - 15);
     if (this.hasTables) clearTables(p, 13, this.toppled);
@@ -1200,6 +1208,11 @@ export class Shift {
     if (this.moving) this.stride += dt * 13;
     if (dash) this.face = this.asa.face;
     else if (x) this.face = Math.sign(x);
+    if (
+      carLevel &&
+      this.mune.car.tick(this, p.x - oldX, p.y - oldY, carLevel, muneSource + 2)
+    )
+      return;
     if (this.toppled && this.time - clockStep < 360) {
       this.night.announce(this, ["ドラム缶が倒れた！", "BARREL DOWN!"]);
       this.sound("smash");
@@ -1626,6 +1639,7 @@ export class Shift {
         !this.encore.cut &&
         !this.hurt &&
         !this.staff.riding &&
+        !this.mune.car.riding &&
         !(this.isKawa && this.kawa.held === g && g.dazed > 0) &&
         dist(p, g) < g.r + 8
       ) {

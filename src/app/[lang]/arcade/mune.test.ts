@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift } from "./game";
-import { riff, stir, muneSource } from "./mune";
+import { riff, stir, vintage, muneSource } from "./mune";
 
 function setup() {
   const s = new Shift();
@@ -26,12 +26,13 @@ it("features Mune's skills at levels three and five and keeps them exclusive", (
   for (const [id, level] of [
     [riff, 3],
     [stir, 5],
+    [vintage, 7],
   ]) {
     const s = new Shift();
     s.level = level;
     s.offer();
     expect(s.choices).toContain(id);
-    for (const hero of ["dj", "staff"] as const)
+    for (const hero of ["dj", "staff", "asa", "kawa"] as const)
       expect(new Shift(0, hero).available([])).not.toContain(id);
     for (let j = 0; j < 3; j++) s.upgrade(id);
     expect(s.available([])).not.toContain(id);
@@ -75,4 +76,57 @@ it("stagger casts so each has its own animation window", () => {
   expect(s.mune.pose(s.time, false)).toBeLessThan(4);
   advance(s, 53);
   expect(s.mune.pose(s.time, false)).toBeGreaterThanOrEqual(4);
+});
+
+it("drives on input, more slowly than a bike, and leaves damaging exhaust behind", () => {
+  const { s, target } = setup();
+  s.upgrade(vintage);
+  s.time = 1;
+  s.cool = s.spawn = 20;
+  const x = s.p.x;
+  s.tick(1 / 60, 0, 0);
+  expect(s.mune.car.riding).toBe(false);
+  for (let i = 0; i < 18; i++) s.tick(1 / 60, 1, 0);
+  expect(s.p.x - x).toBeCloseTo(0.3 * s.hero.speed * 1.35);
+  expect(s.mune.car.riding).toBe(true);
+  expect(target.hp).toBeLessThan(2000);
+  const puff = s.mune.car.fumes[0];
+  expect(puff.x).toBeLessThan(s.p.x);
+  const follower = { ...target, x: puff.x - 24, y: puff.y, hp: 2000 };
+  s.guests.push(follower);
+  s.tick(1 / 60, 1, 0);
+  expect(follower.hp).toBeLessThan(2000);
+  const hp = follower.hp;
+  s.tick(1 / 60, 1, 0);
+  expect(follower.hp).toBe(hp);
+  expect(s.totals[muneSource + 2]).toBeGreaterThan(0);
+  for (let frame = 0; frame < 240; frame++) s.tick(1 / 60, 1, 0);
+  s.tick(1 / 60, 1, 0);
+  expect(s.mune.car.fumes).toHaveLength(0);
+  expect(s.mune.car.riding).toBe(false);
+  expect(s.hp).toBe(s.maxHp);
+});
+it("rolls once per ride, warns, then damages the driver and nearby guests only once", () => {
+  const { s, target } = setup();
+  s.upgrade(vintage);
+  s.time = 1;
+  s.spawn = s.cool = 20;
+  s.random = () => 0.05;
+  s.tick(1 / 60, 1, 0);
+  const far = { ...target, x: s.p.x + 220 };
+  s.guests.push(far);
+  s.time = s.mune.car.trouble - 0.3;
+  s.tick(1 / 60, 0, 0);
+  expect(s.mune.car.riding).toBe(true);
+  expect(s.hp).toBe(s.maxHp);
+  s.cleanChain = 6;
+  s.time = s.mune.car.trouble;
+  s.tick(1 / 60, 0, 0);
+  expect(s.mune.car.riding).toBe(false);
+  expect(s.hp).toBe(s.maxHp - 10);
+  expect(s.cleanChain).toBe(0);
+  expect(target.hp).toBeLessThan(2000);
+  expect(far.hp).toBe(2000);
+  s.tick(1 / 60, 1, 0);
+  expect(s.hp).toBe(s.maxHp - 10);
 });

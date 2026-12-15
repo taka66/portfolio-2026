@@ -1,9 +1,11 @@
+import { VintageCar } from "./car";
 import type { Guest, Point, Shift } from "./game";
 import { staffMenu, staffSource, toast } from "./staff";
 import { clearTables } from "./tables";
 
 export const riff = toast + staffMenu.length,
-  stir = riff + 1;
+  stir = riff + 1,
+  vintage = riff + 2;
 export const muneSource = staffSource + staffMenu.length;
 export const muneMenu = [
   [
@@ -18,6 +20,12 @@ export const muneMenu = [
     "近くの客の足元に竜巻を起こし、周りの客を引き寄せて連続攻撃",
     "Stir up a tornado under a guest. Pull others in for repeated hits.",
   ],
+  [
+    "ポンコツドライブ",
+    "Vintage ride",
+    "移動中に愛車で客をはね、排気ガスで追っ手を攻撃。たまに爆発して自分もHP−10",
+    "Drive through guests and leave exhaust behind. A rare explosion costs you 10 HP.",
+  ],
 ] as const;
 type Pulse = Point & {
   start: number;
@@ -27,6 +35,7 @@ type Pulse = Point & {
 };
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
+  car = new VintageCar();
   pulses: Pulse[] = [];
   wind?: Twister;
   nextRiff = 0;

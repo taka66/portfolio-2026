@@ -12,6 +12,7 @@ import { drawRecovery, drawStaff, tool, type StaffLook } from "./staff";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa } from "./kawa";
+import { drawCar, drawExhaust, drawCarBlast } from "./car";
 import { drawMuneSkills } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
@@ -66,7 +67,9 @@ export async function art(
         ? ["asa-smash", "asa-kitchen", "kawa"]
         : kawa
           ? ["kawa-rest"]
-          : []),
+          : staffLook
+            ? []
+            : ["mune-car"]),
       bossArt,
       "team-acts",
       "mune-service",
@@ -490,6 +493,7 @@ export function draw(
     s.isDj && !reduce && superAge >= 1 && superAge < 6
       ? Math.sin(superAge * Math.PI * 2)
       : 0;
+  drawExhaust(c, s, reduce);
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined) text("!", g.x, g.y - 35, gold, 18);
@@ -663,7 +667,8 @@ export function draw(
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
-  if (s.kawa.remaining) {
+  if (s.mune.car.riding) drawCar(c, s, images[images.length - 7], reduce);
+  else if (s.kawa.remaining) {
     const f = s.kawa.restFrame;
     c.drawImage(
       images[images.length - 7],
@@ -756,7 +761,10 @@ export function draw(
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
   if (s.isAsa) drawHeat(c, s, reduce);
-  const hpY = p.y + (s.isDj || (s.isStaff && s.staff.riding) ? 35 : 28);
+  drawCarBlast(c, s, reduce);
+  const hpY =
+    p.y +
+    (s.mune.car.riding || s.isDj || (s.isStaff && s.staff.riding) ? 35 : 28);
   rect(p.x - 19, hpY, 38, 6, ink);
   rect(p.x - 18, hpY + 1, (36 * s.hp) / s.maxHp, 4, s.hp < 30 ? pink : mint);
   if (s.time < traits.until) {
