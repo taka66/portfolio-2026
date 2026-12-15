@@ -259,8 +259,8 @@ export function drawKawa(
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
   c.scale(s.face, 1);
-  // The usual throwing pose includes a bottle above the extended hand.
-  if (f === 5 && t < k.until) {
+  // Hide the baked-in bottle and trail. Each projectile is drawn separately.
+  if (f === 5) {
     c.beginPath();
     c.rect(-37, -48, 41, 74);
     c.rect(4, -27, 33, 53);
