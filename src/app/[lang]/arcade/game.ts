@@ -1606,7 +1606,7 @@ export class Shift {
           this.hazards.length = 0;
         }
         boss.skin = this.street ? 15 : 13;
-        const base = this.hasTables ? 74000 : this.izakaya ? 80000 : 51000;
+        const base = this.hasTables ? 71040 : this.izakaya ? 76800 : 51000;
         boss.hp = boss.max = this.floor.club ? 40800 : base * (this.anniversary ? 1.25 : 1);
         if (this.floor.club) {
           boss.x = W / 2;

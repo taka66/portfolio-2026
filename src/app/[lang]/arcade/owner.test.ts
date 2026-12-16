@@ -12,7 +12,7 @@ it("uses a single owner as the stage one finale", () => {
   s.tick(1 / 60, 0, 0);
   expect(s.bossArt).toBe("owner");
   expect(s.finale!.special).toBeInstanceOf(Owner);
-  expect(s.finale!.max).toBe(74000);
+  expect(s.finale!.max).toBe(71040);
   expect(s.guests.filter((g) => g.kind === 4)).toHaveLength(1);
 });
 it("cycles the crest, music patterns and the electric second set", () => {

@@ -26,7 +26,7 @@ it("serves alternating strong drinks at the counter before Kai takes the floor",
   s.time = 559.99;
   s.tick(1 / 60, 0, 0);
   expect(s.kai).toBeDefined();
-  expect(s.finale!.max).toBe(80000);
+  expect(s.finale!.max).toBe(76800);
   expect(bartender(s, false)).toBeUndefined();
   expect(s.counter.served).toBeUndefined();
   s.intro = 0;
