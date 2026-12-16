@@ -674,9 +674,10 @@ export class Shift {
   kai?: Kai;
   tomo?: Tomo;
   get izakaya() { return this.street && !this.floor.tour; }
+  djPreview = false;
   get bossArt() {
-    if (this.floor.tour) return "tai-boss" as const;
-    if (this.floor.club) return "tomo" as const;
+    if (this.djPreview) return "tai-boss" as const;
+    if (this.floor.club || this.floor.tour) return "tomo" as const;
     if (this.hasTables) return "owner" as const;
     return this.street ? ("kai" as const) : ("holdout" as const);
   }
@@ -986,7 +987,7 @@ export class Shift {
         this.sound("boss");
         return;
       }
-    } else if (this.floor.club && g === this.finale) {
+    } else if (this.djPreview && g === this.finale) {
       if (!this.djSet.repeat) {
         this.djSet.repeat = true;
         this.djSet.stage = 4;
@@ -1612,7 +1613,7 @@ export class Shift {
           boss.x = W / 2;
           boss.y = 90;
           if (dist(boss, p) < 185) boss.x = p.x < W / 2 ? W - 90 : 220;
-          if (!this.floor.tour) {
+          if (!this.djPreview) {
             this.tomo = new Tomo();
             this.tomo.next = this.time + 0.45;
             boss.hp = boss.max = 68000;
@@ -1646,7 +1647,7 @@ export class Shift {
           this.tomo.start += clockStep;
           this.tomo.next += clockStep;
         } else if (this.finale.hp > 0 && this.tomo.tick(this, this.finale)) return;
-      } else this.djSet.tick(this, dt);
+      } else if (this.djPreview) this.djSet.tick(this, dt);
       if (!this.hp || this.staff.remaining > 0 || this.kawa.remaining > 0)
         return;
     }

@@ -1,3 +1,4 @@
+import { drawKaiPose } from "./kaiPose";
 import { expect, it } from "vitest";
 import { Shift } from "./game";
 import { bartender } from "./counter";
@@ -44,7 +45,7 @@ it("keeps the riverside and tour independent", () => {
   s.floor.tour = true;
   s.street = true;
   expect(s.izakaya).toBe(false);
-  expect(s.bossArt).toBe("tai-boss");
+  expect(s.bossArt).toBe("tomo");
 });
 it("locks movement briefly without damage and then summons all five dolls", () => {
   const s = new Shift();
@@ -102,4 +103,26 @@ it("delivers to four places without jumping or moving the drink pickup", () => {
     }
   }
   expect(seats.size).toBe(4);
+});
+
+it("keeps Kai’s collar joined and feet aligned with Mune across outfits and poses", () => {
+  const strips: number[][] = [];
+  const c = {
+    drawImage(_: HTMLImageElement, ...args: number[]) {
+      strips.push(args);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  function check(frame: number, card?: number) {
+    strips.length = 0;
+    drawKaiPose(c, {} as HTMLImageElement, frame, card);
+    const [head, body] = strips;
+    expect(head[1] + head[3]).toBe(body[1]);
+    expect(head[5] + head[7]).toBe(body[5]);
+    expect(body[5] + body[7]).toBe(card === undefined ? 24 : 92);
+    expect(body[6]).toBe(card === undefined ? 74 : 96);
+    if (![2, 4].includes(frame))
+      expect(head[5]).toBe(card === undefined ? -44 : 4);
+  }
+  for (let frame = 0; frame < 12; frame++) check(frame);
+  [0, 3, 4, 10].forEach(check);
 });

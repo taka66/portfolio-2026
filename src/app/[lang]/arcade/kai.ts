@@ -1,3 +1,4 @@
+import { drawKaiPose } from "./kaiPose";
 import type { Guest, Point, Shift } from "./game";
 import { clamp, W, H } from "./field";
 
@@ -157,7 +158,9 @@ export function drawKai(
   if (b.flash > 0) c.globalAlpha = 0.68;
   const f = k.frame(t, reduce ? 0 : b.step),
     dir = s.p.x < b.x ? -1 : 1;
-  sprite(f, b.x + ([2, 4, 10].includes(f) ? 14 * dir : 0), b.y - 19, 108, dir);
+  c.translate(Math.round(b.x), Math.round(b.y));
+  c.scale(dir, 1);
+  drawKaiPose(c, img, f);
   c.restore();
   for (const a of k.attacks) {
     if (t < a.start) continue;

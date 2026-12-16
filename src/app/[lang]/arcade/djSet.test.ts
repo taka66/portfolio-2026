@@ -6,6 +6,7 @@ import { danceFrame, moves, floorPose, DjSet } from "./djSet";
 function setup() {
   const s = new Shift();
   s.random = () => 0.6;
+  s.djPreview = true;
   s.floor.club = true;
   s.spawn = Infinity;
   s.floor.nextEvent = Infinity;
@@ -23,7 +24,7 @@ function boss() {
   s.intro = 0;
   return s;
 }
-it("only brings the DJ to the club and increases the repertoire through the night", () => {
+it("expands the DJ repertoire in the dedicated preview", () => {
   const s = setup();
   s.floor.club = false;
   s.time = 13;

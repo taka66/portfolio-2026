@@ -93,7 +93,7 @@ export async function art(
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? ["karaoke", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      ...(withClub ? [bossArt === "tai-boss" ? "club" : "karaoke", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
       ...(kaiHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
@@ -273,7 +273,7 @@ export function draw(
   }
   dimRoom(c, s);
   if (!s.river) drawFloor(c, s, reduce, en);
-  if (s.floor.club && !s.finale)
+  if (s.djPreview && !s.finale)
     drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
     drawTables(c, s.toppled);
@@ -621,7 +621,7 @@ export function draw(
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
-    const isDj = s.floor.club && g === s.finale;
+    const isDj = s.djPreview && g === s.finale;
     const size = g.special instanceof Owner ? 112 : g.special
       ? regularSize(g, g.special)
       : isDj
@@ -1016,7 +1016,7 @@ export function draw(
     c.restore();
   }
   if (s.tomo) drawTomoMoves(c,s,reduce);
-  else if (s.floor.club) drawSet(c, s.djSet, reduce, images[13], props);
+  else if (s.djPreview) drawSet(c, s.djSet, reduce, images[13], props);
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
@@ -1568,7 +1568,7 @@ export function draw(
     rect((vw-w)/2,42,w,24,ink+"e6");
     text(label,vw/2,59,s.tomo.result?gold:"#ffaccb",Math.min(14,w/(en?22:15)));
   }
-  if (s.floor.club && s.djSet.active) {
+  if (s.djPreview && s.djSet.active) {
     text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));
     if (boss && s.djSet.move === "shot" && s.djSet.age < 0.7)
       c.drawImage(

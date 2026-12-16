@@ -525,7 +525,7 @@ export class Mixer {
     return (this.cue ?? this.active)?.phase();
   }
   music(s: Shift) {
-    if (s.floor.club && s.djSet.quiet && s.mode === "play") {
+    if (s.djPreview && s.djSet.quiet && s.mode === "play") {
       this.endCue();
       this.active?.stop(false, false, 0.04);
       return;

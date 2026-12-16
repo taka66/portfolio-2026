@@ -150,7 +150,7 @@ export class Encore {
         y: guest.y,
         skin: guest.skin,
         patron: guest.patron,
-        dj: g.floor.club && guest === g.finale,
+        dj: g.djPreview && guest === g.finale,
         angle: Math.atan2(guest.y - g.p.y, guest.x - g.p.x),
         born: g.time,
       });

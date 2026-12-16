@@ -51,3 +51,30 @@ it.each(seating)(
     expect(p.x).toBeGreaterThan(seat.x + seat.rx);
   },
 );
+
+it.each([false, true])(
+  "keeps the karaoke bar free of DJ attacks and gives both phases to Tomo (tour %s)",
+  (tour) => {
+    const s = new Shift();
+    s.floor.club = true;
+    s.floor.tour = tour;
+    s.floor.leg = 2;
+    s.spawn = s.floor.nextEvent = s.encore.nextSpecial = s.cool = Infinity;
+    s.night.nextWave = 5;
+    s.boss = 4;
+    s.time = 500;
+    s.djSet.next = 0;
+    s.tick(1 / 60, 0, 0);
+    expect(s.djSet.active).toBe(false);
+    expect(s.djSet.turn).toBe(0);
+    s.time = 559.99;
+    s.tick(1 / 60, 0, 0);
+    expect(s.bossArt).toBe("tomo");
+    expect(s.tomo).toBeDefined();
+    s.intro = 0;
+    s.damage(s.finale!, 999999);
+    expect(s.tomo?.encore).toBe(true);
+    expect(s.djSet.repeat).toBe(false);
+    expect(s.guests.filter((g) => g.kind === 4)).toHaveLength(1);
+  },
+);

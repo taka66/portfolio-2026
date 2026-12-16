@@ -132,8 +132,8 @@ it.each(["street", "club"])(
     expect(g.vault.drops).toHaveLength(1);
   },
 );
-it("loads Tai for the final tour stop regardless of the opening venue", () => {
+it("loads Tomo for the final tour stop regardless of the opening venue", () => {
   const g = new Shift();
   g.floor.tour = true;
-  expect(g.bossArt).toBe("tai-boss");
+  expect(g.bossArt).toBe("tomo");
 });

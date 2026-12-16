@@ -2,6 +2,7 @@
 import { fieldZoom } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
+import { kaiRoster } from "./kaiPose";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
@@ -934,6 +935,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.djSkills.nextTickets = 1.7 + shift.time;
     }
     if (preview() === "dj-set") {
+      shift.djPreview = true;
       shift.floor.club = true;
       shift.floor.tour = true;
       shift.floor.leg = 2;
@@ -975,7 +977,8 @@ export default function Game({ en }: { en: boolean }) {
     } else if (bossPreview()) {
       shift.street = preview() === "kai" || preview() === "queen";
       shift.floor.club = preview() === "tai-boss" || preview() === "tomo";
-      shift.floor.tour = preview() === "tai-boss";
+      shift.djPreview = preview() === "tai-boss";
+      shift.floor.tour = shift.djPreview;
       if (shift.floor.tour) shift.floor.leg = 2;
       shift.boss = 4;
       shift.time = 559.6;
@@ -1841,6 +1844,7 @@ export default function Game({ en }: { en: boolean }) {
                         >
                           <i
                             aria-hidden="true"
+                            ref={id === "kai" ? kaiRoster : undefined}
                             style={{
                               backgroundImage:
                                 "url(/arcade/" +

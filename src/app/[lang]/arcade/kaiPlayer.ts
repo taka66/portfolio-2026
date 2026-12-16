@@ -1,3 +1,4 @@
+import { drawKaiPose } from "./kaiPose";
 import type { Guest, Shift, Point } from "./game";
 import { bath } from "./fuji";
 
@@ -222,9 +223,9 @@ export function drawKaiPlayer(
 ) {
   const k = s.kaiPlayer;
   c.save();
-  c.translate(s.p.x, s.p.y);
+  c.translate(Math.round(s.p.x), Math.round(s.p.y));
   c.scale(s.face, 1);
-  kaiSprite(c, img, k.frame(s, reduce), 0, -15, 62);
+  drawKaiPose(c, img, k.frame(s, reduce));
   c.restore();
   for (const a of k.leaps) {
     const u = Math.min(1, (s.time - a.start) / 0.36);
