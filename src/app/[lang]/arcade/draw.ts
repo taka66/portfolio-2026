@@ -16,7 +16,7 @@ import {
   tool,
   type StaffLook,
 } from "./staff";
-import { drawFuji, drawFujiShot } from "./fujiArt";
+import { drawFuji, drawFujiDeployment, drawFujiShot } from "./fujiArt";
 import { drawTen, tenSprite } from "./ten";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
@@ -83,7 +83,7 @@ export async function art(
       ...(fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
-          ? ["ten-summon", "ten-parade", "ten-wardrobe"]
+          ? ["ten-drag", "ten-summon", "ten-parade", "ten-wardrobe"]
           : asa
             ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
             : kawa
@@ -839,6 +839,7 @@ export function draw(
       images[images.length - 8],
       images[images.length - 9],
       images[1],
+      images[images.length - 10],
       props,
       reduce,
     );
@@ -1619,6 +1620,8 @@ export function draw(
       16,
     );
   }
+  if (s.isFuji)
+    drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);
   if (s.isStaff && !s.staff.remaining)
     drawLuckCue(c, s, images[images.length - 11], vw, vh, reduce, en, text);
   if (s.staff.remaining > 0) {

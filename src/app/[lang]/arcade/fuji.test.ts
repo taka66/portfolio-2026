@@ -1,4 +1,4 @@
-import { drawFuji } from "./fujiArt";
+import { drawFuji, drawFujiDeployment } from "./fujiArt";
 import { it, expect } from "vitest";
 import { Shift, fujiSource, caps, menu } from "./game";
 import {
@@ -62,10 +62,11 @@ it("shoots nearby and lands threes on distant guests after travel", () => {
 it("opens the phone, builds three programs and stops browsing when moving", () => {
   const { s, f, a } = setup();
   s.upgrades[compile] = 3;
-  for (const type of ["seek", "pixel", null]) {
+  for (const [mode, type] of ["seek", "pixel", null].entries()) {
     s.time += 2;
     f.tick(s, 2, fujiSource);
     expect(f.phone).toBe(true);
+    expect(f.deployment).toEqual({ mode, start: s.time });
     if (type) expect(s.shots.at(-1)?.fujiItem).toBe(type);
     else expect(a.hp).toBeLessThan(5000);
   }
@@ -213,4 +214,86 @@ it("hits exactly once as the bag swings forward", () => {
   s.time = 1.5;
   f.tick(s, 0.21, fujiSource);
   expect(a.hp).toBe(hp);
+});
+
+it("shows each release once, even at the screen edge and with reduced motion", () => {
+  const { s, f } = setup();
+  const labels: string[] = [];
+  const c = {
+    save() {},
+    restore() {},
+    fillRect() {},
+    translate(x: number, y: number) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + 140).toBeLessThanOrEqual(300);
+      expect(y).toBeGreaterThan(0);
+      expect(y + 49).toBeLessThan(600);
+    },
+    fillText(label: string) {
+      labels.push(label);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  const draw = (reduce: boolean) =>
+    drawFujiDeployment(c, s, 290, 12, 300, 600, reduce, false, "sans-serif");
+  for (const [mode, title] of ["追尾弾", "拡散弾", "連鎖電撃"].entries()) {
+    f.deployment = { mode, start: s.time };
+    labels.length = 0;
+    draw(false);
+    expect(labels.at(-1)).toBe(title);
+    labels.length = 0;
+    draw(true);
+    expect(labels.at(-1)).toBe(title);
+    s.time += 0.5;
+    draw(false);
+    expect(labels).toHaveLength(4);
+    s.time += 0.5;
+    draw(false);
+    expect(labels).toHaveLength(4);
+  }
+});
+
+it("types the upcoming function before firing, pauses without a target and skips typing for reduced motion", () => {
+  const { s, f, a } = setup();
+  s.upgrades[compile] = 3;
+  const text: string[] = [];
+  const c = {
+    save() {},
+    restore() {},
+    translate() {},
+    fillRect() {},
+    fillText(label: string) {
+      text.push(label);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  function panel(reduce = false) {
+    text.length = 0;
+    drawFujiDeployment(c, s, 150, 300, 300, 600, reduce, false, "sans-serif");
+    return text.join("");
+  }
+  function advance(dt: number) {
+    s.time += dt;
+    f.tick(s, dt, fujiSource);
+  }
+  advance(1.5);
+  expect(panel()).toContain("fn seek() {");
+  expect(panel()).not.toContain("}");
+  expect(panel(true)).toBe("");
+  a.x += 500;
+  advance(0.4);
+  expect(panel()).toBe("");
+  a.x -= 500;
+  advance(0.45);
+  expect(panel()).toContain("track(nearest);}");
+  expect(f.deployment).toBeUndefined();
+  advance(0.06);
+  expect(panel()).toContain("seek()追尾弾");
+  for (const [body, result] of [
+    ["spread(5);", "fork()拡散弾"],
+    ["zapNext(5);", "chain()連鎖電撃"],
+  ]) {
+    advance(1.95);
+    expect(panel()).toContain(body + "}");
+    advance(0.06);
+    expect(panel()).toContain(result);
+  }
 });

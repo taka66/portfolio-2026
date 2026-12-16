@@ -6,6 +6,7 @@ import {
   swingDuration,
   swingContact,
 } from "./fuji";
+import { clamp } from "./field";
 import type { Shift } from "./game";
 type Canvas = CanvasRenderingContext2D;
 function prop(
@@ -71,6 +72,7 @@ export function drawFuji(
   reduce: boolean,
 ) {
   const { p, time: t, fuji: f } = s;
+  const releaseAge = f.deployment ? t - f.deployment.start : Infinity;
   c.save();
   for (const a of f.arcs) {
     const q = Math.min(
@@ -192,7 +194,7 @@ export function drawFuji(
       const frame =
         t < f.drinkUntil
           ? 6
-          : f.phone
+          : f.phone || (releaseAge < 0.32 && !reduce)
             ? 5
             : s.throwing > 0
               ? 3
@@ -213,7 +215,10 @@ export function drawFuji(
             ? "♪ ♪"
             : t < f.tipsyUntil
               ? "SPD ↑"
-              : f.phone && s.upgrades[compile]
+              : f.phone &&
+                  s.upgrades[compile] &&
+                  releaseAge >= 1 &&
+                  (!f.typing || reduce)
                 ? "</>"
                 : "";
     if (status) {
@@ -226,6 +231,178 @@ export function drawFuji(
       const wine = f.drink === "wine";
       c.drawImage(items, wine ? 128 : 159, 135, 31, 54, 18, -57, 13, 23);
     }
+  }
+  c.restore();
+}
+
+const programs = [
+  {
+    code: "seek()",
+    body: "track(nearest);",
+    ja: "追尾弾",
+    en: "Seeker",
+    color: "#57ffda",
+    icon: [
+      "0001000",
+      "0011100",
+      "0100010",
+      "1101011",
+      "0100010",
+      "0011100",
+      "0001000",
+    ],
+  },
+  {
+    code: "fork()",
+    body: "spread(5);",
+    ja: "拡散弾",
+    en: "Spread",
+    color: "#ffb854",
+    icon: [
+      "0001000",
+      "1001001",
+      "0101010",
+      "0011100",
+      "1011101",
+      "0111110",
+      "0001000",
+    ],
+  },
+  {
+    code: "chain()",
+    body: "zapNext(5);",
+    ja: "連鎖電撃",
+    en: "Chain arc",
+    color: "#cba3ff",
+    icon: [
+      "0000110",
+      "0001100",
+      "0011000",
+      "0111110",
+      "0001100",
+      "0011000",
+      "0110000",
+    ],
+  },
+];
+
+function drawSource(
+  c: Canvas,
+  code: string,
+  body: string,
+  color: string,
+  progress: number,
+) {
+  const total = code.length + body.length + 6;
+  let remaining = Math.floor(total * Math.min(1, progress / 0.84));
+  c.font = "bold 11px monospace";
+  const token = (value: string, x: number, y: number, ink: string) => {
+    const typed = value.slice(0, remaining);
+    c.fillStyle = ink;
+    if (typed) c.fillText(typed, x, y);
+    remaining -= typed.length;
+    if (typed.length === value.length) return true;
+    c.fillStyle = "#fff";
+    c.fillRect(x + Math.round(typed.length * 6.62), y - 9, 2, 11);
+    return false;
+  };
+  c.fillStyle = "#736b93";
+  for (let i = 0; i < 3; i++) c.fillText(String(i + 1), 6, 14 + i * 14);
+  if (!token("fn ", 19, 14, "#ff91bf")) return;
+  if (!token(code + " {", 39, 14, color)) return;
+  if (!token(body, 29, 28, "#fff")) return;
+  token("}", 19, 42, color);
+}
+
+// Render after the combat effects so the release stays legible in a crowd.
+export function drawFujiDeployment(
+  c: Canvas,
+  s: Shift,
+  x: number,
+  y: number,
+  vw: number,
+  vh: number,
+  reduce: boolean,
+  en: boolean,
+  font: string,
+) {
+  const { deployment, soaking, taxiUntil } = s.fuji;
+  if (soaking || s.time < taxiUntil) return;
+  const typing = reduce ? 0 : s.fuji.typing;
+  const age = deployment ? s.time - deployment.start : Infinity;
+  if (!typing && (!deployment || age < 0 || age >= 1)) return;
+  const mode = typing
+    ? s.fuji.nextProgram(s.upgrades[compile])
+    : deployment?.mode;
+  if (mode === undefined) return;
+  const { code, body, color, icon, ja, en: english } = programs[mode];
+  const left = Math.round(clamp(x - 70, 5, vw - 145));
+  const top = Math.round(
+    clamp(y < 175 && y + 98 <= vh ? y + 42 : y - 123, 5, vh - 56),
+  );
+  const open = typing ? Math.min(1, typing / 0.1) : 1;
+  c.save();
+  if (!typing && !reduce && age < 0.36) {
+    // Pixel trail from the handset to the terminal, including near screen edges.
+    for (let i = 0; i < 7; i++) {
+      const u = (age - i * 0.023) / 0.21;
+      if (u < 0 || u > 1) continue;
+      const startX = x + s.face * 12;
+      const startY = y - 24;
+      const endY = top > y ? top : top + 49;
+      c.fillStyle = i % 2 ? color : "#ffffff";
+      c.fillRect(
+        Math.round(
+          startX +
+            (left + 70 - startX) * u +
+            s.face * 23 * Math.sin(u * Math.PI),
+        ),
+        Math.round(startY + (endY - startY) * u),
+        4,
+        4,
+      );
+    }
+  }
+  c.translate(left, top);
+  c.globalAlpha = reduce || typing ? 1 : Math.min(1, (1 - age) / 0.14);
+  const width = Math.round(140 * (1 - (1 - open) ** 3));
+  c.fillStyle = color;
+  c.fillRect(70 - width / 2, 0, width, 49);
+  if (width > 4) {
+    c.fillStyle = "#100e24";
+    c.fillRect(72 - width / 2, 2, width - 4, 45);
+  }
+  if (open === 1) {
+    c.fillStyle = color;
+    c.textAlign = "left";
+    c.textBaseline = "alphabetic";
+    c.font = "bold 12px monospace";
+    if (typing) {
+      drawSource(c, code, body, color, (typing - 0.1) / 0.9);
+      c.restore();
+      return;
+    }
+    c.fillText("> " + code, 42, 18);
+    const progress = reduce ? 1 : Math.min(1, age / 0.18);
+    for (let j = 0; j < 7; j++)
+      for (let i = 0; i < 7; i++)
+        if (icon[j][i] === "1" && j < progress * 7)
+          c.fillRect(10 + i * 4, 10 + j * 4, 4, 4);
+    c.fillRect(42, 22, Math.round(86 * progress), 2);
+    if (progress === 1) {
+      for (const [i, j] of [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 2],
+        [4, 1],
+        [5, 0],
+      ])
+        c.fillRect(116 + i * 2, 10 + j * 2, 2, 2);
+    }
+    c.fillStyle = "#fff";
+    c.font = "bold 16px " + font;
+    c.fillText(en ? english : ja, 42, 41, 88);
   }
   c.restore();
 }

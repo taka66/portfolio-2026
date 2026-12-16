@@ -117,7 +117,20 @@ export class Staff {
   wave?: Point & { start: number };
   pachinkoCue?: LuckCue;
   raceCue?: LuckCue;
+  // A single mobile slot keeps the playfield clear. A win supersedes
+  // "one more hit" immediately, even if the warning is still queued.
+  mobileCues: LuckCue[] = [];
   private show(t: number, id: Cue) {
+    this.mobileCues = this.mobileCues.filter(
+      (c) => c.end > t && c.id < 2 !== id < 2,
+    );
+    const pending = this.mobileCues[0];
+    if (pending && pending.start > t) {
+      pending.start = t;
+      pending.end = t + 1.6;
+    }
+    const start = pending?.end ?? t;
+    this.mobileCues.push({ id, start, end: start + 1.6 });
     const cue = { id, start: t, end: t + (id === 0 ? 0.58 : 1.25) };
     if (id < 2) this.pachinkoCue = cue;
     else this.raceCue = cue;
@@ -360,6 +373,8 @@ export class Staff {
   }
   tick(s: Shift, dt: number) {
     const { p, time: t, upgrades: u } = s;
+    while (this.mobileCues.length && this.mobileCues[0].end <= t)
+      this.mobileCues.shift();
     if (this.pachinkoCue && t >= this.pachinkoCue.end)
       this.pachinkoCue = undefined;
     if (this.raceCue && t >= this.raceCue.end) this.raceCue = undefined;
@@ -789,11 +804,18 @@ export function drawLuckCue(
     );
     y -= 19;
   }
-  const size = Math.min(54, Math.floor(vh * 0.15), Math.floor(vw * 0.16));
-  const w = size * 2.85;
-  let top = Math.floor(vh * 0.19);
-  for (const cue of [k.pachinkoCue, k.raceCue]) {
-    if (!cue || t >= cue.end) continue;
+  const portrait = vw <= vh;
+  const mobile =
+    portrait || (c.canvas.clientHeight > 0 && c.canvas.clientHeight <= 500);
+  const size = mobile
+    ? Math.round(Math.min(96, vw * 0.236, vh * 0.2))
+    : Math.min(54, Math.floor(vh * 0.15), Math.floor(vw * 0.16));
+  const w = mobile ? Math.round(size * 3.72) : size * 2.85;
+  const left = mobile && portrait ? (vw - w) / 2 : x - w;
+  let top = Math.floor(mobile ? Math.max(54, vh * 0.128) : vh * 0.19);
+  const center = (size + w) / 2;
+  for (const cue of mobile ? k.mobileCues : [k.pachinkoCue, k.raceCue]) {
+    if (!cue || t < cue.start || t >= cue.end) continue;
     const { id, start, end } = cue;
     const color = ["#ff8a37", "#fff057", "#57e8ff", "#ff4461"][id];
     const labels = cutins[id];
@@ -801,11 +823,22 @@ export function drawLuckCue(
     c.save();
     const f = reduce ? 1 : Math.min(1, (t - start) / 0.1, (end - t) / 0.15);
     c.globalAlpha = f;
-    c.translate(x - w + 16 * (1 - f), top);
+    c.translate(
+      left + (mobile ? 0 : 16 * (1 - f)),
+      top - (mobile ? 9 * (1 - f) : 0),
+    );
+    if (mobile) {
+      c.fillStyle = "#100d2399";
+      c.fillRect(-2, 2, w + 4, size + 5);
+    }
     c.fillStyle = color;
     c.fillRect(-2, -2, w + 4, size + 4);
     c.fillStyle = "#180f29";
     c.fillRect(0, 0, w, size);
+    if (mobile) {
+      c.fillStyle = color;
+      c.fillRect(size, 0, 2, size);
+    }
     c.drawImage(
       sheet,
       (id % 2) * 256,
@@ -819,10 +852,10 @@ export function drawLuckCue(
     );
     text(
       labels[+en],
-      size * 1.92,
-      size * 0.44,
+      center,
+      size * (mobile ? 0.46 : 0.44),
       color,
-      size * (en ? 0.19 : 0.28),
+      size * (mobile ? (en ? 0.26 : 0.326) : en ? 0.19 : 0.28),
     );
     text(
       id === 1 && k.rushTarget === 2
@@ -830,10 +863,10 @@ export function drawLuckCue(
           ? "2 hits to win"
           : "2発で再当選"
         : labels[2 + Number(en)],
-      size * 1.92,
-      size * 0.77,
+      center,
+      size * (mobile ? 0.8 : 0.77),
       "#fff",
-      Math.max(10, size * 0.19),
+      Math.max(10, size * (mobile ? 0.196 : 0.19)),
     );
     c.restore();
     top += size + 8;

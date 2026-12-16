@@ -129,8 +129,17 @@ export class Fuji {
   private passengers = new Set<Guest>();
   private ready = fujiMenu.map(() => 0);
   private program = 0;
+  deployment?: { mode: number; start: number };
   private bracelet = false;
   private build = 0;
+  private building = false;
+  // Show the last part of the real build, so the closing brace precedes the shot.
+  get typing() {
+    return this.building ? Math.max(0, (this.build - 2.08) / 1.92) : 0;
+  }
+  nextProgram(level: number) {
+    return this.program % level;
+  }
   arcs: Arc[] = [];
   beam?: Point & { until: number };
   bolts: Point[] = [];
@@ -259,6 +268,7 @@ export class Fuji {
       if (!near || d < dist(p, near)) near = a;
       if (!far || d > dist(p, far)) far = a;
     }
+    this.building = !!u[compile] && !!near && t >= this.taxiUntil;
     if (!near || !far || t < this.taxiUntil) return;
     const shoot = (
       type: "ring" | "bracelet" | "mug" | "pixel" | "seek",
@@ -311,8 +321,9 @@ export class Fuji {
         dt * (this.phone ? 2 : 1) * (this.path?.key === "dev" ? 2 : 1);
       if (this.build >= 4) {
         this.build = 0;
-        const mode = this.program++ % u[compile];
-        g.fx(p, 34, "#63ffec", ["seek()", "fork()", "chain()"][mode], 0.45);
+        const mode = this.nextProgram(u[compile]);
+        this.program++;
+        this.deployment = { mode, start: t };
         if (!mode) shoot("seek", src + 4);
         else if (mode === 1)
           for (let i = -2; i <= 2; i++) shoot("pixel", src + 4, i * 0.23);

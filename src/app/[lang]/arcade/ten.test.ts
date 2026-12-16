@@ -8,6 +8,7 @@ import {
   dance,
   dream,
   drag,
+  dragCrew,
   iqos,
   thumb,
   petToast,
@@ -433,4 +434,31 @@ it.each([-1, 1])("keeps Mune anchored on side %i through a turn", (side) => {
   }
   expect(a.hp).toBeLessThan(5000);
   expect(s.ten.dragging(s.ten.poseUntil)).toBe(false);
+});
+
+it("rotates through all six companions with distinct contact effects", () => {
+  const { s, a } = start();
+  s.upgrade(drag);
+  s.add(0);
+  const other = s.guests[1];
+  for (const name of ["Mune", "Megu", "Kawa", "Asa", "Tai", "Fuji", "Mune"]) {
+    a.burn = undefined;
+    a.dazed = 0;
+    s.ten.tick(s, 0, tenSource);
+    expect(dragCrew[s.ten.dragIndex].name).toBe(name);
+    const at = s.ten.dragPose(s.p, s.time);
+    Object.assign(a, { x: at.x, y: at.y });
+    Object.assign(other, { x: at.x + 60, y: at.y, r: 8, hp: 5000 });
+    const hp = a.hp;
+    const tips = s.tips;
+    s.ten.tick(s, 0, tenSource);
+    expect(other.hp < 5000).toBe(name === "Kawa" || name === "Fuji");
+    expect(a.dazed === 1.5).toBe(name === "Asa");
+    expect(!!a.burn).toBe(name === "Tai");
+    if (name === "Mune") expect(hp - a.hp).toBe(Math.round(s.power * 1.05));
+    s.time += 0.4;
+    s.ten.tick(s, 0, tenSource);
+    expect(s.tips - tips).toBe(name === "Megu" ? 1 : 0);
+    s.time += 13;
+  }
 });

@@ -14,6 +14,7 @@ import {
   staffPaths,
   drawStaff,
   drawLuck,
+  drawLuckCue,
 } from "./staff";
 import { sway } from "./djSkills";
 
@@ -236,6 +237,7 @@ it("replaces the hot cue immediately on rush, and repeat jackpots do not extend 
   for (let i = 0; i < 6; i++) step(2 + i * 0.1);
   expect(s.staff.pachinkoCue?.id).toBe(0);
   step(2.6);
+  expect(s.staff.mobileCues.map((c) => c.id)).toEqual([1]);
   const until = s.staff.rushUntil;
   expect(until).toBeCloseTo(8.6);
   expect(s.staff.pachinkoCue?.id).toBe(1);
@@ -419,14 +421,59 @@ it("renders one Megu during a jackpot with three racing boats", () => {
       s.staff.riding = riding;
       drawLuck(c, s, luck, reduce);
       drawStaff(c, s, luck, atlas, atlas, atlas, reduce, false, "");
-      const bodies = calls.filter(([img, , y]) => img === atlas || Number(y) < 96);
+      const bodies = calls.filter(
+        ([img, , y]) => img === atlas || Number(y) < 96,
+      );
       expect(bodies).toHaveLength(1);
       expect(bodies[0][0]).toBe(riding ? atlas : luck);
       for (const [img, x, y, w] of calls) {
         if (img !== luck || Number(y) < 96) continue;
         const left = Number(x) % 96;
-        expect(Number(y) >= 158 || left + Number(w) <= 25 || left >= 65).toBe(true);
+        expect(Number(y) >= 158 || left + Number(w) <= 25 || left >= 65).toBe(
+          true,
+        );
       }
     }
   }
+});
+
+it("centers one large mobile result at a time and retains both desktop results", () => {
+  const { s, race } = raceNight();
+  race(2, 0.1);
+  s.upgrades[pachinko] = 3;
+  s.staff.silverHits = 6;
+  s.time = 6.7;
+  s.staff.tick(s, 0.1);
+  const labels: string[] = [];
+  const panels: number[][] = [];
+  const c = {
+    canvas: { clientHeight: 844 },
+    save() {},
+    restore() {},
+    fillRect() {},
+    translate(x: number, y: number) {
+      panels.push([x, y]);
+    },
+    drawImage(...args: number[]) {
+      panels.at(-1)!.push(args[7]);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  function render(w: number, h: number) {
+    labels.length = panels.length = 0;
+    drawLuckCue(c, s, {} as HTMLImageElement, w, h, true, false, (label) =>
+      labels.push(label),
+    );
+  }
+  render(365, 790);
+  expect(panels).toEqual([[22.5, 101, 86]]);
+  expect(labels).toContain("万舟券！");
+  render(940, 465);
+  expect(panels).toHaveLength(2);
+  s.time = 7.61;
+  render(365, 790);
+  expect(labels).toContain("確変突入！");
+  expect(panels).toHaveLength(1);
+  s.time = 9.21;
+  render(365, 790);
+  expect(panels).toHaveLength(0);
 });

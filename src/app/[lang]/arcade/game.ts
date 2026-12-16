@@ -794,6 +794,7 @@ export class Shift {
   get tips() {
     return (
       this.staff.raceTips +
+      this.ten.dragTips +
       this.kawa.tips +
       Math.floor(this.kills / 15) +
       Math.floor(this.time / 30) +

@@ -15,6 +15,17 @@ const actionScale = standingSize / actionSize;
 const gripX = 43;
 const gripY = 20;
 
+// Wrist coordinates in 96px display space. Mune keeps his equipped outfit;
+// the other five use native-size frames packed at 128px intervals.
+export const dragCrew = [
+  { name: "Mune", x: 26, y: 45, size: 96, cue: "POWER" },
+  { name: "Megu", x: 35, y: 44, size: 64, cue: "TIP" },
+  { name: "Kawa", x: 16, y: 35, size: 96, cue: "LIVE" },
+  { name: "Asa", x: 35, y: 34, size: 96, cue: "STOP" },
+  { name: "Tai", x: 32, y: 50, size: 128, cue: "FIRE" },
+  { name: "Fuji", x: 25, y: 43, size: 96, cue: "3P" },
+] as const;
+
 export const plush = vinyl + asaMenu.length,
   kleiner = plush + 1,
   duel = plush + 2,
@@ -41,8 +52,8 @@ export const tenPaths = [
     id: kleiner,
     name: ["酒豪", "Party queen"],
     effect: [
-      "クライナー・イエガー・Muneの技を計3回使うたびに全方向へ10連投",
-      "Every third mini, duel or Mune skill flings ten extra bottles in all directions.",
+      "クライナー・イエガー・連れ帰りを計3回使うたびに全方向へ10連投",
+      "Every third mini, duel or home trip flings ten extra bottles in all directions.",
     ],
     skills: [duel, drag, kleiner],
   },
@@ -107,10 +118,10 @@ export const tenMenu = [
     "Once at 25% HP, wake up and recover half your maximum HP.",
   ],
   [
-    "Mune、帰るよ",
+    "みんな、帰れると思うなよ",
     "Home time",
-    "Muneに飲ませて引きずり、通り道の客を巻き込む",
-    "Get Mune tipsy and drag him through the crowd.",
+    "仲間6人を順番に引きずり、通り道を攻撃。相手ごとに効果が変わる",
+    "Drag six friends in turn. Each adds a different effect on contact.",
   ],
   [
     "アイコス投げ",
@@ -289,6 +300,10 @@ export class Ten {
     return 100 + (Math.floor((elapsed * 12) / this.dancePeriod + 1e-8) % 12);
   }
   dragSide = 1;
+  dragIndex = 0;
+  private nextFriend = 0;
+  private bonusUsed = false;
+  dragTips = 0;
   dragging(t: number) {
     return (
       this.pose === 11 &&
@@ -299,13 +314,16 @@ export class Ten {
     );
   }
 
-  // Ten's 64px pose holds Mune's wrist (26,45) in his 96px cell.
+  // Measure from the current friend's wrist to the centre of their torso.
   // Both the hit centre and the artwork pivot around that same grip.
   dragPose(p: Point, t: number, reduce = false) {
     const phase = (this.poseUntil - t) * Math.PI * 2 / 0.8;
     const pull = reduce ? 0 : Math.sin(phase);
     const angle = 0.61 + (reduce ? 0 : 0.14 * Math.sin(phase - 0.65));
     const scale = spriteScale;
+    const friend = dragCrew[this.dragIndex];
+    const dx = 48 - friend.x;
+    const dy = 48 - friend.y;
     const handX = (gripX - 32) * actionScale - 2 * pull;
     const handY = standingY + (gripY - 32) * actionScale + 0.55 * pull;
     return {
@@ -315,8 +333,8 @@ export class Ten {
       x:
         p.x +
         this.dragSide *
-          (handX + (22 * Math.cos(angle) - 3 * Math.sin(angle)) * scale),
-      y: p.y + handY + (22 * Math.sin(angle) + 3 * Math.cos(angle)) * scale,
+          (handX + (dx * Math.cos(angle) - dy * Math.sin(angle)) * scale),
+      y: p.y + handY + (dx * Math.sin(angle) + dy * Math.cos(angle)) * scale,
     };
   }
   pose = 4;
@@ -350,6 +368,31 @@ export class Ten {
       source,
       tenItem: kind,
     });
+  }
+  private dragHit(s: Shift, source: number) {
+    const at = this.dragPose(s.p, s.time);
+    const { name } = dragCrew[this.dragIndex];
+    const radius = name === "Kawa" ? 64 : 38;
+    // One bonus per trip, even when the first impact hits a crowd.
+    if (!this.bonusUsed) {
+      const target = s.guests.find(g => g.hp > 0 && distance(g, at) <= radius + g.r);
+      if (target) {
+        this.bonusUsed = true;
+        if (name === "Megu") {
+          this.dragTips++;
+          s.fx(at, 35, "#ffda45", "+1 TIP", 0.65);
+        } else if (name === "Asa" || name === "Tai") {
+          for (const g of s.guests) {
+            if (g.hp <= 0 || distance(g, at) > radius + g.r) continue;
+            if (name === "Tai") s.ignite(g, source);
+            else if (g.kind !== 4) g.dazed = Math.max(g.dazed, 1.5);
+          }
+        } else if (name === "Fuji") {
+          s.floor.burst(s, target, 90, 1.5, "3P", "#ff9941", source);
+        }
+      }
+    }
+    this.area(s, at, radius, name === "Mune" ? 1.05 : 0.84, source);
   }
   private area(
     s: Shift,
@@ -493,7 +536,7 @@ export class Ten {
     }
     if (this.dragging(t) && t >= this.bump) {
       this.bump = t + 0.32;
-      this.area(s, this.dragPose(p, t), 38, 0.84, source + 6);
+      this.dragHit(s, source + 6);
     }
     if (parade || t < this.busy || s.spotlight.superMove.live(t)) return;
     // The toast runs alongside attacks without taking a pose or delaying them.
@@ -542,6 +585,9 @@ export class Ten {
         s.sound("stir");
       }
       if (i === 6) {
+        this.dragIndex = this.nextFriend;
+        this.nextFriend = (this.nextFriend + 1) % dragCrew.length;
+        this.bonusUsed = false;
         this.dragSide = Math.sign(a.x - p.x) || s.face;
         const { x, y } = this.dragPose(p, t);
         s.drinks.glasses.push(
@@ -551,7 +597,8 @@ export class Ten {
         );
         this.bump = t;
         s.sound("cheers");
-        s.fx({ x, y }, 35, pink, "Mune!", 0.6);
+        const { name, cue } = dragCrew[this.dragIndex];
+        s.fx({ x, y }, 35, pink, name + " " + cue, 0.9);
       }
       if (i === 7) {
         this.fire(s, p, theta, "stick", source + 7);
@@ -605,6 +652,7 @@ export function drawTen(
   paradeSheet: HTMLImageElement,
   summonSheet: HTMLImageElement,
   mune: HTMLImageElement,
+  crew: HTMLImageElement,
   props: HTMLImageElement,
   reduce: boolean,
 ) {
@@ -731,7 +779,9 @@ export function drawTen(
     c.save();
     c.scale(spriteScale, spriteScale);
     c.rotate(angle);
-    c.drawImage(mune, 288, 96, 96, 96, -26, -45, 96, 96);
+    const { x, y, size } = dragCrew[k.dragIndex];
+    if (!k.dragIndex) c.drawImage(mune, 288, 96, 96, 96, -x, -y, 96, 96);
+    else c.drawImage(crew, (k.dragIndex - 1) * 128, 0, size, size, -x, -y, 96, 96);
     c.restore();
     c.scale(actionScale, actionScale);
     const gripFrame = k.expression(s) >= 2 ? 112 : 113;
