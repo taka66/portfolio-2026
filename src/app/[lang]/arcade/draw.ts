@@ -1,3 +1,5 @@
+import { drawReels } from "./reels";
+import {drawKaiPlayer,kaiSprite} from "./kaiPlayer";
 import { Owner } from "./owner";
 import { gem, bigGem, magnet, heart } from "./itemArt";
 import { drawHouse, checkout } from "./house";
@@ -70,6 +72,7 @@ export async function art(
   fuji = false,
   tenHoodie = false,
   river = false,
+  kaiHero = false,
 ) {
   loadSigns();
   const [hoodie, mohawk, backbar, chord, stove, ...images] = await Promise.all(
@@ -89,7 +92,7 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(fuji
+      ...(kaiHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
           ? ["ten-drag", "ten-summon", "ten-parade", tenHoodie ? "ten-hoodie" : "ten-wardrobe"]
@@ -110,7 +113,7 @@ export async function art(
       bossArt === "owner" ? "owner-boss" : bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      fuji
+      kaiHero ? "kai-scenes" : fuji
         ? "fuji-scenes"
         : ten
           ? "ten-scenes"
@@ -119,7 +122,7 @@ export async function art(
             : kawa
               ? "kawa-scenes"
               : "awakening",
-      fuji
+      kaiHero ? "kai" : fuji
         ? "fuji"
         : ten
           ? "ten"
@@ -812,7 +815,7 @@ export function draw(
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+  else if (!s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -881,7 +884,8 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isFuji)
+  } else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce);
+  else if (s.isFuji)
     drawFuji(
       c,
       s,
@@ -1053,7 +1057,8 @@ export function draw(
       continue;
     }
     if (!reduce) c.rotate(s.time * 10);
-    if (b.fujiItem || b.basic === "basketball")
+    if (b.basic === "squid") kaiSprite(c,images[images.length-2],12,0,0,32);
+    else if (b.fujiItem || b.basic === "basketball")
       drawFujiShot(c, images[images.length - 7], b.fujiItem);
     else if (b.tenItem === "bowl")
       tenSprite(c, images[images.length - 2], 15, 0, 0, 32);
@@ -1699,8 +1704,11 @@ export function draw(
   }
   if (s.isFuji)
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);
-  if (s.isStaff && !s.staff.remaining)
-    drawLuckCue(c, s, images[images.length - 11], vw, vh, reduce, en, text);
+  if (s.isStaff && !s.staff.remaining && s.spotlight.cutUntil <= s.time) {
+    const panel = drawReels(c, s.staff.reels, s.time, vw, vh,
+      !!(boss && boss.hp > 0) || s.djSet.active || s.floor.receiptUntil > s.time, reduce, en, text);
+    drawLuckCue(c, s, images[images.length - 11], vw, vh, reduce, en, text, panel);
+  }
   if (s.staff.remaining > 0) {
     rect(0, 0, vw, vh, "#100820d9");
     c.save();

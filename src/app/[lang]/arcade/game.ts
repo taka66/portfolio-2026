@@ -1,3 +1,4 @@
+import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
 import { Owner } from "./owner";
 import { addPatrons, type Patron } from "./izakaya";
 import { Kai } from "./kai";
@@ -103,8 +104,10 @@ export const kawaSource = traitSource + 1;
 export const asaSource = kawaSource + kawaMenu.length;
 export const tenSource = asaSource + asaMenu.length;
 export const fujiSource = tenSource + tenMenu.length;
-export const fireSource = fujiSource + fujiMenu.length;
+export const kaiSource = fujiSource + fujiMenu.length;
+export const fireSource = kaiSource + kaiMenu.length;
 export const crew = {
+  kai: { hp: 105, speed: 147, power: 16, delay: 0.72 },
   fuji: { hp: 100, speed: 150, power: 16, delay: 0.68 },
   ten: { hp: 98, speed: 158, power: 15, delay: 0.69 },
   asa: { hp: 92, speed: 154, power: 16, delay: 0.64 },
@@ -120,6 +123,7 @@ export const startingSkill = {
   asa: vinyl,
   ten: plush,
   fuji: ball,
+  kai: squidThrow,
   dj: sway,
 } satisfies Record<keyof typeof crew, number>;
 export const isPersonal = (id: number) => id >= sway;
@@ -236,6 +240,7 @@ export const menu = [
   ...asaMenu,
   ...tenMenu,
   ...fujiMenu,
+  ...kaiMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -329,6 +334,7 @@ export const caps = [
     i === 0 ? companions.length : plush + i === dream ? 1 : 3,
   ),
   ...fujiMenu.map((_, i) => (ball + i === bath ? 1 : 3)),
+  ...kaiMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -392,9 +398,11 @@ export type Guest = Point & {
   step: number;
 };
 type Bottle = Point & {
+  pierced?: Guest[];
   fujiItem?: "ring" | "bracelet" | "mug" | "pixel" | "seek";
   tenItem?: "mini" | "stick" | "bowl";
   basic?:
+    | "squid"
     | "basketball"
     | "paw"
     | "bottle"
@@ -480,11 +488,14 @@ export class Shift {
   secret = new SecretSkill();
   mune = new MuneSkills();
   choosingPath = false;
+  kaiPlayer = new KaiPlayer();
+  get isKai() { return this.hero === crew.kai; }
   fuji = new Fuji();
   get isFuji() {
     return this.hero === crew.fuji;
   }
   get paths() {
+    if (this.isKai) return kaiPaths;
     if (this.isFuji) return fujiPaths;
     if (this.isStaff) return staffPaths;
     return this.hero === crew.manager
@@ -519,7 +530,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
-    if (this.isKawa || this.isAsa || this.isTen || this.isFuji) return next;
+    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -574,6 +585,7 @@ export class Shift {
     if (b.age >= 0.8) this.cap = undefined;
   }
   private basicAttack(): NonNullable<Bottle["basic"]> {
+    if (this.isKai) return "squid";
     if (this.isFuji) return "basketball";
     if (this.isTen) return "paw";
     if (this.isStaff) return "mug";
@@ -1081,6 +1093,7 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i >= squidThrow) return this.isKai;
     if (i >= ball) return this.isFuji;
     if (i >= plush) return this.isTen;
     if (i >= vinyl) return this.isAsa;
@@ -1149,6 +1162,8 @@ export class Shift {
       featured[7] = [vintage, mule, spice];
       featured[8] = [mv, 0, 3];
     }
+    if (this.isKai && this.level >= 2 && this.level <= 10)
+      featured[this.level] = [squidThrow + ((this.level - 1) % kaiMenu.length), this.level % 4];
     if (this.isFuji && this.level >= 2 && this.level <= 10)
       featured[this.level] = [
         ball + ((this.level - 2) % fujiMenu.length),
@@ -1217,7 +1232,7 @@ export class Shift {
       this.kawa.path ??
       this.asa.path ??
       this.ten.path ??
-      this.fuji.path;
+      this.kaiPlayer.path ?? this.fuji.path;
     if (path && this.level % 3 === 0) {
       const skill =
         path.skills.find(
@@ -1317,6 +1332,7 @@ export class Shift {
       else if (this.isAsa) this.asa.path = asaPaths.find((p) => p.id === i);
       else if (this.isStaff)
         this.staff.path = staffPaths.find((p) => p.id === i);
+      else if (this.isKai) this.kaiPlayer.path = kaiPaths.find((p) => p.id === i);
       else if (this.isFuji) this.fuji.path = fujiPaths.find((p) => p.id === i);
       else this.ten.path = tenPaths.find((p) => p.id === i);
       this.choosingPath = false;
@@ -1811,7 +1827,8 @@ export class Shift {
       this.bell = 5 - u[5] * 0.5;
     }
     this.spinCap(dt);
-    if (this.isFuji) this.fuji.tick(this, dt, fujiSource);
+    if (this.isKai) this.kaiPlayer.tick(this, kaiSource);
+    else if (this.isFuji) this.fuji.tick(this, dt, fujiSource);
     else if (this.isDj) this.djSkills.tick(this, dt);
     else if (this.isTen) this.ten.tick(this, dt, tenSource);
     else if (this.isAsa) this.asa.tick(this, asaSource);
@@ -1833,9 +1850,10 @@ export class Shift {
       b.y += dt * b.vy;
       b.life -= dt;
       const hit = this.guests.find(
-        (g) => g !== b.through && g.hp > 0 && dist(b, g) < g.r + 6,
+        (g) => g !== b.through && !b.pierced?.includes(g) && g.hp > 0 && dist(b, g) < g.r + 6,
       );
       if (!hit) return b.life > 0;
+      if (b.basic === "squid") this.spotlight.gain(this.time, 2);
       if (b.basic === "basketball") this.spotlight.gain(this.time, 3);
       if (b.fujiItem === "mug") {
         this.floor.burst(this, hit, 60, 0.65, "ICE", "#98ebff", b.source);
@@ -1872,6 +1890,7 @@ export class Shift {
         hit,
         this.power *
           (b.tenItem === "mini" ? 0.48 : b.tenItem === "bowl" ? 0.76 : 1) *
+          (b.basic === "squid" && hit.kind === 4 ? 1.25 : 1) *
           (invited ? 1.5 : b.through ? 0.65 : 1) *
           (hit.role === 9 ? 0.45 : 1) *
           (bottle && unlockedGoal(this.mastery, "bottle") ? 1.1 : 1),
@@ -1948,6 +1967,10 @@ export class Shift {
           struck.add(target);
           from = target;
         }
+      }
+      if (b.basic === "squid") {
+        (b.pierced ??= []).push(hit);
+        return b.life > 0 && b.pierced.length <= u[squidThrow];
       }
       if (b.basic === "note" && !b.through && !b.cascade) {
         b.through = hit;
@@ -2126,7 +2149,7 @@ export class Shift {
       this.level++;
       this.need += this.level >= 10 ? 15 : 8;
       if (
-        (this.isFuji ||
+        (this.isKai || this.isFuji ||
           this.isTen ||
           this.isStaff ||
           this.isAsa ||
@@ -2136,6 +2159,7 @@ export class Shift {
         !this.mune.path &&
         !this.kawa.path &&
         this.level === 5 &&
+        !this.kaiPlayer.path &&
         !this.fuji.path &&
         !this.ten.path &&
         !this.asa.path

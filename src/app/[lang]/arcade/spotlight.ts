@@ -129,7 +129,8 @@ export class Spotlight {
       const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
-      if (g.isFuji) g.night.announce(g, ["今の入った？", "Did that go in?"]);
+      if (g.isKai) g.night.announce(g, ["はい、お待ち。","Order up!"]);
+      else if (g.isFuji) g.night.announce(g, ["今の入った？", "Did that go in?"]);
       else if (g.isTen) g.night.announce(g, ["で、次は？", "Another round?"]);
       else if (g.isAsa) g.night.announce(g, ["……見えた。", "Clear now."]);
       else if (hero === 0) g.encore.sway = t + 1.6;
@@ -162,7 +163,8 @@ export class Spotlight {
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (g.isFuji) g.fuji.superShot(g, spotlightSource, 0);
+      if (g.isKai) g.kaiPlayer.summon(g,spotlightSource,2);
+      else if (g.isFuji) g.fuji.superShot(g, spotlightSource, 0);
       else if (g.isTen)
         g.floor.burst(g, g.p, 138, 1.25, "♥", "#ff98c0", spotlightSource);
       else if (g.isAsa) g.fx(g.p, 52, "#6cefff", "", 0.22);
@@ -270,7 +272,7 @@ export function drawSpotlight(
     text(
       s.active
         ? (ultimate?.name ??
-            (g.isFuji
+            (g.isKai ? ["人形行進","Doll parade"] : g.isFuji
               ? ["絶好調", "On fire"]
               : g.isTen
                 ? ["酒豪覚醒", "Awake!"]
@@ -366,7 +368,7 @@ export function drawSpotlight(
       0,
       (g.isTen
         ? Number(!!ultimate)
-        : g.isFuji || g.isAsa || g.isKawa
+        : g.isKai || g.isFuji || g.isAsa || g.isKawa
           ? 1
           : s.cue) * 204,
       612,
@@ -385,7 +387,7 @@ export function drawSpotlight(
   }
   text(
     (ultimate?.name ??
-      (g.isFuji && !team
+      (g.isKai && !team ? ["人形行進", "Doll parade"] : g.isFuji && !team
         ? ["絶好調", "On fire"]
         : g.isTen && !team
           ? ["底なしのTen", "Bottomless Ten"]
@@ -401,7 +403,7 @@ export function drawSpotlight(
   );
   text(
     (ultimate?.line ??
-      (g.isFuji && !team
+      (g.isKai && !team ? ["出ておいで。", "Come on out."] : g.isFuji && !team
         ? ["もう一本！", "One more!"]
         : g.isTen && !team
           ? ["まだ一軒目だよ？", "This is only our first stop!"]

@@ -1,3 +1,4 @@
+import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
@@ -10,6 +11,8 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= squidThrow && id <= dollCase)
+    return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/kai-skills.webp)", backgroundSize:"400% 100%",backgroundPosition: ((id-squidThrow)*100/3)+"% 0"}} />;
   if (id >= ball && id < ball + fujiMenu.length) {
     const f = id - ball;
     return (

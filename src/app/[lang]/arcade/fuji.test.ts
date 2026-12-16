@@ -12,6 +12,7 @@ import {
   highball,
   fujiMenu,
 } from "./fuji";
+import { squidThrow } from "./kaiPlayer";
 import { heroes } from "@/lib/sales";
 import { superRecipe } from "./ultimate";
 function setup() {
@@ -39,7 +40,7 @@ it("keeps Fuji's cards and recipe exclusive", () => {
   );
   expect(s.recipeBook).toContain(superRecipe(s));
   for (const id of heroes.filter((h) => h !== "fuji"))
-    expect(new Shift(0, id).available([]).every((i) => i < ball)).toBe(true);
+    expect(new Shift(0, id).available([]).every((i) => i < ball || i >= squidThrow)).toBe(true);
 });
 it("shoots nearby and lands threes on distant guests after travel", () => {
   const { s, a, f } = setup();

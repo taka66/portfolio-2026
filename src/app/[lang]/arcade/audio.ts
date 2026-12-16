@@ -544,7 +544,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
+    const hero = leadId === "kai" ? "manager" : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     const recipe = superRecipe(s);

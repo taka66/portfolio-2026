@@ -1421,3 +1421,27 @@
     gap: 14px;
   }
 }
+
+.roster [data-hero="kai"] { --accent: #68ffd4; }
+@media (max-width: 640px) {
+  .roster:has([data-hero="kai"]) {
+    display: grid;
+    grid-template-columns: repeat(4, min(21vw, 15vh));
+    gap: 14px 2vw;
+  }
+  .roster:has([data-hero="kai"]) button {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roster [data-hero="kai"][aria-pressed="true"] i {
+    animation: kaiServe 3s step-end infinite;
+  }
+}
+@keyframes kaiServe {
+  0%,100% { background-position: 0 0; }
+  24% { background-position: 33.3333% 0; }
+  48% { background-position: 66.6667% 0; }
+  70% { background-position: 100% 0; }
+}

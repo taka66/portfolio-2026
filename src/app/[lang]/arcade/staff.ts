@@ -1,3 +1,4 @@
+import { Reels } from "./reels";
 import type { Guest, Point, Shift } from "./game";
 import { djMenu, djSource, sway } from "./djSkills";
 import { projectile } from "./projectiles";
@@ -173,6 +174,7 @@ export class Staff {
   }
   silver?: Toss;
   private nextSilver = 0;
+  reels = new Reels();
   silverHits = 0;
   jackpotAt = -10;
   private nextRace = 0;
@@ -237,9 +239,12 @@ export class Staff {
         target = this.nearest(s, s.p, seen, 300);
       if (!target) return;
       this.nextSilver = t + (t < this.rushUntil ? 1.8 : 3.6);
+      this.reels.spin(t, this.silverHits === (t < this.rushUntil ? this.rushTarget : 7) - 1);
       this.silver = { ...s.p, target, seen, age: 0, remaining: 2 + 2 * lv };
     }
+    if (!this.silver) return;
     this.advanceToss(s, dt, "silver");
+    if (!this.silver) this.reels.finish(t);
   }
   private advanceToss(s: Shift, dt: number, kind: "silver" | "toss") {
     const b = this[kind];
@@ -273,6 +278,7 @@ export class Staff {
       s.sound("ping");
       const rush = s.time < this.rushUntil;
       this.silverHits++;
+      this.reels.hit(s.time, (rush ? this.rushTarget : 7) - this.silverHits);
       if (!rush && this.silverHits === 6) {
         this.show(s.time, 0);
         s.sound("zing");
@@ -785,6 +791,7 @@ export function drawLuckCue(
     color: string,
     size: number,
   ) => void,
+  panel?: { bottom: number; right: number },
 ) {
   const { staff: k, time: t } = s;
 
@@ -813,10 +820,12 @@ export function drawLuckCue(
   const w = mobile ? Math.round(size * 3.72) : size * 2.85;
   const left = mobile && portrait ? (vw - w) / 2 : x - w;
   let top = Math.floor(mobile ? Math.max(54, vh * 0.128) : vh * 0.19);
+  if (panel && left < panel.right + 6) top = Math.max(top, panel.bottom + 12);
   const center = (size + w) / 2;
   for (const cue of mobile ? k.mobileCues : [k.pachinkoCue, k.raceCue]) {
     if (!cue || t < cue.start || t >= cue.end) continue;
     const { id, start, end } = cue;
+    if (panel && id === 1 && k.reels.wins && t < k.reels.stop) continue;
     const color = ["#ff8a37", "#fff057", "#57e8ff", "#ff4461"][id];
     const labels = cutins[id];
 

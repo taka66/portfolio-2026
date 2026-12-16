@@ -113,7 +113,7 @@ export function restore(value: unknown): Ledger {
     tips: valid(a.tips),
     owned: valid(a.owned) & ((1 << fittings.length) - 1),
     vipOff: a.vipOff === true,
-    book: valid(a.book) & 0x7fffff,
+    book: valid(a.book) & 0xffffff,
     badges: valid(a.badges) & 31,
     secret: equipped(a.secret, valid(a.badges) & 31),
   };
@@ -131,6 +131,7 @@ export const venues = ["bar", "street", "club", "tour"] as const;
 // Reuse venue progress so old saves unlock the corresponding crew members.
 export const staffUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("street") || record.clears > 0;
+export const kaiUnlocked = (record: Ledger) => record.unlocked >= venues.indexOf("club");
 export const djUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("tour");
 export const labels = [

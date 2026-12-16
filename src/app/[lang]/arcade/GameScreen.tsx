@@ -1,10 +1,11 @@
 "use client";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
+import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { Riverside } from "./riverside";
-import { caps, fireSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, fireSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -88,6 +89,7 @@ import {
   unlockAfter,
   staffUnlocked,
   djUnlocked,
+  kaiUnlocked,
   type Ledger,
 } from "./ledger";
 import { Marquee } from "./Marquee";
@@ -181,6 +183,7 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tai-boss"].includes(preview() ?? "");
 }
 const losses = {
+  kai: [100, "……今日は早仕舞い。", "Closing early tonight."],
   fuji: [100, "……銭湯寄って帰ろ。", "Bathhouse on the way home."],
   ten: [100, "……夢の中でも飲んでた。", "Even in my dreams…"],
   asa: [100, "……針、上げといて。", "…Lift the needle for me."],
@@ -337,6 +340,7 @@ function summary(g: Shift) {
     diners: g.traits.buddies.length,
     tenPath: g.ten.path,
     fujiPath: g.fuji.path,
+    kaiPath: g.kaiPlayer.path,
     evolved: g.ten.evolved,
     rounds: g.ten.rounds,
     redraws: g.redraws,
@@ -365,7 +369,9 @@ export default function Game({ en }: { en: boolean }) {
   const [shorts, setShorts] = useState(false);
   const [hero, setHero] = useState<Hero>("manager");
   const traitDescription = (name: string) =>
-    name === "Fuji"
+    name === "Kai"
+      ? t("イカが敵を貫通。剣先で近くを薙ぎ払い、濃いめの一杯で足止め。イカ直送とケースの住人をLv.2にすると人形10連撃！", "Pierce with squid, sweep nearby guests and stun groups with drinks. Raise Squid express and Pocket pals to Lv.2 for a ten-doll combo!")
+      : name === "Fuji"
       ? t(
           "近くに直球、遠くに3P。静止でスマホを開き開発加速。ハイボールで加速、日本酒で威力アップ。ワインは眠気か記憶喪失覚醒！",
           "Shoot straight up close and arc threes from range. Stand still to code faster. Highballs boost speed, sake boosts power, wine brings sleepiness or a blackout!",
@@ -530,6 +536,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
+      hero === "kai" && kaiUnlocked(record) && !daily && !demo() ? "kai" :
       hero === "fuji" && staffUnlocked(record) && !daily && !demo()
         ? "fuji"
         : hero === "ten" && staffUnlocked(record) && !daily && !demo()
@@ -590,7 +597,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isFuji
+      shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1237,6 +1244,7 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.isFuji,
       tenLook === "hoodie",
       !!game.current?.river,
+      game.current?.isKai,
     )
       .then((images) => {
         if (dead) return;
@@ -1813,6 +1821,7 @@ export default function Game({ en }: { en: boolean }) {
                     aria-label={t("キャラ選択", "Character")}
                   >
                     {heroes
+                      .filter((id) => id !== "kai" || kaiUnlocked(record))
                       .filter((id) => id !== "dj" || djUnlocked(record))
                       .map((id) => (
                         <button
@@ -2300,6 +2309,7 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {s.kaiPath && <p>{s.kaiPath.name[+en]}　{s.kaiPath.effect[+en]}</p>}
                 {s.fujiPath && (
                   <p>
                     {s.fujiPath.name[+en]}　{s.fujiPath.effect[+en]}
@@ -2508,7 +2518,7 @@ export default function Game({ en }: { en: boolean }) {
                                           "一杯ごとに攻撃力＋25%。Tenはふらつかない",
                                           "Gain 25% power per drink without staggering",
                                         )
-                                      : s.who === "Fuji" && id === 0
+                                      : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
                                         ? t(
                                             "直球のバスケボールが1つ増える",
                                             "Throw one more basketball",
@@ -2753,7 +2763,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Fuji"
+                                  s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -2913,7 +2923,7 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Fuji"
+                                    ? s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
                                       ? t("直球", "Basketball")
                                       : s.who === "Ten"
                                         ? t("肉球", "Paw prints")
@@ -2949,7 +2959,7 @@ export default function Game({ en }: { en: boolean }) {
                                                       "フロア支配",
                                                       "Floor control",
                                                     )
-                                              : i >= fujiSource
+                                              : i >= kaiSource ? kaiMenu[i-kaiSource][+en] : i >= fujiSource
                                                 ? fujiMenu[i - fujiSource][+en]
                                                 : i >= tenSource
                                                   ? tenMenu[i - tenSource][+en]
@@ -3014,6 +3024,10 @@ export default function Game({ en }: { en: boolean }) {
                                 "Megu, Kawa, Asa, Ten and Fuji unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
+                          )}
+                        {mode === "win" &&
+                          newStage === venues.indexOf("club") && (
+                            <strong>{t("Kai参戦！ 次の営業からキャラ選択で選べます", "Kai unlocked! Pick him on your next shift.")}</strong>
                           )}
                         {mode === "win" &&
                           newStage === venues.indexOf("tour") && (

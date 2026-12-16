@@ -11,6 +11,39 @@ type Story = {
 };
 
 export const stories = {
+  kai: {
+    opening: [
+      ["manager", "Kai、もう店じまい？", "Kai, closing early?"],
+      ["kai", "イカがなくなった。", "Sold out of squid."],
+      ["staff", "そのケース、また増えてない？", "More dolls in that case?"],
+      ["manager", "今日は何匹いるの？", "How many are in there?"],
+      ["kai", "今日はみんな連れてきた。", "Brought the whole gang."],
+    ],
+    shout: ["はい、順番にどうぞ。", "One at a time, please."],
+    encounters: [
+      [
+        ["staff", "またマイク独占してる。", "Still hogging the mic."],
+        ["kai", "次、うさぎの番。", "Rabbit is next."],
+      ],
+      [
+        ["manager", "終電、間に合う？", "Will you make the last train?"],
+        ["kai", "象に聞いて。", "Ask the elephant."],
+      ],
+      [
+        ["staff", "いつもの濃さ？", "Usual strength?"],
+        ["kai", "ちょっと濃いめ。", "A little stronger."],
+      ],
+      [
+        ["kawa", "次も行く？", "Another stop?"],
+        ["kai", "仕込みがあるから。", "Got prep to do."],
+      ],
+    ],
+    closing: [
+      ["kai", "一匹足りない。", "One is missing."],
+      ["staff", "ポケット見た？", "Check your pocket."],
+      ["kai", "……いた。", "…There you are."],
+    ],
+  },
   fuji: {
     opening: [
       [
@@ -308,6 +341,7 @@ export const voice = {
   asa: "#76ebff",
   ten: "#ff99cb",
   fuji: "#ffad52",
+  kai: "#68ffd4",
   staff: "#63ffe0",
   dj: "#ff879c",
 } as const;
@@ -317,8 +351,10 @@ export function lead(g: {
   isKawa?: boolean;
   isAsa?: boolean;
   isTen?: boolean;
+  isKai?: boolean;
   isFuji?: boolean;
 }): Hero {
+  if (g.isKai) return "kai";
   return g.isFuji
     ? "fuji"
     : g.isTen
