@@ -48,6 +48,11 @@ export class Holdout {
 }
 
 const scenes = {
+  tomo: [
+    ["FINAL BOSS", "Tomo", "Tomo", "てか飲もー！", "Let's drink!"],
+    ["LAST SONG", "Tomo・ラストソング", "Tomo / Last song", "この曲、サビだけ聴いて。", "Just wait for the chorus."],
+    ["K.O.!", "本日のお会計", "The bill", "……え、俺のおごり？", "Wait, I'm paying?"],
+  ],
   owner: [
     ["FINAL BOSS", "オーナー", "Owner", "最後に一曲、聴いていけよ。", "One last song before you go."],
     ["ELECTRIC", "オーナー・エレキ全開", "Owner / Electric", "アンプ、もうちょい上げて。", "Turn that amp up."],

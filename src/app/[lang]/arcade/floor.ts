@@ -128,7 +128,7 @@ export class Floor {
         s,
         s.street
           ? ["二軒目　駅前横丁", "NEXT / ALLEY"]
-          : ["三軒目　地下クラブ", "NEXT / CLUB"],
+          : ["三軒目　カラオケバー", "NEXT / KARAOKE"],
       );
       s.sound("bell");
     }
@@ -216,8 +216,6 @@ export function drawFloor(
     beat = reduce ? 0 : Math.floor(t * 2.4);
   c.save();
   if (f.club && f.vibes) {
-    c.fillStyle = "#10073621";
-    c.fillRect(-150, -180, W + 300, H + 260);
     for (let i = 0; i < cols; i++)
       for (let j = 0; j < rows; j++) {
         c.strokeStyle = colors[(i + j + beat) % 4] + "48";

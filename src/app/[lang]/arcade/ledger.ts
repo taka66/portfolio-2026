@@ -137,7 +137,7 @@ export const djUnlocked = (record: Ledger) =>
 export const labels = [
   ["店内", "BAR"],
   ["立ち飲み居酒屋", "IZAKAYA"],
-  ["地下クラブ", "CLUB"],
+  ["カラオケバー", "KARAOKE BAR"],
   ["ハシゴ酒", "TOUR"],
 ] as const;
 export function unlockAfter(current: number, cleared: string) {

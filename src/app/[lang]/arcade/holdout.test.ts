@@ -79,7 +79,7 @@ it("keeps the three portraits in their own sprite rows at mobile sizes", () => {
     [320, 560],
     [680, 280],
   ])
-    for (const venue of ["owner", "holdout", "queen", "kai", "tai-boss"] as const)
+    for (const venue of ["owner", "holdout", "queen", "kai", "tai-boss", "tomo"] as const)
       for (let i = 0; i < 3; i++) {
         drawBossScene(
           c,
@@ -107,7 +107,7 @@ it.each(["street", "club"])(
   (venue) => {
     const g = start(venue),
       b = g.finale!;
-    expect(g.bossArt).toBe(venue === "street" ? "kai" : "tai-boss");
+    expect(g.bossArt).toBe(venue === "street" ? "kai" : "tomo");
     expect(g.bossScene).toBe(0);
     const time = g.time;
     while (g.intro > 0) g.tick(1 / 60, 0, 0);

@@ -15,6 +15,8 @@ function setup() {
 }
 function boss() {
   const s = setup();
+  s.floor.tour = true;
+  s.floor.leg = 2;
   s.time = 559.99;
   s.boss = 4;
   s.tick(1 / 60, 0, 0);

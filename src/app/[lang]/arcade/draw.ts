@@ -1,3 +1,5 @@
+import { fieldZoom, viewLeft } from "./field";
+import {drawTomo,drawTomoMoves} from "./tomo";
 import { drawReels } from "./reels";
 import {drawKaiPlayer,kaiSprite} from "./kaiPlayer";
 import { Owner } from "./owner";
@@ -91,7 +93,7 @@ export async function art(
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      ...(withClub ? ["karaoke", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
       ...(kaiHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
@@ -170,10 +172,10 @@ export function draw(
   const p = s.p;
   const props = images[images.length - 1];
   const { width: w, height: h } = c.canvas;
-  const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
+  const zoom = fieldZoom(w,h);
   const vw = w / zoom,
     vh = h / zoom;
-  const left = clamp(s.p.x - vw / 2, -145, W + 145 - vw),
+  const left = viewLeft(s.p.x,vw),
     headroom = s.street && !s.izakaya
       ? 0
       : Math.min(78, vh * 0.19) * clamp((320 - s.p.y) / 180, 0, 1),
@@ -658,7 +660,8 @@ export function draw(
       c.rotate(sway * 0.19);
       c.translate(-g.x, -g.y - size * 0.32);
     }
-    if (s.kai && g === s.finale) drawKai(c,s,g,bossSheet,reduce);
+    if (s.tomo && g === s.finale) drawTomo(c,s,g,bossSheet,reduce);
+    else if (s.kai && g === s.finale) drawKai(c,s,g,bossSheet,reduce);
     else if (g.special instanceof Owner) g.special.draw(c,g,bossSheet,reduce);
     else if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
     else if (g.patron!==undefined) {
@@ -685,7 +688,7 @@ export function draw(
         g.skin,
         g.x,
         g.y,
-        g.x < p.x ? 1 : -1,
+        g.x < (s.tomo?.rival(g)?.x ?? p.x) ? 1 : -1,
         size,
         (Math.floor(step) & 1) * size * 0.028,
         g.flash > 0,
@@ -1012,7 +1015,8 @@ export function draw(
     projectile(c, props, "ice", 36);
     c.restore();
   }
-  if (s.floor.club) drawSet(c, s.djSet, reduce, images[13], props);
+  if (s.tomo) drawTomoMoves(c,s,reduce);
+  else if (s.floor.club) drawSet(c, s.djSet, reduce, images[13], props);
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
@@ -1522,7 +1526,7 @@ export function draw(
   if (boss && boss.hp > 0) {
     const title = s.overtime
       ? "+" + s.overtime.lap + "  " + s.overtime.title[+en]
-      : s.headliner[+en];
+      : s.headliner[+en] + (s.tomo && s.tomo.boost>s.time ? " ↑40%" : "");
     const width = Math.min(340, vw * 0.66);
     rect((vw - width) / 2 - 3, 28, width + 6, 12, ink);
     rect(
@@ -1558,6 +1562,12 @@ export function draw(
       }
     }
   } else if (n.until > s.time) text(n.banner[+en], vw / 2, 32, gold, 21);
+  if (s.tomo && boss && boss.hp>0 && s.time-s.tomo.start < (s.tomo.move==="bike"?s.tomo.duration:s.tomo.move==="climb"||s.tomo.move==="farewell"?2:1.65)) {
+    const label=s.tomo.cue[+en];
+    const w=Math.min(vw-16,292);
+    rect((vw-w)/2,42,w,24,ink+"e6");
+    text(label,vw/2,59,s.tomo.result?gold:"#ffaccb",Math.min(14,w/(en?22:15)));
+  }
   if (s.floor.club && s.djSet.active) {
     text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));
     if (boss && s.djSet.move === "shot" && s.djSet.age < 0.7)

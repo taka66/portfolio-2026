@@ -1,4 +1,5 @@
 "use client";
+import { fieldZoom } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { kaiMenu } from "./kaiPlayer";
@@ -180,7 +181,7 @@ function isStaffPreview() {
 }
 const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
 function bossPreview() {
-  return ["owner", "holdout", "kai", "queen", "tai-boss"].includes(preview() ?? "");
+  return ["owner", "holdout", "kai", "queen", "tai-boss", "tomo"].includes(preview() ?? "");
 }
 const losses = {
   kai: [100, "……今日は早仕舞い。", "Closing early tonight."],
@@ -934,7 +935,9 @@ export default function Game({ en }: { en: boolean }) {
     }
     if (preview() === "dj-set") {
       shift.floor.club = true;
-      shift.floor.tour = shift.street = false;
+      shift.floor.tour = true;
+      shift.floor.leg = 2;
+      shift.street = false;
       shift.p.y = 275;
       shift.time = 559.99;
       shift.debuted = true;
@@ -971,8 +974,9 @@ export default function Game({ en }: { en: boolean }) {
       }
     } else if (bossPreview()) {
       shift.street = preview() === "kai" || preview() === "queen";
-      shift.floor.club = preview() === "tai-boss";
-      shift.floor.tour = false;
+      shift.floor.club = preview() === "tai-boss" || preview() === "tomo";
+      shift.floor.tour = preview() === "tai-boss";
+      if (shift.floor.tour) shift.floor.leg = 2;
       shift.boss = 4;
       shift.time = 559.6;
       shift.night.nextWave = 5;
@@ -1277,6 +1281,7 @@ export default function Game({ en }: { en: boolean }) {
           const y =
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
+            if (g.tomo && c.canvas.width && c.canvas.height) g.tomo.viewWidth = c.canvas.width / fieldZoom(c.canvas.width,c.canvas.height);
             while (acc >= 1 / 60) {
               if (service) g.time += 1 / 60;
               else if (watchDj)
@@ -1297,10 +1302,10 @@ export default function Game({ en }: { en: boolean }) {
                   g.finale.hp > 0 &&
                   !g.intro
                 ) {
-                  if (g.time >= 570) g.damage(g.finale, g.finale.max);
-                  else if (g.time >= 562.5) {
+                  if (g.time >= (g.tomo ? 588 : 570)) g.damage(g.finale, g.finale.max);
+                  else if (g.time >= (g.tomo ? 579.9 : 562.5)) {
                     if (g.floor.club) {
-                      if (!g.djSet.repeat) g.damage(g.finale, g.finale.max);
+                      if (!g.djSet.repeat && !g.tomo?.encore) g.damage(g.finale, g.finale.max);
                     } else
                       g.finale.hp = Math.min(g.finale.hp, g.finale.max / 2);
                   }
@@ -1585,8 +1590,8 @@ export default function Game({ en }: { en: boolean }) {
                           {id === "staff"
                             ? t("店内クリアで参戦", "Clear the bar to play")
                             : t(
-                                "地下クラブクリアで参戦",
-                                "Clear the club to play",
+                                "カラオケバークリアで参戦",
+                                "Clear the karaoke bar to play",
                               )}
                         </p>
                       )}
@@ -2075,8 +2080,8 @@ export default function Game({ en }: { en: boolean }) {
                   {!daily && venue === "tour" && (
                     <small>
                       {t(
-                        "店内 → 横丁 → 地下クラブ　強化を引き継ぐ",
-                        "Bar → Alley → Club · Keep your build",
+                        "店内 → 横丁 → カラオケバー　強化を引き継ぐ",
+                        "Bar → Alley → Karaoke · Keep your build",
                       )}
                     </small>
                   )}
@@ -2653,8 +2658,8 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "立ち飲みでは配膳台車に客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
-                            "Lure guests into the serving cart at the izakaya. Catch club lights. Graze a mic for a critical hit.",
+                            "立ち飲みでは配膳台車に客を誘導。カラオケバーの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
+                            "Lure guests into the serving cart at the izakaya. Catch the karaoke spotlights. Graze a mic for a critical hit.",
                           )}
                           {!daily &&
                             !s.overtime &&

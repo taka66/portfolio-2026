@@ -144,7 +144,7 @@ export class Encore {
   nextElite = 640;
 
   onKO(g: Shift, guest: Guest) {
-    if (this.flights.length < 22 && !((g.kai || g.holdout) && guest === g.finale))
+    if (this.flights.length < 22 && !((g.kai || g.holdout || g.tomo) && guest === g.finale))
       this.flights.push({
         x: guest.x,
         y: guest.y,
