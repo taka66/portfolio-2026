@@ -99,6 +99,49 @@ const muneLooks = [
   ["ivory", "白シャツ", "White shirt"],
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
+const fujiLookKey = "lastcall.fuji.look";
+const fujiLooks = [
+  ["jacket", "シャツジャケット", "Shirt jacket"],
+  ["shorts", "ロンT＋短パン", "Long tee & shorts"],
+] as const;
+
+function OutfitPicker<T extends string>({
+  label,
+  options,
+  selected,
+  onSelect,
+  storageKey,
+  en,
+}: {
+  label: string;
+  options: readonly (readonly [T, string, string])[];
+  selected: T;
+  onSelect: (id: T) => void;
+  storageKey: string;
+  en: boolean;
+}) {
+  return (
+    <div className={css.venues} role="group" aria-label={label}>
+      {options.map(([id, ja, english]) => (
+        <button
+          key={id}
+          aria-pressed={selected === id}
+          onClick={() => {
+            onSelect(id);
+            try {
+              localStorage.setItem(storageKey, id);
+            } catch {
+              // Storage may be unavailable in private browsing.
+            }
+          }}
+        >
+          {en ? english : ja}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const lookKey = "lastcall.staff.look";
 const key = "lastcall.record.v1";
 const clock = (n: number) =>
@@ -1070,6 +1113,7 @@ export default function Game({ en }: { en: boolean }) {
       }
       try {
         if (localStorage.getItem(muneLookKey) === "plum") setMuneLook("plum");
+        setShorts(localStorage.getItem(fujiLookKey) === "shorts");
         setLook(readLook(localStorage.getItem(lookKey)));
       } catch {
         // Private browsing can disable storage.
@@ -1821,17 +1865,6 @@ export default function Game({ en }: { en: boolean }) {
                   </p>
                 </>
               )}
-              {choosing && hero === "fuji" && !daily && (
-                <div className={css.venues}>
-                  <button onClick={() => setShorts((v) => !v)}>
-                    {t("着替える", "Outfit")} ·{" "}
-                    {shorts
-                      ? t("ロンT＋短パン", "Long tee & shorts")
-                      : t("シャツジャケット", "Shirt jacket")}{" "}
-                    ▸
-                  </button>
-                </div>
-              )}
               {(choosing || staffPreview) &&
                 hero === "staff" &&
                 !daily &&
@@ -2030,29 +2063,25 @@ export default function Game({ en }: { en: boolean }) {
                 ? hero === "manager"
                 : !staffUnlocked(record) || daily) &&
                 !staffPreview && (
-                  <div
-                    className={css.venues}
-                    role="group"
-                    aria-label={t("Muneの衣装", "Mune outfits")}
-                  >
-                    {muneLooks.map(([id, ja, english]) => (
-                      <button
-                        key={id}
-                        aria-pressed={muneLook === id}
-                        onClick={() => {
-                          setMuneLook(id);
-                          try {
-                            localStorage.setItem(muneLookKey, id);
-                          } catch {
-                            // Storage may be unavailable in private browsing.
-                          }
-                        }}
-                      >
-                        {t(ja, english)}
-                      </button>
-                    ))}
-                  </div>
+                  <OutfitPicker
+                    label={t("Muneの衣装", "Mune outfits")}
+                    options={muneLooks}
+                    selected={muneLook}
+                    onSelect={setMuneLook}
+                    storageKey={muneLookKey}
+                    en={en}
+                  />
                 )}
+              {choosing && hero === "fuji" && !daily && (
+                <OutfitPicker
+                  label={t("Fujiの衣装", "Fuji outfits")}
+                  options={fujiLooks}
+                  selected={shorts ? "shorts" : "jacket"}
+                  onSelect={(id) => setShorts(id === "shorts")}
+                  storageKey={fujiLookKey}
+                  en={en}
+                />
+              )}
               {choosing ? (
                 <div className={css.confirmCrew}>
                   <button onClick={() => setChoosing(false)}>
