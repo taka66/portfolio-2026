@@ -84,7 +84,7 @@ export class Night {
       s.sound("boss");
     }
     if (
-      !s.river && t >= this.djReady &&
+      s.hasDjBooth && t >= this.djReady &&
       Math.hypot(p.x - booth.x, p.y - booth.y) <= s.djRadius
     ) {
       this.djReady = t + (s.owned & 4 ? 30 : 45);

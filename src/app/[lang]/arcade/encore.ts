@@ -1,4 +1,4 @@
-import { profiles, roles, firstExtra } from "./guests";
+import { profiles, roles, firstExtra, djThief } from "./guests";
 import type { Guest, Point, Shift } from "./game";
 import { booth, waves } from "./night";
 export const toastSource = 22;
@@ -190,7 +190,8 @@ export class Encore {
       g.guests.length < 150
     ) {
       this.nextSpecial = t + Math.max(6, 17 - t / 60);
-      const role = this.specialIndex++ % firstExtra;
+      let role = this.specialIndex++ % firstExtra;
+      if (g.floor.club && role === djThief) role = this.specialIndex++ % firstExtra;
       g.add(1);
       const a = g.guests[g.guests.length - 1];
       a.skin = profiles[role].skin;
@@ -203,7 +204,7 @@ export class Encore {
     if (this.wet && t > this.wet.until) this.wet = undefined;
     if (this.wet && Math.hypot(this.wet.x - p.x, this.wet.y - p.y) < 60)
       this.slow = t + 0.18;
-    if (!g.street && !g.river) {
+    if (g.hasTables) {
       if (t >= this.nextAssist) {
         this.nextAssist = t + 42;
         this.shot = { x: 380, y: -56, born: t };
@@ -283,7 +284,7 @@ export class Encore {
       case 5:
         this.wet = { x: a.x, y: a.y, until: t + 6 };
         break;
-      case 6:
+      case djThief:
         g.night.djReady = Math.max(g.night.djReady, t + 10);
         a.x = booth.x;
         a.y = booth.y;

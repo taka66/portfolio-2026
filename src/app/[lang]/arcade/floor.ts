@@ -1,3 +1,4 @@
+import { djThief, profiles } from "./guests";
 import { grazeCooldown } from "@/lib/sales";
 import type { Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
@@ -122,6 +123,12 @@ export class Floor {
       this.leg++;
       s.street = this.leg === 1;
       this.club = this.leg === 2;
+      // A tour carries the crew across rooms, but venue effects end at the door.
+      s.encore.shot = undefined;
+      if (this.club) {
+        s.night.beats = 0;
+        s.guests = s.guests.filter((guest) => guest.skin !== profiles[djThief].skin);
+      }
       this.start = -10;
       this.nextEvent = t + 8;
       s.night.announce(

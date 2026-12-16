@@ -312,7 +312,7 @@ export function draw(
         -42 + (p.y + 21) * f - (reduce ? 0 : 24 * Math.sin(Math.PI * f)));
     }
   }
-  if (!s.river && !s.street && s.time >= e.nextHeal && s.hp < s.maxHp) {
+  if (s.hasTables && s.time >= e.nextHeal && s.hp < s.maxHp) {
     heart(c, 380, 40);
     text("+20 HP", 380, 26, mint);
   }
@@ -328,14 +328,14 @@ export function draw(
     magnet(c, x, y);
     text("XP", x, y + 31, mint, 12);
   }
-  if (e.shot) {
+  if (s.hasTables && e.shot) {
     const k = (s.time - e.shot.born) / 0.7;
     const x = 380 + (s.p.x - 380) * k,
       y = -56 + (s.p.y + 56) * k - 72 * Math.sin(k * Math.PI);
     projectile(c, props, "shot", 36, x, y);
   }
   const n = s.night,
-    ready = !s.river && s.time >= n.djReady;
+    ready = s.time >= n.djReady;
   if (n.beats) {
     rect(left, top, vw, vh, n.beats % 2 ? "#09bda422" : "#9837ff22");
     for (let i = 0; i < 24; i++)
@@ -347,16 +347,16 @@ export function draw(
         i % 2 ? pink : mint,
       );
   }
-  if (!s.river) {
-  circle(booth.x, booth.y, s.djRadius, ready ? mint : "#39264577", 3);
-  circle(booth.x, booth.y, 26, ink, 14);
-  circle(booth.x, booth.y, 25, ready ? mint : gold, 1);
-  text(
-    ready ? "♫ DJ" : "DJ " + Math.ceil(n.djReady - s.time),
-    booth.x,
-    booth.y + 5,
-    ready ? mint : gold,
-  );
+  if (s.hasDjBooth) {
+    circle(booth.x, booth.y, s.djRadius, ready ? mint : "#39264577", 3);
+    circle(booth.x, booth.y, 26, ink, 14);
+    circle(booth.x, booth.y, 25, ready ? mint : gold, 1);
+    text(
+      ready ? "♫ DJ" : "DJ " + Math.ceil(n.djReady - s.time),
+      booth.x,
+      booth.y + 5,
+      ready ? mint : gold,
+    );
   }
   drawWine(c, s.specials, reduce);
   const radius = spiceRadius(s.upgrades[spice]);

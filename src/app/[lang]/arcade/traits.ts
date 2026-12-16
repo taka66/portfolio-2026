@@ -133,7 +133,7 @@ export class Traits {
         ? 156.9
         : s.spotlight.active || s.lastRound
           ? 144
-          : s.floor.club
+          : s.djPreview
             ? 142
             : s.street
               ? 128.25

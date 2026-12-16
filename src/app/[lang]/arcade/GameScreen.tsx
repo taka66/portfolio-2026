@@ -295,6 +295,7 @@ function read() {
 function summary(g: Shift) {
   return {
     target: g.target,
+    hasDjBooth: g.hasDjBooth,
     recipeBook: g.recipeBook,
     anniversary: g.anniversary,
     isStaff: g.isStaff,
@@ -775,7 +776,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.spawn = Infinity;
       shift.street = shift.floor.club = shift.floor.tour = false;
     }
-    if (preview() === "vibes") {
+    if (preview() === "vibes" && !shift.floor.club && !shift.floor.tour) {
       shift.floor.vibes = true;
       for (let i = 0; i < 155; i++) shift.floor.light(shift.p);
       shift.floor.nextEvent = 2;
@@ -2656,9 +2657,10 @@ export default function Game({ en }: { en: boolean }) {
                         )}
                         <p>
                           {t(
-                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。右上のDJサークルで全体攻撃。解放済みの監督は3分、女装は5分から。",
-                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Enter the top-right DJ circle for a blast. Unlocked looks: Director at 3 min, Showtime at 5 min.",
+                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。解放済みの監督は3分、女装は5分から。",
+                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Unlocked looks: Director at 3 min, Showtime at 5 min.",
                           )}
+                          {s.hasDjBooth && t("右上のDJサークルで全体攻撃。", " Enter the top-right DJ circle for a blast.")}
                         </p>
                         <p>
                           {t(

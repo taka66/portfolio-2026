@@ -133,6 +133,7 @@ export const extraSkins = new Map<number, "hoodie" | "mohawk">([
   [18, "hoodie"],
   [19, "mohawk"],
 ]);
+export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
 export const roles = profiles.map((p) => p.name);
 

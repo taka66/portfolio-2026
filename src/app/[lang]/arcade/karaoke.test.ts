@@ -1,10 +1,11 @@
+import { djThief, profiles } from "./guests";
 import { expect, it } from "vitest";
 import { Shift } from "./game";
 import { aroundSeats, clearSeats, seating } from "./karaoke";
 import { booth } from "./night";
 import { labels, venues } from "./ledger";
 
-it("keeps the stage 3 save slot and leaves the spawn, heal and DJ spots open", () => {
+it("keeps the stage 3 save slot and leaves the spawn and aisles open", () => {
   expect(labels[venues.indexOf("club")][0]).toBe("カラオケバー");
   for (const pos of [
     new Shift().p,
@@ -78,3 +79,47 @@ it.each([false, true])(
     expect(s.guests.filter((g) => g.kind === 4)).toHaveLength(1);
   },
 );
+
+it.each([false, true])(
+  "omits the booth, staff assistance and DJ guests in karaoke (tour %s)",
+  (tour) => {
+    const s = new Shift();
+    s.floor.tour = tour;
+    s.floor.leg = 2;
+    s.floor.club = true;
+    s.time = 45;
+    s.spawn = s.cool = s.floor.nextEvent = Infinity;
+    s.night.nextWave = 5;
+    s.encore.specialIndex = djThief;
+    s.hp -= 30;
+    const hp = s.hp;
+    s.p = { x: 380, y: 35 };
+    s.tick(1 / 60, 0, 0);
+    expect(s.hp).toBe(hp);
+    expect(s.encore.shot).toBeUndefined();
+    expect(s.guests.some((g) => g.role === djThief + 1)).toBe(true);
+    expect(s.guests.some((g) => g.role === djThief)).toBe(false);
+    s.p = { ...booth };
+    s.tick(1 / 60, 0, 0);
+    expect(s.hasDjBooth).toBe(false);
+    expect(s.night.beats).toBe(0);
+    s.random = () => 0.999;
+    for (const kind of [0, 3]) s.add(kind);
+    expect(s.guests.some((g) => g.skin === profiles[djThief].skin)).toBe(false);
+  },
+);
+it("ends a previous DJ burst and clears booth guests on entering the last tour room", () => {
+  const s = new Shift();
+  s.floor.tour = true;
+  s.floor.leg = 1;
+  s.street = true;
+  s.night.beats = 5;
+  s.add(1);
+  s.add(1);
+  Object.assign(s.guests[0], { role: djThief, skin: profiles[djThief].skin });
+  s.time = 400;
+  s.floor.tick(s);
+  expect(s.floor.club).toBe(true);
+  expect(s.night.beats).toBe(0);
+  expect(s.guests).toHaveLength(1);
+});

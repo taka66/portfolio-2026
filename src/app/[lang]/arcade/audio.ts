@@ -591,7 +591,7 @@ export class Mixer {
       ? "boss"
       : (s.isDj && s.spotlight.active) || s.lastRound
         ? "rush"
-        : s.floor.club
+        : s.djPreview
           ? "club"
           : s.street
             ? "alley"

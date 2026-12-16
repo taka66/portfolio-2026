@@ -160,9 +160,9 @@ export function jukeboxTracks(record: Ledger): Track[] {
     },
     {
       file: "club",
-      art: { image: "karaoke", position: "center" },
-      title: ["カラオケバー", "Karaoke bar"],
-      tag: "STAGE 03",
+      art: { image: "club", position: "center" },
+      title: ["旧・地下クラブ", "Original club theme"],
+      tag: "BONUS TRACK",
       lock: !alley && afterStreet,
     },
     {
