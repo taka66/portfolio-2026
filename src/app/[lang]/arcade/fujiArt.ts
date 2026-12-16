@@ -91,15 +91,15 @@ export function drawFuji(
     );
     c.stroke();
     if (!a.released) continue;
-    const x = a.start.x + 14 * a.face,
-      y = a.start.y - (reduce ? 46 : 54);
+    const x = a.start.x + 15 * a.face,
+      y = a.start.y - (reduce ? 40 : 48);
     prop(
       c,
       items,
       0,
       x + (a.end.x - x) * q,
       y + (a.end.y - y) * q - 4 * q * (1 - q) * (reduce ? 18 : 70),
-      14,
+      16,
     );
   }
   if (f.beam && t < f.beam.until) {
@@ -183,10 +183,10 @@ export function drawFuji(
         (variant + (bag ? 4 : 0)) * 96,
         96,
         96,
-        -55.5,
-        -66 - jump,
-        111,
-        111,
+        -37,
+        -48 - jump,
+        74,
+        74,
       );
     } else {
       const frame =
@@ -201,7 +201,7 @@ export function drawFuji(
                 : 0;
       const i = frame + variant * 8;
       c.scale(s.face, 1);
-      c.drawImage(body, (i % 4) * 64, (i >> 2) * 64, 64, 64, -37, -47, 74, 74);
+      c.drawImage(body, (i % 4) * 96, (i >> 2) * 96, 96, 96, -37, -48, 74, 74);
     }
     c.restore();
     const status =
@@ -220,7 +220,7 @@ export function drawFuji(
       c.fillStyle = "#fff5b4";
       c.font = "bold 12px monospace";
       c.textAlign = "center";
-      c.fillText(status, 0, -52);
+      c.fillText(status, 0, -56);
     }
     if (!bag && !shooting && t < f.drinkUntil && f.drink !== "highball") {
       const wine = f.drink === "wine";

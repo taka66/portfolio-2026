@@ -156,9 +156,9 @@ it("uses exactly one player image during taxi, bath and both post-bath outfits",
   expect(pose()).toEqual([items, 64, 128]);
   f.soaking = 0;
   f.hairDown = true;
-  expect(pose()).toEqual([body, 0, 256]);
-  f.shorts = true;
   expect(pose()).toEqual([body, 0, 384]);
+  f.shorts = true;
+  expect(pose()).toEqual([body, 0, 576]);
 });
 it("offers three branches and fires ten shots in the super", () => {
   const { s, f } = setup();
