@@ -11,7 +11,7 @@ it("sends ten men then a pair who toast and get stronger once", () => {
   ]);
   const [a, b] = s.guests.slice(-2);
   expect(a.toastAt).toBe(b.toastAt);
-  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBe(42);
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(42, 10);
   const speed = a.speed;
   s.cool = s.spawn = Infinity;
   s.time = 3.2;

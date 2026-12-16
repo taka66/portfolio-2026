@@ -162,16 +162,12 @@ export class Floor {
       this.burst(s, s.p, 135, 1, "BEAT!", "#3affe2");
       s.sound("bass");
     }
-    if (s.hasTables || s.river) return;
+    if (!s.street || this.club || s.river) return;
     if (t >= this.nextEvent) {
       this.event++;
       this.start = t;
-      this.nextEvent = t + (this.club ? 8 : 13);
-      this.lane = clamp(
-        this.club ? s.p.x : s.p.y,
-        60,
-        (this.club ? W : H) - 60,
-      );
+      this.nextEvent = t + 13;
+      this.lane = clamp(s.p.y, 60, H - 60);
       s.sound("bell");
     }
     const age = t - this.start;
@@ -187,21 +183,18 @@ export class Floor {
       }
       if (this.inside(s.p, front) && this.streak !== this.event) {
         this.streak = this.event;
-        if (this.club) {
-          s.cool = 0;
-          this.burst(s, s.p, 190, 2, "DROP!", "#ff51d7");
-        } else s.encore.slow = t + 0.38;
+        s.encore.slow = t + 0.38;
       }
     }
   }
   front(t: number) {
     const f = 1 - Math.abs((t - this.start - 3.65) / 2);
-    return (this.event % 2 ? f : 1 - f) * (this.club ? H : W);
+    return (this.event % 2 ? f : 1 - f) * W;
   }
   inside(p: Point, front: number) {
     return (
-      Math.abs((this.club ? p.x : p.y) - this.lane) < 42 &&
-      Math.abs((this.club ? p.y : p.x) - front) < 44
+      Math.abs(p.y - this.lane) < 42 &&
+      Math.abs(p.x - front) < 44
     );
   }
 }
@@ -244,15 +237,13 @@ export function drawFloor(
         }
   }
   const age = t - f.start;
-  if (!s.hasTables && age >= 0 && age < 3.65) {
-    if (f.club) c.transform(0, 1, 1, 0, 0, 0);
+  if (s.street && !f.club && !s.river && age >= 0 && age < 3.65) {
     const y = f.lane,
-      w = f.club ? H : W,
-      color = f.club ? "#49fff2" : s.street ? "#ffbf38" : "#ffb321";
+      color = "#ffbf38";
     c.fillStyle = color + "46";
-    c.fillRect(0, y - 42, w, 84);
+    c.fillRect(0, y - 42, W, 84);
     c.fillStyle = color;
-    for (let x = 0; x < w; x += 25)
+    for (let x = 0; x < W; x += 25)
       for (const side of [-42, 40]) c.fillRect(x, y + side, 16, 2);
     if (age >= 1.65) {
       const x = f.front(t);
@@ -270,7 +261,7 @@ export function drawFloor(
         }
         c.fillStyle="#12122b";
         for (const offset of [-32,22]) c.fillRect(x+offset,y+20,11,8);
-      } else if (s.street) {
+      } else {
         c.fillStyle = "#261531";
         c.fillRect(x - 44, y - 25, 88, 50);
         c.fillStyle = color;
@@ -281,26 +272,20 @@ export function drawFloor(
         c.fillRect(x - 11, y - 14, 22, 28);
         for (const j of [-19, 12])
           c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
-      } else
-        for (let i = 0; i < 12; i++) {
-          c.fillStyle = i % 2 ? color : "#fff";
-          c.fillRect(x + Math.sin(i * 5) * 24 - 13, y - 41 + i * 7, 26, 7);
-        }
+      }
     }
-    if (f.club) c.transform(0, 1, 1, 0, 0, 0);
     if (age < 1.65) {
-      const x = f.club ? f.lane : clamp(s.p.x, 85, W - 85),
-        yy = f.club ? s.p.y - 62 : y;
+      const x = clamp(s.p.x, 85, W - 85);
       c.fillStyle = "#1c102d";
-      c.fillRect(x - 67, yy - 14, 134, 25);
+      c.fillRect(x - 67, y - 14, 134, 25);
       c.fillStyle = color;
       c.textAlign = "center";
       c.font = "bold 14px sans-serif";
       c.fillText(
-        (f.club ? (en ? "STEP IN" : "光に乗れ") : s.izakaya ? en ? "CART" : "配膳台車" : en ? "TAXI" : "タクシー") +
-          (f.club ? (f.event % 2 ? " ↓" : " ↑") : f.event % 2 ? " →" : " ←"),
+        (s.izakaya ? (en ? "CART" : "配膳台車") : (en ? "TAXI" : "タクシー")) +
+          (f.event % 2 ? " →" : " ←"),
         x,
-        yy + 4,
+        y + 4,
       );
     }
   }

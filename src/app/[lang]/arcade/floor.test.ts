@@ -217,3 +217,17 @@ it("excludes standing still, safe distances, overlapping hits and unscored modes
   g.floor.dodge(g);
   expect(g.floor.grazes).toBe(0);
 });
+
+it.each([false, true])("never starts a light lane in karaoke (tour %s)", (tour) => {
+  const g = new Shift();
+  g.floor.club = true;
+  g.floor.tour = tour;
+  g.floor.leg = 2;
+  g.cool = 1;
+  for (const t of [16, 18.65, 416, 418.65, 560]) {
+    g.time = t;
+    g.floor.tick(g);
+    expect(g.floor.event).toBe(0);
+    expect(g.cool).toBe(1);
+  }
+});

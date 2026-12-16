@@ -2662,8 +2662,8 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "立ち飲みでは配膳台車に客を誘導。カラオケバーの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
-                            "Lure guests into the serving cart at the izakaya. Catch the karaoke spotlights. Graze a mic for a critical hit.",
+                            "立ち飲みでは配膳台車に客を誘導。マイクを紙一重でかわすと次は会心。",
+                            "Lure guests into the serving cart at the izakaya. Graze a mic for a critical hit.",
                           )}
                           {!daily &&
                             !s.overtime &&
