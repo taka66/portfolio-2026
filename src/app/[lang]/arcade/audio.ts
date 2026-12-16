@@ -41,6 +41,8 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
+    fuji: new BattleLoop("fuji-band", (96 * 60) / 44.017583),
+    shorts: new BattleLoop("fuji-hiphop", (64 * 60) / 40.942583),
     ten: new BattleLoop("ten", 102.69),
     asa: new BattleLoop("asa", 106.44),
     kawa: new BattleLoop("kawa", 130.26),
@@ -53,6 +55,8 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    fuji: new BattleLoop("fuji-hiphop", this.loops.shorts.bpm),
+    shorts: new BattleLoop("fuji-band", this.loops.fuji.bpm),
     ten: new BattleLoop("ten-super", 120),
     asa: new BattleLoop("asa-super", 120.67),
     kawa: new BattleLoop("kawa-super", 135.14),
@@ -546,7 +550,8 @@ export class Mixer {
     this.lastTime = s.time;
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
-    const hero = lead(s);
+    const leadId = lead(s);
+    const hero = leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
     const recipe = superRecipe(s);

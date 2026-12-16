@@ -16,6 +16,7 @@ import {
   tool,
   type StaffLook,
 } from "./staff";
+import { drawFuji, drawFujiShot } from "./fujiArt";
 import { drawTen, tenSprite } from "./ten";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
@@ -61,6 +62,7 @@ export async function art(
   asa = false,
   muneLook: MuneLook = "ivory",
   ten = false,
+  fuji = false,
 ) {
   loadSigns();
   const [hoodie, mohawk, backbar, ...images] = await Promise.all(
@@ -78,38 +80,44 @@ export async function art(
       "costumes",
       "pat",
       ...(withClub ? ["club", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
-      ...(ten
-        ? ["ten-summon", "ten-parade", "ten-wardrobe"]
-        : asa
-          ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
-          : kawa
-            ? ["kawa-fans", "kawa-rest"]
-            : staffLook
-              ? ["megu-fever", "megu-luck"]
-              : [
-                  muneArt("mune-transform", muneLook),
-                  "mune-mv",
-                  "asa",
-                  "kawa",
-                  muneArt("mune-car", muneLook),
-                ]),
+      ...(fuji
+        ? ["fuji-actions", "fuji-items"]
+        : ten
+          ? ["ten-summon", "ten-parade", "ten-wardrobe"]
+          : asa
+            ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
+            : kawa
+              ? ["kawa-fans", "kawa-rest"]
+              : staffLook
+                ? ["megu-fever", "megu-luck"]
+                : [
+                    muneArt("mune-transform", muneLook),
+                    "mune-mv",
+                    "asa",
+                    "kawa",
+                    muneArt("mune-car", muneLook),
+                  ]),
       bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      ten
-        ? "ten-scenes"
-        : asa
-          ? "asa-scenes"
-          : kawa
-            ? "kawa-scenes"
-            : "awakening",
-      ten
-        ? "ten"
-        : asa
-          ? "asa"
-          : kawa
-            ? "kawa"
-            : muneArt("mune-skills", muneLook),
+      fuji
+        ? "fuji-scenes"
+        : ten
+          ? "ten-scenes"
+          : asa
+            ? "asa-scenes"
+            : kawa
+              ? "kawa-scenes"
+              : "awakening",
+      fuji
+        ? "fuji"
+        : ten
+          ? "ten"
+          : asa
+            ? "asa"
+            : kawa
+              ? "kawa"
+              : muneArt("mune-skills", muneLook),
       ...(staffLook
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
@@ -744,7 +752,7 @@ export function draw(
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+  else if (!s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -813,7 +821,16 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isTen)
+  } else if (s.isFuji)
+    drawFuji(
+      c,
+      s,
+      images[images.length - 8],
+      images[images.length - 2],
+      images[images.length - 7],
+      reduce,
+    );
+  else if (s.isTen)
     drawTen(
       c,
       s,
@@ -967,7 +984,9 @@ export function draw(
       continue;
     }
     if (!reduce) c.rotate(s.time * 10);
-    if (b.tenItem === "bowl")
+    if (b.fujiItem || b.basic === "basketball")
+      drawFujiShot(c, images[images.length - 7], b.fujiItem);
+    else if (b.tenItem === "bowl")
       tenSprite(c, images[images.length - 2], 15, 0, 0, 32);
     else if (b.tenItem === "mini") projectile(c, props, "jager", 24);
     else if (b.tenItem === "stick") {

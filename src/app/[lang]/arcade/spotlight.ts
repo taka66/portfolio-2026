@@ -129,7 +129,8 @@ export class Spotlight {
       const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
-      if (g.isTen) g.night.announce(g, ["で、次は？", "Another round?"]);
+      if (g.isFuji) g.night.announce(g, ["今の入った？", "Did that go in?"]);
+      else if (g.isTen) g.night.announce(g, ["で、次は？", "Another round?"]);
       else if (g.isAsa) g.night.announce(g, ["……見えた。", "Clear now."]);
       else if (hero === 0) g.encore.sway = t + 1.6;
       else if (hero === 1) {
@@ -161,7 +162,8 @@ export class Spotlight {
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (g.isTen)
+      if (g.isFuji) g.fuji.superShot(g, spotlightSource, 0);
+      else if (g.isTen)
         g.floor.burst(g, g.p, 138, 1.25, "♥", "#ff98c0", spotlightSource);
       else if (g.isAsa) g.fx(g.p, 52, "#6cefff", "", 0.22);
       else if (g.isKawa) g.kawa.roar(g, spotlightSource);
@@ -268,13 +270,15 @@ export function drawSpotlight(
     text(
       s.active
         ? (ultimate?.name ??
-            (g.isTen
-              ? ["酒豪覚醒", "Awake!"]
-              : g.isAsa
-                ? ["静かな怒り", "Fury"]
-                : g.isKawa
-                  ? ["酔っ払い", "Tipsy"]
-                  : labels[hero]))[+en]
+            (g.isFuji
+              ? ["絶好調", "On fire"]
+              : g.isTen
+                ? ["酒豪覚醒", "Awake!"]
+                : g.isAsa
+                  ? ["静かな怒り", "Fury"]
+                  : g.isKawa
+                    ? ["酔っ払い", "Tipsy"]
+                    : labels[hero]))[+en]
         : s.superMove.unlocked
           ? "SUPER " + Math.floor(pct * 100) + "%"
           : [
@@ -360,7 +364,11 @@ export function drawSpotlight(
     c.drawImage(
       art,
       0,
-      (g.isTen ? Number(!!ultimate) : g.isAsa || g.isKawa ? 1 : s.cue) * 204,
+      (g.isTen
+        ? Number(!!ultimate)
+        : g.isFuji || g.isAsa || g.isKawa
+          ? 1
+          : s.cue) * 204,
       612,
       204,
       x,
@@ -377,13 +385,15 @@ export function drawSpotlight(
   }
   text(
     (ultimate?.name ??
-      (g.isTen && !team
-        ? ["底なしのTen", "Bottomless Ten"]
-        : g.isAsa && !team
-          ? ["静かな怒り", "Quiet fury"]
-          : g.isKawa && !team
-            ? ["豹変", "Short fuse"]
-            : labels[s.cue]))[+en],
+      (g.isFuji && !team
+        ? ["絶好調", "On fire"]
+        : g.isTen && !team
+          ? ["底なしのTen", "Bottomless Ten"]
+          : g.isAsa && !team
+            ? ["静かな怒り", "Quiet fury"]
+            : g.isKawa && !team
+              ? ["豹変", "Short fuse"]
+              : labels[s.cue]))[+en],
     vw / 2,
     y + height - 4,
     "#ffdf8b",
@@ -391,13 +401,15 @@ export function drawSpotlight(
   );
   text(
     (ultimate?.line ??
-      (g.isTen && !team
-        ? ["まだ一軒目だよ？", "This is only our first stop!"]
-        : g.isAsa && !team
-          ? ["……メガネ、曇った。", "…My lenses fogged up."]
-          : g.isKawa && !team
-            ? g.kawa.line
-            : lines[s.cue]))[+en],
+      (g.isFuji && !team
+        ? ["もう一本！", "One more!"]
+        : g.isTen && !team
+          ? ["まだ一軒目だよ？", "This is only our first stop!"]
+          : g.isAsa && !team
+            ? ["……メガネ、曇った。", "…My lenses fogged up."]
+            : g.isKawa && !team
+              ? g.kawa.line
+              : lines[s.cue]))[+en],
     vw / 2,
     y + height + 17,
     "#fff",

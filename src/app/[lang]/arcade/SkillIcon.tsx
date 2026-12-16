@@ -1,3 +1,4 @@
+import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
@@ -9,6 +10,21 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= ball && id < ball + fujiMenu.length) {
+    const f = id - ball;
+    return (
+      <i
+        className={css.icon}
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url(/arcade/fuji-items.webp)",
+          backgroundSize: "300% 300%",
+          backgroundPosition:
+            (f % 3) * 50 + "% " + Math.floor(f / 3) * 50 + "%",
+        }}
+      />
+    );
+  }
   if (id === pachinko || id === boatRace)
     return (
       <i

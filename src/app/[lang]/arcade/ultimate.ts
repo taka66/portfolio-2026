@@ -1,3 +1,4 @@
+import { ball, compile } from "./fuji";
 import { tuna, dance } from "./ten";
 import { vinyl, electric } from "./asa";
 import { karaoke, stomp } from "./kawa";
@@ -74,10 +75,33 @@ export const ultimates = [
       "Dance among the bowls to cast ten magic pulses.",
     ],
   },
+  {
+    base: ball,
+    partner: compile,
+    level: 2,
+    name: ["無限スリー", "Infinite threes"],
+    line: ["このループ、止めなくていいよ。", "Let the loop run."],
+    effect: [
+      "自動照準で3Pシュートを10連発",
+      "Ten auto-targeted three-pointers.",
+    ],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
   return ultimates[
-    g.isTen ? 5 : g.isAsa ? 4 : g.isKawa ? 3 : g.isStaff ? 1 : g.isDj ? 2 : 0
+    g.isFuji
+      ? 6
+      : g.isTen
+        ? 5
+        : g.isAsa
+          ? 4
+          : g.isKawa
+            ? 3
+            : g.isStaff
+              ? 1
+              : g.isDj
+                ? 2
+                : 0
   ];
 }
 export class Ultimate {
@@ -106,6 +130,10 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isFuji) {
+      g.fuji.superShot(g, source, beat);
+      return;
+    }
     if (g.isTen) {
       g.ten.magic(g, source, beat);
       return;
@@ -179,7 +207,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
+  if (g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

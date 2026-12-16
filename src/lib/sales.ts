@@ -13,6 +13,7 @@ export const crewNames = {
   kawa: "Kawa",
   asa: "Asa",
   ten: "Ten",
+  fuji: "Fuji",
 } as const;
 export type Hero = keyof typeof crewNames;
 export const heroes = Object.keys(crewNames) as Hero[];

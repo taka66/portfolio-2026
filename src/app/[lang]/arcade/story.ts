@@ -11,6 +11,48 @@ type Story = {
 };
 
 export const stories = {
+  fuji: {
+    opening: [
+      [
+        "manager",
+        "Fuji、そのリュック何入ってんの？",
+        "Fuji, what's in that bag?",
+      ],
+      ["fuji", "PCとボール。あと銭湯セット。", "Laptop, basketball, bath kit."],
+      ["staff", "今日、何しに来たの？", "What are you here for?"],
+      ["manager", "まさか、また一杯だけ？", "Just one drink again?"],
+      ["fuji", "うん。とりあえずハイボール。", "Yep. A highball to start."],
+    ],
+    shout: ["じゃ、一本決めて帰るか！", "One more shot and I'm out!"],
+    encounters: [
+      [
+        ["manager", "マイク返してくれない！", "He won't give back the mic!"],
+        ["fuji", "音量、スマホから落とせるよ。", "I can mute it from here."],
+      ],
+      [
+        ["kawa", "終電は？", "Last train?"],
+        ["fuji", "もうタクシー呼んだ。", "Cab's on its way."],
+      ],
+      [
+        ["staff", "ワイン開ける？", "Wine?"],
+        [
+          "fuji",
+          "昨日の記憶、探してからで。",
+          "Let me remember yesterday first.",
+        ],
+      ],
+      [
+        ["dj", "次、どこ行く？", "Next stop?"],
+        ["fuji", "銭湯。タオルあるよ。", "Bathhouse. I brought towels."],
+      ],
+    ],
+    closing: [
+      ["fuji", "昨日、何本決めた？", "How many shots did I make?"],
+      ["staff", "スリー？ ハイボール？", "Threes or highballs?"],
+      ["fuji", "……ログ見よ。", "…Let me check the logs."],
+    ],
+  },
+
   ten: {
     opening: [
       ["manager", "Ten、今日は何杯まで？", "How many tonight, Ten?"],
@@ -265,6 +307,7 @@ export const voice = {
   kawa: "#ffad55",
   asa: "#76ebff",
   ten: "#ff99cb",
+  fuji: "#ffad52",
   staff: "#63ffe0",
   dj: "#ff879c",
 } as const;
@@ -274,18 +317,21 @@ export function lead(g: {
   isKawa?: boolean;
   isAsa?: boolean;
   isTen?: boolean;
+  isFuji?: boolean;
 }): Hero {
-  return g.isTen
-    ? "ten"
-    : g.isAsa
-      ? "asa"
-      : g.isKawa
-        ? "kawa"
-        : g.isStaff
-          ? "staff"
-          : g.isDj
-            ? "dj"
-            : "manager";
+  return g.isFuji
+    ? "fuji"
+    : g.isTen
+      ? "ten"
+      : g.isAsa
+        ? "asa"
+        : g.isKawa
+          ? "kawa"
+          : g.isStaff
+            ? "staff"
+            : g.isDj
+              ? "dj"
+              : "manager";
 }
 
 export class Banter {

@@ -1239,6 +1239,26 @@
   padding: 8px 0 12px;
   box-shadow: 0 5px #09061b;
 }
+.roster [data-hero="fuji"] {--accent:#ffaf54;}
+@media(min-width:641px){
+.roster:has([data-hero="fuji"]) {width: min(96vw, 1420px);gap:1vw;}
+.roster:has([data-hero="fuji"]) button {width:min(12.5vw,28vh,190px)}
+}
+@media(prefers-reduced-motion:no-preference){
+.roster [data-hero="fuji"][aria-pressed="true"] i {animation:fujiShot 2.3s step-end infinite}
+}
+.roster [data-hero="fuji"] i {background-size:800% auto}
+@keyframes fujiShot {
+0%,100% {background-position:0 0}
+25%,45% {background-position:14.285714% 0}
+35% {background-position:0 0}
+51% {background-position:28.571429% 0}
+55% {background-position:42.857143% 0}
+59% {background-position:57.142857% 0}
+63% {background-position:71.428571% 0}
+67% {background-position:85.714286% 0}
+78% {background-position:100% 0}
+}
 .roster [data-hero="ten"] {
   --accent: #ffa5cf;
 }

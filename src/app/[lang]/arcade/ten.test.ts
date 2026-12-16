@@ -36,9 +36,11 @@ function start() {
 it("reserves all sweater skills for Ten and resists drink sway", () => {
   const { s } = start();
   for (const hero of heroes.filter((id) => id !== "ten"))
-    expect(new Shift(0, hero).available([]).every((id) => id < plush)).toBe(
-      true,
-    );
+    expect(
+      new Shift(0, hero)
+        .available([])
+        .every((id) => id < plush || id >= plush + tenMenu.length),
+    ).toBe(true);
   expect(s.available([]).filter((id) => id >= plush)).toHaveLength(
     tenMenu.length,
   );

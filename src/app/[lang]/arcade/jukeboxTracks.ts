@@ -73,6 +73,20 @@ export function jukeboxTracks(record: Ledger): Track[] {
       lock: !bar && afterBar,
     },
     {
+      file: "fuji-band",
+      art: { image: "fuji-scenes", panel: "top" },
+      title: ["スリーポイント", "Three Pointer"],
+      tag: "FUJI · 131",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "fuji-hiphop",
+      art: { image: "fuji-scenes", panel: "center" },
+      title: ["深夜のタクシー", "Midnight Taxi"],
+      tag: "FUJI · 94",
+      lock: !bar && afterBar,
+    },
+    {
       file: "tai",
       art: tai,
       title: ["Tai", "Tai"],

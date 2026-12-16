@@ -1,0 +1,216 @@
+import { drawFuji } from "./fujiArt";
+import { it, expect } from "vitest";
+import { Shift, fujiSource, caps, menu } from "./game";
+import {
+  ball,
+  bath,
+  compile,
+  projector,
+  taxi,
+  jewelry,
+  backpack,
+  highball,
+  fujiMenu,
+} from "./fuji";
+import { heroes } from "@/lib/sales";
+import { superRecipe } from "./ultimate";
+function setup() {
+  const s = new Shift(0, "fuji");
+  s.street = true;
+  s.time = 1;
+  s.spawn = Infinity;
+  s.random = () => 0.6;
+  s.equipStarter();
+  s.add(0);
+  const a = Object.assign(s.guests[0], {
+    x: s.p.x + 55,
+    y: s.p.y,
+    hp: 5000,
+    max: 5000,
+    speed: 0,
+  });
+  return { s, a, f: s.fuji };
+}
+it("keeps Fuji's cards and recipe exclusive", () => {
+  const { s } = setup();
+  expect(menu.length).toBe(caps.length);
+  expect(s.available([]).filter((i) => i >= ball)).toHaveLength(
+    fujiMenu.length,
+  );
+  expect(s.recipeBook).toContain(superRecipe(s));
+  for (const id of heroes.filter((h) => h !== "fuji"))
+    expect(new Shift(0, id).available([]).every((i) => i < ball)).toBe(true);
+});
+it("shoots nearby and lands threes on distant guests after travel", () => {
+  const { s, a, f } = setup();
+  s.add(0);
+  const far = Object.assign(s.guests[1], {
+    x: s.p.x + 290,
+    y: s.p.y,
+    hp: 5000,
+    speed: 0,
+  });
+  s.tick(0.016, 0, 0);
+  expect(s.shots.some((b) => b.basic === "basketball")).toBe(true);
+  expect(f.arcs[0].end.x).toBe(far.x);
+  expect(far.hp).toBe(5000);
+  s.time += 0.63;
+  f.tick(s, 0.01, fujiSource);
+  expect(far.hp).toBeLessThan(5000);
+  expect(a.hp).toBe(5000);
+});
+it("opens the phone, builds three programs and stops browsing when moving", () => {
+  const { s, f, a } = setup();
+  s.upgrades[compile] = 3;
+  for (const type of ["seek", "pixel", null]) {
+    s.time += 2;
+    f.tick(s, 2, fujiSource);
+    expect(f.phone).toBe(true);
+    if (type) expect(s.shots.at(-1)?.fujiItem).toBe(type);
+    else expect(a.hp).toBeLessThan(5000);
+  }
+  s.moving = true;
+  f.tick(s, 0.1, fujiSource);
+  expect(f.phone).toBe(false);
+});
+it("cycles drinks and rolls both wine outcomes", () => {
+  const { s, f } = setup();
+  s.time = 6;
+  f.tick(s, 0.01, fujiSource);
+  expect(f.tipsyUntil).toBe(12);
+  s.time = 16;
+  f.tick(s, 0.01, fujiSource);
+  expect(f.happyUntil).toBe(22);
+  s.time = 26;
+  f.tick(s, 0.01, fujiSource);
+  expect(f.sleepyUntil).toBe(29);
+  s.random = () => 0.1;
+  f.toast(s);
+  s.spotlight.tick(s);
+  expect(s.spotlight.active).toBe(true);
+});
+it("throws accessories and mugs, swings the bag and ignites the target", () => {
+  const { s, f, a } = setup();
+  for (const i of [jewelry, highball, backpack, projector]) s.upgrade(i);
+  f.tick(s, 0.01, fujiSource);
+  expect(s.shots.map((b) => b.fujiItem)).toEqual(["bracelet", "mug"]);
+  expect(f.bagUntil).toBeGreaterThan(s.time);
+  expect(a.burn?.source).toBe(fujiSource + 6);
+  s.time += 1.3;
+  f.tick(s, 0.01, fujiSource);
+  expect(s.shots.at(-1)?.fujiItem).toBe("ring");
+});
+it("rides in the initial direction, hits once and exits", () => {
+  const { s, a, f } = setup();
+  s.upgrade(taxi);
+  s.tick(0.02, 1, 0);
+  const x = s.p.x;
+  expect(s.hurt).toBeGreaterThan(0);
+  s.tick(0.02, -1, 0);
+  expect(s.p.x).toBeGreaterThan(x);
+  const hp = a.hp;
+  s.tick(0.02, -1, 0);
+  expect(a.hp).toBe(hp);
+  s.time += 1;
+  expect(f.drive(s, 1, 0)).toBeUndefined();
+});
+it("bath heals once, freezes the fight and retains the outfit", () => {
+  const { s, f } = setup();
+  f.shorts = true;
+  s.upgrade(bath);
+  expect(s.takeHit(80, 0.1, 0)).toBe(true);
+  expect(s.hp).toBe(70);
+  s.tick(1.7, 1, 0);
+  expect(s.time).toBe(1);
+  expect(f.hairDown && f.shorts).toBe(true);
+  s.takeHit(60, 0.1, 0);
+  expect(s.hp).toBe(10);
+  expect(f.soaking).toBe(0);
+});
+
+it("uses exactly one player image during taxi, bath and both post-bath outfits", () => {
+  const { s, f } = setup(),
+    body = {} as HTMLImageElement,
+    items = {} as HTMLImageElement;
+  const calls: unknown[][] = [];
+  const c = {
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    drawImage(...args: unknown[]) {
+      calls.push(args);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  function pose() {
+    calls.length = 0;
+    drawFuji(c, s, body, body, items, true);
+    expect(calls).toHaveLength(1);
+    return calls[0].slice(0, 3);
+  }
+  expect(pose()).toEqual([body, 0, 0]);
+  f.taxiUntil = 2;
+  expect(pose()).toEqual([items, 128, 64]);
+  s.time = 3;
+  f.soaking = 1;
+  expect(pose()).toEqual([items, 64, 128]);
+  f.soaking = 0;
+  f.hairDown = true;
+  expect(pose()).toEqual([body, 0, 256]);
+  f.shorts = true;
+  expect(pose()).toEqual([body, 0, 384]);
+});
+it("offers three branches and fires ten shots in the super", () => {
+  const { s, f } = setup();
+  s.level = 4;
+  s.xp = s.need;
+  s.tick(0.01, 0, 0);
+  expect(s.choosingPath).toBe(true);
+  expect(s.choices).toEqual(s.paths.map((x) => x.id));
+  s.pick(compile);
+  expect(f.path?.key).toBe("dev");
+  s.upgrades[compile] = s.upgrades[ball] = 2;
+  const move = s.spotlight.superMove;
+  expect(move.ready(s)).toBe(true);
+  move.begin(s);
+  for (let i = 0; i < 10; i++) {
+    s.time = move.started + 1.01 + 0.5 * i;
+    move.tick(s, 0);
+  }
+  expect(f.arcs).toHaveLength(10);
+});
+it("holds a three until release and locks the launch point and direction", () => {
+  const { s, f } = setup();
+  f.lob(s, { x: s.p.x - 130, y: s.p.y }, fujiSource, 1);
+  const shot = f.arcs[0];
+  s.time = 1.15;
+  s.p.x += 12;
+  f.tick(s, 0.15, fujiSource);
+  expect(shot.start.x).toBe(s.p.x);
+  expect(shot.released).toBe(false);
+  s.time = 1.21;
+  f.tick(s, 0.06, fujiSource);
+  expect(shot.released).toBe(true);
+  s.p.x += 15;
+  s.time = 1.31;
+  f.tick(s, 0.1, fujiSource);
+  expect(shot.start.x).toBe(s.p.x - 15);
+  expect(shot.face).toBe(-1);
+});
+it("hits exactly once as the bag swings forward", () => {
+  const { s, f, a } = setup();
+  s.upgrades[backpack] = 1;
+  a.x = s.p.x - 40;
+  f.tick(s, 0.01, fujiSource);
+  expect(f.bagFace).toBe(-1);
+  s.time = 1.27;
+  f.tick(s, 0.27, fujiSource);
+  expect(a.hp).toBe(5000);
+  s.time = 1.29;
+  f.tick(s, 0.02, fujiSource);
+  const hp = a.hp;
+  expect(hp).toBeLessThan(5000);
+  s.time = 1.5;
+  f.tick(s, 0.21, fujiSource);
+  expect(a.hp).toBe(hp);
+});
