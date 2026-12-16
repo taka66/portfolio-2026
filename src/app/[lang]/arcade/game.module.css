@@ -481,6 +481,7 @@
 }
 .venues {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-bottom: 8px;
 }

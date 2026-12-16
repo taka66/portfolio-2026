@@ -13,7 +13,8 @@ export function muneArt(name: string, look: MuneLook) {
 export const riff = toast + staffMenu.length,
   stir = riff + 1,
   vintage = riff + 2,
-  mv = riff + 3;
+  mv = riff + 3,
+  chai = riff + 4;
 export const muneSource = staffSource + staffMenu.length;
 export const muneMenu = [
   [
@@ -37,8 +38,14 @@ export const muneMenu = [
   [
     "MVカメラマン",
     "Music video shoot",
-    "大型カメラを担いで4秒間撮影。KawaとAsaが交互に音波を放ち、最後は二人で決める",
-    "Film for 4s. Kawa and Asa trade sound waves and hit the last chord together.",
+    "大型カメラを担いで4秒間撮影。KawaとAsaが交互に音波を放ち、Lv.3で最後に3人で範囲攻撃",
+    "Film for 4s. Kawa and Asa trade sound waves and finish with a trio blast at Lv.3.",
+  ],
+  [
+    "俺のマサラチャイ",
+    "My masala chai",
+    "携帯コンロでチャイを沸かす。1秒後、香りで周りの一般客を誘導。強化で範囲と時間がアップ",
+    "Brew chai on a portable stove. After 1s the aroma draws regular guests. Level up for wider, longer attraction.",
   ],
 ] as const;
 export const munePaths = [
@@ -87,6 +94,13 @@ type Pulse = Point & {
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
   car = new VintageCar();
+  pot?: Point & { start: number; end: number; radius: number };
+  private nextBrew = 0;
+  scent(g: Guest, time: number) {
+    const pot = this.pot;
+    if (pot && time >= pot.start + 1 && time < pot.end && g.kind !== 4 &&
+        Math.hypot(g.x - pot.x, g.y - pot.y) <= pot.radius) return pot;
+  }
   path?: (typeof munePaths)[number];
   framed = 0;
   bestShot = 0;
@@ -124,6 +138,23 @@ export class MuneSkills {
     if (full) s.spotlight.gain(s.time, 12);
   }
   throwFace = 1;
+
+  drunkenStep(s: Shift, outfit: MuneLook, reduce: boolean) {
+    if (
+      s.time >= s.traits.until ||
+      !s.moving ||
+      reduce ||
+      s.hurt > 0.62 ||
+      s.drinks.show ||
+      s.encore.cut ||
+      s.costume
+    )
+      return;
+    const look = s.drinks.getLook(s);
+    const row = look ? look + 1 : outfit === "plum" ? 1 : 0;
+    // The stagger takes one and a half normal strides. Keep the phase through throws.
+    return { row, frame: Math.floor((s.stride * 2) / Math.PI) % 6 };
+  }
 
   // Four walking frames, then idle, wind-up, release and recoil.
   body(s: Shift, reduce: boolean) {
@@ -192,6 +223,9 @@ export class MuneSkills {
     if (age < stage.count * beat) return;
     const right = stage.count++ % 2 === 1;
     const loud = stage.count === takes;
+    if (loud && level >= 3) {
+      s.floor.burst(s, stage, 230, 2.5, "FINAL CUT!", "#5dfbe0", muneSource + 3);
+    }
     if (loud && this.bestShot >= 5) {
       this.finaleUntil = t + 1.15;
       s.floor.burst(s, stage, 225, 3, "ALL CAST!", "#ffd94c", muneSource + 3);
@@ -228,6 +262,13 @@ export class MuneSkills {
   }
   tick(s: Shift, dt: number) {
     const { p, time: t, upgrades: u, guests } = s;
+    if (this.pot && t >= this.pot.end) this.pot = undefined;
+    if (u[chai] && t >= this.nextBrew && guests.some(g => g.hp > 0 && g.kind !== 4 && Math.hypot(g.x - p.x, g.y - p.y) <= 160 + u[chai] * 40)) {
+      this.pot = { x: p.x, y: p.y, start: t, end: t + 3 + u[chai], radius: 160 + u[chai] * 40 };
+      this.nextBrew = t + 13;
+      s.sound("stir");
+      s.fx(p, 30, "#ffcc80", "CHAI", 0.7);
+    }
     if (u[mv]) this.shoot(s, u[mv]);
     if (!u[riff] && !u[stir] && !this.pulses.length) return;
     const reach = 98 + u[riff] * 22;
@@ -345,8 +386,29 @@ export function drawMuneSkills(
   c: CanvasRenderingContext2D,
   s: Shift,
   reduce: boolean,
+  stove?: HTMLImageElement,
 ) {
-  const { wind: w, pulses } = s.mune;
+  const { wind: w, pulses, pot } = s.mune;
+  if (pot && stove) {
+    const age = s.time - pot.start;
+    c.save();
+    c.translate(Math.round(pot.x), Math.round(pot.y));
+    if (age >= 1) {
+      c.strokeStyle = "#ffcd8155";
+      c.setLineDash([4, 9]);
+      c.beginPath();
+      c.arc(0, 0, pot.radius, 0, Math.PI * 2);
+      c.stroke();
+      for (let i = 0; i < 3; i++) {
+        const f = reduce ? 0.4 : (age + i / 3) % 1;
+        c.fillStyle = "rgba(255,224,173," + (1-f) + ")";
+        for (let j = 0; j < 6; j++)
+          c.fillRect((i-1)*8 + Math.round(3*Math.sin(f*6+j*0.7)), -19-Math.round(f*20)-j*2, 3, 3);
+      }
+    }
+    c.drawImage(stove, -24, -32, 48, 48);
+    c.restore();
+  }
   if (s.mune.stage && s.mune.path?.key === "director") {
     const { x, y } = s.mune.stage;
     c.save();

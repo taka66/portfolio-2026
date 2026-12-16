@@ -2,7 +2,7 @@ import { toast } from "./staff";
 import { expect, it } from "vitest";
 import { Shift } from "./game";
 import { traitSource } from "./traits";
-import { round } from "./drinks";
+import { round, shirt } from "./drinks";
 
 function start(hero: "manager" | "staff" | "dj") {
   const s = new Shift(0, hero);
@@ -123,4 +123,32 @@ it("keeps drinks and counterattacks exclusive to Mune", () => {
     expect(s.traits.cups).toBe(0);
     expect(s.traits.counter(s)).toBe(false);
   }
+});
+
+it("announces drunken fist once and staggers for all six seconds in each outfit", () => {
+  const s = start("manager");
+  const { traits, mune } = s;
+  s.moving = true;
+  expect(traits.fistNotice(s.time)).toBe(false);
+  expect(mune.drunkenStep(s, "ivory", false)).toBeUndefined();
+  for (let i = 0; i < 3; i++) traits.sip(s);
+  expect(traits.fistNotice(s.time)).toBe(true);
+  s.time += 0.81;
+  expect(traits.fistNotice(s.time)).toBe(false);
+  s.throwing = 0.1;
+  for (let i = 0; i < 12; i++) {
+    s.stride = ((i + 0.1) * Math.PI) / 2;
+    expect(mune.drunkenStep(s, "ivory", false)).toEqual({ row: 0, frame: i % 6 });
+    expect(mune.drunkenStep(s, "plum", false)?.row).toBe(1);
+  }
+  for (const level of [1, 2]) {
+    s.upgrades[shirt] = level;
+    expect(mune.drunkenStep(s, "plum", false)?.row).toBe(level + 1);
+  }
+  expect(mune.drunkenStep(s, "plum", true)).toBeUndefined();
+  s.moving = false;
+  expect(mune.drunkenStep(s, "plum", false)).toBeUndefined();
+  s.moving = true;
+  s.time = traits.until;
+  expect(mune.drunkenStep(s, "plum", false)).toBeUndefined();
 });

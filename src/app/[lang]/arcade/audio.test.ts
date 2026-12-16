@@ -158,32 +158,18 @@ it("resumes normal battle music on the same beat and stays silent if loading fin
     mixer.music(g);
     expect(stop).toHaveBeenLastCalledWith(ctx.currentTime + 0.42);
     expect(mixer.track).toBe("club");
-    g.time = 7;
-    ctx.currentTime += 7;
-    g.fever = 4;
+    const starts = start.mock.calls.length;
+    for (const time of [7, 11, 16, 21, 35]) {
+      g.time = time;
+      ctx.currentTime += 4;
+      g.fever = time === 11 || time === 21 ? 0 : 4;
+      mixer.music(g);
+      expect(mixer.track).toBe("club");
+      expect(start).toHaveBeenCalledTimes(starts);
+    }
+    g.time = 510;
     mixer.music(g);
     expect(mixer.track).toBe("rush");
-    ctx.currentTime += 4;
-    g.time = 11;
-    g.fever = 0;
-    mixer.music(g);
-    expect(mixer.track).toBe("rush");
-    g.time = 14;
-    mixer.music(g);
-    expect(mixer.track).toBe("club");
-    g.time = 16;
-    g.fever = 4;
-    mixer.music(g);
-    expect(mixer.track).toBe("club");
-    g.time = 21;
-    g.fever = 0;
-    mixer.music(g);
-    expect(start).toHaveBeenLastCalledWith(0, 7);
-    g.time = 35;
-    g.fever = 4;
-    mixer.music(g);
-    expect(mixer.track).toBe("rush");
-    expect(start).toHaveBeenLastCalledWith(0, 0);
     expect(fetchAudio).toHaveBeenCalledTimes(5);
   } finally {
     vi.unstubAllGlobals();

@@ -48,8 +48,8 @@ export const fittings = [
     ja: "業務用ビールサーバー",
     en: "Beer tap",
     detail: [
-      "店内のビール噴射が往復。戻りも客に命中",
-      "Bar beer waves sweep back for a second hit",
+      "店員から次の一杯をもらえるまでの時間を32秒から20秒に短縮",
+      "Shorten the wait between drinks from 32s to 20s",
     ],
   },
   {
@@ -135,7 +135,7 @@ export const djUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("tour");
 export const labels = [
   ["店内", "BAR"],
-  ["駅前横丁", "ALLEY"],
+  ["立ち飲み居酒屋", "IZAKAYA"],
   ["地下クラブ", "CLUB"],
   ["ハシゴ酒", "TOUR"],
 ] as const;

@@ -1,3 +1,4 @@
+import { Owner } from "./owner";
 import { gem, bigGem, magnet, heart } from "./itemArt";
 import { drawHouse, checkout } from "./house";
 import { calls, drawBossScene } from "./holdout";
@@ -22,8 +23,8 @@ import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
 import { corn, drawKawa, drawShow } from "./kawa";
 import { drawCar, drawExhaust, drawCarBlast } from "./car";
-import { drawBand, drawCamera } from "./musicVideo";
-import { drawMuneSkills, muneArt, type MuneLook } from "./mune";
+import { chordPose, drawBand, drawCamera } from "./musicVideo";
+import { drawMuneSkills, mv, muneArt, type MuneLook } from "./mune";
 import { drawDjSkills } from "./djSkills";
 import { projectile, flyingCap } from "./projectiles";
 import {
@@ -46,9 +47,13 @@ import { grade, comboWindow, milestones, sssTarget } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
-import { drawRegular } from "./regulars";
-import { guestFrame } from "./guests";
+import { bartender, drawFeedback } from "./counter";
+import { drawRegular, regularSize } from "./regulars";
+import { guestFrame, roles } from "./guests";
 import { jersey } from "./walk";
+import { drawPatron, drawDrinkers } from "./izakaya";
+import { drawKai, drawKitchen } from "./kai";
+import { drawRiver } from "./riverside";
 import { street, loadSigns } from "./street";
 import { booth, regulars } from "./night";
 import { spiceRadius, pour, spice, round } from "./drinks";
@@ -57,20 +62,24 @@ import { Shift, W, H, clamp, orbit } from "./game";
 export async function art(
   withClub = false,
   staffLook?: StaffLook,
-  bossArt: Shift["bossArt"] = "holdout",
+  bossArt: Shift["bossArt"] = "owner",
   kawa = false,
   asa = false,
   muneLook: MuneLook = "ivory",
   ten = false,
   fuji = false,
+  tenHoodie = false,
+  river = false,
 ) {
   loadSigns();
-  const [hoodie, mohawk, backbar, ...images] = await Promise.all(
+  const [hoodie, mohawk, backbar, chord, stove, ...images] = await Promise.all(
     [
       "hoodie",
       "mohawk",
       "backbar",
-      "room",
+      "final-chord",
+      "chai",
+      river ? "riverside" : bossArt === "kai" ? "izakaya" : "room",
       muneArt("mune-walk", muneLook),
       "stride",
       "manager",
@@ -83,7 +92,7 @@ export async function art(
       ...(fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
-          ? ["ten-drag", "ten-summon", "ten-parade", "ten-wardrobe"]
+          ? ["ten-drag", "ten-summon", "ten-parade", tenHoodie ? "ten-hoodie" : "ten-wardrobe"]
           : asa
             ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
             : kawa
@@ -91,13 +100,14 @@ export async function art(
               : staffLook
                 ? ["megu-fever", "megu-luck"]
                 : [
+                    "mune-drunken",
                     muneArt("mune-transform", muneLook),
                     "mune-mv",
                     "asa",
                     "kawa",
                     muneArt("mune-car", muneLook),
                   ]),
-      bossArt,
+      bossArt === "owner" ? "owner-boss" : bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
       fuji
@@ -130,7 +140,7 @@ export async function art(
       return img;
     }),
   );
-  return { hoodie, mohawk, backbar, images };
+  return { hoodie, mohawk, backbar, chord, stove, images, muneLook };
 }
 export type Stick = {
   id: number;
@@ -154,13 +164,14 @@ export function draw(
   watchDj = false,
 ) {
   const { images } = artSet;
+  const p = s.p;
   const props = images[images.length - 1];
   const { width: w, height: h } = c.canvas;
   const zoom = Math.max(w / 1150, h / 790, Math.min(w, h) / 465);
   const vw = w / zoom,
     vh = h / zoom;
   const left = clamp(s.p.x - vw / 2, -145, W + 145 - vw),
-    headroom = s.street
+    headroom = s.street && !s.izakaya
       ? 0
       : Math.min(78, vh * 0.19) * clamp((320 - s.p.y) / 180, 0, 1),
     top = clamp(s.p.y - vh / 2 - headroom, -170, H + 70 - vh);
@@ -201,7 +212,7 @@ export function draw(
   rect(left - 10, top - 10, vw + 20, vh + 20, ink);
   c.imageSmoothingEnabled = false;
   c.drawImage(
-    s.street
+    s.river || s.izakaya ? images[0] : s.street
       ? street()
       : s.floor.club
         ? images[9]
@@ -212,6 +223,10 @@ export function draw(
     H + 246,
   );
   c.imageSmoothingEnabled = false;
+  const bossSheet = images[images.length - (s.isStaff ? 9 : 6)];
+  if (s.izakaya && !s.finale)
+    drawKitchen(c, s, bossSheet, reduce, en);
+  if (s.izakaya) drawDrinkers(c,bossSheet,artSet.hoodie,s.time,reduce);
   const trip = s.hasTables && !s.isDj ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
     drawBarCrew(
@@ -220,7 +235,7 @@ export function draw(
       beats,
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
-      !!trip || s.isDj,
+      !!trip || s.isDj || s.time - s.counter.mistake < 1.9,
       s.time,
       watchDj,
       images[8],
@@ -231,7 +246,8 @@ export function draw(
     if (s.isStaff || s.isDj) drawServiceMune(c, images, s.time, s.isDj, reduce);
   }
   const e = s.encore;
-  if (!s.street && !s.floor.club) {
+  if (s.river) drawRiver(c, s, reduce);
+  if (s.hasTables) {
     rect(
       left,
       top,
@@ -251,7 +267,7 @@ export function draw(
     }
   }
   dimRoom(c, s);
-  drawFloor(c, s, reduce, en);
+  if (!s.river) drawFloor(c, s, reduce, en);
   if (s.floor.club && !s.finale)
     drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
@@ -281,8 +297,17 @@ export function draw(
     if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
     if (!s.isDj) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
+    drawFeedback(c, s, artSet.chord, reduce);
+    const host = s.time >= s.counter.nextDrink && bartender(s, reduce);
+    if (host) projectile(c, props, "shot", 25, host.x, -38);
+    const drink = s.counter.served;
+    if (drink) {
+      const f = Math.min(1, (s.time - drink.start) / 0.55);
+      projectile(c, props, "shot", 30, drink.x + (p.x - drink.x) * f,
+        -42 + (p.y + 21) * f - (reduce ? 0 : 24 * Math.sin(Math.PI * f)));
+    }
   }
-  if (!s.street && s.time >= e.nextHeal && s.hp < s.maxHp) {
+  if (!s.river && !s.street && s.time >= e.nextHeal && s.hp < s.maxHp) {
     heart(c, 380, 40);
     text("+20 HP", 380, 26, mint);
   }
@@ -305,7 +330,7 @@ export function draw(
     projectile(c, props, "shot", 36, x, y);
   }
   const n = s.night,
-    ready = s.time >= n.djReady;
+    ready = !s.river && s.time >= n.djReady;
   if (n.beats) {
     rect(left, top, vw, vh, n.beats % 2 ? "#09bda422" : "#9837ff22");
     for (let i = 0; i < 24; i++)
@@ -317,6 +342,7 @@ export function draw(
         i % 2 ? pink : mint,
       );
   }
+  if (!s.river) {
   circle(booth.x, booth.y, s.djRadius, ready ? mint : "#39264577", 3);
   circle(booth.x, booth.y, 26, ink, 14);
   circle(booth.x, booth.y, 25, ready ? mint : gold, 1);
@@ -326,6 +352,7 @@ export function draw(
     booth.y + 5,
     ready ? mint : gold,
   );
+  }
   drawWine(c, s.specials, reduce);
   const radius = spiceRadius(s.upgrades[spice]);
   if (radius) aroma(c, s.p.x, s.p.y, radius, reduce ? 0 : s.time);
@@ -381,7 +408,10 @@ export function draw(
       if ((s.mune.stage.x - x) * dir < -5) c.scale(-1, 1);
       c.translate(0, -bob);
       if (flash) c.globalAlpha = 0.55;
-      drawCamera(c, s, reduce, images[images.length - 10]);
+      const age = s.time - s.mune.stage.start;
+      if (s.upgrades[mv] >= 3 && age >= 3.25)
+        chordPose(c, artSet.chord, 0, age - 3.25, reduce);
+      else drawCamera(c, s, reduce, images[images.length - 10]);
       c.restore();
       return;
     }
@@ -399,6 +429,26 @@ export function draw(
           images[images.length - 2],
           (action % 4) * 96,
           Math.floor(action / 4) * 96,
+          96,
+          96,
+          -size / 2,
+          -size * 0.64,
+          size,
+          size,
+        );
+        c.restore();
+        return;
+      }
+    }
+    // Keep the footwork continuous during automatic bottle fire.
+    if (id < 4 && s.id === "manager") {
+      const stagger = s.mune.drunkenStep(s, artSet.muneLook, reduce);
+      if (stagger) {
+        if (flash) c.globalAlpha = 0.48;
+        c.drawImage(
+          images[images.length - 12],
+          stagger.frame * 96,
+          stagger.row * 96,
           96,
           96,
           -size / 2,
@@ -540,7 +590,6 @@ export function draw(
     );
     c.restore();
   }
-  const p = s.p;
   if (!reduce)
     for (const f of e.flights) {
       const t = s.time - f.born;
@@ -552,7 +601,8 @@ export function draw(
       );
       c.rotate(t * 12);
       c.translate(-f.x, -f.y);
-      if (f.dj) drawFloorDj(c, images, 9, f.x, f.y, 110, 1, false, true);
+      if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
+      else if (f.dj) drawFloorDj(c, images, 9, f.x, f.y, 110, 1, false, true);
       else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
@@ -567,10 +617,8 @@ export function draw(
     if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
     const isDj = s.floor.club && g === s.finale;
-    const size = g.special
-      ? g.special.type === "hoodie"
-        ? 86
-        : 70
+    const size = g.special instanceof Owner ? 112 : g.special
+      ? regularSize(g, g.special)
       : isDj
         ? 110
         : g === s.finale
@@ -607,7 +655,17 @@ export function draw(
       c.rotate(sway * 0.19);
       c.translate(-g.x, -g.y - size * 0.32);
     }
-    if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
+    if (s.kai && g === s.finale) drawKai(c,s,g,bossSheet,reduce);
+    else if (g.special instanceof Owner) g.special.draw(c,g,bossSheet,reduce);
+    else if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
+    else if (g.patron!==undefined) {
+      const sipping=g.toastAt!==undefined && s.time>=g.toastAt;
+      const frame=sipping?(reduce || s.time-g.toastAt!<0.3?2:3):Math.floor(step)%2;
+      c.save();
+      if(g.flash>0)c.globalAlpha=0.65;
+      drawPatron(c,bossSheet,g.patron,frame,g.x,g.y-6,g.x<p.x?1:-1,size);
+      c.restore();
+    }
     else if (isDj)
       drawFloorDj(
         c,
@@ -651,7 +709,7 @@ export function draw(
       );
       if (big && g !== s.finale && g !== s.overtime?.boss)
         text(
-          regulars[g.regular ?? -1]?.[+en] ?? "VIP",
+          g.special && g.role !== undefined ? roles[g.role][+en] : regulars[g.regular ?? -1]?.[+en] ?? "VIP",
           g.x,
           g.y - size * 0.64 - 15,
           gold,
@@ -738,7 +796,8 @@ export function draw(
         ready ? gold : "#d77452",
       );
     }
-    text(en ? "DRUNKEN FIST" : "酔拳", p.x, p.y - 62, gold, 14);
+    if (traits.fistNotice(s.time))
+      text(en ? "DRUNKEN FIST!" : "酔拳！", p.x, p.y - 58, gold, 20);
   }
   if (s.mune.stage)
     drawBand(
@@ -748,12 +807,13 @@ export function draw(
       images[images.length - 9],
       images[images.length - 8],
       reduce,
+      s.upgrades[mv] >= 3 ? artSet.chord : undefined,
     );
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   if (s.isAsa) grooves(c, s, reduce);
   else if (!s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
-    drawMuneSkills(c, s, reduce);
+    drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
   circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
@@ -843,7 +903,15 @@ export function draw(
       props,
       reduce,
     );
-  else if (s.isAsa)
+  else if (s.isAsa && s.time >= s.asa.duetFinale && s.time < s.asa.duetEnd && s.time - s.asa.duetFinale < 0.76) {
+    for (const row of [1, 2]) {
+      c.save();
+      c.translate(p.x - (row === 1 ? 52 : 0), p.y);
+      if (row === 2) c.scale(-1, 1);
+      chordPose(c, artSet.chord, row, s.time - s.asa.duetFinale, reduce);
+      c.restore();
+    }
+  } else if (s.isAsa)
     drawAsa(
       c,
       s,
@@ -1422,7 +1490,7 @@ export function draw(
   if (s.finale && (s.intro || e.finish)) {
     drawBossScene(
       c,
-      images[images.length - (s.isStaff ? 9 : 6)],
+      bossSheet,
       s.bossArt,
       s.bossScene,
       e.finish || s.intro,
@@ -1462,8 +1530,8 @@ export function draw(
     text(
       s.holdout?.second && boss === s.finale
         ? en
-          ? "The Holdout / SIDE B"
-          : "帰らない幹事・熱唱中"
+          ? "Owner / ELECTRIC"
+          : "オーナー・エレキ全開"
         : title,
       vw / 2,
       24,
@@ -1619,6 +1687,15 @@ export function draw(
       "#411746",
       16,
     );
+  }
+  if (s.mune.stage || s.time < s.asa.duetEnd) {
+    const filming = !!s.mune.stage;
+    const y = (boss && boss.hp > 0) || s.floor.receiptUntil > s.time ? 115 : 58;
+    const width = Math.min(vw - 16, 286);
+    rect((vw - width) / 2, y - 17, width, 24, "#100d23ef");
+    text(filming ? (en ? "REC  Mune films Kawa × Asa" : "REC  Mune撮影中  Kawa × Asa")
+      : (en ? "LIVE  Kawa × Asa" : "深夜の共作  Kawa × Asa"),
+      vw / 2, y, filming ? "#ff92ae" : mint, Math.min(14, width / 20));
   }
   if (s.isFuji)
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);

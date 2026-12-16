@@ -1,6 +1,4 @@
 import { grazeCooldown } from "@/lib/sales";
-import { equipment } from "./ledger";
-import { beerWave } from "./barEffects";
 import type { Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 
@@ -164,11 +162,11 @@ export class Floor {
       this.burst(s, s.p, 135, 1, "BEAT!", "#3affe2");
       s.sound("bass");
     }
+    if (s.hasTables || s.river) return;
     if (t >= this.nextEvent) {
       this.event++;
       this.start = t;
-      this.nextEvent =
-        t + (this.club ? 8 : s.street ? 13 : Math.max(10, 19 - t / 60));
+      this.nextEvent = t + (this.club ? 8 : 13);
       this.lane = clamp(
         this.club ? s.p.x : s.p.y,
         60,
@@ -177,8 +175,8 @@ export class Floor {
       s.sound("bell");
     }
     const age = t - this.start;
-    if (this.start >= 0 && age >= 1.65 && age < this.sweepEnd(s)) {
-      const pass = this.event * 2 + Number(age >= 3.65);
+    if (this.start >= 0 && age >= 1.65 && age < 3.65) {
+      const pass = this.event;
       const front = this.front(t);
       for (const g of s.guests) {
         if (g.hp <= 0 || g.swept === pass || !this.inside(g, front)) continue;
@@ -195,9 +193,6 @@ export class Floor {
         } else s.encore.slow = t + 0.38;
       }
     }
-  }
-  sweepEnd(s: Shift) {
-    return s.hasTables && s.owned & equipment.beer ? 5.65 : 3.65;
   }
   front(t: number) {
     const f = 1 - Math.abs((t - this.start - 3.65) / 2);
@@ -251,7 +246,7 @@ export function drawFloor(
         }
   }
   const age = t - f.start;
-  if (age >= 0 && age < f.sweepEnd(s)) {
+  if (!s.hasTables && age >= 0 && age < 3.65) {
     if (f.club) c.transform(0, 1, 1, 0, 0, 0);
     const y = f.lane,
       w = f.club ? H : W,
@@ -261,24 +256,23 @@ export function drawFloor(
     c.fillStyle = color;
     for (let x = 0; x < w; x += 25)
       for (const side of [-42, 40]) c.fillRect(x, y + side, 16, 2);
-    if (!s.street && !f.club && age < 1.65) {
-      c.fillStyle = "#ffe378";
-      for (let i = 0; i < w; i += 72) {
-        const x =
-          i +
-          (f.event % 2 ? 1 : -1) * (reduce ? 0 : Math.floor(age * 100) % 72);
-        for (let j = -2; j <= 2; j++)
-          c.fillRect(
-            x - Math.abs(j) * 4 * (f.event % 2 ? 1 : -1),
-            y + j * 4,
-            6,
-            4,
-          );
-      }
-    }
     if (age >= 1.65) {
       const x = f.front(t);
-      if (s.street) {
+      if (s.izakaya) {
+        c.fillStyle="#291527";
+        c.fillRect(x-42,y-18,84,38);
+        c.fillStyle="#bb6941";
+        c.fillRect(x-40,y-16,80,9);
+        c.fillRect(x-40,y+10,80,8);
+        for (const offset of [-30,-8,14]){
+          c.fillStyle="#ffbf35";
+          c.fillRect(x+offset,y-36,16,20);
+          c.fillStyle="#fff8dc";
+          c.fillRect(x+offset-1,y-38,18,6);
+        }
+        c.fillStyle="#12122b";
+        for (const offset of [-32,22]) c.fillRect(x+offset,y+20,11,8);
+      } else if (s.street) {
         c.fillStyle = "#261531";
         c.fillRect(x - 44, y - 25, 88, 50);
         c.fillStyle = color;
@@ -289,15 +283,7 @@ export function drawFloor(
         c.fillRect(x - 11, y - 14, 22, 28);
         for (const j of [-19, 12])
           c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
-      } else if (!f.club)
-        beerWave(
-          c,
-          x,
-          y,
-          Boolean(f.event % 2) !== age >= 3.65 ? 1 : -1,
-          reduce ? 0 : t,
-        );
-      else
+      } else
         for (let i = 0; i < 12; i++) {
           c.fillStyle = i % 2 ? color : "#fff";
           c.fillRect(x + Math.sin(i * 5) * 24 - 13, y - 41 + i * 7, 26, 7);
@@ -313,17 +299,7 @@ export function drawFloor(
       c.textAlign = "center";
       c.font = "bold 14px sans-serif";
       c.fillText(
-        (f.club
-          ? en
-            ? "STEP IN"
-            : "光に乗れ"
-          : s.street
-            ? en
-              ? "TAXI"
-              : "タクシー"
-            : en
-              ? "BEER"
-              : "ビール噴射") +
+        (f.club ? (en ? "STEP IN" : "光に乗れ") : s.izakaya ? en ? "CART" : "配膳台車" : en ? "TAXI" : "タクシー") +
           (f.club ? (f.event % 2 ? " ↓" : " ↑") : f.event % 2 ? " →" : " ←"),
         x,
         yy + 4,

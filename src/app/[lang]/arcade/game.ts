@@ -1,3 +1,7 @@
+import { Owner } from "./owner";
+import { addPatrons, type Patron } from "./izakaya";
+import { Kai } from "./kai";
+import type { Riverside } from "./riverside";
 import { Fuji, ball, fujiMenu, fujiPaths, bath } from "./fuji";
 import {
   Ten,
@@ -38,6 +42,7 @@ import {
 } from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
+import { Counter } from "./counter";
 import { Regular } from "./regulars";
 import { counts, firstExtra, profiles, extraSkins } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
@@ -62,6 +67,7 @@ import {
   muneSource,
   vintage,
   mv,
+  chai,
   riff,
   stir,
 } from "./mune";
@@ -97,6 +103,7 @@ export const kawaSource = traitSource + 1;
 export const asaSource = kawaSource + kawaMenu.length;
 export const tenSource = asaSource + asaMenu.length;
 export const fujiSource = tenSource + tenMenu.length;
+export const fireSource = fujiSource + fujiMenu.length;
 export const crew = {
   fuji: { hp: 100, speed: 150, power: 16, delay: 0.68 },
   ten: { hp: 98, speed: 158, power: 15, delay: 0.69 },
@@ -361,6 +368,8 @@ export function finishes(levels: readonly number[], id: number, amount = 1) {
 }
 export type Point = { x: number; y: number };
 export type Guest = Point & {
+  patron?: Patron;
+  toastAt?: number;
   special?: Regular;
   vip?: boolean;
   swept?: number;
@@ -520,7 +529,8 @@ export class Shift {
     return this.hero === crew.staff;
   }
   traits = new Traits();
-  totals = Array(fujiSource + fujiMenu.length).fill(0) as number[];
+  river?: Riverside;
+  totals = Array(fireSource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -615,6 +625,7 @@ export class Shift {
     );
   }
 
+  counter = new Counter();
   floor = new Floor();
   specials = new Specials();
   infusions = new Infusions();
@@ -646,14 +657,16 @@ export class Shift {
   spawn = 0;
   boss = 0;
   holdout?: Holdout;
-  queenSecond = false;
+  kai?: Kai;
+  get izakaya() { return this.street && !this.floor.tour; }
   get bossArt() {
     if (this.floor.club || this.floor.tour) return "tai-boss" as const;
-    return this.street ? ("queen" as const) : ("holdout" as const);
+    if (this.hasTables) return "owner" as const;
+    return this.street ? ("kai" as const) : ("holdout" as const);
   }
   get bossScene() {
     if (this.encore.finish) return 2;
-    return this.holdout?.second || this.queenSecond || this.djSet.repeat
+    return this.holdout?.second || this.kai?.second || this.djSet.repeat
       ? 1
       : 0;
   }
@@ -666,15 +679,22 @@ export class Shift {
         ? ["もう一曲だけ！", "ENCORE!"]
         : ["泥酔DJ", "DJ LAST CALL"];
     return this.street
-      ? ["終電を止める女王", "Midnight Queen"]
-      : ["帰らない幹事", "The Holdout"];
+      ? this.kai?.second ? ["Kai・人形使い", "Kai / Puppeteer"] : ["Kai・立ち飲み店員", "Kai / Izakaya"]
+      : this.hasTables ? ["オーナー", "Owner"] : ["帰らない幹事", "The Holdout"];
   }
   nextMic = 10;
   private nextRegular = 35;
   private regularIndex = 0;
+  private patronIndex = 0;
+  private promoteRegular(g: Guest, index: 0 | 1) {
+    g.role = firstExtra + index;
+    g.skin = profiles[g.role].skin;
+    g.special = new Regular(extraSkins.get(g.skin)!);
+    return profiles[g.role].name;
+  }
   private spawnRegular() {
     const index = this.regularIndex++;
-    const role = firstExtra + (index % 2);
+    const role = firstExtra + (this.izakaya ? 1 : index % 2);
     const profile = profiles[role];
     const type = extraSkins.get(profile.skin)!;
     this.add(2);
@@ -739,6 +759,8 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.river && this.time < this.river.fedUntil ? 1.2 : 1) *
+      (this.time < this.counter.boostedUntil ? 1.2 : 1) *
       (this.time < this.fuji.happyUntil ? 1.3 : 1) *
       (this.time < this.staff.rageUntil ? 1.5 : 1) *
       (this.time < this.traits.until ? 1.24 : 1 + 0.06 * this.traits.cups) *
@@ -806,7 +828,7 @@ export class Shift {
     return this.hasTables && this.time >= 360;
   }
   get hasTables() {
-    return !this.street && !this.floor.club;
+    return !this.river && !this.street && !this.floor.club;
   }
   add(kind: number, angle = this.random() * Math.PI * 2) {
     const elite = kind === 4;
@@ -880,10 +902,14 @@ export class Shift {
   damage(g: Guest, power: number, source = 0) {
     if (g.hp <= 0 || (this.intro > 0 && this.djSet.repeat && g === this.finale))
       return;
-    const crit = this.random() < 0.12 || this.floor.critical;
-    this.floor.critical = false;
+    if (g === this.finale && this.kai &&
+      (this.time < this.kai.changed + 0.9 || (!this.kai.second && g.hp <= g.max/2))) return;
+    const crit = source !== fireSource && (this.random() < 0.12 || this.floor.critical);
+    if (source !== fireSource) this.floor.critical = false;
     const amount = Math.round(power * (crit ? 2 : 1));
-    const dealt = Math.min(g.hp, amount);
+    const dealt = this.kai && g === this.finale && !this.kai.second
+      ? Math.min(Math.max(0,g.hp-g.max/2),amount) : Math.min(g.hp,amount);
+    if (!dealt) return;
     this.totals[source] += dealt;
     if (this.time < this.windowEnd) {
       this.damageSum += dealt;
@@ -894,7 +920,7 @@ export class Shift {
       this.hitStop = Math.max(this.hitStop, 0.038);
       this.nextImpact = this.time + 0.65;
     }
-    g.hp -= amount;
+    g.hp -= this.kai && g === this.finale ? dealt : amount;
     g.flash = 0.09;
     if (crit) this.sound("crit");
     let hit = g.lastHit;
@@ -1013,7 +1039,7 @@ export class Shift {
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
     this.sound("glass");
     if (!this.fever)
-      this.hype += (this.chain >= 6 ? 6 : 4) / (1 + this.time / 115);
+      this.hype += (this.chain >= 6 ? 2 : 1.25) / (1 + this.time / 115);
     if (this.hype >= 100) {
       this.hype = 0;
       const manager = this.hero === crew.manager;
@@ -1036,6 +1062,7 @@ export class Shift {
       this.shake = 0.24;
       this.vault.drop(g, this.time, g === this.finale ? 0.95 : this.random());
       if (g === this.finale) {
+        if(this.kai) {this.kai.attacks=[];this.kai.locked=this.kai.slowed=0;}
         this.encore.finish = 1.25;
         this.hazards = this.hazards.filter((h) => !h.call);
         this.hurt = Math.max(this.hurt, 0.8);
@@ -1117,6 +1144,7 @@ export class Shift {
     if (this.hero === crew.manager) {
       featured[2] = [riff, 0, 1];
       featured[3] = [0, riff, fizz];
+      featured[4] = [1, chai, wine];
       featured[5] = [0, 2, stir];
       featured[7] = [vintage, mule, spice];
       featured[8] = [mv, 0, 3];
@@ -1377,13 +1405,13 @@ export class Shift {
     }
     if (this.holdout?.change(this, reduce)) return;
     if (
-      this.bossArt === "queen" &&
-      !this.queenSecond &&
+      this.kai &&
+      !this.kai.second &&
       this.finale &&
       this.finale.hp > 0 &&
       this.finale.hp <= this.finale.max / 2
     ) {
-      this.queenSecond = true;
+      this.kai.change(this.time);
       this.intro = reduce ? 0.85 : 1.45;
       this.nextMic = this.time + 0.55;
       this.hazards.length = 0;
@@ -1420,6 +1448,8 @@ export class Shift {
       x = ride.x;
       y = ride.y;
     }
+    const locked = this.kai && this.time < this.kai.locked;
+    if (locked) x = y = 0;
     const throttle = ride
       ? 2.25
       : this.time < this.fuji.sleepyUntil
@@ -1433,6 +1463,7 @@ export class Shift {
               : 1;
     const speed =
       (throttle *
+        (this.kai && this.time < this.kai.slowed ? 0.45 : 1) *
         (this.isDj && this.time < this.spotlight.rest ? 0.78 : 1) *
         (this.time < this.encore.slow ? 0.28 : 1) *
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
@@ -1449,7 +1480,7 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    const dash = this.isAsa ? this.asa.smashStep(this.time) : undefined;
+    const dash = this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
     const dx = dash ? dash.x : (x * forward - y * side) * speed;
     const dy = dash ? dash.y : (y * forward + x * side) * speed;
     const oldX = p.x,
@@ -1473,12 +1504,18 @@ export class Shift {
     if (this.canTalk) this.banter.tick(clockStep);
     this.night.tick(this, clockStep);
     this.floor.tick(this);
+    if (this.river?.tick(this, dt, fireSource)) return;
+    if (this.counter.tick(this, reduce)) return;
     this.overtime?.tick(this, this.time - duration);
-    if (this.time === dt) for (let i = 0; i < 5; i++) this.add(0, i * 1.256);
+    if (this.time === dt) for (let i = 0; i < 5; i++) {
+      this.add(0, i * 1.256);
+      if(this.izakaya)this.guests[this.guests.length-1].patron=([0,1,0,2,3] as const)[i];
+    }
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
       const t = this.time,
         roll = this.random();
+      let arrivals=1;
       if (
         t >= this.nextRegular &&
         !this.encore.cut &&
@@ -1486,22 +1523,23 @@ export class Shift {
         !this.guests.some((g) => g.special && g.hp > 0)
       )
         this.spawnRegular();
-      else
-        this.add(
-          t > 45 && roll < 0.18
+      else {
+        const kind = t > 45 && roll < 0.18
             ? 2
             : t > 15 && roll < 0.4
               ? 1
               : t > 80 && roll > 0.75
                 ? 3
-                : 0,
-        );
+                : 0;
+        if (this.izakaya) arrivals=addPatrons(this,kind,this.patronIndex++);
+        else this.add(kind);
+      }
       if (t % 45 > 37 && t > 60 && this.guests.length < 156) {
         this.add(0);
         if (t > 240) this.add(1);
       }
       this.spawn =
-        (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
+        arrivals * (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
         (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
     }
     if (this.time >= [90, 210, 360, 480, 560][this.boss]) {
@@ -1511,14 +1549,20 @@ export class Shift {
       if (this.boss === 5) {
         const boss = this.guests[this.guests.length - 1];
         this.finale = boss;
-        if (this.hasTables) this.holdout = new Holdout();
+        if (this.izakaya) {
+          this.counter.served = undefined;
+          this.kai = new Kai();
+          this.kai.next = this.time + 0.55;
+          this.hazards.length = 0;
+        }
+        if (this.hasTables) {
+          this.holdout = new Holdout();
+          boss.special = new Owner();
+          this.hazards.length = 0;
+        }
         boss.skin = this.street ? 15 : 13;
-        // Include the 25% encore in the normal 51,000 HP budget.
-        boss.hp = boss.max = this.floor.club
-          ? 40800
-          : this.anniversary
-            ? 63750
-            : 51000;
+        const base = this.hasTables ? 74000 : this.izakaya ? 80000 : 51000;
+        boss.hp = boss.max = this.floor.club ? 40800 : base * (this.anniversary ? 1.25 : 1);
         if (this.floor.club) {
           boss.x = W / 2;
           boss.y = 90;
@@ -1534,10 +1578,17 @@ export class Shift {
         this.nextMic = this.time + 0.65;
         return;
       }
-      this.night.announce(this, regulars[this.boss - 1]);
-      this.banter.start(lead(this), this.boss - 1);
+      if (this.hasTables && (this.boss === 2 || this.boss === 4)) {
+        const guest = this.guests[this.guests.length - 1];
+        this.night.announce(this, this.promoteRegular(guest, this.boss === 2 ? 1 : 0));
+      } else {
+        this.night.announce(this, regulars[this.boss - 1]);
+        this.banter.start(lead(this), this.boss - 1);
+      }
       this.nextMic = this.time;
     }
+    if (this.kai && this.finale && this.finale.hp > 0 && !this.encore.cut &&
+        this.kai.tick(this,this.finale)) return;
     // Commit to a location before the throw. Killing the guest won't erase a flying mic.
     if (this.floor.club) {
       this.djSet.tick(this, dt);
@@ -1545,7 +1596,7 @@ export class Shift {
         return;
     }
     if (
-      !(this.floor.club && this.finale) &&
+      !(this.floor.club && this.finale) && !this.kai &&
       !this.encore.cut &&
       this.time >= this.nextMic
     ) {
@@ -1922,7 +1973,14 @@ export class Shift {
       const d = dist(g, p) || 1;
       this.encore.act(this, g, d);
       const specialHit = g.special?.tick(this, g, dt) ?? 0;
-      const acting = g.special && g.special.action !== "walk";
+      if(g.toastAt!==undefined && this.time>=g.toastAt+0.65 && !this.encore.cut){
+        g.toastAt=undefined;
+        g.hp=Math.min(g.max,g.hp+Math.ceil(g.max*0.15));
+        g.speed*=1.15;
+        this.fx(g,18,"#ffcf71","乾杯!",0.45);
+      }
+      const acting = (g.toastAt!==undefined && this.time>=g.toastAt) || (g.special && g.special.action !== "walk") ||
+        (g === this.finale && this.kai && (this.time < this.kai.changed + 0.9 || d < (this.kai.second ? 160 : 92)));
       const rush = (this.time + g.seed) % 3.6;
       const speed =
         (this.isAsa ? this.asa.slow(this, d, g.kind === 4) : 1) *
@@ -1942,12 +2000,13 @@ export class Shift {
         g.speed *
         dt *
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);
+      const goal = this.mune.scent(g, this.time) ?? p;
       let a =
-        Math.atan2(p.y - g.y, p.x - g.x) +
+        Math.atan2(goal.y - g.y, goal.x - g.x) +
         (g.kind === 3 || g.skin === 9 || g.skin === club
           ? 0.8 * Math.sin(this.time * 4 + g.seed)
           : 0);
-      if (this.hasTables) a = approach(g, p, g.r, a, this.toppled);
+      if (this.hasTables) a = approach(g, goal, g.r, a, this.toppled);
       g.step =
         (g.step + Math.min(dt * 10, speed / (g.kind === 4 ? 12 : 7))) % 4;
       g.x += speed * Math.cos(a);

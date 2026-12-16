@@ -7,6 +7,7 @@ import {
   stir,
   vintage,
   mv,
+  chai,
   muneSource,
 } from "./mune";
 
@@ -30,9 +31,10 @@ function advance(s: Shift, n: number) {
     s.mune.tick(s, 1 / 60);
   }
 }
-it("features Mune's skills at levels three and five and keeps them exclusive", () => {
+it("features Mune's skills at their featured levels and keeps them exclusive", () => {
   for (const [id, level] of [
     [riff, 3],
+    [chai, 4],
     [stir, 5],
     [vintage, 7],
     [mv, 8],
@@ -322,4 +324,30 @@ it("upgrades the vintage car only on turns and protects the driver after three d
   expect(car.riding).toBe(false);
   expect(car.blast).toBeDefined();
   expect(s.hp).toBe(s.maxHp);
+});
+
+it.each([1, 2, 3])("brews a stationary chai lure at rank %i", (level) => {
+  const { s, target } = setup();
+  s.upgrades[chai] = level;
+  s.mune.tick(s, 0);
+  const pot = s.mune.pot!;
+  expect(pot.radius).toBe(160 + level * 40);
+  s.p.x += 160;
+  target.speed = 70;
+  expect(s.mune.scent(target, 0.99)).toBeUndefined();
+  expect(s.mune.scent(target, 1)).toBe(pot);
+  expect(s.mune.scent({ ...target, kind: 4 }, 1)).toBeUndefined();
+  expect(s.mune.scent({ ...target, x: pot.x + pot.radius + 1 }, 1)).toBeUndefined();
+  s.time = 1;
+  const x = target.x;
+  s.tick(1 / 60, 0, 0);
+  expect(target.x).toBeLessThan(x);
+  s.time = 3 + level;
+  const after = target.x;
+  s.tick(1 / 60, 0, 0);
+  expect(s.mune.pot).toBeUndefined();
+  expect(target.x).toBeGreaterThan(after);
+  s.time = 13;
+  s.mune.tick(s, 0);
+  expect(s.mune.pot?.x).toBe(s.p.x);
 });

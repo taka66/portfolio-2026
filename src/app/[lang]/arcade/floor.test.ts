@@ -30,6 +30,7 @@ it("keeps ticket upgrades across three venues", () => {
 });
 it("warns before sweeping each guest once", () => {
   const g = new Shift();
+  g.street = true;
   g.add(0);
   const guest = g.guests[0];
   Object.assign(guest, { ...g.p, hp: 500 });

@@ -336,6 +336,7 @@ export class Asa {
   face = 1;
   spinEnd = 0;
   duetEnd = 0;
+  duetFinale = -Infinity;
   glareEnd = 0;
   trail: { a: Point; b: Point; time: number; fast: boolean }[] = [];
   last?: Point;
@@ -356,6 +357,13 @@ export class Asa {
   }
   duet(s: Shift, source: number, beat: number) {
     this.duetEnd = s.time + 0.51;
+    if (beat === 0) this.duetFinale = -Infinity;
+    if (beat === 8 && s.upgrades[vinyl] >= 3 && s.upgrades[electric] >= 3)
+      this.duetFinale = s.time + 0.25;
+    if (beat === 9 && s.time - this.duetFinale < 0.75) {
+      s.floor.burst(s, s.p, 230, 2.5, "LAST CHORD!", "#5dfbe0", source);
+      s.sound("mvEnd");
+    }
     const p = s.p;
     s.fx(p, 230, beat % 2 ? "#ffd378" : "#54edff", "♫", 0.44);
     s.sound(beat % 2 ? "strum" : "electric");

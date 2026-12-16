@@ -3,7 +3,7 @@ import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
 import { acoustic, cigarette } from "./kawa";
-import { riff, stir, vintage, mv } from "./mune";
+import { riff, stir, vintage, mv, chai } from "./mune";
 import { toast, staffIcons, pachinko, boatRace } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
@@ -132,6 +132,8 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       />
     );
   }
+  if (id === chai)
+    return <i className={css.icon} aria-hidden="true" style={{backgroundImage: "url(/arcade/chai.webp)", backgroundSize: "contain"}} />;
   if (id === mv)
     return (
       <i

@@ -192,6 +192,9 @@ export class Regular {
   }
 }
 
+export function regularSize(g: Guest, r: Regular) {
+  return (r.type === "hoodie" ? 86 : 70) * (g.kind === 4 ? 1.35 : 1);
+}
 export function drawRegular(
   c: CanvasRenderingContext2D,
   g: Guest,
@@ -199,7 +202,7 @@ export function drawRegular(
   img: HTMLImageElement,
   reduce: boolean,
 ) {
-  const size = r.type === "hoodie" ? 86 : 70;
+  const size = regularSize(g, r);
   const sprite = (f: number, x: number, y: number, w: number) =>
     c.drawImage(img, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, x, y, w, w);
   c.save();

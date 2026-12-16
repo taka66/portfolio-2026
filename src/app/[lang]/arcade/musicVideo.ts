@@ -25,6 +25,7 @@ export function drawBand(
   asa: HTMLImageElement,
   kawa: HTMLImageElement,
   reduce: boolean,
+  finale?: HTMLImageElement,
 ) {
   const age = time - stage.start;
   c.save();
@@ -54,17 +55,20 @@ export function drawBand(
       c.lineTo(-30, 18);
       c.fill();
     }
-    c.drawImage(
-      right ? asa : kawa,
-      (frame % 4) * 96,
-      Math.floor(frame / 4) * 96,
-      96,
-      96,
-      -32,
-      -43,
-      64,
-      64,
-    );
+    if (finale && age >= 3.25)
+      chordPose(c, finale, right ? 2 : 1, age - 3.25, reduce, 70);
+    else
+      c.drawImage(
+        right ? asa : kawa,
+        (frame % 4) * 96,
+        Math.floor(frame / 4) * 96,
+        96,
+        96,
+        -32,
+        -43,
+        64,
+        64,
+      );
     c.restore();
   }
   c.restore();
@@ -97,4 +101,28 @@ export function drawCamera(
     c.fillStyle = "#ff3045";
     c.fillRect([12, 16, 17][frame], [-40, -38, -38][frame], 2, 2);
   }
+}
+
+// Three frames per performer: wind-up, accent, held final pose.
+export function chordPose(
+  c: CanvasRenderingContext2D,
+  sheet: HTMLImageElement,
+  row: number,
+  age: number,
+  reduce: boolean,
+  size = 76,
+) {
+  const frame = reduce || age >= 0.4 ? 2 : age < 0.18 ? 0 : 1;
+  const lift = frame === 1 && row !== 0 ? 9 : 0;
+  c.drawImage(
+    sheet,
+    frame * 96,
+    row * 96,
+    96,
+    96,
+    -size / 2,
+    size * -0.68 - lift,
+    size,
+    size,
+  );
 }

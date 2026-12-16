@@ -48,6 +48,16 @@ export class Holdout {
 }
 
 const scenes = {
+  owner: [
+    ["FINAL BOSS", "オーナー", "Owner", "最後に一曲、聴いていけよ。", "One last song before you go."],
+    ["ELECTRIC", "オーナー・エレキ全開", "Owner / Electric", "アンプ、もうちょい上げて。", "Turn that amp up."],
+    ["K.O.!", "本日閉店", "Closed for tonight", "……替えのモヒカン、切らした。", "…Out of spare mohawks."],
+  ],
+  kai: [
+    ["FINAL BOSS","Kai・立ち飲み店員","Kai / Izakaya","イカ、お待ち。","Squid, coming up."],
+    ["AFTER HOURS","Kai・人形使い","Kai / Puppeteer","上がります。あとは、よろしく。","Clocking out. Take it from here."],
+    ["K.O.!","本日閉店","Closed for tonight","……みんな、ケースに戻って。","Back in the case, everyone."],
+  ],
   queen: [
     [
       "FINAL BOSS",
@@ -121,7 +131,7 @@ const scenes = {
 export function drawBossScene(
   c: CanvasRenderingContext2D,
   art: HTMLImageElement,
-  venue: Shift["bossArt"],
+  venue: Shift["bossArt"] | "queen",
   row: number,
   remaining: number,
   vw: number,

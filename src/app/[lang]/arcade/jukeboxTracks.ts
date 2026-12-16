@@ -17,7 +17,7 @@ export function jukeboxTracks(record: Ledger): Track[] {
     alley = record.unlocked >= 2,
     club = djUnlocked(record);
   const afterBar = ["店内クリア", "Clear the bar"];
-  const afterStreet = ["駅前横丁クリア", "Clear the alley"];
+  const afterStreet = ["立ち飲み居酒屋クリア", "Clear the izakaya"];
   const afterClub = ["地下クラブクリア", "Clear the club"];
   const mune = { image: "awakening", panel: "top" } as const;
   const megu = { image: "awakening", panel: "center" } as const;
@@ -153,8 +153,8 @@ export function jukeboxTracks(record: Ledger): Track[] {
     },
     {
       file: "alley",
-      art: { canvas: "alley" },
-      title: ["駅前横丁", "Station alley"],
+      art: { image: "izakaya", position: "top" },
+      title: ["立ち飲み居酒屋", "Standing bar"],
       tag: "STAGE 02",
       lock: !bar && afterBar,
     },

@@ -38,6 +38,7 @@ export function dailySeed() {
 export class Encore {
   flights: (Point & {
     dj?: boolean;
+    patron?: Guest["patron"];
     skin: number;
     angle: number;
     born: number;
@@ -143,11 +144,12 @@ export class Encore {
   nextElite = 640;
 
   onKO(g: Shift, guest: Guest) {
-    if (this.flights.length < 22)
+    if (this.flights.length < 22 && !((g.kai || g.holdout) && guest === g.finale))
       this.flights.push({
         x: guest.x,
         y: guest.y,
         skin: guest.skin,
+        patron: guest.patron,
         dj: g.floor.club && guest === g.finale,
         angle: Math.atan2(guest.y - g.p.y, guest.x - g.p.x),
         born: g.time,
@@ -201,7 +203,7 @@ export class Encore {
     if (this.wet && t > this.wet.until) this.wet = undefined;
     if (this.wet && Math.hypot(this.wet.x - p.x, this.wet.y - p.y) < 60)
       this.slow = t + 0.18;
-    if (!g.street) {
+    if (!g.street && !g.river) {
       if (t >= this.nextAssist) {
         this.nextAssist = t + 42;
         this.shot = { x: 380, y: -56, born: t };

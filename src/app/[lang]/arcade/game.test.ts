@@ -38,7 +38,8 @@ it("stops on a unique upgrade offer and resumes only after a valid choice", () =
 });
 it("rewards a combo and ends fever", () => {
   const g = new Shift();
-  for (let i = 0; i < 19; i++) {
+  for (let i = 0; i < 52; i++) {
+    if (i === 19) expect(g.fever).toBe(0);
     g.add(0);
     g.damage(g.guests[i], 999);
   }

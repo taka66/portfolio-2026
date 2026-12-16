@@ -13,7 +13,12 @@ type Buddy = Point & {
   clink: number;
   source: number;
 };
+const fistDuration = 6;
 export class Traits {
+  fistNotice(time: number) {
+    const elapsed = time - (this.until - fistDuration);
+    return elapsed >= 0 && elapsed < 0.8;
+  }
   cups = 0;
   until = 0;
   nextCounter = 0;
@@ -35,10 +40,10 @@ export class Traits {
     if (s.isDj || s.isStaff || s.time < this.until) return;
     if (++this.cups < 3) return;
     this.cups = 0;
-    this.until = s.time + 6;
+    this.until = s.time + fistDuration;
     this.nextCounter = s.time;
     s.sound("stir");
-    s.fx(s.p, 86, "#ffb347", "DRUNKEN FIST!", 0.8);
+    s.fx(s.p, 86, "#ffb347", "", 0.8);
   }
   counter(s: Shift) {
     if (s.time >= this.until || s.time < this.nextCounter || !s.moving)

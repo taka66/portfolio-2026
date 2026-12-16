@@ -3,7 +3,8 @@ import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
-import { caps, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { Riverside } from "./riverside";
+import { caps, fireSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -99,6 +100,11 @@ const muneLooks = [
   ["ivory", "白シャツ", "White shirt"],
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
+const tenLookKey = "lastcall.ten.look";
+const tenLooks = [
+  ["knit", "ニット", "Knit"],
+  ["hoodie", "白パーカー", "White hoodie"],
+] as const;
 const fujiLookKey = "lastcall.fuji.look";
 const fujiLooks = [
   ["jacket", "シャツジャケット", "Shirt jacket"],
@@ -172,7 +178,7 @@ function isStaffPreview() {
 }
 const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
 function bossPreview() {
-  return ["holdout", "queen", "tai-boss"].includes(preview() ?? "");
+  return ["owner", "holdout", "kai", "queen", "tai-boss"].includes(preview() ?? "");
 }
 const losses = {
   fuji: [100, "……銭湯寄って帰ろ。", "Bathhouse on the way home."],
@@ -394,6 +400,7 @@ export default function Game({ en }: { en: boolean }) {
                     "Records hit nearby guests too. Catch 3 guests or a boss in the four-beat pulse to boost its power and widen record blasts.",
                   );
   const [choosing, setChoosing] = useState(false);
+  const [tenLook, setTenLook] = useState<"knit" | "hoodie">("knit");
   const [muneLook, setMuneLook] = useState<MuneLook>("ivory");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
@@ -590,6 +597,7 @@ export default function Game({ en }: { en: boolean }) {
           : daily
             ? 0
             : wardrobeMask(record);
+    if (!daily && !demo() && selected === "river") shift.river = new Riverside();
     shift.floor.club = !daily && selected === "club";
     shift.floor.tour = !daily && selected === "tour";
     const recipeIndex = evolutionPreviews.indexOf(preview() ?? "");
@@ -955,7 +963,7 @@ export default function Game({ en }: { en: boolean }) {
         });
       }
     } else if (bossPreview()) {
-      shift.street = preview() === "queen";
+      shift.street = preview() === "kai" || preview() === "queen";
       shift.floor.club = preview() === "tai-boss";
       shift.floor.tour = false;
       shift.boss = 4;
@@ -1113,6 +1121,7 @@ export default function Game({ en }: { en: boolean }) {
       }
       try {
         if (localStorage.getItem(muneLookKey) === "plum") setMuneLook("plum");
+        if (localStorage.getItem(tenLookKey) === "hoodie") setTenLook("hoodie");
         setShorts(localStorage.getItem(fujiLookKey) === "shorts");
         setLook(readLook(localStorage.getItem(lookKey)));
       } catch {
@@ -1226,6 +1235,8 @@ export default function Game({ en }: { en: boolean }) {
       muneLook,
       game.current?.isTen,
       game.current?.isFuji,
+      tenLook === "hoodie",
+      !!game.current?.river,
     )
       .then((images) => {
         if (dead) return;
@@ -1318,7 +1329,7 @@ export default function Game({ en }: { en: boolean }) {
                 const r = session.current,
                   book = r.book | g.discoveries;
                 const unlocked =
-                  g.mode === "win" && !g.daily && !g.floor.tour
+                  g.mode === "win" && !g.daily && !g.floor.tour && !g.river
                     ? unlockAfter(
                         r.unlocked,
                         g.street ? "street" : g.floor.club ? "club" : "bar",
@@ -1417,7 +1428,7 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [answer, active, en, pick, save, resumeLoot, look, muneLook]);
+  }, [answer, active, en, pick, save, resumeLoot, look, muneLook, tenLook]);
   const title = !active && mode !== "opening";
   return (
     <main
@@ -1826,7 +1837,9 @@ export default function Game({ en }: { en: boolean }) {
                                     : "select-" +
                                       (id === "staff"
                                         ? look
-                                        : id === "fuji" && shorts
+                                        : id === "ten" && tenLook === "hoodie"
+                                          ? "ten-hoodie"
+                                          : id === "fuji" && shorts
                                           ? "fuji-shorts"
                                           : id)) +
                                 ".webp)",
@@ -1997,7 +2010,7 @@ export default function Game({ en }: { en: boolean }) {
               {!choosing && (
                 <>
                   {" "}
-                  {(record.unlocked > 0 || dailyAvailable) && (
+                  {(!demo() || record.unlocked > 0 || dailyAvailable) && (
                     <div className={css.venues}>
                       {venues.slice(0, record.unlocked + 1).map((v, i) => (
                         <button
@@ -2011,6 +2024,12 @@ export default function Game({ en }: { en: boolean }) {
                           {labels[i][+en]}
                         </button>
                       ))}
+                      {!demo() && (
+                        <button aria-pressed={!daily && venue === "river"} onClick={() => {
+                          setDaily(false);
+                          setVenue("river");
+                        }}>{t("川辺の古民家", "RIVERSIDE")}</button>
+                      )}
                       {record.clears > 0 && !demo() && (
                         <button
                           aria-pressed={venue === "anniversary"}
@@ -2031,6 +2050,9 @@ export default function Game({ en }: { en: boolean }) {
                         </button>
                       )}
                     </div>
+                  )}
+                  {!daily && venue === "river" && (
+                    <small>{t("浅瀬は右へ流れる。BBQで攻撃力UP、ドラム缶風呂で回復。夜の焚き火は敵味方にダメージ！", "Drift right in the shallows. BBQ boosts attacks, the barrel bath heals. Night fires hurt both sides!")}</small>
                   )}
                   {venue === "anniversary" && (
                     <small>
@@ -2072,6 +2094,16 @@ export default function Game({ en }: { en: boolean }) {
                     en={en}
                   />
                 )}
+              {choosing && hero === "ten" && !daily && (
+                <OutfitPicker
+                  label={t("Tenの衣装", "Ten outfits")}
+                  options={tenLooks}
+                  selected={tenLook}
+                  onSelect={setTenLook}
+                  storageKey={tenLookKey}
+                  en={en}
+                />
+              )}
               {choosing && hero === "fuji" && !daily && (
                 <OutfitPicker
                   label={t("Fujiの衣装", "Fuji outfits")}
@@ -2611,8 +2643,8 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "ビールとタクシーに客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
-                            "Lure guests into beer and taxis. Catch club lights. Graze a mic for a critical hit.",
+                            "立ち飲みでは配膳台車に客を誘導。クラブの光は自分で踏もう。マイクを紙一重でかわすと次は会心。",
+                            "Lure guests into the serving cart at the izakaya. Catch club lights. Graze a mic for a critical hit.",
                           )}
                           {!daily &&
                             !s.overtime &&
@@ -2897,7 +2929,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i === 20
+                                    : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"

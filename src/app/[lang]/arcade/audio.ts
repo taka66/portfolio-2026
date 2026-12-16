@@ -70,18 +70,11 @@ export class Mixer {
     this.cue = undefined;
   }
   private active?: BattleLoop;
-  private feverUntil = 0;
-  private nextFeverMusic = 0;
-  private wasFever = false;
   stopBattle(reset = false, immediate = false) {
     this.rewardClock = undefined;
     this.ducked = false;
     this.endCue(immediate);
     this.superStep = -1;
-    if (reset) {
-      this.feverUntil = this.nextFeverMusic = 0;
-      this.wasFever = false;
-    }
     for (const loop of Object.values(this.loops)) loop.stop(reset, immediate);
     this.active = undefined;
   }
@@ -593,19 +586,10 @@ export class Mixer {
       this.holdUntil = s.time + 1;
     }
     const boss = !!s.finale && s.finale.hp > 0;
-    // Give the hook four bars, then leave room for the venue theme.
-    // Short encores and DJ hits keep the current groove.
-    if (boss) this.feverUntil = 0;
-    else if (s.fever && !this.wasFever && s.time >= this.nextFeverMusic) {
-      this.feverUntil = s.time + (16 * 60) / this.loops.rush.bpm;
-      this.nextFeverMusic = this.feverUntil + 20;
-    }
-    this.wasFever = !!s.fever;
+    // FEVER raises intensity on the playing loop without interrupting the song.
     const key = boss
       ? "boss"
-      : (s.isDj && s.spotlight.active) ||
-          s.lastRound ||
-          s.time < this.feverUntil
+      : (s.isDj && s.spotlight.active) || s.lastRound
         ? "rush"
         : s.floor.club
           ? "club"
@@ -672,7 +656,7 @@ export class Mixer {
       }
       return;
     }
-    // FEVER lasts only four seconds. Warm it once the stage is playing.
+    // Warm the final stretch and Tai’s spotlight track.
     if (recorded && ctx && key !== "boss" && key !== "rush")
       this.loops.rush.preload(ctx);
     const song = tracks[key === "club" ? "rush" : key];

@@ -39,7 +39,7 @@ it("extends DJ activation range and keeps the subwoofer cooldown", () => {
   expect(g.night.beats).toBe(8);
   expect(g.night.djReady).toBe(50);
 });
-it("hits once each way with the tap and never doubles taxis or lasers", () => {
+it("disables the beer sweep and keeps taxis and lasers single-hit", () => {
   for (const stage of ["bar", "street", "club", "basic"]) {
     const g = new Shift();
     g.owned = stage === "basic" ? 0 : equipment.beer;
@@ -54,13 +54,13 @@ it("hits once each way with the tap and never doubles taxis or lasers", () => {
     g.time = 18.65;
     g.floor.tick(g);
     const hp = a.hp;
-    expect(hp).toBeLessThan(10000);
+    expect(hp < 10000).toBe(!g.hasTables);
     g.floor.tick(g);
     expect(a.hp).toBe(hp);
     g.time = 20.65;
     g.floor.tick(g);
     const after = a.hp;
-    expect(after < hp).toBe(stage === "bar");
+    expect(after).toBe(hp);
     g.floor.tick(g);
     expect(a.hp).toBe(after);
   }
