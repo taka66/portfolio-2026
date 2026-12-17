@@ -1,6 +1,29 @@
 import { counts, profiles } from "./guests";
 import { progress, type Mastery } from "./mastery";
 import { equipped, type Secret } from "./secrets";
+import { heroes, releasedStages, type Hero, type ReleasedStage } from "@/lib/sales";
+export { releasedStages, type ReleasedStage };
+
+export type BestKOs = Partial<Record<ReleasedStage, Partial<Record<Hero, number>>>>;
+
+export function mergeBestKOs(a?: BestKOs, b?: BestKOs): BestKOs {
+  const result: BestKOs = {};
+  for (const stage of releasedStages) {
+    for (const hero of heroes) {
+      for (const n of [a?.[stage]?.[hero], b?.[stage]?.[hero]]) {
+        if (typeof n !== "number" || !Number.isSafeInteger(n) || n <= 0) continue;
+        const scores = (result[stage] ??= {});
+        scores[hero] = Math.max(scores[hero] ?? 0, n);
+      }
+    }
+  }
+  return result;
+}
+
+export function bestKO(scores: BestKOs | undefined, stage: ReleasedStage) {
+  return Math.max(0, ...Object.values(scores?.[stage] ?? {}));
+}
+
 // Persisted bit positions are append-only.
 export const equipment = {
   ice: 1 << 4,
@@ -87,6 +110,7 @@ export type Ledger = {
   clears: number;
   unlocked: number;
   best: number;
+  bestKOs?: BestKOs;
   tips: number;
   owned: number;
   vipOff?: boolean;
@@ -110,6 +134,7 @@ export function restore(value: unknown): Ledger {
       a.clears === undefined ? Number(valid(a.unlocked) > 0) : valid(a.clears),
     unlocked: Math.min(valid(a.unlocked), venues.length - 1),
     best: valid(a.best),
+    bestKOs: mergeBestKOs(a.bestKOs),
     tips: valid(a.tips),
     owned: valid(a.owned) & ((1 << fittings.length) - 1),
     vipOff: a.vipOff === true,
@@ -128,8 +153,6 @@ export function buy(a: Ledger, i: number) {
 }
 
 // Keep the tour slot in existing saves for Tai's unlock after stage 3.
-export const releasedStages = ["bar", "street", "club"] as const;
-export type ReleasedStage = (typeof releasedStages)[number];
 export const venues = [...releasedStages, "tour"] as const;
 // Reuse venue progress so old saves unlock the corresponding crew members.
 export const staffUnlocked = (record: Ledger) =>

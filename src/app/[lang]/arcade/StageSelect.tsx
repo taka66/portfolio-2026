@@ -1,4 +1,4 @@
-import { labels, releasedStages, type ReleasedStage } from "./ledger";
+import { bestKO, type BestKOs, labels, releasedStages, type ReleasedStage } from "./ledger";
 import css from "./game.module.css";
 
 const artwork = {
@@ -10,6 +10,7 @@ const artwork = {
 type Props = {
   en: boolean;
   unlocked: number;
+  bestKOs?: BestKOs;
   selected: ReleasedStage;
   chooseCrew: boolean;
   onSelect: (stage: ReleasedStage) => void;
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export function StageSelect({
-  en, unlocked, selected, chooseCrew, onSelect, onBack, onConfirm,
+  en, unlocked, bestKOs, selected, chooseCrew, onSelect, onBack, onConfirm,
 }: Props) {
   const heading = en ? "SELECT STAGE" : "ステージ選択";
   return (
@@ -67,6 +68,7 @@ export function StageSelect({
                       {en ? `Clear stage ${i}` : `ステージ${i}クリアで解放`}
                     </>
                   ) : active ? (en ? "▶ SELECTED" : "▶ 選択中") : (en ? "OPEN" : "解放済み")}
+                  {!locked && <span>BEST KO {bestKO(bestKOs, stage)}</span>}
                 </small>
               </span>
             </button>

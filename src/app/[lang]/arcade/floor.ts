@@ -178,7 +178,7 @@ export class Floor {
       this.burst(s, s.p, 135, 1, "BEAT!", "#3affe2");
       s.sound("bass");
     }
-    if (!s.street || this.club || s.river) return;
+    if (!s.street || !this.tour || this.club || s.river) return;
     if (t >= this.nextEvent) {
       this.event++;
       this.start = t;
@@ -246,7 +246,7 @@ export function drawFloor(
         }
   }
   const age = t - f.start;
-  if (s.street && !f.club && !s.river && age >= 0 && age < 3.65) {
+  if (s.street && f.tour && !f.club && !s.river && age >= 0 && age < 3.65) {
     const y = f.lane,
       color = "#ffbf38";
     c.fillStyle = color + "46";
@@ -256,32 +256,16 @@ export function drawFloor(
       for (const side of [-42, 40]) c.fillRect(x, y + side, 16, 2);
     if (age >= 1.65) {
       const x = f.front(t);
-      if (s.izakaya) {
-        c.fillStyle="#291527";
-        c.fillRect(x-42,y-18,84,38);
-        c.fillStyle="#bb6941";
-        c.fillRect(x-40,y-16,80,9);
-        c.fillRect(x-40,y+10,80,8);
-        for (const offset of [-30,-8,14]){
-          c.fillStyle="#ffbf35";
-          c.fillRect(x+offset,y-36,16,20);
-          c.fillStyle="#fff8dc";
-          c.fillRect(x+offset-1,y-38,18,6);
-        }
-        c.fillStyle="#12122b";
-        for (const offset of [-32,22]) c.fillRect(x+offset,y+20,11,8);
-      } else {
-        c.fillStyle = "#261531";
-        c.fillRect(x - 44, y - 25, 88, 50);
-        c.fillStyle = color;
-        c.fillRect(x - 42, y - 23, 84, 46);
-        c.fillStyle = "#223047";
-        c.fillRect(x - 24, y - 20, 48, 40);
-        c.fillStyle = "#fff2a1";
-        c.fillRect(x - 11, y - 14, 22, 28);
-        for (const j of [-19, 12])
-          c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
-      }
+      c.fillStyle = "#261531";
+      c.fillRect(x - 44, y - 25, 88, 50);
+      c.fillStyle = color;
+      c.fillRect(x - 42, y - 23, 84, 46);
+      c.fillStyle = "#223047";
+      c.fillRect(x - 24, y - 20, 48, 40);
+      c.fillStyle = "#fff2a1";
+      c.fillRect(x - 11, y - 14, 22, 28);
+      for (const j of [-19, 12])
+        c.fillRect(x + (f.event % 2 ? 37 : -43), y + j, 6, 7);
     }
     if (age < 1.65) {
       const x = clamp(s.p.x, 85, W - 85);
@@ -291,7 +275,7 @@ export function drawFloor(
       c.textAlign = "center";
       c.font = "bold 14px sans-serif";
       c.fillText(
-        (s.izakaya ? (en ? "CART" : "配膳台車") : (en ? "TAXI" : "タクシー")) +
+        (en ? "TAXI" : "タクシー") +
           (f.event % 2 ? " →" : " ←"),
         x,
         y + 4,

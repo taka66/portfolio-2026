@@ -51,8 +51,8 @@ export const asaPaths = [
     id: serve,
     name: ["卓球の鬼", "Rally ace"],
     effect: [
-      "7秒以内に返球をつなぐと加速。6ヒットごとに分身2人が交差スマッシュ",
-      "Chain hits within 7s to speed up. Every sixth hit calls two clones for a cross smash.",
+      "7秒以内に返球をつなぐと加速。6ヒットごとに2本の軌道で交差スマッシュ",
+      "Chain hits within 7s to speed up. Every sixth hit fires two crossing smashes.",
     ],
     skills: [serve, smash],
   },
@@ -123,8 +123,6 @@ export class Asa {
   path?: (typeof asaPaths)[number];
   rally = 0;
   private rallyUntil = 0;
-  clones: Point[] = [];
-  cloneStart = -1;
   layers = 0;
   instrument: Instrument = "guitar";
   bandUntil = 0;
@@ -139,13 +137,12 @@ export class Asa {
       return;
     }
     this.rally = 0;
-    this.cloneStart = s.time;
-    this.clones = [-1, 1].map((side) => ({
+    const origins = [-1, 1].map((side) => ({
       x: s.p.x + side * 56,
       y: s.p.y - 28,
     }));
     const hit = new Set<Guest>();
-    for (const a of this.clones) {
+    for (const a of origins) {
       const d = dist(a, target) || 1;
       const dx = (target.x - a.x) / d,
         dy = (target.y - a.y) / d;
@@ -599,19 +596,6 @@ export function drawAsa(
       74,
       74,
     );
-    c.restore();
-  }
-  if (t - k.cloneStart < 0.36) {
-    c.save();
-    c.globalAlpha = 0.75;
-    for (const [i, a] of k.clones.entries())
-      actor(
-        smashSheet,
-        reduce ? 4 : 4 + Math.floor((t - k.cloneStart) / 0.12),
-        a.x,
-        a.y,
-        i === 0 ? 1 : -1,
-      );
     c.restore();
   }
   if (t < k.mealUntil && t >= k.duetEnd && t >= k.glareEnd) {

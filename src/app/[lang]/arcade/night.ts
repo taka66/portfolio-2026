@@ -92,7 +92,7 @@ export class Night {
       this.nextBeat = t + 60 / (s.finale && s.finale.hp > 0 ? 156 : 144);
       this.announce(s, ["DJタイム", "DJ TIME"]);
     }
-    if (s.floor.club) this.beats = 0;
+    if (!s.hasDjBooth) this.beats = 0;
     if (this.beats && t >= this.nextBeat) {
       this.beats--;
       if (!this.beats && this.house.enabled(s)) {

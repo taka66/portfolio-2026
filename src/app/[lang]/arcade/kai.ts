@@ -159,7 +159,10 @@ export function drawKai(
   const f = k.frame(t, reduce ? 0 : b.step),
     dir = s.p.x < b.x ? -1 : 1;
   c.translate(Math.round(b.x), Math.round(b.y));
-  c.scale(dir, 1);
+  // Render the 96px boss cell at native size, anchored at the soles.
+  const scale = 96 / 74;
+  c.translate(0, Math.round(24 * (1 - scale)));
+  c.scale(dir * scale, scale);
   drawKaiPose(c, img, f);
   c.restore();
   for (const a of k.attacks) {

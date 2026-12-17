@@ -90,6 +90,8 @@ import {
   venues,
   labels,
   releasedStages,
+  mergeBestKOs,
+  bestKO,
   type ReleasedStage,
   unlockAfter,
   staffUnlocked,
@@ -466,6 +468,7 @@ export default function Game({ en }: { en: boolean }) {
       mastery: mergeProgress(persisted.mastery, prev.mastery, a.mastery),
       unlocked: Math.max(prev.unlocked, persisted.unlocked, a.unlocked),
       best: Math.max(persisted.best, a.best),
+      bestKOs: mergeBestKOs(persisted.bestKOs, a.bestKOs),
       revenue:
         Math.max(prev.revenue, persisted.revenue) + (a.revenue - prev.revenue),
       clears:
@@ -592,7 +595,7 @@ export default function Game({ en }: { en: boolean }) {
     shift.equipStarter();
     if (shift.isDj) shift.traits.musicPhase = () => audio.current?.beatPhase();
     ticket.current =
-      !daily && !demo() && selected === "bar" ? beginRun(lead(shift)) : null;
+      !daily && !demo() ? beginRun(lead(shift), selected) : null;
     if (!daily && !demo()) shift.mastery = record.mastery;
     shift.staff.recovery = recovery;
     shift.staff.outfitRow = looks.findIndex(([id]) => id === look);
@@ -1300,12 +1303,14 @@ export default function Game({ en }: { en: boolean }) {
               show(summary(g));
               setMode(g.mode);
               if (!demo()) {
+                const stage = g.street ? "street" : g.floor.club ? "club" : "bar";
                 if (
                   ticket.current &&
                   (!g.endless || g.time >= duration + 1) &&
                   (g.mode === "win" || g.mode === "lost")
                 ) {
                   setRun({
+                    stage,
                     ticket: ticket.current,
                     overtime: g.endless,
                     hero: lead(g),
@@ -1369,6 +1374,9 @@ export default function Game({ en }: { en: boolean }) {
                     anniversaryBest: g.anniversary
                       ? Math.max(g.kills, r.anniversaryBest ?? 0)
                       : r.anniversaryBest,
+                    bestKOs: g.daily || g.anniversary || g.endless || g.river || g.floor.tour
+                      ? r.bestKOs
+                      : mergeBestKOs(r.bestKOs, { [stage]: { [lead(g)]: g.kills } }),
                     best: g.anniversary ? r.best : Math.max(g.kills, r.best),
                   });
                 } else if (book !== r.book) save({ ...r, book });
@@ -1799,6 +1807,7 @@ export default function Game({ en }: { en: boolean }) {
             <StageSelect
               en={en}
               unlocked={record.unlocked}
+              bestKOs={record.bestKOs}
               selected={venue}
               chooseCrew={crewUnlocked}
               onSelect={setVenue}
@@ -1860,7 +1869,7 @@ export default function Game({ en }: { en: boolean }) {
                   <p aria-live="polite">
                     <strong>★ {menu[startingSkill[hero]][+en]} Lv.1</strong>
                     {"　"}
-                    {traitDescription(crewNames[hero])}
+                    {traitDescription(crewNames[hero])}　BEST KO {record.bestKOs?.[venue]?.[hero] ?? 0}
                   </p>
                 </>
               ) : (
@@ -2085,7 +2094,7 @@ export default function Game({ en }: { en: boolean }) {
           )}
           {!selecting && (
             <footer>
-              BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
+              {labels[releasedStages.indexOf(venue)][+en]} BEST KO {bestKO(record.bestKOs, venue)}　 /　 TIPS　
               {record.tips}　 /　 RANK　{rank}
             </footer>
           )}
@@ -2573,8 +2582,8 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "立ち飲みでは配膳台車に客を誘導。マイクを紙一重でかわすと次は会心。",
-                            "Lure guests into the serving cart at the izakaya. Graze a mic for a critical hit.",
+                            "マイクを紙一重でかわすと次は会心。",
+                            "Graze a mic for a critical hit.",
                           )}
                           {!daily &&
                             !s.overtime &&

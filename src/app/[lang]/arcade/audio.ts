@@ -545,7 +545,9 @@ export class Mixer {
     const cue = this.supers[hero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
       cue.preload(ctx);
-    if (!reward && move.live(s.time) && !s.intro && !s.staff.remaining) {
+    // The duet continues under normal play after the six-second attack.
+    const playingSuper = hero === "asa" ? move.age(s.time) < 16 : move.live(s.time);
+    if (!reward && playingSuper && !s.intro && !s.staff.remaining) {
       if (this.active) {
         this.active.stop(false, false, 0.09);
       }

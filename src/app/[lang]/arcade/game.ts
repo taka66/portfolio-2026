@@ -812,7 +812,7 @@ export class Shift {
     return n && this.owned & equipment.ice ? n + 1 : n;
   }
   get hasDjBooth() {
-    return !this.river && !this.floor.club;
+    return !this.river && !this.floor.club && !this.izakaya;
   }
   get djRadius() {
     return this.owned & equipment.speakers ? 78 : 52;
@@ -874,7 +874,7 @@ export class Shift {
       [9, 14, 7, club],
       [13, 10, 15, 6, 13],
     ][kind];
-    if (this.floor.club && skins.at(-1) === club) skins.pop();
+    if (!this.hasDjBooth && skins.at(-1) === club) skins.pop();
     const skin = elite
       ? skins[(this.boss - 1) % skins.length]
       : skins[Math.floor(this.random() * skins.length)];

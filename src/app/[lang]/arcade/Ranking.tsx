@@ -14,10 +14,11 @@ import {
   type Result,
 } from "@/lib/sales";
 import type { Mixer } from "./audio";
+import { labels, releasedStages, type ReleasedStage } from "./ledger";
 import css from "./ranking.module.css";
 const url = "/api/arcade/ranking";
-async function request(data?: unknown) {
-  const res = await fetch(url, {
+async function request(data?: unknown, stage: ReleasedStage = "bar") {
+  const res = await fetch(data ? url : url + "?stage=" + stage, {
     method: data ? "POST" : "GET",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -26,11 +27,12 @@ async function request(data?: unknown) {
   if (!res.ok) throw Error();
   return res.json();
 }
-export const beginRun = (hero: Hero): Promise<string | null> =>
-  request({ action: "start", hero })
+export const beginRun = (hero: Hero, stage: ReleasedStage): Promise<string | null> =>
+  request({ action: "start", hero, stage })
     .then((r) => r.id)
     .catch(() => null);
 export type Run = {
+  stage: ReleasedStage;
   hero: Hero;
   overtime?: boolean;
   ticket: Promise<string | null>;
@@ -88,7 +90,7 @@ export function Ranking({
   useEffect(() => {
     if (((!run || done) && !open) || (open && entry)) return;
     let dead = false;
-    Promise.all([request(), run?.ticket])
+    Promise.all([request(undefined, run?.stage), run?.ticket])
       .then(([data, id]) => {
         if (dead) return;
         setError(false);
@@ -150,10 +152,10 @@ export function Ranking({
 function Panel({
   en,
   run,
-  boards,
+  boards: initialBoards,
   score,
-  error,
-  ready,
+  error: initialError,
+  ready: initialReady,
   idle,
   mixer,
   close,
@@ -215,8 +217,22 @@ function Panel({
   useEffect(() => {
     if (typing && !seconds && !busy) exit.current();
   }, [seconds, busy, typing]);
-  const normal = run?.overtime ? undefined : posted;
-  const extra = run?.overtime ? posted : undefined;
+  const initialStage = run?.stage ?? "bar";
+  const [stage, setStage] = useState(initialStage);
+  const [others, setOthers] = useState<Partial<Record<ReleasedStage, Boards | null>>>({});
+  const home = stage === initialStage;
+  const boards = home ? initialBoards : others[stage] ?? initialBoards;
+  const ready = home ? initialReady : !!others[stage];
+  const error = home ? initialError : others[stage] === null;
+  const normal = home && !run?.overtime ? posted : undefined;
+  const extra = home && run?.overtime ? posted : undefined;
+  async function selectStage(next: ReleasedStage) {
+    setStage(next);
+    if (tab === "ot") setTab("all");
+    if (next === initialStage || others[next]) return;
+    const data = await request(undefined, next).catch(() => null);
+    setOthers((prev) => ({ ...prev, [next]: data }));
+  }
   const list =
     tab === "ot"
       ? (extra?.rows ?? boards.overtime ?? [])
@@ -248,7 +264,16 @@ function Panel({
         if (!busy) close();
       }}
     >
-      <header>LAST CALL　/　BAR ONLY</header>
+      <header>LAST CALL　/　{labels[releasedStages.indexOf(stage)][+en]}</header>
+      {!typing && (
+        <div className={css.tabs + " " + css.stageTabs} role="group" aria-label={en ? "Stage" : "ステージ"}>
+          {releasedStages.map((id, i) => (
+            <button key={id} aria-pressed={stage === id} onClick={() => selectStage(id)}>
+              {labels[i][+en]}
+            </button>
+          ))}
+        </div>
+      )}
       <h2>
         {typing
           ? run?.overtime
@@ -278,6 +303,7 @@ function Panel({
                 result: run.result,
                 overtime: run.overtime,
                 hero: run.hero,
+                stage: run.stage,
               });
               setPosted(data);
               if (data.heroRank < data.rank) setTab(run.hero);
@@ -344,7 +370,7 @@ function Panel({
                 role="group"
                 aria-label={en ? "Leaderboard" : "ランキング切替"}
               >
-                {(["all", ...heroes, "ot"] as const).map((id) => (
+                {(["all", ...heroes, "ot"] as const).filter(id => id !== "ot" || stage === "bar").map((id) => (
                   <button
                     key={id}
                     aria-pressed={tab === id}

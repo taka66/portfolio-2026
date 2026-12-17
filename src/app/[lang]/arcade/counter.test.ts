@@ -44,7 +44,7 @@ it("uses an expanding wave that hits an enemy and the player only once", () => {
   g.counter.tick(g, false);
   expect(g.hp).toBe(g.maxHp);
   expect(a.hp).toBe(5000);
-  g.time = 46.2;
+  g.time = 44 + 1.6 + 270 / 225;
   g.counter.tick(g, false);
   const hp = a.hp;
   expect(hp).toBeLessThan(5000);
@@ -102,4 +102,16 @@ it.each([
     true,
   );
   if (index === 4) expect(g.finale?.regular).toBe(4);
+});
+
+it("leaves a safe opening in the wave for both sides", () => {
+  const g = new Shift();
+  g.counter.mistake = 44;
+  g.time = 44 + 1.6 + 270 / 225;
+  g.p = { x: decks.x + 270 * Math.cos(1.95), y: decks.y + 270 * Math.sin(1.95) };
+  g.add(1);
+  const a = Object.assign(g.guests[0], { ...g.p, hp: 5000 });
+  g.counter.tick(g, false);
+  expect(g.hp).toBe(g.maxHp);
+  expect(a.hp).toBe(5000);
 });

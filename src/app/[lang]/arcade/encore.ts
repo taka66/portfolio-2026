@@ -189,7 +189,7 @@ export class Encore {
     ) {
       this.nextSpecial = t + Math.max(6, 17 - t / 60);
       let role = this.specialIndex++ % firstExtra;
-      if (g.floor.club && role === djThief) role = this.specialIndex++ % firstExtra;
+      if (!g.hasDjBooth && role === djThief) role = this.specialIndex++ % firstExtra;
       g.add(1);
       const a = g.guests[g.guests.length - 1];
       a.skin = profiles[role].skin;

@@ -140,7 +140,7 @@
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 .panel .tabs button {
@@ -167,4 +167,12 @@
   .panel ol {
     display: block;
   }
+}
+
+.tabs.stageTabs {
+  grid-template-columns: 0.65fr 1.2fr 1.15fr;
+  margin-top: 8px;
+}
+.panel .stageTabs button {
+  font-size: clamp(11px, 3.3vw, 15px);
 }

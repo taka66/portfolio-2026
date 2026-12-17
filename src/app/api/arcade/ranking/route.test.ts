@@ -41,7 +41,7 @@ it("accepts a run once, breaks ties by arrival and trims the 11th row", async ()
       );
       expect((await send(entry)).status).toBe(409);
     }
-    const { rows } = await (await GET()).json();
+    const { rows } = await (await GET(new Request("http://localhost/api/arcade/ranking"))).json();
     expect(rows).toHaveLength(10);
     expect(rows[0].name).toBe("011");
     expect(rows[9].name).toBe("008");
@@ -94,7 +94,7 @@ it("binds the character on start and ranks a score even outside the overall top 
     };
     expect((await send({ ...entry, hero: "staff" })).status).toBe(409);
     expect((await send({ ...entry, hero: undefined })).status).toBe(409);
-    const before = await (await GET()).json();
+    const before = await (await GET(new Request("http://localhost/api/arcade/ranking"))).json();
     expect(qualifies(before, "dj", sales(entry.result))).toBe(true);
     expect(qualifies(before, "manager", sales(entry.result))).toBe(false);
     expect(await (await send(entry)).json()).toMatchObject({
@@ -102,7 +102,7 @@ it("binds the character on start and ranks a score even outside the overall top 
       heroRank: 1,
     });
     expect((await send(entry)).status).toBe(409);
-    const { rows, byHero } = await (await GET()).json();
+    const { rows, byHero } = await (await GET(new Request("http://localhost/api/arcade/ranking"))).json();
     expect(rows).toEqual(before.rows);
     expect(byHero.manager).toHaveLength(10);
     expect(byHero.staff).toEqual([]);
@@ -148,7 +148,7 @@ it("tracks overtime separately and requires elapsed time and the same hero", asy
     ).toBe(400);
     expect((await send(ot)).status).toBe(200);
     expect((await send(ot)).status).toBe(409);
-    const boards = await (await GET()).json();
+    const boards = await (await GET(new Request("http://localhost/api/arcade/ranking"))).json();
     expect(boards.overtime).toEqual([{ name: "TAI", hero: "dj", score: 67 }]);
     expect(boards.rows).toEqual(boards.byHero.dj);
     expect(boards.rows[0].score).toBe(52800);
@@ -174,4 +174,37 @@ it("scores mic grazes and rejects impossible counts", () => {
   expect(sales({ ...result, grazes: 1 })).toBe(sales(result) + 1000);
   for (const grazes of [-1, 0.5, 5, Infinity])
     expect(valid({ ...result, grazes })).toBe(false);
+});
+
+it("binds tickets, overall and character ranks to a released stage", async () => {
+  vi.stubEnv("VERCEL", "");
+  try {
+    const { POST, GET } = await import("./route");
+    const url = "http://localhost/api/arcade/ranking";
+    const read = (stage: string) => GET(new Request(url + "?stage=" + stage));
+    const send = (data: object) => POST(new Request(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hero: "asa", ...data }),
+    }));
+    const before = await (await read("bar")).json();
+    expect((await read("tour")).status).toBe(400);
+    expect((await send({ action: "start", stage: "river" })).status).toBe(400);
+    for (const stage of ["street", "club"]) {
+      const { id } = await (await send({ action: "start", stage })).json();
+      const name = stage === "street" ? "IZK" : "KAR";
+      const entry = { id, action: "submit", name, result };
+      expect((await send(entry)).status).toBe(409);
+      expect((await send({ ...entry, stage, overtime: true })).status).toBe(400);
+      expect(await (await send({ ...entry, stage })).json()).toMatchObject({ rank: 1, heroRank: 1 });
+    }
+    for (const stage of ["street", "club"]) {
+      const board = await (await read(stage)).json();
+      expect(board.rows).toEqual([{ hero: "asa", name: stage === "street" ? "IZK" : "KAR", score: sales(result) }]);
+      expect(board.byHero.asa).toEqual(board.rows);
+      expect(board.byHero.kawa).toEqual([]);
+    }
+    expect(await (await read("bar")).json()).toEqual(before);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

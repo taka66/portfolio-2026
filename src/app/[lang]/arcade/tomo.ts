@@ -612,7 +612,8 @@ export function drawTomo(
     : escape
       ? (age < turnAt ? a.away : -a.away) < 0
       : facing < b.x;
-  c.scale(flipped ? -1 : 1, 1);
+  c.translate(0, -4);
+  c.scale(flipped ? -1.16 : 1.16, 1.16);
   if (a.move === "farewell" && age < 0.92 && !reduce)
     c.translate(0, -Math.round(2 * Math.abs(Math.sin((Math.PI * age) / 0.46))));
   if (frame === 8 && !reduce)

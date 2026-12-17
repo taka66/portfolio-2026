@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
-import { equipment, balance, buy, restore, fittings } from "./ledger";
+import { bestKO, mergeBestKOs, equipment, balance, buy, restore, fittings } from "./ledger";
 import { warnings } from "./fixtures";
 import { booth } from "./night";
 
@@ -39,7 +39,7 @@ it("extends DJ activation range and keeps the subwoofer cooldown", () => {
   expect(g.night.beats).toBe(8);
   expect(g.night.djReady).toBe(50);
 });
-it("disables beer and light sweeps while keeping the cart and taxi single-hit", () => {
+it("only sweeps guests in the tour alley, once per taxi", () => {
   for (const stage of ["bar", "street", "tour-alley", "club", "basic"]) {
     const g = new Shift();
     g.owned = stage === "basic" ? 0 : equipment.beer;
@@ -55,7 +55,7 @@ it("disables beer and light sweeps while keeping the cart and taxi single-hit", 
     g.time = 18.65;
     g.floor.tick(g);
     const hp = a.hp;
-    expect(hp < 10000).toBe(g.street);
+    expect(hp < 10000).toBe(stage === "tour-alley");
     g.floor.tick(g);
     expect(a.hp).toBe(hp);
     g.time = 20.65;
@@ -107,4 +107,15 @@ it("keeps VIPs out of other venues and regular shifts without a table", () => {
     g.night.tick(g, 1 / 60);
     expect(g.guests.some((a) => a.vip)).toBe(false);
   }
+});
+
+it("keeps best KOs by stage and hero without attributing legacy totals", () => {
+  const old = restore({ best: 900 });
+  expect(bestKO(old.bestKOs, "bar")).toBe(0);
+  const scores = mergeBestKOs({ bar: { asa: 50, ten: 70 } }, { bar: { asa: 30 }, club: { asa: 99 } });
+  const saved = restore({ bestKOs: scores }).bestKOs;
+  expect(saved?.bar?.asa).toBe(50);
+  expect(bestKO(saved, "bar")).toBe(70);
+  expect(bestKO(saved, "club")).toBe(99);
+  expect(bestKO(saved, "street")).toBe(0);
 });

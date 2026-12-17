@@ -1485,6 +1485,7 @@
 }
 .stageInfo small {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: clamp(12px, 1.2vw, 16px);

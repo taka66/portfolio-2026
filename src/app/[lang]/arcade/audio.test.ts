@@ -297,6 +297,14 @@ it.each([
       g.time = 11;
       ctx.currentTime = 15;
       mixer.music(g);
+      if (hero === "asa") {
+        expect(g.spotlight.superMove.live(g.time)).toBe(false);
+        expect(sources).toHaveLength(4);
+        expect(mixer.beats).toBeCloseTo((6 * superBpm) / 60);
+        g.time = 21;
+        ctx.currentTime = 25;
+        mixer.music(g);
+      }
       expect(sources[4].start).toHaveBeenCalledWith(0, 8);
       expect(mixer.beats).toBeCloseTo((8 * bpm) / 60);
     } finally {

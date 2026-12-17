@@ -1,5 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { Shift } from "./game";
+import { booth } from "./night";
 import { Mixer } from "./audio";
 it("fills the edges once, triggers a single round, and resets", () => {
   const g = new Shift();
@@ -28,9 +29,31 @@ it("keeps ticket upgrades across three venues", () => {
   expect(g.floor.club).toBe(true);
   expect(g.floor.bonus.has(2)).toBe(true);
 });
-it("warns before sweeping each guest once", () => {
+it("keeps the izakaya free of cart warnings, collisions and DJ triggers", () => {
   const g = new Shift();
   g.street = true;
+  g.add(0);
+  const guest = Object.assign(g.guests[0], { ...g.p, hp: 500 });
+  const sound = vi.spyOn(g, "sound");
+  for (const t of [16, 18.65, 29, 31.65]) {
+    g.time = t;
+    g.floor.tick(g);
+  }
+  expect(sound).not.toHaveBeenCalledWith("bell");
+  expect(g.floor.event).toBe(0);
+  expect(guest.hp).toBe(500);
+  expect(g.encore.slow).toBe(0);
+  g.p = { ...booth };
+  g.night.tick(g, 1 / 60);
+  expect(g.hasDjBooth).toBe(false);
+  expect(g.night.beats).toBe(0);
+  expect(g.night.djReady).toBe(20);
+});
+it("keeps the taxi sweep in the tour alley", () => {
+  const g = new Shift();
+  g.street = true;
+  g.floor.tour = true;
+  g.floor.leg = 1;
   g.add(0);
   const guest = g.guests[0];
   Object.assign(guest, { ...g.p, hp: 500 });

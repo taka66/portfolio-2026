@@ -5,9 +5,16 @@ import { counterPose, toastTime } from "./barCrew";
 import { servicePose } from "./service";
 
 export const decks = { x: 760, y: -48 };
-const delay = 1.2;
-const reach = 700;
-const speed = 270;
+const delay = 1.6;
+const reach = 600;
+const speed = 225;
+// Angles in radians. Telegraph the same openings used by both hit tests.
+const gaps = [1.15, 1.95, 2.52, 2.98];
+const halfGap = 0.105;
+function sheltered(p: { x: number; y: number }) {
+  const angle = Math.atan2(p.y - decks.y, p.x - decks.x);
+  return angle < 0 || gaps.some((center) => Math.abs(angle - center) < halfGap);
+}
 const distance = (p: { x: number; y: number }) =>
   Math.hypot(p.x - decks.x, p.y - decks.y);
 
@@ -86,8 +93,8 @@ export class Counter {
         this.crossed = false;
         this.hit.clear();
         s.night.announce(s, [
-          "Tai「やべっ…」  爆音に注意！",
-          "Tai: Oops… Watch the wave!",
+          "Tai「やべっ…」  緑の切れ目へ！",
+          "Tai: Oops… Dodge through green!",
         ]);
         s.sound("bell");
       }
@@ -104,12 +111,12 @@ export class Counter {
       this.sounded = true;
     }
     for (const g of s.guests) {
-      if (g.hp <= 0 || this.hit.has(g) || Math.abs(distance(g) - r) > g.r + 9)
+      if (g.hp <= 0 || this.hit.has(g) || Math.abs(distance(g) - r) > g.r + 9 || sheltered(g))
         continue;
       this.hit.add(g);
       s.damage(g, s.power * 3, 20);
     }
-    if (!this.crossed && Math.abs(distance(p) - r) <= 20) {
+    if (!this.crossed && Math.abs(distance(p) - r) <= 20 && !sheltered(p)) {
       this.crossed = true;
       if (
         !s.hurt &&
@@ -142,11 +149,29 @@ export function drawFeedback(
     c.fillRect(26, -52, 4, 4);
   }
   const r = s.counter.radius(s.time);
+  c.fillStyle = "#42ffbf2b";
+  c.strokeStyle = "#7dffcf99";
+  c.lineWidth = 1;
+  for (const center of gaps) {
+    c.beginPath();
+    c.arc(0, 0, reach, center - halfGap, center + halfGap);
+    c.arc(0, 0, Math.max(0, r - 20), center + halfGap, center - halfGap, true);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
   if (r > 0) {
     for (const offset of [0, 9, 17]) {
       if (r < offset) continue;
       c.beginPath();
-      c.arc(0, 0, r - offset, 0, Math.PI);
+      let start = 0;
+      for (const center of gaps) {
+        c.moveTo(Math.cos(start) * (r - offset), Math.sin(start) * (r - offset));
+        c.arc(0, 0, r - offset, start, center - halfGap);
+        start = center + halfGap;
+      }
+      c.moveTo(Math.cos(start) * (r - offset), Math.sin(start) * (r - offset));
+      c.arc(0, 0, r - offset, start, Math.PI);
       c.lineWidth = offset ? 2 : 5;
       c.strokeStyle = offset ? "#ff317aaa" : "#ffeda6";
       c.stroke();

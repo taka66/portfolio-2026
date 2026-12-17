@@ -1,3 +1,8 @@
+export const releasedStages = ["bar", "street", "club"] as const;
+export type ReleasedStage = (typeof releasedStages)[number];
+export function isReleasedStage(value: unknown): value is ReleasedStage {
+  return releasedStages.some((stage) => stage === value);
+}
 export type Result = {
   kills: number;
   peak: number;

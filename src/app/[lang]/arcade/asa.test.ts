@@ -228,7 +228,7 @@ it("accelerates returns, then fires two crossing smashes on the sixth hit", () =
     tick(t, t + 0.25, t + 0.38);
   }
   expect(g.asa.rally).toBe(0);
-  expect(g.asa.clones).toHaveLength(2);
+  expect(g.asa.trail.filter((v) => v.fast).map((v) => v.a.x)).toEqual([g.p.x - 56, g.p.x + 56]);
   expect(g.asa.trail.filter((v) => v.fast)).toHaveLength(2);
   expect(guests[2].hp).toBeLessThan(5000);
   tick(10, 10.25);
