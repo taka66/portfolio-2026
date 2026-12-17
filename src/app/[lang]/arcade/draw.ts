@@ -1,3 +1,4 @@
+import { drawTomoService } from "./tomoService";
 import { fieldZoom, viewLeft } from "./field";
 import {drawTomo,drawTomoMoves} from "./tomo";
 import { drawReels } from "./reels";
@@ -34,9 +35,6 @@ import { projectile, flyingCap } from "./projectiles";
 import {
   danceFrame,
   drawFloorDj,
-  floorPose,
-  drawHeadliner,
-  drawSet,
 } from "./djSet";
 import { drawInfusions } from "./infusions";
 import { drawFixtures, warnings } from "./fixtures";
@@ -64,7 +62,7 @@ import { spiceRadius, pour, spice, round } from "./drinks";
 import { drawSpecials, drawWine } from "./specials";
 import { Shift, W, H, clamp, orbit } from "./game";
 export async function art(
-  withClub = false,
+  withDjPlayer = false,
   staffLook?: StaffLook,
   bossArt: Shift["bossArt"] = "owner",
   kawa = false,
@@ -93,7 +91,8 @@ export async function art(
       "night-shift",
       "costumes",
       "pat",
-      ...(withClub ? [bossArt === "tai-boss" ? "club" : "karaoke", "dj-set", "dj-tap", "dj-floor", "dj-cap"] : []),
+      ...(bossArt === "tomo" ? ["karaoke", "tomo-service"] : []),
+      ...(withDjPlayer ? ["dj-floor", "dj-cap"] : []),
       ...(kaiHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
@@ -229,6 +228,7 @@ export function draw(
   );
   c.imageSmoothingEnabled = false;
   const bossSheet = images[images.length - (s.isStaff ? 9 : 6)];
+  if (s.floor.club) drawTomoService(c, s, images[10], reduce);
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
   if (s.izakaya) drawDrinkers(c,bossSheet,artSet.hoodie,s.time,reduce);
@@ -273,8 +273,6 @@ export function draw(
   }
   dimRoom(c, s);
   if (!s.river) drawFloor(c, s, reduce, en);
-  if (s.djPreview && !s.finale)
-    drawHeadliner(c, images, s.djSet, W / 2, -28, 84);
   if (s.hasTables) {
     drawTables(c, s.toppled);
     drawHouse(c, s, reduce);
@@ -335,8 +333,8 @@ export function draw(
     projectile(c, props, "shot", 36, x, y);
   }
   const n = s.night,
-    ready = s.time >= n.djReady;
-  if (n.beats) {
+    ready = s.hasDjBooth && s.time >= n.djReady;
+  if (s.hasDjBooth && n.beats) {
     rect(left, top, vw, vh, n.beats % 2 ? "#09bda422" : "#9837ff22");
     for (let i = 0; i < 24; i++)
       rect(
@@ -607,7 +605,6 @@ export function draw(
       c.rotate(t * 12);
       c.translate(-f.x, -f.y);
       if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
-      else if (f.dj) drawFloorDj(c, images, 9, f.x, f.y, 110, 1, false, true);
       else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
@@ -621,12 +618,9 @@ export function draw(
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
-    const isDj = s.djPreview && g === s.finale;
     const size = g.special instanceof Owner ? 112 : g.special
       ? regularSize(g, g.special)
-      : isDj
-        ? 110
-        : g === s.finale
+      : g === s.finale
           ? 128
           : big
             ? 94
@@ -672,17 +666,6 @@ export function draw(
       drawPatron(c,bossSheet,g.patron,frame,g.x,g.y-6,g.x<p.x?1:-1,size);
       c.restore();
     }
-    else if (isDj)
-      drawFloorDj(
-        c,
-        images,
-        floorPose(s.djSet, step, reduce),
-        g.x,
-        g.y,
-        size,
-        g.x < p.x ? 1 : -1,
-        g.flash > 0,
-      );
     else
       person(
         g.skin,
@@ -703,7 +686,7 @@ export function draw(
     )
       slowMark(c, Math.round(g.x), Math.round(g.y + size * 0.24));
     if (g.burn) drawBurn(c, g, s.time, reduce);
-    if (!isDj && (big || g.hp < g.max)) {
+    if (big || g.hp < g.max) {
       const w = big ? 64 : 25;
       rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);
       rect(
@@ -957,9 +940,10 @@ export function draw(
               : s.moving
                 ? step
                 : danceFrame(beats > 0 ? beats : s.time * 2.4, reduce)));
+    const djIndex = s.bossArt === "tomo" ? 11 : 9;
     drawFloorDj(
       c,
-      images,
+      images[djIndex],
       frame,
       p.x,
       p.y - 2,
@@ -971,7 +955,7 @@ export function draw(
       c.save();
       c.translate(s.cap.x, s.cap.y);
       circle(0, 0, 17, mint, 2);
-      flyingCap(c, images[13], s.cap.age, reduce, 40);
+      flyingCap(c, images[djIndex + 1], s.cap.age, reduce, 40);
       c.restore();
     }
   } else
@@ -1016,7 +1000,6 @@ export function draw(
     c.restore();
   }
   if (s.tomo) drawTomoMoves(c,s,reduce);
-  else if (s.djPreview) drawSet(c, s.djSet, reduce, images[13], props);
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
@@ -1568,21 +1551,6 @@ export function draw(
     rect((vw-w)/2,42,w,24,ink+"e6");
     text(label,vw/2,59,s.tomo.result?gold:"#ffaccb",Math.min(14,w/(en?22:15)));
   }
-  if (s.djPreview && s.djSet.active) {
-    text(s.djSet.cue(en), vw / 2, 63, gold, Math.min(16, vw / 16));
-    if (boss && s.djSet.move === "shot" && s.djSet.age < 0.7)
-      c.drawImage(
-        images[11],
-        reduce ? 0 : (Math.floor(s.djSet.age * 5) % 2) * 240,
-        0,
-        240,
-        240,
-        vw / 2 - 116,
-        39,
-        56,
-        56,
-      );
-  }
   drawEventHud(c, s, vw, en, arcadeFace);
   const line = !s.night.house.target && s.canTalk && s.banter.line;
   if (line) {
@@ -1716,7 +1684,7 @@ export function draw(
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);
   if (s.isStaff && !s.staff.remaining && s.spotlight.cutUntil <= s.time) {
     const panel = drawReels(c, s.staff.reels, s.time, vw, vh,
-      !!(boss && boss.hp > 0) || s.djSet.active || s.floor.receiptUntil > s.time, reduce, en, text);
+      !!(boss && boss.hp > 0) || s.floor.receiptUntil > s.time, reduce, en, text);
     drawLuckCue(c, s, images[images.length - 11], vw, vh, reduce, en, text, panel);
   }
   if (s.staff.remaining > 0) {

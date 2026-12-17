@@ -23,7 +23,7 @@ function setup() {
 it("reserves Tomo for stage three and pays out once after the final song", () => {
   const { s, b, t } = setup();
   expect(s.bossArt).toBe("tomo");
-  expect(s.djSet.active).toBe(false);
+  expect(s.headliner[0]).toContain("Tomo");
   s.damage(b, 999999);
   s.damage(b, 999999);
   expect(t.encore).toBe(true);

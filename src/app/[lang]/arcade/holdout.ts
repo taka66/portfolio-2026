@@ -86,29 +86,6 @@ const scenes = {
       "…One more bar till dawn.",
     ],
   ],
-  "tai-boss": [
-    [
-      "FINAL BOSS",
-      "泥酔DJ・Tai",
-      "DJ Tai",
-      "朝までいけるっしょ！",
-      "We can go all night!",
-    ],
-    [
-      "REMIX",
-      "もう一曲だけ！",
-      "One more track!",
-      "負けた分、ここで取り返す！",
-      "Time to win it all back!",
-    ],
-    [
-      "K.O.!",
-      "本日の音止め",
-      "Set over",
-      "……俺、水で。",
-      "…Just water for me.",
-    ],
-  ],
   holdout: [
     [
       "FINAL BOSS",
@@ -149,9 +126,7 @@ export function drawBossScene(
   const color = (
     venue === "queen"
       ? ["#ffdb44", "#ff635e", "#78bfff"]
-      : venue === "tai-boss"
-        ? ["#55eaff", "#ff64c1", "#86eaff"]
-        : ["#ffd462", "#ff62c2", "#5dffe1"]
+      : ["#ffd462", "#ff62c2", "#5dffe1"]
   )[row];
   const mid = vw / 2,
     y = vh / 2,
@@ -166,23 +141,6 @@ export function drawBossScene(
   c.fillStyle = color;
   c.fillRect(mid - w / 2 - 2, y - h / 2 - 3, w + 4, h + 6);
   c.drawImage(art, 0, row * 192 + 2, 576, 188, mid - w / 2, y - h / 2, w, h);
-  if (venue === "tai-boss" && row !== 2) {
-    for (let i = 0; i < 12; i++) {
-      const height =
-        (3 +
-          Math.round(
-            8 * Math.abs(Math.sin(i * 1.9 + (reduce ? 0 : remaining * 12))),
-          )) *
-        scale;
-      for (const side of [-1, 1])
-        c.fillRect(
-          mid + side * (86 + i * 5) * scale - 1,
-          y - h / 2 - 8 * scale - height,
-          3 * scale,
-          height,
-        );
-    }
-  }
   if (row === 2 && !reduce) {
     for (let i = 0; i < 36; i++) {
       const t = 1.25 - remaining;

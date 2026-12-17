@@ -12,7 +12,7 @@ type Theme =
 export class BattleLoop {
   constructor(
     private readonly file:
-      Theme | `${Theme}-super` | "boss" | "alley" | "club" | "fever",
+      Theme | `${Theme}-super` | "boss" | "alley" | "fever",
     readonly bpm: number,
   ) {}
   private buffer?: AudioBuffer;

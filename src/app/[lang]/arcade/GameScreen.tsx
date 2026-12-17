@@ -182,7 +182,7 @@ function isStaffPreview() {
 }
 const teamPreviews = ["team-toast", "team-live", "team-water", "team-all"];
 function bossPreview() {
-  return ["owner", "holdout", "kai", "queen", "tai-boss", "tomo"].includes(preview() ?? "");
+  return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
   kai: [100, "……今日は早仕舞い。", "Closing early tonight."],
@@ -253,7 +253,6 @@ function demo() {
     preview() === "mune-skills" ||
     preview() === "dj-skills" ||
     preview() === "dj-player" ||
-    preview() === "dj-set" ||
     bossPreview() ||
     preview() === "boss" ||
     preview() === "lemon"
@@ -935,27 +934,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.djSkills.nextBass = 1 + shift.time;
       shift.djSkills.nextTickets = 1.7 + shift.time;
     }
-    if (preview() === "dj-set") {
-      shift.djPreview = true;
-      shift.floor.club = true;
-      shift.floor.tour = true;
-      shift.floor.leg = 2;
-      shift.street = false;
-      shift.p.y = 275;
-      shift.time = 559.99;
-      shift.debuted = true;
-      shift.spawn = Infinity;
-      shift.boss = 4;
-      shift.night.nextWave = 5;
-      shift.encore.nextSpecial = Infinity;
-      shift.floor.nextEvent = Infinity;
-      shift.upgrades[0] = shift.upgrades[1] = shift.upgrades[2] = 2;
-      shift.tick(1 / 60, 0, 0);
-      if (shift.finale) {
-        shift.finale.hp = shift.finale.max = 11400;
-        shift.finale.speed = 32;
-      }
-    } else if (preview() === "vault") {
+    if (preview() === "vault") {
       const g = game.current;
       g.upgrades[11] = 1;
       g.need = 30;
@@ -977,10 +956,8 @@ export default function Game({ en }: { en: boolean }) {
       }
     } else if (bossPreview()) {
       shift.street = preview() === "kai" || preview() === "queen";
-      shift.floor.club = preview() === "tai-boss" || preview() === "tomo";
-      shift.djPreview = preview() === "tai-boss";
-      shift.floor.tour = shift.djPreview;
-      if (shift.floor.tour) shift.floor.leg = 2;
+      shift.floor.club = preview() === "tomo";
+      shift.floor.tour = false;
       shift.boss = 4;
       shift.time = 559.6;
       shift.night.nextWave = 5;
@@ -1238,11 +1215,7 @@ export default function Game({ en }: { en: boolean }) {
     const autoPop = preview() === "checkout";
     const watchDj = preview() === "dj" || toast;
     art(
-      !!(
-        game.current?.isDj ||
-        game.current?.floor.club ||
-        game.current?.floor.tour
-      ),
+      !!game.current?.isDj,
       game.current?.isStaff ? look : undefined,
       game.current?.bossArt,
       game.current?.isKawa,
@@ -1309,7 +1282,7 @@ export default function Game({ en }: { en: boolean }) {
                   if (g.time >= (g.tomo ? 588 : 570)) g.damage(g.finale, g.finale.max);
                   else if (g.time >= (g.tomo ? 579.9 : 562.5)) {
                     if (g.floor.club) {
-                      if (!g.djSet.repeat && !g.tomo?.encore) g.damage(g.finale, g.finale.max);
+                      if (!g.tomo?.encore) g.damage(g.finale, g.finale.max);
                     } else
                       g.finale.hp = Math.min(g.finale.hp, g.finale.max / 2);
                   }

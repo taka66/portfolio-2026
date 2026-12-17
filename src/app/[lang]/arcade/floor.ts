@@ -57,14 +57,23 @@ export class Floor {
   grazes = 0;
   critical = false;
   streak = 0;
-  club = false;
+  private karaoke = false;
+  get club() { return this.karaoke; }
+  set club(active: boolean) {
+    this.karaoke = active;
+    if (active) {
+      this.vibes = false;
+      this.tiles.clear();
+      this.fullUntil = 0;
+    }
+  }
   tour = false;
   leg = 0;
   get percent() {
     return (this.tiles.size * 100) / (cols * rows);
   }
   light(at: Point) {
-    if (!this.vibes || this.percent === 100) return;
+    if (this.club || !this.vibes || this.percent === 100) return;
     const x = clamp(Math.floor(at.x / dx), 0, cols - 1),
       y = clamp(Math.floor(at.y / dy), 0, rows - 1);
     // Expand to the closest unlit neighbour, even for a stationary build.
@@ -215,13 +224,6 @@ export function drawFloor(
     t = s.time,
     beat = reduce ? 0 : Math.floor(t * 2.4);
   c.save();
-  if (f.club && f.vibes) {
-    for (let i = 0; i < cols; i++)
-      for (let j = 0; j < rows; j++) {
-        c.strokeStyle = colors[(i + j + beat) % 4] + "48";
-        c.strokeRect(i * dx, j * dy, dx, dy);
-      }
-  }
   for (const k of f.tiles) {
     const x = (k % cols) * dx,
       y = Math.floor(k / cols) * dy,

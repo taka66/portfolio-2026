@@ -73,13 +73,12 @@ import {
   stir,
 } from "./mune";
 import { Tomo } from "./tomo";
-import { DjSet } from "./djSet";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
 import { DjSkills, djMenu, sway, bass, slips } from "./djSkills";
 import { SecretSkill } from "./secrets";
 import { cleanStart, sales } from "../../../lib/sales";
-import { clearSeats, aroundSeats } from "./karaoke";
+import { clearSeats, aroundSeats, karaokeEntrance } from "./karaoke";
 import { clearTables, approach } from "./tables";
 import { Floor } from "./floor";
 import { Encore, director, milestones, comboWindow, sssTarget } from "./encore";
@@ -674,30 +673,23 @@ export class Shift {
   kai?: Kai;
   tomo?: Tomo;
   get izakaya() { return this.street && !this.floor.tour; }
-  djPreview = false;
   get bossArt() {
-    if (this.djPreview) return "tai-boss" as const;
     if (this.floor.club || this.floor.tour) return "tomo" as const;
     if (this.hasTables) return "owner" as const;
     return this.street ? ("kai" as const) : ("holdout" as const);
   }
   get bossScene() {
     if (this.encore.finish) return 2;
-    return this.holdout?.second || this.kai?.second || this.tomo?.encore || this.djSet.repeat
+    return this.holdout?.second || this.kai?.second || this.tomo?.encore
       ? 1
       : 0;
   }
   finale?: Guest;
   intro = 0;
-  djSet = new DjSet();
   get headliner() {
     if (this.bossArt === "tomo") return this.tomo?.encore
       ? ["Tomo・ラストソング", "Tomo / Last song"]
       : ["Tomo・てか飲もー！", "Tomo / Let's drink!"];
-    if (this.floor.club)
-      return this.djSet.repeat
-        ? ["もう一曲だけ！", "ENCORE!"]
-        : ["泥酔DJ", "DJ LAST CALL"];
     return this.street
       ? this.kai?.second ? ["Kai・人形使い", "Kai / Puppeteer"] : ["Kai・立ち飲み店員", "Kai / Izakaya"]
       : this.hasTables ? ["オーナー", "Owner"] : ["帰らない幹事", "The Holdout"];
@@ -933,7 +925,7 @@ export class Shift {
   }
   damage(g: Guest, power: number, source = 0) {
     if (g === this.finale && this.tomo?.guarded(this.time)) return;
-    if (g.hp <= 0 || (this.intro > 0 && (this.djSet.repeat || this.tomo) && g === this.finale))
+    if (g.hp <= 0 || (this.intro > 0 && this.tomo && g === this.finale))
       return;
     if (g === this.finale && this.kai &&
       (this.time < this.kai.changed + 0.9 || (!this.kai.second && g.hp <= g.max/2))) return;
@@ -991,17 +983,6 @@ export class Shift {
         this.sound("boss");
         return;
       }
-    } else if (this.djPreview && g === this.finale) {
-      if (!this.djSet.repeat) {
-        this.djSet.repeat = true;
-        this.djSet.stage = 4;
-        g.hp = g.max = Math.round(g.max * 0.25);
-        this.djSet.start(this, "remix");
-        this.sound("boss");
-        this.intro = 1.2;
-        return;
-      }
-      this.djSet.end();
     }
     if (g.role === 11 && !g.acted) {
       g.acted = true;
@@ -1612,19 +1593,13 @@ export class Shift {
         }
         boss.skin = this.street ? 15 : 13;
         const base = this.hasTables ? 71040 : this.izakaya ? 76800 : 51000;
-        boss.hp = boss.max = this.floor.club ? 40800 : base * (this.anniversary ? 1.25 : 1);
+        boss.hp = boss.max = this.floor.club ? 68000 : base * (this.anniversary ? 1.25 : 1);
         if (this.floor.club) {
-          boss.x = W / 2;
-          boss.y = 90;
+          boss.x = karaokeEntrance.x;
+          boss.y = karaokeEntrance.y;
           if (dist(boss, p) < 185) boss.x = p.x < W / 2 ? W - 90 : 220;
-          if (!this.djPreview) {
-            this.tomo = new Tomo();
-            this.tomo.next = this.time + 0.45;
-            boss.hp = boss.max = 68000;
-          }
-          this.djSet.end();
-          this.djSet.turn = 0;
-          this.djSet.next = this.time;
+          this.tomo = new Tomo();
+          this.tomo.next = this.time + 0.45;
           this.hazards.length = 0;
         }
         boss.r = 29;
@@ -1651,7 +1626,7 @@ export class Shift {
           this.tomo.start += clockStep;
           this.tomo.next += clockStep;
         } else if (this.finale.hp > 0 && this.tomo.tick(this, this.finale)) return;
-      } else if (this.djPreview) this.djSet.tick(this, dt);
+      }
       if (!this.hp || this.staff.remaining > 0 || this.kawa.remaining > 0)
         return;
     }

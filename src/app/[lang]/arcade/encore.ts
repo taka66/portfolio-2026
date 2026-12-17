@@ -37,7 +37,6 @@ export function dailySeed() {
 }
 export class Encore {
   flights: (Point & {
-    dj?: boolean;
     patron?: Guest["patron"];
     skin: number;
     angle: number;
@@ -150,7 +149,6 @@ export class Encore {
         y: guest.y,
         skin: guest.skin,
         patron: guest.patron,
-        dj: g.djPreview && guest === g.finale,
         angle: Math.atan2(guest.y - g.p.y, guest.x - g.p.x),
         born: g.time,
       });

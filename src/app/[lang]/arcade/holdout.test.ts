@@ -79,7 +79,7 @@ it("keeps the three portraits in their own sprite rows at mobile sizes", () => {
     [320, 560],
     [680, 280],
   ])
-    for (const venue of ["owner", "holdout", "queen", "kai", "tai-boss", "tomo"] as const)
+    for (const venue of ["owner", "holdout", "queen", "kai", "tomo"] as const)
       for (let i = 0; i < 3; i++) {
         drawBossScene(
           c,

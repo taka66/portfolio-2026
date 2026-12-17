@@ -1,9 +1,11 @@
 import type { Point } from "./game";
 
 // Rounded footprints leave the corners of each seating group easy to turn.
+export const karaokeEntrance = { x: 490, y: 90 };
 export const seating = [
   { x: 330, y: 276, rx: 111, ry: 100 },
   { x: 725, y: 292, rx: 103, ry: 113 },
+  { x: 355, y: 83, rx: 68, ry: 49 },
   { x: 626, y: 83, rx: 68, ry: 49 },
 ];
 

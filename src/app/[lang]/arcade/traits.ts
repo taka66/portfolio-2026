@@ -133,9 +133,7 @@ export class Traits {
         ? 156.9
         : s.spotlight.active || s.lastRound
           ? 144
-          : s.djPreview
-            ? 142
-            : s.street
+          : s.street
               ? 128.25
               : 144;
     const phase = this.musicPhase?.();

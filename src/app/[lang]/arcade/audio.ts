@@ -51,7 +51,6 @@ export class Mixer {
     dj: new BattleLoop("tai", 144),
     boss: new BattleLoop("boss", 156.9),
     alley: new BattleLoop("alley", 128.25),
-    club: new BattleLoop("club", 142),
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
@@ -525,11 +524,6 @@ export class Mixer {
     return (this.cue ?? this.active)?.phase();
   }
   music(s: Shift) {
-    if (s.djPreview && s.djSet.quiet && s.mode === "play") {
-      this.endCue();
-      this.active?.stop(false, false, 0.04);
-      return;
-    }
     const reward = isRewardScreen(s.mode);
     if (!reward && s.mode !== "play") return this.stopBattle();
     this.battle();
@@ -591,9 +585,7 @@ export class Mixer {
       ? "boss"
       : (s.isDj && s.spotlight.active) || s.lastRound
         ? "rush"
-        : s.djPreview
-          ? "club"
-          : s.street
+        : s.street
             ? "alley"
             : "lounge";
     const loop = this.loops[key === "lounge" ? hero : key];
@@ -659,7 +651,7 @@ export class Mixer {
     // Warm the final stretch and Tai’s spotlight track.
     if (recorded && ctx && key !== "boss" && key !== "rush")
       this.loops.rush.preload(ctx);
-    const song = tracks[key === "club" ? "rush" : key];
+    const song = tracks[key];
     this.beats =
       recorded?.playbackBeats() ?? ((s.time - this.started) * song.bpm) / 60;
     if (recorded) return;
@@ -686,7 +678,7 @@ export class Mixer {
       this.note(3100, 0.06, 0.012, "square", 0, 880);
     if (s.floor.percent >= 75 && step % 4 === 1)
       this.note(hz(root + 31), 0.11, 0.021, "triangle");
-    const intense = key === "boss" || key === "rush" || key === "club";
+    const intense = key === "boss" || key === "rush";
     if (intense) {
       // Syncopated horn responses and octave bass on the offbeat.
       if ([3, 6, 11, 14].includes(step)) {
@@ -720,7 +712,7 @@ export class Mixer {
           intense ? 0.027 : 0.043,
           key === "lounge" ? "triangle" : "square",
         );
-        if (key === "alley" || key === "rush" || key === "club")
+        if (key === "alley" || key === "rush")
           this.note(f, 0.19, 0.014, "sine", 15 / song.bpm);
         if (key === "boss") this.note(f / 2, 0.26, 0.042, "sawtooth");
       }

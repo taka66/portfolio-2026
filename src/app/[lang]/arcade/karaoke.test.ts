@@ -9,7 +9,7 @@ it("keeps the stage 3 save slot and leaves the spawn and aisles open", () => {
   expect(labels[venues.indexOf("club")][0]).toBe("カラオケバー");
   for (const pos of [
     new Shift().p,
-    { x: 380, y: 40 },
+    { x: 490, y: 40 },
     booth,
     { x: 520, y: 285 },
     { x: 450, y: 490 },
@@ -61,13 +61,11 @@ it.each([false, true])(
     s.floor.tour = tour;
     s.floor.leg = 2;
     s.spawn = s.floor.nextEvent = s.encore.nextSpecial = s.cool = Infinity;
+    expect(s.headliner[0]).toContain("Tomo");
     s.night.nextWave = 5;
     s.boss = 4;
     s.time = 500;
-    s.djSet.next = 0;
     s.tick(1 / 60, 0, 0);
-    expect(s.djSet.active).toBe(false);
-    expect(s.djSet.turn).toBe(0);
     s.time = 559.99;
     s.tick(1 / 60, 0, 0);
     expect(s.bossArt).toBe("tomo");
@@ -75,7 +73,6 @@ it.each([false, true])(
     s.intro = 0;
     s.damage(s.finale!, 999999);
     expect(s.tomo?.encore).toBe(true);
-    expect(s.djSet.repeat).toBe(false);
     expect(s.guests.filter((g) => g.kind === 4)).toHaveLength(1);
   },
 );
@@ -89,6 +86,7 @@ it.each([false, true])(
     s.floor.club = true;
     s.time = 45;
     s.spawn = s.cool = s.floor.nextEvent = Infinity;
+    expect(s.headliner[0]).toContain("Tomo");
     s.night.nextWave = 5;
     s.encore.specialIndex = djThief;
     s.hp -= 30;
@@ -122,4 +120,30 @@ it("ends a previous DJ burst and clears booth guests on entering the last tour r
   expect(s.floor.club).toBe(true);
   expect(s.night.beats).toBe(0);
   expect(s.guests).toHaveLength(1);
+});
+
+it("clears dance tiles, bonus pulses and any remaining booth beats on entry", () => {
+  const s = new Shift();
+  s.floor.vibes = true;
+  s.floor.light(s.p);
+  s.floor.fullUntil = 5;
+  s.night.beats = 4;
+  s.floor.club = true;
+  s.floor.light(s.p);
+  s.night.tick(s, 1 / 60);
+  expect(s.floor.vibes).toBe(false);
+  expect(s.floor.percent).toBe(0);
+  expect(s.floor.fullUntil).toBe(0);
+  expect(s.night.beats).toBe(0);
+});
+
+it("blocks both high tables and leaves room for Tomo between them", () => {
+  for (const x of [355, 626]) {
+    const p = { x, y: 83 };
+    clearSeats(p, 13);
+    expect(Math.abs(p.x - x)).toBeGreaterThanOrEqual(81);
+  }
+  const p = { x: 490, y: 90 };
+  clearSeats(p, 29);
+  expect(p).toEqual({ x: 490, y: 90 });
 });
