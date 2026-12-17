@@ -66,7 +66,7 @@ it.each([false, true])(
     s.boss = 4;
     s.time = 500;
     s.tick(1 / 60, 0, 0);
-    s.time = 559.99;
+    s.time = s.finaleAt - 0.01;
     s.tick(1 / 60, 0, 0);
     expect(s.bossArt).toBe("tomo");
     expect(s.tomo).toBeDefined();

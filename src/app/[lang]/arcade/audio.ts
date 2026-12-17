@@ -41,6 +41,9 @@ export class Mixer {
   streak = 0;
   intensity = 0;
   private readonly loops = {
+    kai: new BattleLoop("kai-heat", 100),
+    denim: new BattleLoop("kai-thorn", 120),
+    tomo: new BattleLoop("SIGNAL-alt", 125),
     fuji: new BattleLoop("fuji-band", (96 * 60) / 44.017583),
     shorts: new BattleLoop("fuji-hiphop", (64 * 60) / 40.942583),
     ten: new BattleLoop("ten", 102.69),
@@ -54,6 +57,8 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    kai: new BattleLoop("kai-thorn", this.loops.denim.bpm),
+    denim: new BattleLoop("kai-heat", this.loops.kai.bpm),
     fuji: new BattleLoop("fuji-hiphop", this.loops.shorts.bpm),
     shorts: new BattleLoop("fuji-band", this.loops.fuji.bpm),
     ten: new BattleLoop("ten-super", 120),
@@ -538,16 +543,23 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "kai" ? "manager" : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
+    const hero = leadId === "kai" && s.izakaya ? "denim"
+      : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
+    // SIGNAL stays on until closing, even after the encore is defeated.
+    const tomoBattle = !!s.tomo && !s.endless;
+    const boss = tomoBattle || (!!s.finale && s.finale.hp > 0);
+    if (ctx && s.floor.club && s.time >= s.finaleAt - 10 && !s.finale)
+      this.loops.tomo.preload(ctx);
     const recipe = superRecipe(s);
     const cue = this.supers[hero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
       cue.preload(ctx);
     // The duet continues under normal play after the six-second attack.
     const playingSuper = hero === "asa" ? move.age(s.time) < 16 : move.live(s.time);
-    if (!reward && playingSuper && !s.intro && !s.staff.remaining) {
+    // Keep the vocal continuous through character specials in Tomo’s fight.
+    if (!tomoBattle && !reward && playingSuper && !s.intro && !s.staff.remaining) {
       if (this.active) {
         this.active.stop(false, false, 0.09);
       }
@@ -581,16 +593,15 @@ export class Mixer {
       this.intensity--;
       this.holdUntil = s.time + 1;
     }
-    const boss = !!s.finale && s.finale.hp > 0;
     // FEVER raises intensity on the playing loop without interrupting the song.
     const key = boss
       ? "boss"
       : (s.isDj && s.spotlight.active) || s.lastRound
         ? "rush"
-        : s.street
+        : s.street && hero !== "denim"
             ? "alley"
             : "lounge";
-    const loop = this.loops[key === "lounge" ? hero : key];
+    const loop = this.loops[tomoBattle ? "tomo" : key === "lounge" ? hero : key];
     if (this.track !== key || s.time < this.started) {
       this.track = key;
       this.started = s.time;
@@ -601,7 +612,8 @@ export class Mixer {
       this.active &&
       this.active !== loop &&
       key !== "boss" &&
-      this.active !== this.loops.boss;
+      this.active !== this.loops.boss &&
+      this.active !== this.loops.tomo;
     // Keep the current song playing until the next recording is decoded.
     // If a download fails, fall through to the existing synth fallback.
     if (ctx && crossfade && !s.intro && this.active?.phase() !== undefined) {
@@ -619,13 +631,14 @@ export class Mixer {
       );
       this.active = loop;
     }
-    if (!ctx || s.intro > 0) {
+    const holdMusic = s.intro > 0 && !(tomoBattle && s.tomo?.encore);
+    if (!ctx || holdMusic) {
       loop.stop();
       if (ctx) loop.preload(ctx);
     }
     const recorded =
       ctx &&
-      !s.intro &&
+      !holdMusic &&
       loop.play(ctx, this.intensity, crossfade ? 0.42 : undefined)
         ? loop
         : undefined;
@@ -641,7 +654,7 @@ export class Mixer {
     if (this.rewardClock !== undefined && ctx)
       this.started -= Math.max(0, ctx.currentTime - this.rewardClock);
     this.rewardClock = reward ? ctx?.currentTime : undefined;
-    if (s.intro > 0) {
+    if (holdMusic) {
       if (this.beat !== -2) {
         this.beat = -2;
         [38, 45, 50, 51, 50].forEach((pitch, i) =>

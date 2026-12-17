@@ -258,13 +258,14 @@ function Panel({
   return (
     <dialog
       ref={ref}
+      aria-label={en ? "Leaderboard" : "ランキング"}
       className={css.panel}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) close();
       }}
     >
-      <header>LAST CALL　/　{labels[releasedStages.indexOf(stage)][+en]}</header>
+      {typing && <header>{labels[releasedStages.indexOf(stage)][+en]}</header>}
       {!typing && (
         <div className={css.tabs + " " + css.stageTabs} role="group" aria-label={en ? "Stage" : "ステージ"}>
           {releasedStages.map((id, i) => (

@@ -674,6 +674,10 @@ export class Shift {
   kai?: Kai;
   tomo?: Tomo;
   get izakaya() { return this.street && !this.floor.tour; }
+  get finaleAt() {
+    // Leave a full pass of SIGNAL (83.76s) before closing in the karaoke bar.
+    return this.floor.club ? duration - 84 : 560;
+  }
   get bossArt() {
     if (this.floor.club || this.floor.tour) return "tomo" as const;
     if (this.hasTables) return "owner" as const;
@@ -1576,7 +1580,7 @@ export class Shift {
         arrivals * (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
         (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
     }
-    if (this.time >= [90, 210, 360, 480, 560][this.boss]) {
+    if (this.time >= [90, 210, 360, 480, this.finaleAt][this.boss]) {
       this.boss++;
       this.add(4);
       this.sound("boss");

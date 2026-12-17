@@ -218,6 +218,7 @@ it.each([
   ["dj", "tai", 144, 144],
   ["kawa", "kawa", 130.26, 135.14],
   ["asa", "asa", 106.44, 120.67],
+  ["kai", "kai-heat", 100, 120],
 ] as const)(
   "plays only %s's bar theme and seeks the super after a pick",
   async (hero, file, bpm, superBpm) => {
@@ -267,9 +268,9 @@ it.each([
       g.upgrades[superRecipe(g).base] = 1;
       mixer.music(g);
       expect(load.mock.calls.map(([url]) => url).sort()).toEqual([
-        "/arcade/" + file + "-super.mp3",
+        hero === "kai" ? "/arcade/kai-thorn.mp3" : "/arcade/" + file + "-super.mp3",
         "/arcade/" + file + ".mp3",
-      ]);
+      ].sort());
       await new Promise((resolve) => setTimeout(resolve, 0));
       mixer.music(g);
       expect(sources[0].loop).toBe(true);
@@ -462,6 +463,86 @@ it("queues one title buffer before audio unlock and resumes it on a gesture", as
     expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
     m.battle();
     expect(source.stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  ["kai", true, false, "kai-thorn"],
+  ["manager", true, false, "alley"],
+  ["kai", false, true, "SIGNAL-alt"],
+  ["manager", false, true, "SIGNAL-alt"],
+] as const)("selects the stage recording for %s (street %s, Tomo %s)", async (hero, street, tomo, file) => {
+  const { Shift } = await import("./game");
+  const g = new Shift(0, hero);
+  g.street = street;
+  if (tomo) {
+    g.floor.club = true;
+    g.boss = 4;
+    g.time = g.finaleAt;
+    g.tick(1 / 60, 0, 0);
+    expect(g.tomo).toBeDefined();
+  }
+  const mixer = new Mixer();
+  mixer.ctx = battleContext().ctx as unknown as AudioContext;
+  mixer.enabled = true;
+  vi.spyOn(mixer, "note").mockImplementation(() => {});
+  const load = vi.fn().mockResolvedValue({ok: false});
+  vi.stubGlobal("fetch", load);
+  try {
+    mixer.music(g);
+    expect(load).toHaveBeenCalledWith("/arcade/" + file + ".mp3");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps SIGNAL playing through specials, Tomo’s encore and defeat until closing", async () => {
+  const { Shift } = await import("./game");
+  const g = new Shift();
+  g.floor.club = true;
+  g.boss = 4;
+  g.time = 506;
+  const mixer = new Mixer();
+  const {ctx, start, stop} = battleContext();
+  mixer.ctx = ctx as unknown as AudioContext;
+  mixer.enabled = true;
+  vi.spyOn(mixer, "note").mockImplementation(() => {});
+  const load = vi.fn().mockResolvedValue({ok: true, arrayBuffer: async () => new ArrayBuffer(1)});
+  vi.stubGlobal("fetch", load);
+  try {
+    mixer.music(g);
+    expect(load).toHaveBeenCalledWith("/arcade/SIGNAL-alt.mp3");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    g.time = 515.97;
+    g.tick(1 / 60, 0, 0);
+    expect(g.tomo).toBeUndefined();
+    g.tick(1 / 60, 0, 0);
+    expect(g.tomo).toBeDefined();
+    g.intro = 0;
+    mixer.music(g);
+    expect(mixer.track).toBe("boss");
+    expect(start).toHaveBeenCalledWith(0, 0);
+    g.spotlight.superMove.begin(g);
+    mixer.music(g);
+    const boss = g.finale!;
+    g.damage(boss, 999999);
+    expect(g.tomo?.encore).toBe(true);
+    expect(g.intro).toBeGreaterThan(0);
+    mixer.music(g);
+    g.intro = 0;
+    g.damage(boss, 999999);
+    expect(boss.hp).toBeLessThanOrEqual(0);
+    mixer.music(g);
+    g.time = 599;
+    mixer.music(g);
+    expect(mixer.track).toBe("boss");
+    expect(stop).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledOnce();
+    g.mode = "win";
+    mixer.music(g);
+    expect(stop).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
   }

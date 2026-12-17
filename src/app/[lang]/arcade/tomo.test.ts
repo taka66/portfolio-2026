@@ -4,7 +4,7 @@ import { moves, drawTomo } from "./tomo";
 function setup() {
   const s = new Shift();
   s.floor.club = true;
-  s.time = 559.99;
+  s.time = s.finaleAt - 0.01;
   s.boss = 4;
   s.night.nextWave = 5;
   s.spawn = s.floor.nextEvent = s.encore.nextSpecial = s.cool = Infinity;

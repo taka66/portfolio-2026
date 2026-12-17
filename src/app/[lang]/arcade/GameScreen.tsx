@@ -966,7 +966,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.floor.club = preview() === "tomo";
       shift.floor.tour = false;
       shift.boss = 4;
-      shift.time = 559.6;
+      shift.time = shift.finaleAt - 0.4;
       shift.night.nextWave = 5;
       shift.spawn =
         shift.encore.nextSpecial =
