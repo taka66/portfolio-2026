@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import { Shift } from "./game";
 import { drawTomoService, servicePose } from "./tomoService";
@@ -23,39 +24,36 @@ function setup() {
     );
   return { s, c, draw };
 }
-it("serves the five stools and draws a single mole whenever Tomo faces the room", () => {
+it("serves five stools and keeps the mole on Tomo’s right cheek", async () => {
   const { s, c, draw } = setup();
-  const poses = new Set(),
-    served = new Set();
-  for (let i = 0; i < 84 * 30; i++) {
-    s.time = i / 30;
-    const { frame, counter, served: placed } = servicePose(s.time, false);
+  const {data, info} = await sharp("public/arcade/tomo-service.webp")
+    .ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  const poses = new Set<number>(), served = new Set<number>();
+  for (let i = 0; i < 84 * 60; i++) {
+    s.time = i / 60;
+    const { frame, counter, flip, served: placed } = servicePose(s.time, false);
     if (placed && counter !== null) served.add(counter);
     if (poses.has(frame)) continue;
     poses.add(frame);
-    c.fillRect.mockClear();
     c.drawImage.mockClear();
     draw();
-    const marks = c.fillRect.mock.calls.filter(
-      ([, , w, h]) => w === 1 && h === 1,
-    );
-    expect(marks, "pose " + frame).toHaveLength(
-      (frame >= 4 && frame <= 7) || frame >= 44 ? 0 : 1,
-    );
-    if (marks.length) {
-      const [, , , , , left, top, width, height] = c.drawImage.mock.calls[0];
-      expect([width, height]).toEqual([74, 74]);
-      const cheek = frame < 4 || (frame >= 32 && frame < 40) ? [45, 18]
-        : frame >= 40 ? [43, 17] : [
-        [50, 17], [50, 17], [49, 17], [49, 17],
-        null, null, null, null,
-        [50, 17], [50, 17], [50, 17], [50, 17],
-        [49, 17], [52, 19], [55, 21], [58, 24],
-      ][frame < 16 ? frame : frame < 24 ? 8 : frame < 28 ? frame - 24 : frame - 16];
-      expect([marks[0][0] - left, marks[0][1] - top]).toEqual(cheek!.map(v => Math.round(v * 74 / 96)));
+    const [, x, y, w, h, , , width, height] = c.drawImage.mock.calls[0];
+    expect([w, h, width, height]).toEqual([74, 74, 74, 74]);
+    let marks = 0;
+    for (let v = y; v < y + 28; v++) {
+      for (let u = x; u < x + w; u++) {
+        if (data.readUInt32BE((v * info.width + u) * 4) === 0x351824ff) {
+          marks++;
+          if (frame < 16 || (frame >= 44 && frame < 48)) {
+            expect([u - x, v - y]).toEqual([33, 14]);
+          }
+        }
+      }
     }
+    const back = frame < 16 && frame % 8 >= 4;
+    expect(marks, "pose " + frame).toBe(back || flip ? 0 : 1);
   }
-  expect(poses.size).toBe(46);
+  expect(poses.size).toBe(57);
   expect(served.size).toBe(5);
 });
 it("keeps one Tomo and stops service before the boss intro", () => {
@@ -70,12 +68,12 @@ it("keeps one Tomo and stops service before the boss intro", () => {
   s.finale = s.guests[0];
   draw();
   expect(c.drawImage).not.toHaveBeenCalled();
-  expect(servicePose(19, true).frame).toBe(8);
+  expect(servicePose(19, true).frame).toBe(16);
 });
 
 it("cooks, skirts the bar, serves the low table and walks back", () => {
   const poses = Array.from({ length: 721 }, (_, i) => servicePose(12 + i / 30, false));
-  expect(poses.some(p => p.x === -78 && p.flip && p.frame >= 16)).toBe(true);
+  expect(poses.some(p => p.x === -78 && p.flip && p.frame >= 24 && p.frame < 32)).toBe(true);
   expect(poses.some(p => p.x === 353 && p.y === 318 && p.served)).toBe(true);
   for (const [i, p] of poses.entries()) {
     expect(p.x < 2 || p.x > 76 || p.y >= 437).toBe(true);
@@ -92,15 +90,16 @@ it("faces the direction of travel with and without the plate", () => {
     const dx = p.x - prev.x, dy = p.y - prev.y;
     if (!dx && !dy) continue;
     const mid = servicePose(time - 1 / 120, false);
-    const row = mid.frame - mid.frame % 4;
+    const count = dx ? 8 : 4;
+    const row = mid.frame - mid.frame % count;
     seen.add(row);
     if (dx) {
       expect(dy).toBe(0);
-      expect(row).toBe(dx > 0 ? 24 : 40);
+      expect(row).toBe(dx > 0 ? 32 : 48);
     } else {
-      expect(dy > 0 ? [32, 36] : [4, 44]).toContain(row);
+      expect(dy > 0 ? [8, 44] : [4, 12]).toContain(row);
     }
-    expect(mid.flip).toBe(false);
+    expect(mid.flip).toBe(dx < 0);
   }
   expect(seen.size).toBe(6);
 });
