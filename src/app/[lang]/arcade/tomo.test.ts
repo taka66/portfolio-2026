@@ -1,3 +1,4 @@
+import { tomoDensity } from "./field";
 import { it, expect } from "vitest";
 import { Shift } from "./game";
 import { moves, drawTomo } from "./tomo";
@@ -23,10 +24,12 @@ function setup() {
 it("reserves Tomo for stage three and pays out once after the final song", () => {
   const { s, b, t } = setup();
   expect(s.bossArt).toBe("tomo");
+  expect([b.hp, b.max]).toEqual([75000, 75000]);
   expect(s.headliner[0]).toContain("Tomo");
   s.damage(b, 999999);
   s.damage(b, 999999);
   expect(t.encore).toBe(true);
+  expect([b.hp, b.max]).toEqual([19000, 19000]);
   expect(s.vault.drops).toHaveLength(0);
   s.intro = 0;
   s.tick(1 / 60, 0, 0);
@@ -106,7 +109,7 @@ it.each([
       first + 2,
       first + 3,
     ]);
-    expect(t.frame(s.time + 1.4, 0)).toBe(0);
+    expect(t.frame(s.time + 1.4, 0)).toBe(54);
   },
 );
 it("freezes before pulling, and lets the player dodge the farewell", () => {
@@ -194,47 +197,25 @@ it.each(["climb", "farewell"] as const)(
     }
   },
 );
-it("keeps Tomo's mole visible on every face, including during hit flashes", () => {
+it("draws each boss pose from one intact cell, including during hit flashes", () => {
   const { s, t, b } = setup();
   t.start = -Infinity;
   b.flash = 1;
-  let marked = false;
   const pen = {
-    save() {},
-    restore() {},
-    translate() {},
-    scale() {},
-    drawImage() {},
+    save() {}, restore() {}, translate() {}, scale() {},
     globalAlpha: 1,
-    fillStyle: "",
-    fillRect(x: number, y: number, w: number, h: number) {
-      marked =
-        this.globalAlpha === 1 &&
-        this.fillStyle === "#230e19" &&
-        w === 1 &&
-        h === 1 &&
-        Number.isFinite(x + y);
+    drawImage(_img: unknown, x: number, y: number, w: number, h: number,
+      _dx: number, _dy: number, dw: number, dh: number) {
+      expect([x, y, w, h]).toEqual([frame % 8 * 192, 576 + Math.floor(frame / 8) * 192, 192, 192]);
+      expect(dw).toBe(frame >= 44 && frame <= 53 ? 96 : 74);
+      expect(dh).toBe(dw);
+      expect(this.globalAlpha).toBe(0.6);
     },
   };
-  const frames = new Set(Array.from({ length: 54 }, (_, i) => i));
-  for (const move of moves) {
-    t.move = move;
-    t.start = s.time;
-    for (let i = 0; i < 500; i++) frames.add(t.frame(s.time + i / 100, i));
-  }
-  t.start = -Infinity;
-  for (const frame of frames) {
-    marked = false;
-    t.frame = () => frame;
-    drawTomo(
-      pen as unknown as CanvasRenderingContext2D,
-      s,
-      b,
-      {} as HTMLImageElement,
-      false,
-    );
-    expect(marked, "pose " + frame).toBe(frame !== 26 && frame !== 49);
-  }
+  let frame = 0;
+  t.frame = () => frame;
+  for (; frame < 70; frame++)
+    drawTomo(pen as unknown as CanvasRenderingContext2D, s, b, {} as HTMLImageElement, false);
 });
 
 it.each([
@@ -328,3 +309,27 @@ it.each([true, false])(
     expect(s.hp < s.maxHp).toBe(!dodge);
   },
 );
+
+it("cycles the approved eight steps and switches to action art", () => {
+  const { s, t } = setup();
+  t.start = -Infinity;
+  expect(Array.from({length: 9}, (_, i) => t.frame(s.time, i / 2)))
+    .toEqual([54, 55, 56, 57, 58, 59, 60, 61, 54]);
+  t.start = s.time;
+  t.move = "toast";
+  expect(t.frame(s.time + 0.5, 0)).toBe(14);
+  t.move = "kick";
+  expect(t.frame(s.time, 0)).toBe(5);
+  t.move = "song";
+  expect(t.frame(s.time, 0)).toBe(3);
+  t.encore = true;
+  expect(t.frame(s.time, 0)).toBe(11);
+  expect(Array.from({ length: 8 }, (_, i) => t.frame(s.time + 2, i / 2)))
+    .toEqual([62, 63, 64, 65, 66, 67, 68, 69]);
+});
+
+it("limits the boss buffer and preserves the native fallback", () => {
+  expect(tomoDensity(390, 844, 3)).toBe(2);
+  expect(tomoDensity(390, 844, 1)).toBe(1);
+  expect(tomoDensity(1440, 900, 2) ** 2 * 1440 * 900).toBeCloseTo(2_500_000);
+});

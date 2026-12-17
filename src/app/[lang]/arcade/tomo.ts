@@ -236,7 +236,7 @@ export class Tomo {
       if (this.guarded(t)) return 36 + Math.min(3, Math.floor(age * 3));
     }
     if (age >= 1.36 || age < 0 || !Number.isFinite(age)) {
-      return this.encore ? 8 : Math.floor(step) % 2;
+      return (this.encore ? 62 : 54) + Math.floor(step * 2) % 8;
     }
     const row =
       this.move === "toast"
@@ -504,63 +504,15 @@ export class Tomo {
   }
 }
 
-// Right cheek relative to the feet, before mirroring the pose.
-const cheek = [
-  [0, -33],
-  [4, -33],
-  [5, -33],
-  [-1, -33],
-  [0, -33],
-  [0, -33],
-  [4, -33],
-  [6, -33],
-  [0, -33],
-  [4, -33],
-  [-2, -31],
-  [1, -33],
-  [1, -33],
-  [2, -33],
-  [9, -29],
-  [-5, -34],
-  [-2, -33],
-  [1, -33],
-  [1, -33],
-  [-3, -33],
-  [0, -33],
-  [0, -33],
-  [0, -33],
-  [-2, -33],
-  [0, -32],
-  [-2, -32],
-  null, // 26 is the only back view.
-  [-1, -32],
-  [0, -34],
-  [1, -35],
-  [-1, -34],
-  [0, -35],
-  [1, -26],
-  [-2, -28],
-  [1, -30],
-  [-5, -29],
-  [4, -24],
-  [3, -25],
-  [7, -16],
-  [4, -4],
-  [13, -32],
-  [6, -33],
-  [7, -31],
-  [-4, -28],
-  [-16, -34],
-  [-10, -29],
-  [-4, -23],
-  [-10, -21],
-  [22, -8],
-  null,
-  [-10, -19],
-  [-35, -5],
-  [-33, -14],
-  [20, -8],
-];
+// Three 576×192 portraits precede the eight-column boss atlas.
+// All facial details, including the cheek mark, are part of the artwork.
+function pose(
+  c: CanvasRenderingContext2D, sheet: HTMLImageElement, frame: number,
+  x: number, y: number, size: number,
+) {
+  c.drawImage(sheet, (frame % 8) * 192, 576 + Math.floor(frame / 8) * 192,
+    192, 192, x, y, size, size);
+}
 
 export function drawTomo(
   c: CanvasRenderingContext2D,
@@ -612,39 +564,22 @@ export function drawTomo(
     : escape
       ? (age < turnAt ? a.away : -a.away) < 0
       : facing < b.x;
-  c.translate(0, -4);
-  c.scale(flipped ? -1.16 : 1.16, 1.16);
+  // The 192px sprites occupy 96 world units. Effects use the original 74-unit grid.
+  const scale = 96 / 74;
+  c.translate(0, Math.round(24 * (1 - scale)));
+  c.scale(flipped ? -scale : scale, scale);
   if (a.move === "farewell" && age < 0.92 && !reduce)
     c.translate(0, -Math.round(2 * Math.abs(Math.sin((Math.PI * age) / 0.46))));
-  if (frame === 8 && !reduce)
-    c.translate(0, -Math.round(2 * Math.abs(Math.sin((b.step * Math.PI) / 2))));
-  if (frame >= 44) c.translate(0, 17);
+  const bikePose = frame >= 44 && frame <= 53;
+  if (bikePose) c.translate(0, 17);
   if (cycling && age < 0.38)
-    c.drawImage(sheet, 96, 1344, 96, 96, -12, -44, 96, 96);
+    pose(c, sheet, 49, -12, -44, 96);
   if (frame === 48 && !reduce) c.translate(0, Math.round(Math.sin(age * 7)));
   if (frame === 52 && !reduce)
     c.translate(Math.round(2 * Math.sin(age * 38)), 0);
   if (b.flash > 0) c.globalAlpha = 0.6;
-  // The extended kick and serving tray use extra space on the right of their cells.
-  const offset = frame === 7 ? 7 : frame === 22 ? 1 : 0;
-  const size = frame >= 44 ? 96 : 74;
-  c.drawImage(
-    sheet,
-    (frame % 6) * 96,
-    576 + Math.floor(frame / 6) * 96,
-    96,
-    96,
-    offset - size / 2,
-    frame >= 44 ? -61 : -size * 0.64,
-    size,
-    size,
-  );
+  if (bikePose) pose(c, sheet, frame, -48, -61, 96);
+  else pose(c, sheet, frame, -37, -74 * 0.64, 74);
   accents(c, s, age, reduce, flipped);
-  const mark = cheek[frame];
-  if (mark) {
-    c.globalAlpha = 1;
-    c.fillStyle = "#230e19";
-    c.fillRect(mark[0], mark[1], 1, 1);
-  }
   c.restore();
 }

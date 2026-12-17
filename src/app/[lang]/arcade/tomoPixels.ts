@@ -335,10 +335,10 @@ export function accents(
   if (a.move === "toast" && age < 1.36) {
     // Match the rim to the hand in each of the four toast poses.
     const [x, y] = [
-      [7, -11],
-      [3, -23],
-      [26, -26],
-      [17, -43],
+      [6, -9],
+      [7, -20],
+      [28, -24],
+      [16, -37],
     ][a.frame(s.time, 0) - 12];
     sprite(c, "rim", x, y, 1);
     if (age > 0.5 && age < 1.22)

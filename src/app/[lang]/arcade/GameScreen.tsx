@@ -1,5 +1,5 @@
 "use client";
-import { fieldZoom } from "./field";
+import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { kaiRoster } from "./kaiPose";
@@ -1251,9 +1251,13 @@ export default function Game({ en }: { en: boolean }) {
               );
           const w = Math.max(1, Math.round(canvas.clientWidth * k)),
             h = Math.max(1, Math.round(canvas.clientHeight * k));
-          if (canvas.width !== w || canvas.height !== h) {
-            canvas.width = w;
-            canvas.height = h;
+          const density = g.tomo && g.finale && g.finale.hp > 0
+            ? tomoDensity(w, h, window.devicePixelRatio || 1)
+            : 1;
+          const width = Math.round(w * density), height = Math.round(h * density);
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
           }
           acc += Math.min(0.1, (now - (last || now)) / 1000);
           last = now;
@@ -1265,7 +1269,7 @@ export default function Game({ en }: { en: boolean }) {
           const y =
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
-            if (g.tomo && c.canvas.width && c.canvas.height) g.tomo.viewWidth = c.canvas.width / fieldZoom(c.canvas.width,c.canvas.height);
+            if (g.tomo) g.tomo.viewWidth = w / fieldZoom(w, h);
             while (acc >= 1 / 60) {
               if (service) g.time += 1 / 60;
               else if (watchDj)
@@ -1404,6 +1408,8 @@ export default function Game({ en }: { en: boolean }) {
             acc = 0;
             if (isRewardScreen(g.mode)) audio.current?.music(g);
           }
+          c.save();
+          c.scale(width / w, height / h);
           draw(
             c,
             g,
@@ -1413,7 +1419,9 @@ export default function Game({ en }: { en: boolean }) {
             en,
             audio.current?.beats,
             watchDj,
+            { width: w, height: h },
           );
+          c.restore();
           frame = requestAnimationFrame(run);
         }
         frame = requestAnimationFrame(run);

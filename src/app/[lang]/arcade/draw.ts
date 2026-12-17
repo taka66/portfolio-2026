@@ -168,11 +168,12 @@ export function draw(
   en = false,
   beats = 0,
   watchDj = false,
+  viewport: { width: number; height: number } = c.canvas,
 ) {
   const { images } = artSet;
   const p = s.p;
   const props = images[images.length - 1];
-  const { width: w, height: h } = c.canvas;
+  const { width: w, height: h } = viewport;
   const zoom = fieldZoom(w,h);
   const vw = w / zoom,
     vh = h / zoom;
