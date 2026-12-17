@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { Shift, kawaSource } from "./game";
-import { kawaPaths, acoustic, karaoke, stomp, hug, reconcile, cigarette } from "./kawa";
+import { guestSize } from "./field";
+import { drawShow, kawaPaths, acoustic, karaoke, stomp, hug, reconcile, cigarette } from "./kawa";
 import { round } from "./drinks";
 import { lead } from "./story";
 import { spotlightSource } from "./spotlight";
@@ -192,6 +193,10 @@ it("builds an audience, pays tips and starts over when Kawa moves", () => {
     g.kawa.tick(g, kawaSource);
   }
   expect(g.kawa.fans).toBe(8);
+  expect(g.kawa.joinedAt).toBe(9);
+  g.time = 10;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.joinedAt).toBe(9);
   expect(g.tips).toBe(2);
   expect(guests[1].hp).toBeLessThan(5000);
   g.moving = true;
@@ -256,4 +261,27 @@ it.each([0, 1, 2])("makes up with partner %i after one area hit", (index) => {
   g.time = 14;
   g.kawa.tick(g, kawaSource);
   expect(g.power).toBe(initial);
+});
+
+it.each([true, false])("draws guest-sized fans and notes outside the dance floor clip (reduce=%s)", reduce => {
+  const { g } = setup();
+  Object.assign(g.kawa, { fans: 8, joinedAt: g.time, floorUntil: g.time + 1 });
+  const stack: number[] = [];
+  let notes = 0, people = 0;
+  const c = {
+    globalAlpha: 1, fillStyle: "",
+    save() { stack.push(this.globalAlpha); },
+    restore() { this.globalAlpha = stack.pop()!; },
+    beginPath() {}, arc() {}, clip() {}, translate() {}, scale() {},
+    drawImage(...args: unknown[]) {
+      expect(this.globalAlpha).toBe(1);
+      expect(args.slice(-2)).toEqual([guestSize, guestSize]);
+      people++;
+    },
+    fillRect() { if (this.fillStyle === "#ffdb57") notes++; },
+  };
+  drawShow(c as unknown as CanvasRenderingContext2D, g, {} as HTMLImageElement, reduce);
+  expect(people).toBe(8);
+  expect(notes).toBeGreaterThanOrEqual(8);
+  expect(stack).toHaveLength(0);
 });

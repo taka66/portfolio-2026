@@ -984,7 +984,7 @@ export class Shift {
         this.tomo.encore = true;
         this.tomo.turn = 8;
         this.tomo.next = this.time;
-        g.hp = g.max = 19000;
+        g.hp = g.max = 20000;
         this.intro = 1.45;
         this.sound("boss");
         return;
@@ -1600,7 +1600,7 @@ export class Shift {
         }
         boss.skin = this.street ? 15 : 13;
         const base = this.hasTables ? 71040 : this.izakaya ? 76800 : 51000;
-        boss.hp = boss.max = this.floor.club ? 75000 : base * (this.anniversary ? 1.25 : 1);
+        boss.hp = boss.max = this.floor.club ? 79000 : base * (this.anniversary ? 1.25 : 1);
         if (this.floor.club) {
           boss.x = karaokeEntrance.x;
           boss.y = karaokeEntrance.y;

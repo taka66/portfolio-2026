@@ -577,7 +577,6 @@ export function drawTomo(
   if (frame === 48 && !reduce) c.translate(0, Math.round(Math.sin(age * 7)));
   if (frame === 52 && !reduce)
     c.translate(Math.round(2 * Math.sin(age * 38)), 0);
-  if (b.flash > 0) c.globalAlpha = 0.6;
   if (bikePose) pose(c, sheet, frame, -48, -61, 96);
   else pose(c, sheet, frame, -37, -74 * 0.64, 74);
   accents(c, s, age, reduce, flipped);

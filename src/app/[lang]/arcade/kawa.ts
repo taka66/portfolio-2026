@@ -1,3 +1,4 @@
+import { guestSize } from "./field";
 import { Reconciliation } from "./reconciliation";
 import type { Guest, Shift } from "./game";
 import { riff, muneMenu } from "./mune";
@@ -122,6 +123,7 @@ export class Kawa {
   reconciliation = new Reconciliation();
   path?: (typeof kawaPaths)[number];
   fans = 0;
+  joinedAt = -Infinity;
   tips = 0;
   tipAt = -10;
   private gatherAt = 0;
@@ -145,7 +147,10 @@ export class Kawa {
     )
       return;
     this.gatherAt = t + 1;
-    if (this.fans < 8) this.fans++;
+    if (this.fans < 8) {
+      this.fans++;
+      this.joinedAt = t;
+    }
     if (this.fans % 3 === 0 && t - this.tipAt >= 3) {
       this.tips++;
       this.tipAt = t;
@@ -358,23 +363,41 @@ export function drawShow(
         c.fillRect(x * 32 - 15, y * 32 - 15, 30, 30);
       }
   }
+  c.restore();
+  if (!k.fans) return;
+  c.save();
+  c.translate(Math.round(p.x), Math.round(p.y));
+  const age = t - k.joinedAt;
+  const tipAge = (t - k.tipAt) / 0.6;
   for (let i = 0; i < k.fans; i++) {
     const angle = ((i % 2 ? 1 : -1) * (Math.floor(i / 2) + 0.5) * Math.PI) / 4;
-    const x = Math.sin(angle) * 98,
-      y = Math.cos(angle) * 74;
+    const entering = i === k.fans - 1 && age < 0.6;
+    const ease = entering && !reduce ? Math.max(0, 1 - age / 0.4) ** 2 : 0;
+    const x = Math.round(Math.sin(angle) * (106 + ease * 22)),
+      y = Math.round(Math.cos(angle) * (91 + ease * 16));
     const f = reduce ? 0 : Math.floor(t * 6 + i) % 4;
     c.save();
     c.translate(x, y);
     if (x > 0) c.scale(-1, 1);
-    c.drawImage(sheet, f * 96, (i % 4) * 96, 96, 96, -25, -38, 50, 50);
+    c.drawImage(sheet, f * 96, (i % 4) * 96, 96, 96,
+      -guestSize / 2, -guestSize * 0.64, guestSize, guestSize);
     c.restore();
-    const age = (t - k.tipAt) / 0.6;
-    if (i === 2 && age >= 0 && age < 1 && !reduce) {
+    // The note travels out from the guitar and settles above the new fan.
+    const u = entering && !reduce ? Math.min(1, age / 0.36) : 1;
+    const nx = Math.round((x + Math.sign(x) * 7) * u);
+    const ny = Math.round(-22 + (y - 26) * u - 14 * Math.sin(u * Math.PI));
+    for (const pad of [1, 0]) {
+      c.fillStyle = pad ? "#170f29" : entering || k.fans === 8 ? "#ffdb57" : "#53ffe1";
+      c.fillRect(nx - 5 - pad, ny + 2 - pad, 6 + pad * 2, 4 + pad * 2);
+      c.fillRect(nx - 1 - pad, ny - 5 - pad, 2 + pad * 2, 9 + pad * 2);
+      c.fillRect(nx - pad, ny - 5 - pad, 5 + pad * 2, 3 + pad * 2);
+    }
+    if (i === k.fans - 1 && tipAge >= 0 && tipAge < 1 && !reduce) {
       c.fillStyle = "#ffd752";
       c.beginPath();
       c.arc(
-        x * (1 - age),
-        y * (1 - age) - 30 - 42 * Math.sin(age * Math.PI),
+        x * (1 - tipAge),
+        y * (1 - tipAge) - 30 - 42 * Math.sin(tipAge * Math.PI),
         5,
         0,
         2 * Math.PI,

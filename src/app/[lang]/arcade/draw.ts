@@ -1,5 +1,5 @@
 import { drawTomoService } from "./tomoService";
-import { fieldZoom, viewLeft } from "./field";
+import { fieldZoom, viewLeft, guestSize } from "./field";
 import {drawTomo,drawTomoMoves} from "./tomo";
 import { drawReels } from "./reels";
 import {drawKaiPlayer,kaiSprite} from "./kaiPlayer";
@@ -620,6 +620,7 @@ export function draw(
     s.isDj && !reduce && superAge >= 1 && superAge < 6
       ? Math.sin(superAge * Math.PI * 2)
       : 0;
+  if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   drawExhaust(c, s, reduce);
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
@@ -633,7 +634,7 @@ export function draw(
             ? 94
             : g.kind === 2
               ? 68
-              : 56;
+              : guestSize;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
     if (g === s.finale && s.holdout?.second) {
@@ -806,7 +807,6 @@ export function draw(
       s.upgrades[mv] >= 3 ? artSet.chord : undefined,
     );
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
-  if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   if (s.isAsa) grooves(c, s, reduce);
   else if (!s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
@@ -1277,24 +1277,26 @@ export function draw(
       text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
   }
   if (s.isKawa && !s.kawa.remaining) {
-    const scene = s.kawa.reconciliation;
+    const k = s.kawa, scene = k.reconciliation;
     const pose = scene.pose(s.time);
-    if (pose >= 0) {
+    if (pose === 0 || pose === 1) {
       const [line, sub] = scene.caption(s.time, en);
       const x = clamp(p.x + scene.side * 34, left + 115, left + vw - 115);
       const y = Math.max(top + 54, p.y - 78);
-      if (pose >= 2) {
-        const center = p.y - 102 < top + 40 ? p.y + 66 : p.y - 91;
-        toastTitle(rect, x, center, s.time - scene.started - 5, reduce, en);
-        text(sub, x, center + 37, mint, 13);
-      } else {
-        rect(x - 112, y - 17, 224, 42, ink + "eb");
-        rect(x - 112, y - 17, 3, 42, pink);
-        text(line, x, y, "#fff4e8", 13);
-        text(sub, x, y + 18, pink, 13);
-      }
-    } else if (s.time < scene.boostedUntil) {
+      rect(x - 112, y - 17, 224, 42, ink + "eb");
+      rect(x - 112, y - 17, 3, 42, pink);
+      text(line, x, y, "#fff4e8", 13);
+      text(sub, x, y + 18, pink, 13);
+    } else if (pose < 0 && s.time < scene.boostedUntil) {
       text("ATK +30% " + Math.ceil(scene.boostedUntil - s.time) + "s", p.x, p.y - 51, gold, 10);
+    }
+    if (k.fans && pose < 0) {
+      const color = k.fans === 8 || s.time - k.joinedAt < 0.6 ? gold : mint;
+      const x = clamp(p.x, left + 42, left + vw - 42), y = Math.min(p.y + 28, top + vh - 23);
+      rect(x - 38, y - 2, 76, 24, ink + "f5");
+      text(k.fans === 8 ? "LIVE! 8/8" : (en ? "Fans " : "観客 ") + k.fans + "/8", x, y + 11, color, 12);
+      for (let i = 0; i < 8; i++)
+        rect(x - 31 + i * 8, y + 15, 6, 3, i < k.fans ? color : "#625779");
     }
   }
   if (s.kawa.remaining) {
@@ -1709,6 +1711,29 @@ export function draw(
     text(filming ? (en ? "REC  Mune films Kawa × Asa" : "REC  Mune撮影中  Kawa × Asa")
       : (en ? "LIVE  Kawa × Asa" : "深夜の共作  Kawa × Asa"),
       vw / 2, y, filming ? "#ff92ae" : mint, Math.min(14, width / 20));
+  }
+  // Place the toast after combat effects, combo banners and cut-ins.
+  if (s.isKawa && !s.kawa.remaining && s.kawa.reconciliation.pose(s.time) >= 2) {
+    const scene = s.kawa.reconciliation;
+    const width = Math.min(228, vw - 12);
+    const x = Math.round(clamp(p.x - left + scene.side * 34, width / 2 + 6, vw - width / 2 - 6));
+    const py = p.y - top;
+    const reserved = (boss && boss.hp > 0) || floor.receiptUntil > s.time ? 92 : 48;
+    const above = py - 97;
+    const below = py + 74;
+    const useBelow = above - 32 < reserved ||
+      (score.until > s.time && below + 56 < vh);
+    const y = Math.round(clamp(useBelow ? below : above, reserved + 34, vh - 56));
+    c.save();
+    c.translate(x, y);
+    const scale = width / 228;
+    c.scale(scale, scale);
+    rect(-114, -32, 228, 80, "#110c26f7");
+    rect(-108, -32, 216, 2, gold);
+    rect(-108, 46, 216, 2, pink);
+    toastTitle(rect, 0, 0, s.time - scene.started - 5, reduce, en);
+    text(scene.caption(s.time, en)[1], 0, 38, mint, 14);
+    c.restore();
   }
   if (s.isFuji)
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);

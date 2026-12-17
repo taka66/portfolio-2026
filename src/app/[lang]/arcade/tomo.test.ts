@@ -24,12 +24,12 @@ function setup() {
 it("reserves Tomo for stage three and pays out once after the final song", () => {
   const { s, b, t } = setup();
   expect(s.bossArt).toBe("tomo");
-  expect([b.hp, b.max]).toEqual([75000, 75000]);
+  expect([b.hp, b.max]).toEqual([79000, 79000]);
   expect(s.headliner[0]).toContain("Tomo");
   s.damage(b, 999999);
   s.damage(b, 999999);
   expect(t.encore).toBe(true);
-  expect([b.hp, b.max]).toEqual([19000, 19000]);
+  expect([b.hp, b.max]).toEqual([20000, 20000]);
   expect(s.vault.drops).toHaveLength(0);
   s.intro = 0;
   s.tick(1 / 60, 0, 0);
@@ -197,7 +197,7 @@ it.each(["climb", "farewell"] as const)(
     }
   },
 );
-it("draws each boss pose from one intact cell, including during hit flashes", () => {
+it("keeps each boss pose fully opaque when hit", () => {
   const { s, t, b } = setup();
   t.start = -Infinity;
   b.flash = 1;
@@ -209,7 +209,7 @@ it("draws each boss pose from one intact cell, including during hit flashes", ()
       expect([x, y, w, h]).toEqual([frame % 8 * 192, 576 + Math.floor(frame / 8) * 192, 192, 192]);
       expect(dw).toBe(frame >= 44 && frame <= 53 ? 96 : 74);
       expect(dh).toBe(dw);
-      expect(this.globalAlpha).toBe(0.6);
+      expect(this.globalAlpha).toBe(1);
     },
   };
   let frame = 0;
