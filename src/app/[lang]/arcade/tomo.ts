@@ -5,10 +5,12 @@ import { clamp, W, H, viewLeft } from "./field";
 import { clearSeats } from "./karaoke";
 
 export const moves = [
+  "quick",
   "toast",
   "sake",
   "flirt",
   "lecture",
+  "guitar",
   "kick",
   "poker",
   "hot",
@@ -22,19 +24,21 @@ export const moves = [
 ] as const;
 type Move = (typeof moves)[number];
 const cues: Record<Move, [string, string]> = {
+  quick: ["まず飲もー！", "First round!"],
+  guitar: ["アコギで弾き語り", "Acoustic solo"],
   toast: ["てか飲もー！", "Let's drink!"],
   sake: ["日本酒、いくよ！", "Sake incoming!"],
   flirt: ["隣、いい？", "Mind if I join you?"],
   lecture: ["精米歩合って、実はね…", "Let me explain rice polishing…"],
-  kick: ["スマホからシュート！", "Pocket striker!"],
+  kick: ["俺だったら決めてたなー", "I’d have scored that!"],
   poker: ["オールイン！", "All in!"],
   hot: ["熱燗お待ち！", "Hot sake!"],
-  bill: ["この三本、おごって？", "These three on you?"],
+  bill: ["どれにします？", "Which one?"],
   farewell: ["俺もう帰ります", "I'm going home!"],
   hair: ["俺髪切ります", "Time for a haircut!"],
   climb: ["鍵と財布無くし", "Lost my keys and wallet!"],
   bike: ["泥酔・自転車にしがみつく", "Drunken bike grab!"],
-  brood: ["躁鬱", "Lost in thought"],
+  brood: ["ちょっと考えさせて", "Lost in thought"],
   song: ["メロいカラオケ", "Sweet serenade"],
 };
 const runEnd = 0.4,
@@ -161,6 +165,8 @@ export class Tomo {
   rivals: Guest[] = [];
   clash = -Infinity;
   get duration() {
+    if (this.move === "quick") return 0.48;
+    if (this.move === "guitar") return 1.35;
     if (this.move === "bike") return wakeAt;
     return this.move === "climb"
       ? landAt
@@ -172,6 +178,8 @@ export class Tomo {
     return this.move === "brood" && t >= this.start && t - this.start < 1.55;
   }
   busy(t: number) {
+    if (this.move === "quick" || this.move === "guitar")
+      return t - this.start < this.duration + 0.32;
     if (this.move === "bike") return t - this.start < wakeAt;
     return (
       t - this.start <
@@ -210,6 +218,13 @@ export class Tomo {
   result?: [string, string];
   frame(t: number, step: number) {
     const age = t - this.start;
+    if (this.move === "quick" || this.move === "guitar") {
+      if (age < 0 || !this.busy(t))
+        return (this.encore ? 62 : 54) + Math.floor(step * 2) % 8;
+      if (this.move === "quick")
+        return 76 + (age < 0.08 ? 0 : age < 0.16 ? 1 : age < 0.36 ? 2 : 3);
+      return 72 + Math.floor(age * 8) % 4;
+    }
     if (age >= 0) {
       if (this.move === "bike" && age < wakeAt) {
         if (age < 0.38) return 0;
@@ -289,8 +304,11 @@ export class Tomo {
     if (move === "climb" || move === "hair" || move === "farewell")
       this.next = Math.max(this.next, s.time + 2.15);
     if (move === "brood")
-      this.result = ["躁鬱・考え中… 無敵", "Thinking… INVINCIBLE"];
-    if (!["flirt", "poker", "song", "hair", "brood"].includes(move)) {
+      this.result = ["ちょっと考えさせて… 無敵", "Thinking… INVINCIBLE"];
+    if (move === "guitar") {
+      this.marks.push(this.from);
+      this.next = s.time + 2.15;
+    } else if (!["flirt", "poker", "song", "hair", "brood"].includes(move)) {
       const spread =
         move === "bill" ? 80 : move === "sake" || move === "hot" ? 63 : 0;
       for (const i of spread ? [-1, 0, 1] : [0]) {
@@ -314,9 +332,11 @@ export class Tomo {
     }
     if (move === "climb" || move === "farewell")
       this.planEscape(b, this.marks[0]);
-    s.sound(move === "song" ? "cheers" : "bell");
+    s.sound(move === "guitar" ? "strum" : move === "song" ? "cheers" : "bell");
   }
   get radius() {
+    if (this.move === "quick") return 23;
+    if (this.move === "guitar") return 112;
     if (this.move === "farewell") return 72;
     if (this.move === "climb") return 60;
     return this.move === "lecture"
@@ -427,6 +447,7 @@ export class Tomo {
     }
     if (this.fired || age < this.duration) return false;
     this.fired = true;
+    if (this.move === "guitar") s.sound("strum");
     const hit = this.marks.some(
       (m) => Math.hypot(s.p.x - m.x, s.p.y - m.y) <= this.radius,
     );
@@ -491,6 +512,8 @@ export class Tomo {
         } else {
           if (this.move === "hot") this.result = ["熱っ！", "HOT!"];
           const power =
+            this.move === "quick" ? 10 :
+            this.move === "guitar" ? 18 :
             this.move === "hot" ? 21 : this.move === "kick" ? 24 : 15;
           return s.takeHit(
             Math.round(power * (t < this.boost ? 1.4 : 1)),
@@ -555,7 +578,7 @@ export function drawTomo(
     c.translate(0, -Math.round(lift));
   }
   const facing =
-    age < a.duration && a.marks.length
+    a.move !== "guitar" && age < a.duration && a.marks.length
       ? a.marks[Math.floor(a.marks.length / 2)].x
       : s.p.x;
   const cycling = a.move === "bike" && age >= 0 && age < wakeAt;

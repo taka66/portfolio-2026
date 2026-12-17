@@ -1,6 +1,7 @@
 import { tomoDensity } from "./field";
 import { it, expect } from "vitest";
 import { Shift } from "./game";
+import { TomoDuel } from "./tomoDuel";
 import { moves, drawTomo } from "./tomo";
 function setup() {
   const s = new Shift();
@@ -42,7 +43,7 @@ it("reserves Tomo for stage three and pays out once after the final song", () =>
 it.each(moves)("warns before %s", (move) => {
   const { s, b, t } = setup();
   t.begin(s, b, move);
-  s.time += 0.8;
+  s.time += Math.min(0.8, t.duration - 0.01);
   t.tick(s, b);
   expect(t.fired).toBe(false);
   expect(s.hp).toBe(s.maxHp);
@@ -332,4 +333,45 @@ it("limits the boss buffer and preserves the native fallback", () => {
   expect(tomoDensity(390, 844, 3)).toBe(2);
   expect(tomoDensity(390, 844, 1)).toBe(1);
   expect(tomoDensity(1440, 900, 2) ** 2 * 1440 * 900).toBeCloseTo(2_500_000);
+});
+
+it.each([
+  ["quick", 23, 10, 76],
+  ["guitar", 112, 18, 72],
+] as const)("telegraphs %s, hits once and lets players dodge", (move, radius, damage, frame) => {
+  for (const dodge of [false, true]) {
+    const { s, b, t } = setup();
+    b.x = 450;
+    b.y = 400;
+    s.p.x = 500;
+    s.p.y = 400;
+    t.begin(s, b, move);
+    expect(t.frame(s.time, 0)).toBe(frame);
+    expect(t.marks).toEqual([move === "quick" ? s.p : t.from]);
+    expect(t.radius).toBe(radius);
+    if (dodge) s.p.x = t.marks[0].x + radius + 1;
+    s.time += t.duration + 0.01;
+    t.tick(s, b);
+    s.hurt = 0;
+    t.tick(s, b);
+    expect(s.maxHp - s.hp).toBe(dodge ? 0 : damage);
+  }
+});
+
+it("keeps the pachinko duel exclusive to playable Tomo", () => {
+  expect(setup().s.tomoDuel).toBeUndefined();
+  for (const win of [true, false]) {
+    const s = new Shift();
+    const duel = TomoDuel.forHero("tomo")!;
+    s.random = () => win ? 0.1 : 0.9;
+    s.time = 12;
+    duel.tick(s);
+    expect(duel.power(s.time)).toBe(1);
+    s.time += 1.21;
+    duel.tick(s);
+    expect(duel.tomo.view(s.time)?.wins).toBe(+win);
+    expect(duel.megu.view(s.time)?.wins).toBe(+!win);
+    expect(duel.power(s.time)).toBe(win ? 1.3 : 1);
+    expect(duel.power(s.time + 10)).toBe(1);
+  }
 });

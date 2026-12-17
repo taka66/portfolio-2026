@@ -3,12 +3,13 @@ import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { kaiRoster } from "./kaiPose";
+import { tomoMenu } from "./tomoPlayer";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, fireSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -97,6 +98,7 @@ import {
   staffUnlocked,
   djUnlocked,
   kaiUnlocked,
+  tomoUnlocked,
   type Ledger,
 } from "./ledger";
 import { Marquee } from "./Marquee";
@@ -190,6 +192,7 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
+  tomo: [100, "……俺もう帰ります。", "I’m going home…"],
   kai: [100, "……今日は早仕舞い。", "Closing early tonight."],
   fuji: [100, "……銭湯寄って帰ろ。", "Bathhouse on the way home."],
   ten: [100, "……夢の中でも飲んでた。", "Even in my dreams…"],
@@ -277,8 +280,10 @@ function navigateCrew(event: React.KeyboardEvent<HTMLDivElement>) {
   let next = cards[(index + step + cards.length) % cards.length];
   if (key === "ArrowUp" || key === "ArrowDown") {
     const row = cards.filter((card) => card.offsetTop === current.offsetTop);
-    const other = cards.filter((card) => card.offsetTop !== current.offsetTop);
-    if (other.length) {
+    const rows = [...new Set(cards.map(card => card.offsetTop))];
+    const target = rows[(rows.indexOf(current.offsetTop) + step + rows.length) % rows.length];
+    if (rows.length > 1) {
+      const other = cards.filter(card => card.offsetTop === target);
       // Keep the outer columns paired when five cards wrap into 3 + 2.
       const position = row.indexOf(current) / Math.max(1, row.length - 1);
       next = other[Math.round(position * (other.length - 1))];
@@ -347,6 +352,7 @@ function summary(g: Shift) {
     diners: g.traits.buddies.length,
     tenPath: g.ten.path,
     fujiPath: g.fuji.path,
+    tomoPath: g.tomoPlayer.path,
     kaiPath: g.kaiPlayer.path,
     evolved: g.ten.evolved,
     rounds: g.ten.rounds,
@@ -376,7 +382,9 @@ export default function Game({ en }: { en: boolean }) {
   const [shorts, setShorts] = useState(false);
   const [hero, setHero] = useState<Hero>("manager");
   const traitDescription = (name: string) =>
-    name === "Kai"
+    name === "Tomo"
+      ? t("日本酒を速投。Meguとのパチンコ勝負に勝つと10秒間攻撃力＋30%。速投と弾き語りをLv.2にしてラストソング！", "Toss sake fast. Beat Megu at pachinko for +30% power for 10s. Raise First round and Acoustic solo to Lv.2 for Last song!")
+      : name === "Kai"
       ? t("イカが敵を貫通。剣先で近くを薙ぎ払い、濃いめの一杯で足止め。イカ直送とケースの住人をLv.2にすると人形10連撃！", "Pierce with squid, sweep nearby guests and stun groups with drinks. Raise Squid express and Pocket pals to Lv.2 for a ten-doll combo!")
       : name === "Fuji"
       ? t(
@@ -548,6 +556,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
+      hero === "tomo" && tomoUnlocked(record) && !daily && !demo() ? "tomo" :
       hero === "kai" && kaiUnlocked(record) && !daily && !demo() ? "kai" :
       hero === "fuji" && staffUnlocked(record) && !daily && !demo()
         ? "fuji"
@@ -607,7 +616,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isKai || shift.isFuji
+      shift.isTomo || shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1233,6 +1242,7 @@ export default function Game({ en }: { en: boolean }) {
       tenLook === "hoodie",
       !!game.current?.river,
       game.current?.isKai,
+      game.current?.isTomo,
     )
       .then((images) => {
         if (dead) return;
@@ -1834,6 +1844,7 @@ export default function Game({ en }: { en: boolean }) {
                     aria-label={t("キャラ選択", "Character")}
                   >
                     {heroes
+                      .filter((id) => id !== "tomo" || tomoUnlocked(record))
                       .filter((id) => id !== "kai" || kaiUnlocked(record))
                       .filter((id) => id !== "dj" || djUnlocked(record))
                       .map((id) => (
@@ -2245,6 +2256,7 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {s.tomoPath && <p>{s.tomoPath.name[+en]}　{s.tomoPath.effect[+en]}</p>}
                 {s.kaiPath && <p>{s.kaiPath.name[+en]}　{s.kaiPath.effect[+en]}</p>}
                 {s.fujiPath && (
                   <p>
@@ -2700,7 +2712,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
+                                  s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -2860,7 +2872,7 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
+                                    ? s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
                                       ? t("直球", "Basketball")
                                       : s.who === "Ten"
                                         ? t("肉球", "Paw prints")
@@ -2896,7 +2908,7 @@ export default function Game({ en }: { en: boolean }) {
                                                       "フロア支配",
                                                       "Floor control",
                                                     )
-                                              : i >= kaiSource ? kaiMenu[i-kaiSource][+en] : i >= fujiSource
+                                              : i >= tomoSource ? tomoMenu[i-tomoSource][+en] : i >= kaiSource ? kaiMenu[i-kaiSource][+en] : i >= fujiSource
                                                 ? fujiMenu[i - fujiSource][+en]
                                                 : i >= tenSource
                                                   ? tenMenu[i - tenSource][+en]
@@ -2968,12 +2980,18 @@ export default function Game({ en }: { en: boolean }) {
                           )}
                         {mode === "win" &&
                           newStage === venues.indexOf("tour") && (
+                            <>
+                              <div className={css.tomoJoined} role="status">
+                                <strong>{t("Tomo参戦！", "Tomo joins!")}</strong>
+                                <span>{t("次の営業からキャラ選択で選べます", "Pick Tomo on your next shift.")}</span>
+                              </div>
                             <strong>
                               {t(
                                 "Tai参戦！ 営業開始後に選べます",
                                 "Tai unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
+                            </>
                           )}
                         {mode === "win" && newStage > 0 && releasedStages[newStage] && (
                           <button

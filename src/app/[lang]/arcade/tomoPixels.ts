@@ -322,7 +322,7 @@ export function accents(
   if (a.move === "farewell" && age >= a.duration) sprite(c, "heart", 21, -32);
   if (a.move === "climb" && age > 0.97 && age < 1.16)
     sprite(c, "glint", 16, -38);
-  if (a.move === "song")
+  if (a.move === "song" || a.move === "guitar")
     for (let i = 0; i < 3; i++)
       sprite(c, "note", 24 + i * 15, -33 - Math.sin(t * 8 + i) * 10);
   if (a.move === "flirt")
@@ -411,10 +411,11 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
     }
     return;
   }
-  if (age < a.duration - 0.95) return;
+  const windup = Math.min(a.duration, 0.95);
+  if (move !== "guitar" && age < a.duration - windup) return;
   if (age < 0 || age >= Math.max(1.85, a.duration + 0.36)) return;
   c.save();
-  const f = Math.min(1, (age - (a.duration - 0.95)) / 0.95),
+  const f = Math.min(1, move === "guitar" ? age / a.duration : 1 + (age - a.duration) / windup),
     t = reduce ? 0 : age,
     post = age - a.duration;
   if (move === "hair") {
@@ -469,7 +470,18 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
     const dx = m.x - a.from.x,
       dy = m.y - a.from.y,
       dir = Math.sign(dx) || 1;
-    if (move === "toast" || move === "lecture") {
+    if (move === "quick") {
+      if (age < 0.16) continue;
+      const k = (age - 0.16) / (a.duration - 0.16);
+      sprite(c, "sake", a.from.x + dx * k + dir * 30 * (1 - k),
+        a.from.y + dy * k - 35 * (1 - k), 0.85, reduce ? 0 : dir * k * 2);
+    } else if (move === "guitar") {
+      for (let j = 0; j < 12; j++) {
+        const angle = tau * j / 12 + t;
+        const radius = a.radius * (reduce ? 0.85 : f);
+        sprite(c, "note", m.x + Math.cos(angle) * radius, m.y + Math.sin(angle) * radius);
+      }
+    } else if (move === "toast" || move === "lecture") {
       const toast = move === "toast";
       for (let j = 0; j < 3; j++) {
         const k = (age - 0.18 - j * 0.095) / 0.58;
@@ -554,3 +566,4 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
   }
   c.restore();
 }
+export { sprite as drawTomoProp };

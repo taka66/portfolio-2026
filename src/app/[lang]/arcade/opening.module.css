@@ -163,6 +163,7 @@
   }
 }
 
+.cut[data-hero="tomo"],
 .cut[data-hero="kai"],
 .cut[data-hero="fuji"],
 .cut[data-hero="ten"],
@@ -177,6 +178,7 @@
   display: grid;
   place-items: center;
 }
+.cut[data-hero="tomo"]::before,
 .cut[data-hero="kai"]::before,
 .cut[data-hero="fuji"]::before,
 .cut[data-hero="ten"]::before,
@@ -197,6 +199,7 @@
 .cut[data-hero="dj"]::before {
   background-position: center bottom;
 }
+.cut[data-hero="tomo"]::before {background-image:url(/arcade/tomo-scenes.webp);background-position:center top;}
 .cut[data-hero="kai"]::before {background-image:url(/arcade/kai-scenes.webp);background-position:center top;}
 .cut[data-hero="fuji"]::before {background-image:url(/arcade/fuji-scenes.webp);background-position:center top;}
 .cut[data-hero="ten"]::before {background-image:url(/arcade/ten-scenes.webp);background-position: center top;}

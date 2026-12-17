@@ -1,3 +1,4 @@
+import { quickSake, sakeTalk, bikeRush, rethink } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
@@ -11,6 +12,15 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === bikeRush || id === rethink) {
+    const frame = id === bikeRush ? 46 : 38;
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/tomo.webp)", backgroundSize: "800% 1300%",
+      backgroundPosition: ((frame % 8) * 100 / 7) + "% " + ((3 + Math.floor(frame / 8)) * 100 / 12) + "%",
+    }} />;
+  }
+  if (id >= quickSake && id <= sakeTalk)
+    return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/tomo-skills.webp)", backgroundSize:"400% 100%", backgroundPosition: ((id-quickSake)*100/3)+"% 0"}} />;
   if (id >= squidThrow && id <= dollCase)
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/kai-skills.webp)", backgroundSize:"400% 100%",backgroundPosition: ((id-squidThrow)*100/3)+"% 0"}} />;
   if (id >= ball && id < ball + fujiMenu.length) {

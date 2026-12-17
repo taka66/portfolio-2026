@@ -469,6 +469,9 @@ it("queues one title buffer before audio unlock and resumes it on a gesture", as
 });
 
 it.each([
+  ["tomo", false, false, "tomo-signal-inst"],
+  ["tomo", true, false, "tomo-signal-inst"],
+  ["tomo", false, true, "SIGNAL-alt"],
   ["kai", true, false, "kai-thorn"],
   ["manager", true, false, "alley"],
   ["kai", false, true, "SIGNAL-alt"],

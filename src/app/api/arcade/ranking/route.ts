@@ -27,7 +27,7 @@ function localBoards(stage: ReleasedStage) {
     boards = {
       overtime: [],
       rows: [],
-      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [], ten: [], fuji: [], kai: [] },
+      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [], ten: [], fuji: [], kai: [], tomo: [] },
     };
     memory.set(stage, boards);
   }

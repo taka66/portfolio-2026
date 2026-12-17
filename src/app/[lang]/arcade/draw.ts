@@ -1,3 +1,4 @@
+import { drawTomoProp } from "./tomoPixels";
 import { drawTomoService } from "./tomoService";
 import { fieldZoom, viewLeft, guestSize } from "./field";
 import {drawTomo,drawTomoMoves} from "./tomo";
@@ -75,6 +76,7 @@ export async function art(
   tenHoodie = false,
   river = false,
   kaiHero = false,
+  tomoHero = false,
 ) {
   loadSigns();
   const [hoodie, mohawk, backbar, chord, stove, ...images] = await Promise.all(
@@ -95,7 +97,7 @@ export async function art(
       "pat",
       ...(bossArt === "tomo" ? ["karaoke", "tomo-service"] : []),
       ...(withDjPlayer ? ["dj-floor", "dj-cap"] : []),
-      ...(kaiHero ? [] : fuji
+      ...(kaiHero || tomoHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
           ? ["ten-drag", "ten-summon", "ten-parade", tenHoodie ? "ten-hoodie" : "ten-wardrobe"]
@@ -116,7 +118,7 @@ export async function art(
       bossArt === "owner" ? "owner-boss" : bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      kaiHero ? "kai-scenes" : fuji
+      tomoHero ? "tomo-scenes" : kaiHero ? "kai-scenes" : fuji
         ? "fuji-scenes"
         : ten
           ? "ten-scenes"
@@ -125,7 +127,7 @@ export async function art(
             : kawa
               ? "kawa-scenes"
               : "awakening",
-      kaiHero ? "kai" : fuji
+      tomoHero ? "tomo" : kaiHero ? "kai" : fuji
         ? "fuji"
         : ten
           ? "ten"
@@ -235,7 +237,7 @@ export function draw(
   );
   c.imageSmoothingEnabled = false;
   const bossSheet = images[images.length - (s.isStaff ? 9 : 6)];
-  if (s.floor.club) drawTomoService(c, s, images[10], reduce);
+  if (s.floor.club && !s.isTomo) drawTomoService(c, s, images[10], reduce);
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
   if (s.izakaya) drawDrinkers(c,bossSheet,artSet.hoodie,s.time,reduce);
@@ -808,7 +810,7 @@ export function draw(
     );
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+  else if (!s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -877,7 +879,8 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce);
+  } else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], reduce);
+  else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce);
   else if (s.isFuji)
     drawFuji(
       c,
@@ -1049,6 +1052,11 @@ export function draw(
       rect(-5, 1, 8, 5, gold);
       rect(1, -10, 2, 14, gold);
       rect(3, -10, 6, 4, gold);
+      c.restore();
+      continue;
+    }
+    if (b.basic === "sake") {
+      drawTomoProp(c, "sake", 0, 0, 0.8, reduce ? 0 : s.time * 2);
       c.restore();
       continue;
     }
@@ -1737,6 +1745,21 @@ export function draw(
   }
   if (s.isFuji)
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);
+  if (s.tomoDuel) {
+    const tomo = s.tomoDuel.tomo.view(s.time);
+    const megu = s.tomoDuel.megu.view(s.time);
+    if (tomo && megu) {
+      const digits = (roll: typeof tomo) => roll.digits.map((n, i) =>
+        roll.rolling[i] ? (reduce ? "?" : Math.floor(roll.age * 24 + i) % 10) : n).join("");
+      const y = boss && boss.hp > 0 ? 96 : 60;
+      const x = vw / 2;
+      rect(x - 112, y - 18, 224, 50, ink + "f5");
+      text("Tomo  " + digits(tomo), x - 57, y, tomo.wins && tomo.done ? gold : mint, 13);
+      text("Megu  " + digits(megu), x + 57, y, megu.wins && megu.done ? gold : pink, 13);
+      const label = tomo.wins ? "Tomo WIN!  ATK +30%" : "Megu WIN!";
+      text(tomo.done ? label : en ? "Pachinko duel" : "パチンコ勝負！", x, y + 21, gold, 13);
+    }
+  }
   if (s.isStaff && !s.staff.remaining && s.spotlight.cutUntil <= s.time) {
     const panel = drawReels(c, s.staff.reels, s.time, vw, vh,
       !!(boss && boss.hp > 0) || s.floor.receiptUntil > s.time, reduce, en, text);

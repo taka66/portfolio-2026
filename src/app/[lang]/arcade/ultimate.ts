@@ -1,3 +1,4 @@
+import { quickSake, guitar } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, compile } from "./fuji";
 import { tuna, dance } from "./ten";
@@ -93,10 +94,16 @@ export const ultimates = [
     line: ["全員、出番だよ。", "Everyone, you're up."],
     effect: ["5種類の人形を2周、計10体で連続攻撃", "Send five dolls in two waves of leaping attacks."],
   },
+  {
+    base: quickSake, partner: guitar, level: 2,
+    name: ["ラストソング", "Last song"],
+    line: ["もう一曲だけ！", "One more song!"],
+    effect: ["弾き語りで周囲に音波を10連発", "Strum ten waves of sound around you."],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
   return ultimates[
-    g.isKai ? 7 : g.isFuji
+    g.isTomo ? 8 : g.isKai ? 7 : g.isFuji
       ? 6
       : g.isTen
         ? 5
@@ -137,6 +144,7 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isTomo) { g.tomoPlayer.play(g, source, 3); return; }
     if (g.isKai) { g.kaiPlayer.summon(g,source,3); return; }
     if (g.isFuji) {
       g.fuji.superShot(g, source, beat);
@@ -215,7 +223,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
+  if (g.isTomo || g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

@@ -43,7 +43,8 @@ export class Mixer {
   private readonly loops = {
     kai: new BattleLoop("kai-heat", 100),
     denim: new BattleLoop("kai-thorn", 120),
-    tomo: new BattleLoop("SIGNAL-alt", 125),
+    tomoBoss: new BattleLoop("SIGNAL-alt", 125),
+    tomo: new BattleLoop("tomo-signal-inst", 128),
     fuji: new BattleLoop("fuji-band", (96 * 60) / 44.017583),
     shorts: new BattleLoop("fuji-hiphop", (64 * 60) / 40.942583),
     ten: new BattleLoop("ten", 102.69),
@@ -57,6 +58,7 @@ export class Mixer {
     rush: new BattleLoop("fever", 144),
   };
   private readonly supers = {
+    tomo: new BattleLoop("tomo-velvet", 90),
     kai: new BattleLoop("kai-thorn", this.loops.denim.bpm),
     denim: new BattleLoop("kai-heat", this.loops.kai.bpm),
     fuji: new BattleLoop("fuji-hiphop", this.loops.shorts.bpm),
@@ -551,7 +553,7 @@ export class Mixer {
     const tomoBattle = !!s.tomo && !s.endless;
     const boss = tomoBattle || (!!s.finale && s.finale.hp > 0);
     if (ctx && s.floor.club && s.time >= s.finaleAt - 10 && !s.finale)
-      this.loops.tomo.preload(ctx);
+      this.loops.tomoBoss.preload(ctx);
     const recipe = superRecipe(s);
     const cue = this.supers[hero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
@@ -598,10 +600,10 @@ export class Mixer {
       ? "boss"
       : (s.isDj && s.spotlight.active) || s.lastRound
         ? "rush"
-        : s.street && hero !== "denim"
+        : s.street && hero !== "denim" && hero !== "tomo"
             ? "alley"
             : "lounge";
-    const loop = this.loops[tomoBattle ? "tomo" : key === "lounge" ? hero : key];
+    const loop = this.loops[tomoBattle ? "tomoBoss" : key === "lounge" ? hero : key];
     if (this.track !== key || s.time < this.started) {
       this.track = key;
       this.started = s.time;
@@ -613,7 +615,7 @@ export class Mixer {
       this.active !== loop &&
       key !== "boss" &&
       this.active !== this.loops.boss &&
-      this.active !== this.loops.tomo;
+      this.active !== this.loops.tomoBoss;
     // Keep the current song playing until the next recording is decoded.
     // If a download fails, fall through to the existing synth fallback.
     if (ctx && crossfade && !s.intro && this.active?.phase() !== undefined) {

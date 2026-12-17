@@ -1552,3 +1552,41 @@
     font-size: 16px;
   }
 }
+
+.roster [data-hero="tomo"] { --accent: #ffcb83; }
+.tomoJoined {
+  display: grid;
+  align-content: center;
+  text-align: left;
+  width: min(100%, 510px);
+  aspect-ratio: 3;
+  margin: 12px auto;
+  box-sizing: border-box;
+  padding: 12px 12px 12px 16px;
+  border-block: 2px solid #ffcb83;
+  background: linear-gradient(90deg, #110a22 0%, #110a22d9 35%, transparent 75%),
+    url(/arcade/tomo-scenes.webp) center top / 100% 300%;
+  color: #fff4df;
+  font-size: clamp(12px, 2.2vmin, 16px);
+}
+.tomoJoined span { max-width: 55%; }
+.tomoJoined strong { color: #ffcb83; font-size: 1.45em; }
+@media (prefers-reduced-motion: no-preference) {
+  .tomoJoined { animation: tomoEnter .45s ease-out both; }
+  .roster [data-hero="tomo"][aria-pressed="true"] i {
+    animation: tomoStrum .6s steps(4) infinite;
+  }
+}
+@keyframes tomoEnter {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes tomoStrum {
+  from { background-position: 0 100%; }
+  to { background-position: 133.3333% 100%; }
+}
+@media (max-width: 640px) {
+  .roster:has([data-hero="tomo"]) {
+    grid-template-columns: repeat(3, min(26vw, 13dvh));
+    gap: 8px 3vw;
+  }
+}

@@ -11,6 +11,27 @@ type Story = {
 };
 
 export const stories = {
+  tomo: {
+    opening: [
+      ["manager", "Tomo、今日は客だよね？", "Tomo, you’re off tonight, right?"],
+      ["tomo", "うん。まず飲もー！", "Yep. First round!"],
+      ["staff", "そのギターは？", "What’s the guitar for?"],
+      ["manager", "また朝まで？", "Another all-nighter?"],
+      ["tomo", "今日は一曲だけ。", "Just one song tonight."],
+    ],
+    shout: ["まず飲もー！", "First round!"],
+    encounters: [
+      [["tomo", "マイク貸して。", "Pass the mic."], ["staff", "一曲だけね。", "Just one song."]],
+      [["manager", "終電だよ。", "Last train."], ["tomo", "俺もう帰ります。", "I’m going home."]],
+      [["staff", "帰るんじゃなかったの？", "Weren’t you leaving?"], ["tomo", "帰りません！", "Not leaving!"]],
+      [["kawa", "次は何飲む？", "What’s next?"], ["tomo", "どれにします？", "Which one?"]],
+    ],
+    closing: [
+      ["staff", "何曲歌った？", "How many songs was that?"],
+      ["tomo", "最後の一曲だけ。", "Just the last one."],
+      ["manager", "それ、十回聞いたよ。", "I heard it ten times."],
+    ],
+  },
   kai: {
     opening: [
       ["manager", "Kai、もう店じまい？", "Kai, closing early?"],
@@ -341,6 +362,7 @@ export const voice = {
   asa: "#76ebff",
   ten: "#ff99cb",
   fuji: "#ffad52",
+  tomo: "#ffcb83",
   kai: "#68ffd4",
   staff: "#63ffe0",
   dj: "#ff879c",
@@ -351,9 +373,11 @@ export function lead(g: {
   isKawa?: boolean;
   isAsa?: boolean;
   isTen?: boolean;
+  isTomo?: boolean;
   isKai?: boolean;
   isFuji?: boolean;
 }): Hero {
+  if (g.isTomo) return "tomo";
   if (g.isKai) return "kai";
   return g.isFuji
     ? "fuji"

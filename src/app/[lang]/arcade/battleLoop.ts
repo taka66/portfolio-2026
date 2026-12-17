@@ -12,7 +12,7 @@ type Theme =
 export class BattleLoop {
   constructor(
     private readonly file:
-      Theme | `${Theme}-super` | "kai-heat" | "kai-thorn" | "SIGNAL-alt" | "boss" | "alley" | "fever",
+      Theme | `${Theme}-super` | "kai-heat" | "kai-thorn" | "SIGNAL-alt" | "tomo-signal-inst" | "tomo-velvet" | "boss" | "alley" | "fever",
     readonly bpm: number,
   ) {}
   private buffer?: AudioBuffer;

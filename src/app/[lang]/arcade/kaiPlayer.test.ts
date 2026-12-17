@@ -45,7 +45,7 @@ it("keeps player skills separate from bosses and other heroes", () => {
   const s = make();
   expect(s.recipeBook).toContain(superRecipe(s));
   for (const id of heroes.filter((h) => h !== "kai"))
-    expect(new Shift(0, id).available([]).every((n) => n < squidThrow)).toBe(
+    expect(new Shift(0, id).available([]).every((n) => n < squidThrow || n > dollCase)).toBe(
       true,
     );
   s.street = true;
