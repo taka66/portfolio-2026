@@ -3,7 +3,7 @@ import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
-import { acoustic, cigarette } from "./kawa";
+import { acoustic, cigarette, reconcile } from "./kawa";
 import { riff, stir, vintage, mv, chai } from "./mune";
 import { toast, staffIcons, pachinko, boatRace } from "./staff";
 import { sway, bass, slips } from "./djSkills";
@@ -91,6 +91,12 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
         }}
       />
     );
+  if (id === reconcile)
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/kawa-toast.webp)",
+      backgroundSize: "400% 400%",
+      backgroundPosition: "66.6667% 0",
+    }} />;
   if (id === cigarette)
     return (
       <svg

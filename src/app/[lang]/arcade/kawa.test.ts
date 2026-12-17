@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { Shift, kawaSource } from "./game";
-import { kawaPaths, acoustic, karaoke, stomp, hug, cigarette } from "./kawa";
+import { kawaPaths, acoustic, karaoke, stomp, hug, reconcile, cigarette } from "./kawa";
 import { round } from "./drinks";
 import { lead } from "./story";
 import { spotlightSource } from "./spotlight";
@@ -23,7 +23,7 @@ function setup() {
 it("keeps the Kawa songbook exclusive", () => {
   const { g } = setup();
   expect(lead(g)).toBe("kawa");
-  for (const id of [acoustic, karaoke, stomp, hug, cigarette]) {
+  for (const id of [acoustic, karaoke, stomp, hug, reconcile, cigarette]) {
     expect(g.available([])).toContain(id);
     for (const hero of ["manager", "staff", "dj", "asa"] as const)
       expect(new Shift(0, hero).available([])).not.toContain(id);
@@ -228,4 +228,32 @@ it("expands the dance floor over six steps without stunning bosses", () => {
   }
   expect(guests[0].dazed).toBe(0);
   expect(guests[1].dazed).toBeGreaterThan(0);
+});
+
+it.each([0, 1, 2])("makes up with partner %i after one area hit", (index) => {
+  const { g, guests: [near, far] } = setup();
+  far.x = g.p.x + 300;
+  g.random = () => (index + 0.5) / 3;
+  g.upgrades[acoustic] = 0;
+  g.upgrades[reconcile] = 1;
+  const initial = g.power;
+  const scene = g.kawa.reconciliation;
+  g.kawa.tick(g, kawaSource);
+  expect(scene.partner).toBe(index);
+  expect(near.hp).toBeLessThan(5000);
+  expect(far.hp).toBe(5000);
+  const hp = near.hp;
+  g.time += 4.99;
+  g.kawa.tick(g, kawaSource);
+  expect(g.power).toBe(initial);
+  expect(scene.pose(g.time)).toBe(-1);
+  g.time = 6;
+  g.kawa.tick(g, kawaSource);
+  expect(scene.pose(g.time)).toBe(2);
+  expect(scene.partner).toBe(index);
+  expect(g.power).toBeCloseTo(initial * 1.3);
+  expect(near.hp).toBe(hp);
+  g.time = 14;
+  g.kawa.tick(g, kawaSource);
+  expect(g.power).toBe(initial);
 });

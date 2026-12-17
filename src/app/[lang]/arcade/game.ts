@@ -40,6 +40,7 @@ import {
   stomp,
   hug,
   cigarette,
+  reconcile,
 } from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
@@ -771,6 +772,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.isKawa && this.time < this.kawa.reconciliation.boostedUntil ? 1.3 : 1) *
       (this.river && this.time < this.river.fedUntil ? 1.2 : 1) *
       (this.time < this.counter.boostedUntil ? 1.2 : 1) *
       (this.time < this.fuji.happyUntil ? 1.3 : 1) *
@@ -1207,6 +1209,7 @@ export class Shift {
       featured[4] = [1, 3, stomp];
       featured[5] = [0, 2, hug];
       featured[6] = [cigarette, tea, round];
+      featured[7] = [reconcile, mule, spice];
     }
     if (this.isDj) {
       featured[2] = [0, 1, sway];

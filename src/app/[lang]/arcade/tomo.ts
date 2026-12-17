@@ -643,7 +643,7 @@ export function drawTomo(
   if (mark) {
     c.globalAlpha = 1;
     c.fillStyle = "#230e19";
-    c.fillRect(mark[0], mark[1], 1.55, 1.55);
+    c.fillRect(mark[0], mark[1], 1, 1);
   }
   c.restore();
 }

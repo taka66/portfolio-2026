@@ -6,7 +6,8 @@ import { kaiRoster } from "./kaiPose";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
-import { Riverside } from "./riverside";
+import { karaokeStart } from "./karaoke";
+import { StageSelect } from "./StageSelect";
 import { caps, fireSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
@@ -88,6 +89,8 @@ import {
   restore,
   venues,
   labels,
+  releasedStages,
+  type ReleasedStage,
   unlockAfter,
   staffUnlocked,
   djUnlocked,
@@ -407,9 +410,11 @@ export default function Game({ en }: { en: boolean }) {
                     "レコードが当たると周囲も攻撃。4拍ごとの音波に客3人かボスを巻き込むと、音波が強くなりレコードの攻撃範囲も広がる。",
                     "Records hit nearby guests too. Catch 3 guests or a boss in the four-beat pulse to boost its power and widen record blasts.",
                   );
-  const [choosing, setChoosing] = useState(false);
+  const [selection, setSelection] = useState<"title" | "stage" | "crew">("title");
+  const choosing = selection === "crew";
+  const selecting = selection !== "title";
   const [tenLook, setTenLook] = useState<"knit" | "hoodie">("knit");
-  const [muneLook, setMuneLook] = useState<MuneLook>("ivory");
+  const [preferredMuneLook, setMuneLook] = useState<MuneLook>("ivory");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
   const [preferredRecovery, setRecovery] = useState<Recovery>("ramen");
   const rescue = useRef<HTMLDialogElement>(null);
@@ -417,11 +422,13 @@ export default function Game({ en }: { en: boolean }) {
   const fitting = useRef<HTMLDialogElement>(null);
   const [jukebox, setJukebox] = useState(false);
   const [shop, setShop] = useState(false),
-    [venue, setVenue] = useState("bar"),
+    [venue, setVenue] = useState<ReleasedStage>("bar"),
     [unsaved, setUnsaved] = useState(false);
   const [record, setRecord] = useState(restore(null)),
     [sound, setSound] = useState(true),
     [blocked, setBlocked] = useState(false);
+  const crewUnlocked = staffUnlocked(record);
+  const muneLook = crewUnlocked ? preferredMuneLook : "ivory";
   const openGoal = (id: Goal | "staff-floor") =>
     staffPreview || unlockedGoal(record.mastery, id);
   const look = openGoal(preferredLook) ? preferredLook : "staff-floor";
@@ -487,9 +494,8 @@ export default function Game({ en }: { en: boolean }) {
   const menuOpen =
     !playing && mode !== "loot" && mode !== "loading" && mode !== "booking";
   const [s, show] = useState<ReturnType<typeof summary> | null>(null);
-  const dailyAvailable = false;
-  const [daily, setDaily] = useState(false),
-    [costume, setCostume] = useState(false);
+  const daily = false;
+  const [costume, setCostume] = useState(false);
   useEffect(() => {
     if (
       mode !== "title" ||
@@ -523,8 +529,9 @@ export default function Game({ en }: { en: boolean }) {
   const [newSkills, setNewSkills] = useState(0);
   const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
-  const start = (retry = false, selected = venue) => {
-    setChoosing(false);
+  const start = (retry = false) => {
+    const selected = releasedStages.indexOf(venue) <= record.unlocked ? venue : "bar";
+    setSelection("title");
     setBlocked(false);
     setNewStage(0);
     setEarned(0);
@@ -586,8 +593,6 @@ export default function Game({ en }: { en: boolean }) {
     if (shift.isDj) shift.traits.musicPhase = () => audio.current?.beatPhase();
     ticket.current =
       !daily && !demo() && selected === "bar" ? beginRun(lead(shift)) : null;
-    shift.anniversary =
-      selected === "anniversary" && record.clears > 0 && !demo() && !daily;
     if (!daily && !demo()) shift.mastery = record.mastery;
     shift.staff.recovery = recovery;
     shift.staff.outfitRow = looks.findIndex(([id]) => id === look);
@@ -606,9 +611,8 @@ export default function Game({ en }: { en: boolean }) {
           : daily
             ? 0
             : wardrobeMask(record);
-    if (!daily && !demo() && selected === "river") shift.river = new Riverside();
     shift.floor.club = !daily && selected === "club";
-    shift.floor.tour = !daily && selected === "tour";
+    if (shift.floor.club) shift.p = { ...karaokeStart };
     const recipeIndex = evolutionPreviews.indexOf(preview() ?? "");
     if (recipeIndex >= 0) {
       const r = infusions[recipeIndex];
@@ -1457,7 +1461,7 @@ export default function Game({ en }: { en: boolean }) {
               ? "♫ ON"
               : "♫ OFF"}
         </button>
-        {title && !choosing && !shop && (
+        {title && !selecting && !shop && (
           <button
             onClick={() => {
               playTheme();
@@ -1467,7 +1471,7 @@ export default function Game({ en }: { en: boolean }) {
             {t("店舗・図鑑", "SHOP")}
           </button>
         )}
-        {mode === "title" && !choosing && !shop && !jukebox && (
+        {mode === "title" && !selecting && !shop && !jukebox && (
           <>
             <button
               data-audio-toggle
@@ -1515,7 +1519,7 @@ export default function Game({ en }: { en: boolean }) {
           onKeyDown={playTheme}
         >
           <Marquee />
-          {!shop && !choosing && (
+          {!shop && !selecting && (
             <div className={css.brand}>
               <span>✦</span> MIDNIGHT ARCADE
             </div>
@@ -1791,6 +1795,16 @@ export default function Game({ en }: { en: boolean }) {
                 </button>
               </article>
             </div>
+          ) : selection === "stage" ? (
+            <StageSelect
+              en={en}
+              unlocked={record.unlocked}
+              selected={venue}
+              chooseCrew={crewUnlocked}
+              onSelect={setVenue}
+              onBack={() => setSelection("title")}
+              onConfirm={() => crewUnlocked ? setSelection("crew") : start()}
+            />
           ) : (
             <div className={choosing ? css.selectCrew : css.copy}>
               {choosing ? (
@@ -1999,84 +2013,7 @@ export default function Game({ en }: { en: boolean }) {
                     </dialog>
                   </div>
                 )}
-              {!choosing && (
-                <>
-                  {" "}
-                  {(!demo() || record.unlocked > 0 || dailyAvailable) && (
-                    <div className={css.venues}>
-                      {venues.slice(0, record.unlocked + 1).map((v, i) => (
-                        <button
-                          key={v}
-                          aria-pressed={!daily && venue === v}
-                          onClick={() => {
-                            setDaily(false);
-                            setVenue(v);
-                          }}
-                        >
-                          {labels[i][+en]}
-                        </button>
-                      ))}
-                      {!demo() && (
-                        <button aria-pressed={!daily && venue === "river"} onClick={() => {
-                          setDaily(false);
-                          setVenue("river");
-                        }}>{t("川辺の古民家", "RIVERSIDE")}</button>
-                      )}
-                      {record.clears > 0 && !demo() && (
-                        <button
-                          aria-pressed={venue === "anniversary"}
-                          onClick={() => {
-                            setDaily(false);
-                            setVenue("anniversary");
-                          }}
-                        >
-                          {t("周年", "ANNIV.")}
-                        </button>
-                      )}
-                      {dailyAvailable && (
-                        <button
-                          aria-pressed={daily}
-                          onClick={() => setDaily(true)}
-                        >
-                          DAILY
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {!daily && venue === "river" && (
-                    <small>{t("浅瀬は右へ流れる。BBQで攻撃力UP、ドラム缶風呂で回復。夜の焚き火は敵味方にダメージ！", "Drift right in the shallows. BBQ boosts attacks, the barrel bath heals. Night fires hurt both sides!")}</small>
-                  )}
-                  {venue === "anniversary" && (
-                    <small>
-                      {t(
-                        "周年イベント　敵HP＋25%・出現間隔−22%",
-                        "Anniversary · +25% HP · 22% shorter spawns",
-                      )}
-                      　BEST {record.anniversaryBest ?? 0} KO
-                    </small>
-                  )}
-                  {!daily && venue === "tour" && (
-                    <small>
-                      {t(
-                        "店内 → 横丁 → カラオケバー　強化を引き継ぐ",
-                        "Bar → Alley → Karaoke · Keep your build",
-                      )}
-                    </small>
-                  )}
-                  {daily && (
-                    <small>
-                      {t(
-                        "日替わり・店内 / 設備なし / ランク0",
-                        "Daily bar · no gear · rank 0",
-                      )}
-                    </small>
-                  )}
-                </>
-              )}
-              {(choosing
-                ? hero === "manager"
-                : !staffUnlocked(record) || daily) &&
-                !staffPreview && (
+              {choosing && crewUnlocked && hero === "manager" && !daily && !staffPreview && (
                   <OutfitPicker
                     label={t("Muneの衣装", "Mune outfits")}
                     options={muneLooks}
@@ -2108,7 +2045,7 @@ export default function Game({ en }: { en: boolean }) {
               )}
               {choosing ? (
                 <div className={css.confirmCrew}>
-                  <button onClick={() => setChoosing(false)}>
+                  <button onClick={() => setSelection("stage")}>
                     {t("戻る", "BACK")}
                   </button>
                   <button className={css.start} onClick={() => start()}>
@@ -2121,9 +2058,8 @@ export default function Game({ en }: { en: boolean }) {
                   <button
                     className={css.start}
                     onClick={() => {
-                      if (staffUnlocked(record) && !daily && !demo())
-                        setChoosing(true);
-                      else start();
+                      if (demo() || staffPreview) start();
+                      else setSelection("stage");
                     }}
                   >
                     <span aria-hidden="true">▶</span>　
@@ -2147,7 +2083,7 @@ export default function Game({ en }: { en: boolean }) {
               )}
             </div>
           )}
-          {!choosing && (
+          {!selecting && (
             <footer>
               BEST　{String(record.best).padStart(5, "0")}　 /　 TIPS　
               {record.tips}　 /　 RANK　{rank}
@@ -3022,10 +2958,15 @@ export default function Game({ en }: { en: boolean }) {
                               )}
                             </strong>
                           )}
-                        {mode === "win" && newStage > 0 && (
+                        {mode === "win" && newStage > 0 && releasedStages[newStage] && (
                           <button
                             className={css.start}
-                            onClick={() => start(false, venues[newStage])}
+                            onClick={() => {
+                              game.current = null;
+                              setVenue(releasedStages[newStage]);
+                              setSelection("stage");
+                              setMode("title");
+                            }}
                           >
                             {t("解放！", "UNLOCKED!")} {labels[newStage][+en]} ▶
                           </button>

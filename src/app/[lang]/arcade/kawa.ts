@@ -1,3 +1,4 @@
+import { Reconciliation } from "./reconciliation";
 import type { Guest, Shift } from "./game";
 import { riff, muneMenu } from "./mune";
 import { pixelItem } from "./itemArt";
@@ -6,7 +7,8 @@ export const acoustic = riff + muneMenu.length,
   karaoke = acoustic + 1,
   stomp = acoustic + 2,
   hug = acoustic + 3,
-  cigarette = acoustic + 4;
+  cigarette = acoustic + 4,
+  reconcile = acoustic + 5;
 export const kawaMenu = [
   [
     "アコギ弾き語り",
@@ -37,6 +39,12 @@ export const kawaMenu = [
     "Ember toss",
     "近くの客にタバコを投げて火をつける。強化すると本数が増える",
     "Toss a lit cigarette at a nearby guest. The burn keeps dealing damage.",
+  ],
+  [
+    "喧嘩 → 和解界隈",
+    "Fight & Make Up",
+    "Mune・Ten・Meguの誰かと喧嘩して周囲にダメージ。5秒後に乾杯し、攻撃力が30%上昇",
+    "Argue with Mune, Ten or Megu for area damage. Toast 5s later for +30% power.",
   ],
 ] as const;
 export const kawaPaths = [
@@ -111,6 +119,7 @@ const shouts = [
 export const men = new Set([4, 6, 8, 10, 11, 14, 16, 17, 18, 19]);
 const restDuration = 2.4;
 export class Kawa {
+  reconciliation = new Reconciliation();
   path?: (typeof kawaPaths)[number];
   fans = 0;
   tips = 0;
@@ -213,6 +222,7 @@ export class Kawa {
     const t = s.time,
       p = s.p,
       u = s.upgrades;
+    if (u[reconcile]) this.reconciliation.tick(s, u[reconcile], source + reconcile - acoustic);
     if (this.path?.key === "live") this.busk(s, source);
     const distance = (a: typeof p) => Math.hypot(a.x - p.x, a.y - p.y);
     if (this.steps && t >= this.nextStep) {

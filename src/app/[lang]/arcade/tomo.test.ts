@@ -211,8 +211,8 @@ it("keeps Tomo's mole visible on every face, including during hit flashes", () =
       marked =
         this.globalAlpha === 1 &&
         this.fillStyle === "#230e19" &&
-        w >= 1.5 &&
-        h >= 1.5 &&
+        w === 1 &&
+        h === 1 &&
         Number.isFinite(x + y);
     },
   };

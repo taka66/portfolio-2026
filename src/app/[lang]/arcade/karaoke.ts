@@ -2,18 +2,24 @@ import type { Point } from "./game";
 
 // Rounded footprints leave the corners of each seating group easy to turn.
 export const karaokeEntrance = { x: 490, y: 90 };
+// Start within sight of the bartender even on portrait phones.
+export const karaokeStart = { x: 154, y: 163 };
+export const bar = { prep: 2, left: 34, right: 76, bottom: 437 };
+export const stools = [73, 394, 234, 154, 314];
 export const seating = [
-  { x: 330, y: 276, rx: 111, ry: 100 },
-  { x: 725, y: 292, rx: 103, ry: 113 },
-  { x: 355, y: 83, rx: 68, ry: 49 },
-  { x: 626, y: 83, rx: 68, ry: 49 },
+  { x: 332, y: 277, rx: 70, ry: 68 },
+  { x: 699, y: 286, rx: 64, ry: 78 },
+  { x: 354, y: 100, rx: 44, ry: 31 },
+  { x: 626, y: 100, rx: 44, ry: 31 },
+  // Anchor each stool to the counter so nobody gets stuck in the gap.
+  ...stools.map((y) => ({ x: bar.right, y, rx: 40, ry: 18 })),
 ];
 
 export function clearSeats(p: Point, body: number) {
   // Treat the kitchen as a wall, but leave the aisle below its end open.
-  if (p.x < 78 + body && p.y < 418 + body) {
-    if (78 - p.x < 418 - p.y) p.x = 78 + body;
-    else p.y = 418 + body;
+  if (p.x < bar.right + body && p.y < bar.bottom + body) {
+    if (bar.right - p.x < bar.bottom - p.y) p.x = bar.right + body;
+    else p.y = bar.bottom + body;
   }
   for (const seat of seating) {
     const x = p.x - seat.x,
@@ -36,9 +42,9 @@ export function aroundSeats(
   body: number,
   heading: number,
 ) {
-  if (p.x < 80 + body && p.y < 420 + body && goal.x < 78 + body)
+  if (p.x < bar.right + 2 + body && p.y < bar.bottom + 2 + body && goal.x < bar.right + body)
     return Math.PI / 2;
-  if (p.y < 420 + body && p.x < 78 + body && goal.y < 418 + body) return 0;
+  if (p.y < bar.bottom + 2 + body && p.x < bar.right + body && goal.y < bar.bottom + body) return 0;
   for (const seat of seating) {
     const w = seat.rx + body + 2,
       h = seat.ry + body + 2;

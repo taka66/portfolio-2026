@@ -1,0 +1,84 @@
+import { labels, releasedStages, type ReleasedStage } from "./ledger";
+import css from "./game.module.css";
+
+const artwork = {
+  bar: "room",
+  street: "izakaya",
+  club: "karaoke",
+};
+
+type Props = {
+  en: boolean;
+  unlocked: number;
+  selected: ReleasedStage;
+  chooseCrew: boolean;
+  onSelect: (stage: ReleasedStage) => void;
+  onBack: () => void;
+  onConfirm: () => void;
+};
+
+export function StageSelect({
+  en, unlocked, selected, chooseCrew, onSelect, onBack, onConfirm,
+}: Props) {
+  const heading = en ? "SELECT STAGE" : "ステージ選択";
+  return (
+    <div className={css.selectCrew}>
+      <h1>{heading}</h1>
+      <div
+        className={css.stages}
+        role="group"
+        aria-label={heading}
+        onKeyDown={(event) => {
+          const dir = ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1
+            : ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : 0;
+          if (!dir) return;
+          event.preventDefault();
+          const cards = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"));
+          const index = cards.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          const next = cards[(index + dir + cards.length) % cards.length];
+          next.focus();
+          next.click();
+        }}
+      >
+        {releasedStages.map((stage, i) => {
+          const locked = i > unlocked;
+          const active = stage === selected;
+          return (
+            <button
+              key={stage}
+              disabled={locked}
+              aria-pressed={active}
+              autoFocus={active}
+              onClick={() => onSelect(stage)}
+            >
+              <span className={css.stageImage}
+                style={{ backgroundImage: "url(/arcade/" + artwork[stage] + ".webp)" }}
+              />
+              <span className={css.stageInfo}>
+                <span className={css.stageNumber}>STAGE 0{i + 1}</span>
+                <strong>{labels[i][+en]}</strong>
+                <small>
+                  {locked ? (
+                    <>
+                      <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M2 6V2h2V0h4v2H4v4h4V2h2v4h2v8H0V6zm3 3v3h2V9z" />
+                      </svg>
+                      {en ? `Clear stage ${i}` : `ステージ${i}クリアで解放`}
+                    </>
+                  ) : active ? (en ? "▶ SELECTED" : "▶ 選択中") : (en ? "OPEN" : "解放済み")}
+                </small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className={css.confirmCrew}>
+        <button onClick={onBack}>{en ? "BACK" : "戻る"}</button>
+        <button className={css.start} onClick={onConfirm}>
+          ▶ {chooseCrew ? (en ? "SELECT CREW" : "キャラ選択へ") : (en ? "START" : "店内で開始")}
+        </button>
+      </div>
+    </div>
+  );
+}

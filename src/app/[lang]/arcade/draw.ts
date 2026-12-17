@@ -26,6 +26,8 @@ import { drawFuji, drawFujiDeployment, drawFujiShot } from "./fujiArt";
 import { drawTen, tenSprite } from "./ten";
 import { drawAsa, grooves, suzu } from "./asa";
 import { drawHeat, drawBurn, litTip } from "./kitchenArt";
+import { toastTitle } from "./reelTitles";
+import { drawReconciliation } from "./reconciliation";
 import { corn, drawKawa, drawShow } from "./kawa";
 import { drawCar, drawExhaust, drawCarBlast } from "./car";
 import { chordPose, drawBand, drawCamera } from "./musicVideo";
@@ -100,7 +102,7 @@ export async function art(
           : asa
             ? ["asa-band", "asa-smash", "asa-kitchen", "kawa"]
             : kawa
-              ? ["kawa-fans", "kawa-rest"]
+              ? ["kawa-toast", "kawa-fans", "kawa-rest"]
               : staffLook
                 ? ["megu-fever", "megu-luck"]
                 : [
@@ -174,7 +176,11 @@ export function draw(
   const zoom = fieldZoom(w,h);
   const vw = w / zoom,
     vh = h / zoom;
-  const left = viewLeft(s.p.x,vw),
+  // Let portrait players see the stove as they approach the counter.
+  const kitchenView = s.floor.club && !s.finale
+    ? Math.min(100, vw * 0.27) * clamp((300 - p.x) / 150, 0, 1)
+    : 0;
+  const left = viewLeft(p.x - kitchenView, vw),
     headroom = s.street && !s.izakaya
       ? 0
       : Math.min(78, vh * 0.19) * clamp((320 - s.p.y) / 180, 0, 1),
@@ -912,6 +918,8 @@ export function draw(
       images[images.length - 10],
       reduce,
     );
+  else if (s.isKawa && s.kawa.reconciliation.pose(s.time) >= 0)
+    drawReconciliation(c, s, images[images.length - 9], reduce);
   else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);
   else if (s.isStaff)
     drawStaff(
@@ -1266,6 +1274,27 @@ export function draw(
       );
     } else if (f.text)
       text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+  }
+  if (s.isKawa && !s.kawa.remaining) {
+    const scene = s.kawa.reconciliation;
+    const pose = scene.pose(s.time);
+    if (pose >= 0) {
+      const [line, sub] = scene.caption(s.time, en);
+      const x = clamp(p.x + scene.side * 34, left + 115, left + vw - 115);
+      const y = Math.max(top + 54, p.y - 78);
+      if (pose >= 2) {
+        const center = p.y - 102 < top + 40 ? p.y + 66 : p.y - 91;
+        toastTitle(rect, x, center, s.time - scene.started - 5, reduce, en);
+        text(sub, x, center + 37, mint, 13);
+      } else {
+        rect(x - 112, y - 17, 224, 42, ink + "eb");
+        rect(x - 112, y - 17, 3, 42, pink);
+        text(line, x, y, "#fff4e8", 13);
+        text(sub, x, y + 18, pink, 13);
+      }
+    } else if (s.time < scene.boostedUntil) {
+      text("ATK +30% " + Math.ceil(scene.boostedUntil - s.time) + "s", p.x, p.y - 51, gold, 10);
+    }
   }
   if (s.kawa.remaining) {
     text(

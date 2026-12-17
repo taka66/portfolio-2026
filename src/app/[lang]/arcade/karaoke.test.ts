@@ -25,7 +25,7 @@ it("keeps players on the public side of the karaoke counter", () => {
   s.p = { x: 144, y: 215 };
   s.spawn = Infinity;
   for (let i = 0; i < 45; i++) s.tick(1 / 60, -1, 0);
-  expect(s.p.x).toBe(91);
+  expect(s.p.x).toBe(89);
 });
 it.each(seating)(
   "steers approaching guests around the seating at $x",
@@ -138,10 +138,10 @@ it("clears dance tiles, bonus pulses and any remaining booth beats on entry", ()
 });
 
 it("blocks both high tables and leaves room for Tomo between them", () => {
-  for (const x of [355, 626]) {
-    const p = { x, y: 83 };
+  for (const x of [354, 626]) {
+    const p = { x, y: 100 };
     clearSeats(p, 13);
-    expect(Math.abs(p.x - x)).toBeGreaterThanOrEqual(81);
+    expect(Math.abs(p.x - x)).toBeGreaterThanOrEqual(57);
   }
   const p = { x: 490, y: 90 };
   clearSeats(p, 29);

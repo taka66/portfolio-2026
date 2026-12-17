@@ -29,6 +29,7 @@ function makeSign(
   word: string,
   bits: number,
   win: boolean,
+  spacing = 3,
 ) {
   const pixels = new Set<number>();
   let width = 0;
@@ -42,7 +43,7 @@ function makeSign(
         for (const d of [0, 1, 256, 257]) pixels.add(pos + d);
       }
     });
-    width += 2 * size + 3;
+    width += 2 * size + spacing;
   }
   const face = win
     ? ["#fffce8", "#ffeb64", "#ffaf0c", "#ff7000", "#ffe629", "#fff9a1"]
@@ -167,4 +168,65 @@ export function prizeTitle(
       const y = base - ((i * 13 + 43 - step * 2) % 43);
       box(x, y, 2, 3, rainbow[i % 6]);
     }
+}
+
+// 15-dot kanji keep the counters open on the smaller battle canvas.
+const toastLetters = {
+  和: [
+    ".....##........","..###..........","##..#...#######","....#...#.....#",
+    "....#...#.....#","#######.#.....#","....#...#.....#","...##...#.....#",
+    "...###..#.....#","..#.#.#.#.....#","..#.#...#.....#",".#..#...#.....#",
+    "#...#...#######","....#...#.....#","....#..........",
+  ],
+  解: [
+    "..#.....#######","..####....#...#",".#..#.....#...#","#..#.....#..#.#",
+    ".######.#....##",".#..#.#....#...",".#..#.#..#.#...",".######..######",
+    ".#..#.#.#..#...",".#..#.#....#...",".######.#######",".#..#.#....#...",
+    ".#....#....#...","#.....#....#...","#....##....#...",
+  ],
+  界: [
+    "..###########..","..#....#....#..","..#....#....#..","..###########..",
+    "..#....#....#..","..#....#....#..","..###########..",".....#...#.....",
+    "....#.....#....","..#..#...#..#..","##...#...#...##",".....#...#.....",
+    "....#....#.....","...#.....#.....","..#......#.....",
+  ],
+  隈: [
+    "####..########.","#..#..#...#..#.","#.#...########.","#.#...#...#..#.",
+    "#.#...########.","#..#...........","#..#..########.","#..#...........",
+    "#..#.##########","#..#..#..#...#.","###...#...#.#..","#.....#....#...",
+    "#.....#..#..#..","#....####....#.","#...#.........#",
+  ],
+  "！": ["...", "###","###","###","###","###","###","###","###",".#.","...","...","###","###","###"],
+};
+const toastFont = Object.fromEntries(Object.entries(toastLetters).map(
+  ([letter, rows]) => [letter, rows.map(row => parseInt(row.replaceAll(".", "0").replaceAll("#", "1"), 2))],
+));
+const toastSigns = [
+  makeSign(toastFont, "和解界隈！", 15, true, 7),
+  makeSign({ ...latin, S: [15,16,16,14,1,1,30] }, "CHEERS!", 5, true),
+];
+
+export function toastTitle(box: Box, x: number, y: number, age: number, reduce: boolean, en: boolean) {
+  const { spans, width, height } = toastSigns[+en];
+  const step = reduce ? 0 : Math.floor(age * 18);
+  const shine = (step - 6) * 10;
+  const cx = Math.round(x - width / 2);
+  const cy = Math.round(y - height / 2);
+  for (const [u, v, w, color] of spans) {
+    const beat = step - Math.floor(Math.max(0, u) / (en ? 13 : 37));
+    const bounce = reduce ? 0 : ([4, -4, -6, -3, 0, 1][beat] ?? 0);
+    const lit = !reduce && color.startsWith("#ff") && Math.abs(u + v / 2 - shine) < 5;
+    const fill = color === "#e74702" ? "#ffba35" : color === "#ff1933" ? "#ac1946" : color;
+    box(cx + u, cy + v + bounce, w, 1, lit ? "#ffffff" : fill);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const r = reduce ? 2 : [1, 2, 4, 2, 1, 0][(step + i * 2) % 6];
+      if (!r) continue;
+      const sx = cx + (side > 0 ? width : 0) + side * (i === 1 ? 21 : 12);
+      const sy = Math.round(y) + (i - 1) * 13;
+      box(sx - r, sy - 1, 2*r + 1, 2, "#ffce44");
+      box(sx - 1, sy - r, 2, 2*r + 1, "#fffadd");
+    }
+  }
 }

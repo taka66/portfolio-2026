@@ -127,7 +127,10 @@ export function buy(a: Ledger, i: number) {
   return { ...a, owned: a.owned | (1 << i) };
 }
 
-export const venues = ["bar", "street", "club", "tour"] as const;
+// Keep the tour slot in existing saves for Tai's unlock after stage 3.
+export const releasedStages = ["bar", "street", "club"] as const;
+export type ReleasedStage = (typeof releasedStages)[number];
+export const venues = [...releasedStages, "tour"] as const;
 // Reuse venue progress so old saves unlock the corresponding crew members.
 export const staffUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("street") || record.clears > 0;
