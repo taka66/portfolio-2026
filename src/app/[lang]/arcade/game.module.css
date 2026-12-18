@@ -1241,6 +1241,20 @@
   box-shadow: 0 5px #09061b;
 }
 .roster [data-hero="rio"] {--accent:#ffad57;}
+.roster [data-hero="rio"] i {
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  image-rendering: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roster [data-hero="rio"][aria-pressed="true"] i {
+    animation: rioPose 2.4s step-end infinite;
+  }
+}
+@keyframes rioPose {
+  0%, 100% { background-position: 0 0; }
+  50% { background-position: 100% 0; }
+}
 .roster [data-hero="nana"] {--accent:#ff78c3;}
 .roster [data-hero="mura"] {--accent:#ff91b0;}
 .roster [data-hero="ping"] {--accent:#b6ed82;}

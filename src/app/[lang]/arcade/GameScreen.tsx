@@ -117,7 +117,7 @@ const muneLooks = [
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
 const rioLookKey = "lastcall.rio.look";
-const rioLooks = [["bare","帽子なし","No hat"],["cap","ニット帽","Knit bonnet"]] as const;
+const rioLooks = [["bare","帽子なし","No hat"],["cap","耳当て帽","Trapper hat"]] as const;
 const tenLookKey = "lastcall.ten.look";
 const tenLooks = [
   ["knit", "ニット", "Knit"],
