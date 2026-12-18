@@ -1,4 +1,4 @@
-import { quickSake, sakeTalk, bikeRush, rethink } from "./tomoPlayer";
+import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
@@ -12,6 +12,9 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= host && id <= room) {
+    return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/tomo-night-icons.webp)",backgroundSize:"500% 100%",backgroundPosition: ((id-host)*25)+"% 0"}} />;
+  }
   if (id === bikeRush || id === rethink) {
     const frame = id === bikeRush ? 46 : 38;
     return <i className={css.icon} aria-hidden="true" style={{

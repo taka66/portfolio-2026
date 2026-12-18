@@ -1,4 +1,4 @@
-import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink } from "./tomoPlayer";
+import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
 import { Owner } from "./owner";
 import { addPatrons, type Patron } from "./izakaya";
@@ -343,7 +343,7 @@ export const caps = [
   ),
   ...fujiMenu.map((_, i) => (ball + i === bath ? 1 : 3)),
   ...kaiMenu.map(() => 3),
-  ...tomoMenu.map(() => 3),
+  ...tomoMenu.map((_,i) => quickSake+i===room ? 1 : 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -407,6 +407,7 @@ export type Guest = Point & {
   step: number;
 };
 type Bottle = Point & {
+  tequila?: boolean;
   pierced?: Guest[];
   fujiItem?: "ring" | "bracelet" | "mug" | "pixel" | "seek";
   tenItem?: "mini" | "stick" | "bowl";
@@ -790,6 +791,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.time < this.tomoPlayer.intoxicatedUntil ? 1.8 : 1) *
       (this.tomoDuel?.power(this.time) ?? 1) *
       (this.isKawa && this.time < this.kawa.reconciliation.boostedUntil ? 1.3 : 1) *
       (this.river && this.time < this.river.fedUntil ? 1.2 : 1) *
@@ -1198,7 +1200,7 @@ export class Shift {
       featured[7] = [vintage, mule, spice];
       featured[8] = [mv, 0, 3];
     }
-    if (this.isTomo && this.level >= 2 && this.level <= 10)
+    if (this.isTomo && this.level >= 2 && this.level <= 6)
       featured[this.level] = [quickSake + ((this.level - 1) % tomoMenu.length), this.level % 4];
     // Lv.5 and 6 are reserved for choosing and reinforcing a path.
     if (this.isTomo && this.level === 7) featured[7] = [bikeRush, 3];
@@ -1288,6 +1290,10 @@ export class Shift {
         featured[this.level] = [skill, ingredient].filter(
           (id): id is NonNullable<typeof id> => id !== undefined,
         );
+    }
+    if (this.isTomo && this.level >= 9 && this.level <= 13) {
+      const skill = [host, wheel, climb, retort, room][this.level - 9];
+      featured[this.level] = [skill, ...(featured[this.level] ?? [this.level % 4])];
     }
     // A redraw excludes all previous cards. Respect story unlocks first.
     const scheduled = exclude.length ? [] : (featured[this.level] ?? []);
@@ -1479,6 +1485,7 @@ export class Shift {
       return;
     }
     if (this.night.house.ring(this, dt)) return;
+    if (this.isTomo && this.tomoPlayer.visit(this, dt)) return;
     const clockStep = dt;
     this.time += clockStep;
     if (!this.endless && this.time >= duration) {
@@ -1528,7 +1535,7 @@ export class Shift {
         (this.time < this.encore.slow ? 0.28 : 1) *
         (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
-    const sway =
+    const sway = (this.time < this.tomoPlayer.intoxicatedUntil ? .54*Math.sin(this.time*5) : 0) +
       (this.time < this.traits.until
         ? 0.72
         : this.night.rushUntil > this.time
@@ -1540,7 +1547,7 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    const dash = this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
+    const dash = this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
     const pull = locked ? this.tomo?.pull(this,dt) : undefined;
     const dx = pull ? pull.x : dash ? dash.x : (x * forward - y * side) * speed;
     const dy = pull ? pull.y : dash ? dash.y : (y * forward + x * side) * speed;
@@ -1548,10 +1555,10 @@ export class Shift {
       oldY = p.y;
     p.x = clamp(p.x + dx, 15, W - 15);
     p.y = clamp(p.y + dy, 15, H - 15);
-    this.clearFurniture(p, 13);
+    if (!this.tomoPlayer.jump || this.time-this.tomoPlayer.climbAt>=1.1) this.clearFurniture(p, 13);
     this.moving = !!dash || !!(x || y);
     if (this.moving) this.stride += dt * 13;
-    if (dash) this.face = this.asa.face;
+    if (dash && this.isAsa) this.face = this.asa.face;
     else if (x) this.face = Math.sign(x);
     if (
       carLevel &&

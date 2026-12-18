@@ -153,6 +153,7 @@ export class Spotlight {
       t > this.cutUntil &&
       g.guests.some((a) => a.hp > 0)
     ) {
+      if (g.isTomo) g.tomoPlayer.lostAt = t;
       this.charge = 0;
       this.until = t + 6;
       this.count++;

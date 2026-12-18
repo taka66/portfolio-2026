@@ -1,3 +1,4 @@
+import {shot, lost, pachinko as drawPachinko, timeRoom} from "./tomoNightArt";
 import { drawTomoProp } from "./tomoPixels";
 import { drawTomoService } from "./tomoService";
 import { fieldZoom, viewLeft, guestSize } from "./field";
@@ -140,6 +141,7 @@ export async function art(
         ? ["megu-revive", staffLook.replace("staff-", "megu-"), "staff-tools"]
         : []),
 
+      ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
     ].map(async (name) => {
       const img = new Image();
@@ -148,7 +150,9 @@ export async function art(
       return img;
     }),
   );
-  return { hoodie, mohawk, backbar, chord, stove, images, muneLook };
+  // Keep the established relative indexes for every hero and boss sheet.
+  const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
+  return { hoodie, mohawk, backbar, chord, stove, images, muneLook, tomoNight, tomoRoom };
 }
 export type Stick = {
   id: number;
@@ -879,7 +883,7 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], reduce);
+  } else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], artSet.tomoNight!, reduce);
   else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce);
   else if (s.isFuji)
     drawFuji(
@@ -1052,6 +1056,11 @@ export function draw(
       rect(-5, 1, 8, 5, gold);
       rect(1, -10, 2, 14, gold);
       rect(3, -10, 6, 4, gold);
+      c.restore();
+      continue;
+    }
+    if (b.tequila) {
+      shot(c, artSet.tomoNight!, reduce ? 0 : s.time * 5);
       c.restore();
       continue;
     }
@@ -1745,6 +1754,14 @@ export function draw(
   }
   if (s.isFuji)
     drawFujiDeployment(c, s, p.x - left, p.y - top, vw, vh, reduce, en, arcadeFace);
+  const boost = s.tomoPlayer.intoxicatedUntil - s.time;
+  if (boost > 0)
+    text("ATK ×1.8  " + Math.ceil(boost) + "s", 65, vh - 45, gold, 10);
+  const loss = s.time-s.tomoPlayer.lostAt-1.2;
+  if(s.isTomo && loss>=0 && loss<2.2){
+    lost(c,artSet.tomoNight!,p.x-left,p.y-top,loss,reduce);
+    text(en?"My wallet! My keys!":"財布も鍵もない！",Math.max(64,Math.min(vw-64,p.x-left)),Math.max(54,p.y-top-70),gold,12);
+  }
   if (s.tomoDuel) {
     const tomo = s.tomoDuel.tomo.view(s.time);
     const megu = s.tomoDuel.megu.view(s.time);
@@ -1753,11 +1770,12 @@ export function draw(
         roll.rolling[i] ? (reduce ? "?" : Math.floor(roll.age * 24 + i) % 10) : n).join("");
       const y = boss && boss.hp > 0 ? 96 : 60;
       const x = vw / 2;
-      rect(x - 112, y - 18, 224, 50, ink + "f5");
-      text("Tomo  " + digits(tomo), x - 57, y, tomo.wins && tomo.done ? gold : mint, 13);
-      text("Megu  " + digits(megu), x + 57, y, megu.wins && megu.done ? gold : pink, 13);
+      rect(x - 130, y - 30, 260, 67, ink + "f5");
+      drawPachinko(c,artSet.tomoNight!,x-96,y+34,reduce?0:tomo.age,tomo.done?tomo.digits[1]:-1);
+      text("Tomo  " + digits(tomo), x - 17, y, tomo.wins && tomo.done ? gold : mint, 13);
+      text("Megu  " + digits(megu), x + 79, y, megu.wins && megu.done ? gold : pink, 13);
       const label = tomo.wins ? "Tomo WIN!  ATK +30%" : "Megu WIN!";
-      text(tomo.done ? label : en ? "Pachinko duel" : "パチンコ勝負！", x, y + 21, gold, 13);
+      text(tomo.done ? label : en ? "Pachinko duel" : "パチンコ勝負！", x+31, y + 21, gold, 13);
     }
   }
   if (s.isStaff && !s.staff.remaining && s.spotlight.cutUntil <= s.time) {
@@ -1782,8 +1800,10 @@ export function draw(
     );
     c.restore();
   }
+  const visit=s.tomoPlayer.roomAge;
+  if(s.isTomo && visit>=0 && visit<4)timeRoom(c,artSet.tomoNight!,artSet.tomoRoom!,vw,vh,visit,en,reduce,text);
   c.restore();
-  if (stick) {
+  if (stick && !(visit>=0 && visit<4)) {
     const k = w / c.canvas.clientWidth;
     c.save();
     c.scale(k, k);
