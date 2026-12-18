@@ -1,9 +1,10 @@
 import { it, expect } from "vitest";
 import { Shift } from "./game";
 import { Regular } from "./regulars";
+import { extraSkins, type RegularType } from "./guests";
 import { restore } from "./ledger";
 
-function encounter(type: "hoodie" | "mohawk" | "maltese" | "artist" | "dancer", alternate = false) {
+function encounter(type: RegularType, alternate = false) {
   const s = new Shift();
   s.street = type === "hoodie" || type === "mohawk";
   s.time = 2;
@@ -15,7 +16,7 @@ function encounter(type: "hoodie" | "mohawk" | "maltese" | "artist" | "dancer", 
     special: r,
     x: s.p.x - 180,
     y: s.p.y,
-    skin: type === "hoodie" ? 18 : type === "mohawk" ? 19 : type === "maltese" ? 20 : type === "artist" ? 21 : 22,
+    skin: [...extraSkins].find(([, name]) => name === type)![0],
     speed: 0,
     hp: 10000,
     max: 10000,
@@ -207,6 +208,64 @@ it("locks the dancer's line at the shriek and lets the player dodge all ten step
     expect(r.action).toBe("pose");
     expect(s.hp).toBe(s.maxHp - (dodge ? 0 : 8));
     run(50);
+    expect(r.action).toBe("walk");
+  }
+});
+
+it("warns before the hair flip, hits once in range and leaves a recovery window", () => {
+  for (const dodge of [false, true]) {
+    const { s, g, r, run } = encounter("longhair");
+    g.x = s.p.x - 65;
+    run(62);
+    expect(r.action).toBe("hairFlip");
+    expect(r.frame(0, false)).toBe(4);
+    if (dodge) s.p.x += 50;
+    run(40);
+    expect(s.hp).toBe(s.maxHp);
+    run(12);
+    expect(r.frame(0, false)).toBe(10);
+    run(50);
+    expect(s.hp).toBe(s.maxHp - (dodge ? 0 : 12));
+    expect(r.frame(0, false)).toBe(15);
+    run(14);
+    expect(r.action).toBe("walk");
+  }
+});
+
+it("locks the striker's aim at the trap and releases one dodgeable ball from his foot", () => {
+  for (const dodge of [false, true]) {
+    const { s, g, r, run } = encounter("striker");
+    run(88);
+    expect(r.action).toBe("shoot");
+    expect(r.frame(0, false)).toBe(7);
+    if (dodge) s.p.y -= 90;
+    run(44);
+    expect(r.shots).toHaveLength(0);
+    run(5);
+    expect(r.shots).toHaveLength(1);
+    expect(r.shots[0].x).toBeGreaterThan(g.x + 19);
+    expect(r.shots[0].y).toBeGreaterThan(g.y);
+    run(60);
+    expect(r.action).toBe("walk");
+    expect(s.hp).toBe(s.maxHp - (dodge ? 0 : 9));
+  }
+});
+
+it("locks the heckler's cone, strikes once and pauses to fix his cap", () => {
+  for (const offset of [0, 95]) {
+    const { s, r, run } = encounter("heckler");
+    run(65);
+    expect(r.action).toBe("retort");
+    s.p.y += offset;
+    run(43);
+    expect(s.hp).toBe(s.maxHp);
+    run(14);
+    expect(r.frame(0, false)).toBe(10);
+    expect(s.hp).toBe(s.maxHp - (offset ? 0 : 14));
+    run(65);
+    expect(r.frame(0, false)).toBe(14);
+    expect(s.hp).toBe(s.maxHp - (offset ? 0 : 14));
+    run(22);
     expect(r.action).toBe("walk");
   }
 });

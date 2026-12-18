@@ -164,8 +164,35 @@ export const profiles = [
       "After a hello and three beers, he joins the fight. Sidestep when he raises his crutch.",
     ],
   },
+  {
+    name: ["美髪のロン毛兄さん", "Silky-haired regular"],
+    skin: 24,
+    quote: ["ちょっと髪、邪魔だな。", "Let me get my hair out of the way."],
+    tip: [
+      "髪をかき上げたら回転攻撃の合図。円の外に逃げて、髪を整える隙を狙おう。",
+      "When he brushes his hair back, leave the circle. Strike while he fixes his hair after the spin.",
+    ],
+  },
+  {
+    name: ["外回りのストライカー", "Sales striker"],
+    skin: 25,
+    quote: ["今日、あと一本決めたいんですよ。", "Just one more goal to hit my quota."],
+    tip: [
+      "ボールを足裏で止めたらシュートの合図。狙いが決まったら予告線の横へ逃げよう。",
+      "He locks his aim when he traps the ball. Step off the line before he shoots.",
+    ],
+  },
+  {
+    name: ["指差しツッコミ番長", "The heckler"],
+    skin: 26,
+    quote: ["そこ、聞き捨てならんなあ。", "Hold on a second!"],
+    tip: [
+      "のけぞってから指を差し、扇形にツッコミを飛ばす。横へ逃げて、帽子を直す間に反撃しよう。",
+      "Dodge sideways before he points and shouts. Strike while he adjusts his cap.",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -173,6 +200,9 @@ export const extraSkins = new Map<number, RegularType>([
   [21, "artist"],
   [22, "dancer"],
   [23, "leopard"],
+  [24, "longhair"],
+  [25, "striker"],
+  [26, "heckler"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -182,7 +212,10 @@ export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
   if (sheet) {
     const phase = Math.floor(step) % 4;
-    const frame = sheet === "artist" || sheet === "dancer" ? [8, 9, 10, 11][phase] : phase;
+    const frame = sheet === "heckler" ? [6, 7, 9, 10][phase] :
+      sheet === "striker" ? 4 + phase :
+      sheet === "longhair" ? [0, 4, 5, 6][phase] :
+      sheet === "artist" || sheet === "dancer" ? 8 + phase : phase;
     return { frame, steps: false, sheet };
   }
   const cell = walkCell(skin, step);

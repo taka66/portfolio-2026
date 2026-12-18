@@ -84,7 +84,7 @@ export async function art(
   tomoHero = false,
 ) {
   loadSigns();
-  const [hoodie, mohawk, maltese, artist, dancer, leopard, backbar, chord, stove, levitation, ...images] = await Promise.all(
+  const [hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
       "hoodie",
       "mohawk",
@@ -92,6 +92,9 @@ export async function art(
       "artist",
       "dancer",
       "leopard",
+      "longhair",
+      "striker",
+      "heckler",
       "backbar",
       "final-chord",
       "chai",
@@ -169,7 +172,7 @@ export async function art(
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;

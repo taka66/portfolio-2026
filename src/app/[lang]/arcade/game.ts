@@ -745,8 +745,8 @@ export class Shift {
       this.visit = new BarVisit(g);
       return;
     }
-    g.r = type === "hoodie" ? 21 : 14;
-    g.max = g.hp *= type === "hoodie" ? 6 : 3;
+    g.r = type === "hoodie" || type === "heckler" ? 21 : 14;
+    g.max = g.hp *= type === "hoodie" ? 6 : type === "heckler" ? 5 : type === "striker" ? 2.5 : 3;
     this.guests.push(g);
   }
   private updateVisit(dt: number, reduce: boolean) {

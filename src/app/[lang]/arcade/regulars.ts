@@ -11,6 +11,9 @@ type Action =
   | "brace"
   | "dash"
   | "brake"
+  | "retort"
+  | "shoot"
+  | "hairFlip"
   | "shriek"
   | "dance"
   | "pose"
@@ -28,7 +31,16 @@ type Action =
   | "fetch"
   | "chord";
 type Shot = Point & { frame: number; angle: number; age: number; hit: boolean };
+const retortAt = 0.9;
+const retortReach = 208;
+const retortAngle = Math.PI / 7;
+const kickAt = 0.85;
+const ballAt = (g: Point, dir: number) => ({ x: g.x + dir * 20, y: g.y + 18 });
 const slamRadius = 76;
+const flipRadius = 86;
+const flipStart = 0.8;
+const flipHit = flipStart + 0.1;
+const flipEnd = flipStart + 0.4;
 const delta = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Regular {
@@ -52,7 +64,7 @@ export class Regular {
     this.action = action;
     this.age = 0;
   }
-  private launch(frame: number, angle: number, g: Guest) {
+  private launch(frame: number, angle: number, g: Point) {
     this.shots.push({ frame, angle, x: g.x, y: g.y, age: 0, hit: false });
   }
   private fly(g: Guest, p: Point, dt: number) {
@@ -66,8 +78,9 @@ export class Regular {
         b.x = g.x + along * Math.cos(b.angle) - across * Math.sin(b.angle);
         b.y = g.y + along * Math.sin(b.angle) + across * Math.cos(b.angle);
       } else {
-        b.x += 175 * dt * Math.cos(b.angle);
-        b.y += 175 * dt * Math.sin(b.angle);
+        const speed = this.type === "striker" ? 310 : 175;
+        b.x += speed * dt * Math.cos(b.angle);
+        b.y += speed * dt * Math.sin(b.angle);
       }
       if (!b.hit && delta(b, p) < (b.frame === 12 ? 21 : 16)) {
         damage = b.frame === 12 ? 13 : 9;
@@ -94,6 +107,25 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "heckler") {
+          if (t >= 1 && delta(g, p) <= retortReach) {
+            this.angle = Math.atan2(p.y - g.y, p.x - g.x);
+            this.enter("retort");
+          }
+          break;
+        }
+        if (this.type === "striker") {
+          if (t >= 1.4 && delta(g, p) <= 300) {
+            const ball = ballAt(g, this.dir);
+            this.angle = Math.atan2(p.y - ball.y, p.x - ball.x);
+            this.enter("shoot");
+          }
+          break;
+        }
+        if (this.type === "longhair") {
+          if (t >= 0.9 && delta(g, p) <= flipRadius - 12) this.enter("hairFlip");
+          break;
+        }
         if (this.type === "leopard") {
           if (t >= 3.5 && delta(g, p) <= 300) {
             this.angle = Math.atan2(p.y - g.y, p.x - g.x);
@@ -117,6 +149,23 @@ export class Regular {
         if (next === "drink") s.sound("glass");
         break;
       }
+      case "retort":
+        if (t >= retortAt && t - dt < retortAt) {
+          s.sound("slapEnd");
+          const d = delta(g, p);
+          const forward = (p.x - g.x) * Math.cos(this.angle) + (p.y - g.y) * Math.sin(this.angle);
+          if (d <= retortReach && forward >= d * Math.cos(retortAngle)) return 14;
+        }
+        if (t >= 2.4) this.enter("walk");
+        break;
+      case "hairFlip":
+        if (t >= flipHit && t - dt < flipHit) {
+          s.sound("zing");
+          s.fx(g, flipRadius, "#c8e8ff", "", 0.32);
+          if (delta(g, p) < flipRadius) return 12;
+        }
+        if (t >= flipEnd + 0.8) this.enter("walk");
+        break;
       case "brace":
         if (t >= 0.75) {
           this.enter("dash");
@@ -165,6 +214,13 @@ export class Regular {
         }
         break;
       }
+      case "shoot":
+        if (t >= kickAt && t - dt < kickAt) {
+          this.launch(15, this.angle, ballAt(g, this.dir));
+          s.sound("slap");
+        }
+        if (t >= kickAt + 0.6) this.enter("walk");
+        break;
       case "windup":
         if (t >= 0.65) {
           this.launch(this.type === "leopard" ? 15 : 12, this.angle, g);
@@ -195,7 +251,22 @@ export class Regular {
     }
     switch (this.action) {
       case "walk":
+        if (this.type === "striker" && t >= 0.8)
+          return reduce ? 4 : 4 + Math.floor(step) % 3;
         return reduce ? 0 : Math.floor(step);
+      case "shoot":
+        if (reduce) return t < kickAt ? 7 : 12;
+        if (t < kickAt) return t < 0.18 ? 7 : t < 0.36 ? 8 : t < 0.5 ? 9 : t < 0.77 ? 10 : 11;
+        return t < 1.03 ? 12 : t < 1.23 ? 13 : 14;
+      case "retort":
+        if (t < retortAt) return reduce ? 7 : 4 + Math.min(4, Math.floor(t / 0.18));
+        if (t < 1.5) return reduce ? 10 : t < 1 ? 9 : t < 1.3 ? 10 : 11;
+        return reduce ? 15 : 12 + Math.min(3, Math.floor((t - 1.5) / 0.225));
+      case "hairFlip":
+        if (reduce) return t < flipStart ? 5 : t < flipEnd ? 8 : 14;
+        if (t < flipStart) return 4 + Math.floor(t * 5);
+        if (t < flipEnd) return 8 + Math.min(3, Math.floor((t - flipStart) * 10));
+        return 12 + Math.min(3, Math.floor((t - flipEnd) * 5));
       case "brace":
         return 4;
       case "dash":
@@ -240,7 +311,7 @@ export class Regular {
 }
 
 export function regularSize(g: Guest, r: Regular) {
-  return (r.type === "hoodie" ? 86 : 70) * (g.kind === 4 ? 1.35 : 1);
+  return (r.type === "hoodie" || r.type === "heckler" ? 86 : r.type === "striker" ? 76 : 70) * (g.kind === 4 ? 1.35 : 1);
 }
 export function drawRegular(
   c: CanvasRenderingContext2D,
@@ -254,13 +325,15 @@ export function drawRegular(
     c.drawImage(img, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, x, y, w, w);
   c.save();
   if (
+    (r.action === "shoot" && r.age < kickAt) ||
     r.action === "shriek" ||
     r.action === "brace" ||
     r.action === "windup" ||
     (r.action === "chord" && r.age < 0.7)
   ) {
     c.save();
-    c.translate(g.x, g.y);
+    const origin = r.action === "shoot" ? ballAt(g, r.dir) : g;
+    c.translate(origin.x, origin.y);
     c.rotate(r.angle);
     c.setLineDash([6, 5]);
     c.strokeStyle = r.action === "brace" ? "#ffad55" : "#ff9dda";
@@ -271,6 +344,59 @@ export function drawRegular(
       const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
       c.lineTo(length * Math.cos(a), length * Math.sin(a));
       c.stroke();
+    }
+    c.restore();
+  }
+  if (r.action === "retort" && r.age < retortAt + 0.28) {
+    const hit = r.age >= retortAt;
+    c.save();
+    c.translate(g.x, g.y);
+    c.rotate(r.angle);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.arc(0, 0, retortReach, -retortAngle, retortAngle);
+    c.closePath();
+    c.fillStyle = hit ? "#ffb12366" : "#ff73252e";
+    c.fill();
+    c.lineWidth = hit ? 4 : 2;
+    c.strokeStyle = hit ? "#fff18a" : "#ff853e";
+    c.stroke();
+    if (hit && !reduce) {
+      c.strokeStyle = "#fff9d9";
+      for (let i = -2; i <= 2; i++) {
+        c.save();
+        c.rotate(i * retortAngle / 3);
+        c.beginPath();
+        c.moveTo(48 + (r.age - retortAt) * 420, -14);
+        c.lineTo(retortReach - Math.abs(i) * 14, -14);
+        c.stroke();
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+  if (r.action === "hairFlip" && r.age < flipEnd) {
+    c.save();
+    c.translate(g.x, g.y);
+    if (r.age < flipHit) {
+      c.beginPath();
+      c.arc(0, 0, flipRadius, 0, Math.PI * 2);
+      c.fillStyle = "#ff85412b";
+      c.fill();
+      c.strokeStyle = "#ff9e61";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    if (!reduce && r.age >= flipStart) {
+      c.scale(r.dir, 0.62);
+      c.rotate((r.age - flipStart) * Math.PI * 5);
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.arc(0, 0, flipRadius - i * 6, i * 0.4, Math.PI + i * 0.7);
+        c.strokeStyle = i === 1 ? "#c8e8ff" : "#271d34";
+        c.lineWidth = i === 1 ? 2 : 5;
+        c.stroke();
+      }
     }
     c.restore();
   }
@@ -315,10 +441,10 @@ export function drawRegular(
   for (const b of r.shots) {
     c.save();
     c.translate(b.x, b.y);
-    if ((b.frame === 12 || r.type === "leopard") && !reduce) c.rotate(b.age * 16);
+    if ((b.frame === 12 || r.type === "leopard" || r.type === "striker") && !reduce) c.rotate(b.age * 16);
     c.shadowColor = b.frame === 12 ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
-    const width = r.type === "leopard" ? 60 : 40;
+    const width = r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
     sprite(b.frame, -width / 2, -width / 2, width);
     c.restore();
   }
