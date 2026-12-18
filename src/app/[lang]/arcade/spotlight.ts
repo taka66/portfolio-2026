@@ -133,7 +133,10 @@ export class Spotlight {
       const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
-      if (g.isTomo) g.night.announce(g, ["次、誰が歌う？", "Who’s next?"]);
+      if (g.isNana) g.night.announce(g, ["次の曲、何にする？", "What’s next?"]);
+      else if (g.isMura) g.night.announce(g, ["もう終わりなん？", "We’re done already?"]);
+      else if (g.isPing) g.night.announce(g, ["ちゃんといただきます。", "Nothing goes to waste."]);
+      else if (g.isTomo) g.night.announce(g, ["次、誰が歌う？", "Who’s next?"]);
       else if (g.isKai) g.night.announce(g, ["はい、お待ち。","Order up!"]);
       else if (g.isFuji) g.night.announce(g, ["今の入った？", "Did that go in?"]);
       else if (g.isTen) g.night.announce(g, ["で、次は？", "Another round?"]);
@@ -152,6 +155,7 @@ export class Spotlight {
       !this.active &&
       !this.relay.live(t) &&
       this.charge >= 100 &&
+      t >= g.mura.lostUntil &&
       t >= this.rest &&
       (!move.unlocked || t >= g.encore.until) &&
       t > this.cutUntil &&
@@ -169,7 +173,10 @@ export class Spotlight {
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (g.isTomo) g.tomoPlayer.play(g, spotlightSource, 2);
+      if (g.isNana) g.nana.beat(g, spotlightSource);
+      else if (g.isMura) g.mura.toast(g, spotlightSource);
+      else if (g.isPing) g.ping.salvo(g, spotlightSource);
+      else if (g.isTomo) g.tomoPlayer.play(g, spotlightSource, 2);
       else if (g.isKai) g.kaiPlayer.summon(g,spotlightSource,2);
       else if (g.isFuji) g.fuji.superShot(g, spotlightSource, 0);
       else if (g.isTen)
@@ -290,7 +297,7 @@ export function drawSpotlight(
     text(
       s.active
         ? (ultimate?.name ??
-            (g.isTomo ? ["弾き語り", "Acoustic solo"] : g.isKai ? ["人形行進","Doll parade"] : g.isFuji
+            (g.isNana ? ["踊ろう！", "Dance!"] : g.isMura ? ["もう一杯！", "Refill!"] : g.isPing ? ["狩猟解禁", "Open season"] : g.isTomo ? ["弾き語り", "Acoustic solo"] : g.isKai ? ["人形行進","Doll parade"] : g.isFuji
               ? ["絶好調", "On fire"]
               : g.isTen
                 ? ["酒豪覚醒", "Awake!"]
@@ -386,7 +393,7 @@ export function drawSpotlight(
       0,
       (g.isTen
         ? Number(!!ultimate)
-        : g.isTomo || g.isKai || g.isFuji || g.isAsa || g.isKawa
+        : g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isAsa || g.isKawa
           ? 1
           : s.cue) * 204,
       612,
@@ -405,7 +412,7 @@ export function drawSpotlight(
   }
   text(
     (ultimate?.name ??
-      (g.isTomo && !team ? ["弾き語り","Acoustic solo"] : g.isKai && !team ? ["人形行進", "Doll parade"] : g.isFuji && !team
+      (g.isNana && !team ? ["DJ Nana","DJ Nana"] : g.isMura && !team ? ["おかわりや！","Another round!"] : g.isPing && !team ? ["狩猟解禁","Open season"] : g.isTomo && !team ? ["弾き語り","Acoustic solo"] : g.isKai && !team ? ["人形行進", "Doll parade"] : g.isFuji && !team
         ? ["絶好調", "On fire"]
         : g.isTen && !team
           ? ["底なしのTen", "Bottomless Ten"]
@@ -421,7 +428,7 @@ export function drawSpotlight(
   );
   text(
     (ultimate?.line ??
-      (g.isTomo && !team ? ["まず飲もー！","First round!"] : g.isKai && !team ? ["出ておいで。", "Come on out."] : g.isFuji && !team
+      (g.isNana && !team ? ["みんなの分も私につけて！","Put it all on my tab!"] : g.isMura && !team ? ["誰が帰る言うたん？","Who said we’re leaving?"] : g.isPing && !team ? ["そこ、見えてるよ。","I see you."] : g.isTomo && !team ? ["まず飲もー！","First round!"] : g.isKai && !team ? ["出ておいで。", "Come on out."] : g.isFuji && !team
         ? ["もう一本！", "One more!"]
         : g.isTen && !team
           ? ["まだ一軒目だよ？", "This is only our first stop!"]

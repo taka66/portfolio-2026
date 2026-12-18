@@ -1,3 +1,6 @@
+import { danceStep, mixDeck } from "./nana";
+import { vintageWine, cardamom } from "./mura";
+import { rifle, couple } from "./ping";
 import { quickSake, guitar } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, compile } from "./fuji";
@@ -100,10 +103,28 @@ export const ultimates = [
     line: ["もう一曲だけ！", "One more song!"],
     effect: ["弾き語りで周囲に音波を10連発", "Strum ten waves of sound around you."],
   },
+  {
+    base: rifle, partner: couple, level: 2,
+    name: ["夫婦の十連奏", "Duet in ten"],
+    line: ["Asa、私の合図で！", "Asa, on my mark!"],
+    effect: ["Asaのビートに合わせて標的の周囲を10連射", "Ten area shots in time with Asa’s beat."],
+  },
+  {
+    base: vintageWine, partner: cardamom, level: 2,
+    name: ["朝までノンストップ", "Till sunrise"],
+    line: ["ラスト一杯、あと十回な！", "Ten more last rounds!"],
+    effect: ["高速おかわりで敵の周囲に10連続の乾杯攻撃", "Ten rapid toasts hit groups of guests."],
+  },
+  {
+    base: danceStep, partner: mixDeck, level: 2,
+    name: ["朝まで踊ろう", "Dance till dawn"],
+    line: ["まだまだ踊れるよ！", "Keep those feet moving!"],
+    effect: ["フロアと客席に交互に響く10連ビート", "Ten beats alternate between Nana and the crowd."],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
   return ultimates[
-    g.isTomo ? 8 : g.isKai ? 7 : g.isFuji
+    g.isNana ? 11 : g.isMura ? 10 : g.isPing ? 9 : g.isTomo ? 8 : g.isKai ? 7 : g.isFuji
       ? 6
       : g.isTen
         ? 5
@@ -144,6 +165,9 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isNana) { g.nana.beat(g, source, true); return; }
+    if (g.isMura) { g.mura.toast(g, source, true); return; }
+    if (g.isPing) { g.ping.salvo(g, source, true); return; }
     if (g.isTomo) { g.tomoPlayer.play(g, source, 3); return; }
     if (g.isKai) { g.kaiPlayer.summon(g,source,3); return; }
     if (g.isFuji) {
@@ -223,7 +247,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isTomo || g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
+  if (g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

@@ -26,6 +26,13 @@
   background: url(/arcade/challenge.webp) 54% 39% / cover;
   opacity: 0;
 }
+.kawaPanel {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  opacity: 0;
+}
+.kawaPanel[data-show="true"],
 .crew[data-show="true"],
 .cut[data-show="true"] {
   opacity: 1;
@@ -163,6 +170,9 @@
   }
 }
 
+.cut[data-hero="nana"],
+.cut[data-hero="mura"],
+.cut[data-hero="ping"],
 .cut[data-hero="tomo"],
 .cut[data-hero="kai"],
 .cut[data-hero="fuji"],
@@ -178,6 +188,9 @@
   display: grid;
   place-items: center;
 }
+.cut[data-hero="nana"]::before,
+.cut[data-hero="mura"]::before,
+.cut[data-hero="ping"]::before,
 .cut[data-hero="tomo"]::before,
 .cut[data-hero="kai"]::before,
 .cut[data-hero="fuji"]::before,
@@ -199,6 +212,9 @@
 .cut[data-hero="dj"]::before {
   background-position: center bottom;
 }
+.cut[data-hero="nana"]::before {background-image:url(/arcade/nana-scenes.webp);background-position:center top;}
+.cut[data-hero="mura"]::before {background-image:url(/arcade/mura-scenes.webp);background-position:center top;}
+.cut[data-hero="ping"]::before {background-image:url(/arcade/ping-scenes.webp);background-position:center top;}
 .cut[data-hero="tomo"]::before {background-image:url(/arcade/tomo-scenes.webp);background-position:center top;}
 .cut[data-hero="kai"]::before {background-image:url(/arcade/kai-scenes.webp);background-position:center top;}
 .cut[data-hero="fuji"]::before {background-image:url(/arcade/fuji-scenes.webp);background-position:center top;}

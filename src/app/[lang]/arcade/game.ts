@@ -1,4 +1,7 @@
 import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, speedTier, vipPrice } from "@/lib/arcadeBonus";
+import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
+import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake } from "./mura";
+import { Ping, pingMenu, pingPaths, rifle } from "./ping";
 import { Setlog, setlog, setlogCard } from "./setlog";
 import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
@@ -117,7 +120,13 @@ export const kaiSource = fujiSource + fujiMenu.length;
 export const tomoSource = kaiSource + kaiMenu.length;
 export const fireSource = tomoSource + tomoMenu.length;
 export const setlogSource = fireSource + 1;
+export const pingSource = setlogSource + 1;
+export const muraSource = pingSource + pingMenu.length;
+export const nanaSource = muraSource + muraMenu.length;
 export const crew = {
+  nana: { hp: 100, speed: 155, power: 15, delay: 0.65 },
+  mura: { hp: 100, speed: 148, power: 16, delay: 0.68 },
+  ping: { hp: 96, speed: 149, power: 16, delay: 0.76 },
   tomo: { hp: 98, speed: 152, power: 15, delay: 0.62 },
   kai: { hp: 105, speed: 147, power: 16, delay: 0.72 },
   fuji: { hp: 100, speed: 150, power: 16, delay: 0.68 },
@@ -136,6 +145,9 @@ export const startingSkill = {
   ten: plush,
   fuji: ball,
   kai: squidThrow,
+  nana: danceStep,
+  mura: vintageWine,
+  ping: rifle,
   tomo: quickSake,
   dj: sway,
 } satisfies Record<keyof typeof crew, number>;
@@ -256,6 +268,9 @@ export const menu = [
   ...kaiMenu,
   ...tomoMenu,
   setlogCard,
+  ...pingMenu,
+  ...muraMenu,
+  ...nanaMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -352,6 +367,9 @@ export const caps = [
   ...kaiMenu.map(() => 3),
   ...tomoMenu.map((_,i) => quickSake+i===room ? 1 : 3),
   3,
+  ...pingMenu.map(() => 3),
+  ...muraMenu.map(() => 3),
+  ...nanaMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -417,11 +435,17 @@ export type Guest = Point & {
   step: number;
 };
 type Bottle = Point & {
+  pellet?: number;
+  guided?: Guest;
   tequila?: boolean;
   pierced?: Guest[];
   fujiItem?: "ring" | "bracelet" | "mug" | "pixel" | "seek";
   tenItem?: "mini" | "stick" | "bowl";
   basic?:
+    | "vinyl"
+    | "redWine"
+    | "highball"
+    | "pellet"
     | "sake"
     | "squid"
     | "basketball"
@@ -493,6 +517,7 @@ export type Sound =
   | "boss"
   | "zing"
   | "pop"
+  | "shotgun"
   | "throw";
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const orbit = (t: number, i: number, n: number) =>
@@ -512,6 +537,12 @@ export class Shift {
   choosingPath = false;
   readonly tomoDuel?: TomoDuel;
   tomoPlayer = new TomoPlayer();
+  nana = new Nana();
+  get isNana() { return this.hero === crew.nana; }
+  mura = new Mura();
+  get isMura() { return this.hero === crew.mura; }
+  ping = new Ping();
+  get isPing() { return this.hero === crew.ping; }
   get isTomo() { return this.hero === crew.tomo; }
   kaiPlayer = new KaiPlayer();
   get isKai() { return this.hero === crew.kai; }
@@ -520,6 +551,9 @@ export class Shift {
     return this.hero === crew.fuji;
   }
   get paths() {
+    if (this.isNana) return nanaPaths;
+    if (this.isMura) return muraPaths;
+    if (this.isPing) return pingPaths;
     if (this.isTomo) return tomoPaths;
     if (this.isKai) return kaiPaths;
     if (this.isFuji) return fujiPaths;
@@ -557,7 +591,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
-    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo) return next;
+    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo || this.isPing || this.isMura || this.isNana) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -568,7 +602,7 @@ export class Shift {
   }
   traits = new Traits();
   river?: Riverside;
-  totals = Array(setlogSource + 1).fill(0) as number[];
+  totals = Array(nanaSource + nanaMenu.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -612,6 +646,9 @@ export class Shift {
     if (b.age >= 0.8) this.cap = undefined;
   }
   private basicAttack(): NonNullable<Bottle["basic"]> {
+    if (this.isNana) return "vinyl";
+    if (this.isMura) return "redWine";
+    if (this.isPing) return "pellet";
     if (this.isTomo) return "sake";
     if (this.isKai) return "squid";
     if (this.isFuji) return "basketball";
@@ -1021,6 +1058,7 @@ export class Shift {
       return;
     if (g === this.finale && this.kai &&
       (this.time < this.kai.changed + 0.9 || (!this.kai.second && g.hp <= g.max/2))) return;
+    if (this.isPing) power *= this.ping.multiplier(g, this.time);
     const crit = source !== fireSource && (this.random() < 0.12 || this.floor.critical);
     if (source !== fireSource) this.floor.critical = false;
     const amount = Math.round(power * (crit ? 2 : 1));
@@ -1223,6 +1261,9 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i >= danceStep) return this.isNana;
+    if (i >= vintageWine) return this.isMura;
+    if (i >= rifle) return this.isPing;
     if (i === setlog) return this.isAsa || this.isKawa;
     if (i >= quickSake) return this.isTomo;
     if (i >= squidThrow) return this.isKai;
@@ -1296,6 +1337,12 @@ export class Shift {
       featured[8] = [mv, 0, 3];
       featured[10] = [levitate, 1];
     }
+    if (this.isNana && this.level >= 2 && this.level <= 9)
+      featured[this.level] = [[mixDeck,onMe,bento,smokeBreak,familyMeal,smokeBreak,breakfast,danceStep][this.level-2], this.level % 4];
+    if (this.isMura && this.level >= 2 && this.level <= 8)
+      featured[this.level] = [[bilingual,bottomlessSake,cardamom,bigFriend,kickOff,vintageWine,bigFriend][this.level-2], this.level % 4];
+    if (this.isPing && this.level >= 2 && this.level <= 12)
+      featured[this.level] = [rifle + (this.level - 1) % pingMenu.length, this.level % 4];
     if (this.isTomo && this.level >= 2 && this.level <= 6)
       featured[this.level] = [quickSake + ((this.level - 1) % tomoMenu.length), this.level % 4];
     // Lv.5 and 6 are reserved for choosing and reinforcing a path.
@@ -1373,7 +1420,7 @@ export class Shift {
       this.kawa.path ??
       this.asa.path ??
       this.ten.path ??
-      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path;
+      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path ?? this.ping.path ?? this.mura.path ?? this.nana.path;
     if (path && this.level % 3 === 0) {
       const skill =
         path.skills.find(
@@ -1479,6 +1526,9 @@ export class Shift {
       else if (this.isAsa) this.asa.path = asaPaths.find((p) => p.id === i);
       else if (this.isStaff)
         this.staff.path = staffPaths.find((p) => p.id === i);
+      else if (this.isNana) this.nana.path = nanaPaths.find((p) => p.id === i);
+      else if (this.isMura) this.mura.path = muraPaths.find((p) => p.id === i);
+      else if (this.isPing) this.ping.path = pingPaths.find((p) => p.id === i);
       else if (this.isTomo) this.tomoPlayer.path = tomoPaths.find((p) => p.id === i);
       else if (this.isKai) this.kaiPlayer.path = kaiPaths.find((p) => p.id === i);
       else if (this.isFuji) this.fuji.path = fujiPaths.find((p) => p.id === i);
@@ -1619,7 +1669,7 @@ export class Shift {
       y = ride.y;
     }
     const locked = this.time < (this.kai?.locked ?? this.tomo?.locked ?? 0);
-    if (locked) x = y = 0;
+    if (locked || this.time < this.mura.lostUntil) x = y = 0;
     const throttle = this.isTomo ? this.tomoPlayer.ride(this, !!(x || y)) : ride
       ? 2.25
       : this.time < this.fuji.sleepyUntil
@@ -1691,7 +1741,7 @@ export class Shift {
       let arrivals=1;
       if (
         !this.visit && t >= this.nextRegular &&
-        !(this.izakaya && this.spotlight.izakaya.helper && extraSkins.get(profiles[this.regularRole].skin) === "hoodie") &&
+        !((this.mura.helper || (this.izakaya && this.spotlight.izakaya.helper)) && extraSkins.get(profiles[this.regularRole].skin) === "hoodie") &&
         !this.encore.cut &&
         !this.night.waveRemaining &&
         !this.guests.some((g) => g.special && g.hp > 0)
@@ -1754,6 +1804,7 @@ export class Shift {
       }
       if (this.hasTables && (this.boss === 2 || this.boss === 4)) {
         const guest = this.guests[this.guests.length - 1];
+        if (this.boss === 4) this.mura.helper = undefined;
         this.night.announce(this, this.promoteRegular(guest, this.boss === 2 ? 1 : 0));
       } else {
         this.night.announce(this, regulars[this.boss - 1]);
@@ -1906,7 +1957,8 @@ export class Shift {
     if (
       this.cool <= 0 &&
       this.time >= this.fuji.taxiUntil &&
-      this.guests.some((g) => g.hp > 0 && dist(g, p) < 220)
+      this.time >= this.mura.lostUntil &&
+      ((this.isPing && this.ping.lock(this)) || this.guests.some((g) => g.hp > 0 && dist(g, p) < 220))
     ) {
       const targets = this.guests
         .filter((g) => g.hp > 0)
@@ -1948,17 +2000,27 @@ export class Shift {
           cascade: true,
         });
       }
+      const locked = this.isPing ? this.ping.lock(this) : undefined;
+      if (this.isPing) this.ping.fired = this.time;
       for (let i = 0; i < count; i++) {
-        const g = targets[i % targets.length],
+        const g = locked ?? targets[i % targets.length],
           a = Math.atan2(g.y - p.y, g.x - p.x);
-        this.shots.push({
-          ...p,
-          vx: Math.cos(a) * 400,
-          vy: Math.sin(a) * 400,
-          life: 0.78,
-          cascade: this.cascade,
-          basic,
-        });
+        if (basic === "pellet") {
+          const pellets = 2 + Math.max(1, u[rifle]);
+          for (let j = 0; j < pellets; j++) {
+            const offset = j === 0 ? 0 : Math.ceil(j / 2) * (j % 2 ? 0.15 : -0.15);
+            this.shots.push({
+              ...p, basic, guided: locked, pellet: j ? 0.39 : 1,
+              vx: Math.cos(a + offset) * 530, vy: Math.sin(a + offset) * 530,
+              life: 0.64, cascade: !j && this.cascade, source: pingSource,
+            });
+          }
+        } else {
+          this.shots.push({
+            ...p, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400,
+            life: 0.78, cascade: this.cascade, basic,
+          });
+        }
         if (!i) {
           // A backwards volley must not flip Mune's car or interrupt a solo.
           if (this.hero === crew.manager)
@@ -1966,9 +2028,10 @@ export class Shift {
           else this.face = g.x > p.x ? 1 : -1;
         }
       }
-      this.sound("throw");
+      this.sound(this.isPing ? "shotgun" : "throw");
       this.cool =
         this.hero.delay *
+        (this.mura.morning ? 0.65 : 1) *
         (this.time < this.fuji.tipsyUntil ? 0.66 : 1) *
         (this.spotlight.active && !this.isStaff && !this.isDj ? 0.52 : 1) *
         (this.floor.percent >= 10 ? 0.92 : 1) *
@@ -1992,7 +2055,10 @@ export class Shift {
     }
     this.spinCap(dt);
     this.tomoDuel?.tick(this);
-    if (this.isTomo) this.tomoPlayer.tick(this, tomoSource);
+    if (this.isNana) this.nana.tick(this, nanaSource);
+    else if (this.isMura) this.mura.tick(this, dt, muraSource);
+    else if (this.isPing) this.ping.tick(this, dt, pingSource);
+    else if (this.isTomo) this.tomoPlayer.tick(this, tomoSource);
     else if (this.isKai) this.kaiPlayer.tick(this, kaiSource);
     else if (this.isFuji) this.fuji.tick(this, dt, fujiSource);
     else if (this.isDj) this.djSkills.tick(this, dt);
@@ -2001,6 +2067,11 @@ export class Shift {
     else if (this.isKawa) this.kawa.tick(this, kawaSource);
     else if (!this.isStaff) this.mune.tick(this, dt);
     this.shots = this.shots.filter((b) => {
+      if (b.guided && b.guided.hp > 0) {
+        const a = Math.atan2(b.guided.y - b.y, b.guided.x - b.x);
+        b.vx = 530 * Math.cos(a);
+        b.vy = 530 * Math.sin(a);
+      }
       if (b.fujiItem === "seek") {
         let closest: Guest | undefined;
         for (const a of this.guests)
@@ -2016,9 +2087,11 @@ export class Shift {
       b.y += dt * b.vy;
       b.life -= dt;
       const hit = this.guests.find(
-        (g) => g !== b.through && !b.pierced?.includes(g) && g.hp > 0 && dist(b, g) < g.r + 6,
+        (g) => (!b.guided || b.guided.hp <= 0 || g === b.guided) && g !== b.through && !b.pierced?.includes(g) && g.hp > 0 && dist(b, g) < g.r + 6,
       );
       if (!hit) return b.life > 0;
+      if (b.basic === "redWine") this.spotlight.gain(this.time, 2);
+      if (b.basic === "pellet") this.spotlight.gain(this.time, 1);
       if (b.basic === "sake") this.spotlight.gain(this.time, 2);
       if (b.basic === "squid") this.spotlight.gain(this.time, 2);
       if (b.basic === "basketball") this.spotlight.gain(this.time, 3);
@@ -2056,13 +2129,16 @@ export class Shift {
       this.damage(
         hit,
         this.power *
+          (b.basic === "vinyl" ? this.nana.strength(this) : 1) *
+          (b.basic === "redWine" ? 1 + 0.18 * u[vintageWine] : 1) *
+          (b.pellet ?? 1) *
           (b.tenItem === "mini" ? 0.48 : b.tenItem === "bowl" ? 0.76 : 1) *
           (b.basic === "sake" ? 1 + 0.2 * u[quickSake] : 1) *
           (b.basic === "squid" && hit.kind === 4 ? 1.25 : 1) *
           (invited ? 1.5 : b.through ? 0.65 : 1) *
           (hit.role === 9 ? 0.45 : 1) *
           (bottle && unlockedGoal(this.mastery, "bottle") ? 1.1 : 1),
-        b.source ?? (b.star ? diva : 0),
+        b.source ?? (b.basic === "vinyl" ? nanaSource : b.basic === "redWine" ? muraSource : b.star ? diva : 0),
       );
       if (b.basic === "smash" || b.basic === "record") {
         const smash = b.basic === "smash";
@@ -2104,7 +2180,7 @@ export class Shift {
           this.damage(next, this.power * 0.7, 0);
         }
       }
-      if (u[3] && b.source === undefined) {
+      if (u[3] && (b.source === undefined || b.pellet === 1)) {
         const r = (30 + u[3] * 14) * (this.floor.bonus.has(1) ? 1.35 : 1);
         if (!b.star) this.specials.pop(this, b, r);
         this.fx(b, r, "#38ffc4", "", 0.22);
@@ -2176,6 +2252,7 @@ export class Shift {
       const rush = (this.time + g.seed) % 3.6;
       const speed =
         (this.floor.club && g.kind !== 4 && this.time < this.spotlight.karaoke.slowUntil ? 0.45 : 1) *
+        (this.isNana ? this.nana.slow(this, g) : 1) *
         (this.isAsa ? this.asa.slow(this, d, g.kind === 4) : 1) *
         (g.skin === water && rush > 2.85
           ? 0.35
@@ -2322,7 +2399,7 @@ export class Shift {
       this.level++;
       this.need += this.level >= 10 ? 15 : 8;
       if (
-        (this.isTomo || this.isKai || this.isFuji ||
+        (this.isNana || this.isMura || this.isPing || this.isTomo || this.isKai || this.isFuji ||
           this.isTen ||
           this.isStaff ||
           this.isAsa ||
@@ -2332,6 +2409,9 @@ export class Shift {
         !this.mune.path &&
         !this.kawa.path &&
         this.level === 5 &&
+        !this.nana.path &&
+        !this.mura.path &&
+        !this.ping.path &&
         !this.tomoPlayer.path &&
         !this.kaiPlayer.path &&
         !this.fuji.path &&

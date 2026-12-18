@@ -62,12 +62,12 @@ export class IzakayaEvents {
   private previous = 0;
 
   waitingForHeavyweight(s: Shift) {
-    return this.remaining.length === 1 && this.remaining[0] === 4 && s.heavyweightFighting;
+    return this.remaining.length === 1 && this.remaining[0] === 4 && (s.heavyweightFighting || !!s.mura.helper);
   }
 
   begin(s: Shift) {
     if (!this.remaining.length) this.remaining = houseEvents.map((_, i) => i);
-    const available = s.heavyweightFighting
+    const available = s.heavyweightFighting || s.mura.helper
       ? this.remaining.filter(i => i !== 4) : this.remaining;
     if (!available.length) return;
     const choices = available.filter(

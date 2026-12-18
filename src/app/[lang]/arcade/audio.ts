@@ -494,6 +494,13 @@ export class Mixer {
     }
     if (id === "hurt" || id === "boss")
       this.note(170, 0.32, 0.11, "sawtooth", 0, 43);
+    if (id === "shotgun") {
+      this.note(220, 0.16, 0.12, "triangle", 0, 40);
+      this.note(1100, 0.065, 0.036, "sawtooth", 0, 63);
+      this.note(870, 0.04, 0.025, "square", 0.2, 350);
+      this.note(530, 0.035, 0.02, "square", 0.29, 880);
+      return;
+    }
     if (id === "throw") this.note(480, 0.13, 0.05, "triangle", 0, 108);
     if (id === "level" || id === "fever" || id === "bell")
       [440, 554, 659, 988, 1320].forEach((f, i) =>
@@ -553,7 +560,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "kai" && s.izakaya ? "denim"
+    const hero = leadId === "nana" ? "dj" : leadId === "mura" ? "ten" : leadId === "ping" ? "asa" : leadId === "kai" && s.izakaya ? "denim"
       : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;

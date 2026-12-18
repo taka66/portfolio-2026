@@ -1,3 +1,6 @@
+import { danceStep, breakfast } from "./nana";
+import { vintageWine, kickOff } from "./mura";
+import { rifle, wedding } from "./ping";
 import { setlog } from "./setlog";
 import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
@@ -13,6 +16,35 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= danceStep && id <= breakfast) {
+    const frame = [6, 8, 11, 12, 13, 14, 15][id - danceStep];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/nana.webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
+    }}/>;
+  }
+  if (id >= vintageWine && id <= kickOff) {
+    const frame = [5, 7, 10, 12, 11, 14][id - vintageWine];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/mura.webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
+    }}/>;
+  }
+  if (id >= rifle && id <= wedding) {
+    const icons = [
+      ["ping",6],["ping-team",8],["ping-team",0],["ping-team",5],
+      ["ping",10],["ping-team",15],["select-asa",1],["select-kawa",2],
+      ["ping",12],["ping-team",11],["ping",11],
+    ] as const satisfies readonly (readonly [string,number])[];
+    const [asset, cell] = icons[id-rifle];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/" + asset + ".webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (cell%4)*100/3+"% "+ Math.floor(cell/4)*100/3+"%",
+    }}/>;
+  }
   if (id === setlog)
     return (
       <i className={css.icon} aria-hidden="true" style={{

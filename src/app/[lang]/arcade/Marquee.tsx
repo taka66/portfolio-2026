@@ -11,10 +11,11 @@ export function Marquee() {
         <image
           className={css.blink}
           href="/arcade/mune-blink.webp"
-          x="1134"
-          y="158"
-          width="150"
-          height="66"
+          x="1135"
+          y="205"
+          width="160"
+          height="53"
+          preserveAspectRatio="none"
         />
         <g className={css.dew}>
           <path fill="#252338" d="M833 437h4v7h2v6h-2v3h-5v-2h-2v-7h3z" />

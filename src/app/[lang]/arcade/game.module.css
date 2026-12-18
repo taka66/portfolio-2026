@@ -1240,6 +1240,9 @@
   padding: 8px 0 12px;
   box-shadow: 0 5px #09061b;
 }
+.roster [data-hero="nana"] {--accent:#ff78c3;}
+.roster [data-hero="mura"] {--accent:#ff91b0;}
+.roster [data-hero="ping"] {--accent:#b6ed82;}
 .roster [data-hero="fuji"] {--accent:#ffaf54;}
 @media(min-width:641px){
 .roster:has([data-hero="fuji"]) {width: min(96vw, 1420px);gap:1vw;}

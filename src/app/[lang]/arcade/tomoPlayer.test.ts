@@ -61,7 +61,7 @@ it("starts with quick sake, keeps skills exclusive and offers three paths", () =
   expect(s.upgrades[quickSake]).toBe(1);
   expect(s.recipeBook).toContain(superRecipe(s));
   for (const id of heroes.filter((h) => h !== "tomo"))
-    expect(new Shift(0, id).available([]).every((n) => n < quickSake)).toBe(
+    expect(new Shift(0, id).available([]).every((n) => n < quickSake || n > room)).toBe(
       true,
     );
   guest(s, 80);

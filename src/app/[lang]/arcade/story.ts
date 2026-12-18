@@ -10,7 +10,80 @@ type Story = {
   closing: readonly [Line, Line, Line];
 };
 
+export const kawaBarOpening = {
+  opening: [
+    ["kawa", "えー、なんか、\nMuneさんと飲みたいんですぅん", "Sooo… I kinda wanna have a drink\nwith you, Mune. Pretty please?"],
+    ["manager", "満席だからイエガー飲むんだったら\nいれてやってもいい", "We're full. I'll let you in if you\ndo a shot of Jäger."],
+    ["staff", "わたしも！", "Me too!"],
+    ["kawa", "てめーらシネ！", "Drop dead, both of you!"],
+  ],
+  shout: ["飲むぞ！", "Let’s drink!"],
+} as const satisfies { opening: readonly [Line, Line, Line, Line]; shout: Story["shout"] };
+
 export const stories = {
+  nana: {
+    opening: [
+      ["nana","Muneさん、ここにいる人、全員に一杯！","Mune, a round for everyone!"],
+      ["manager","全員？ 今日、満席だよ。","Everyone? We’re packed."],
+      ["nana","じゃあ、全員踊れるね。","Then we’ve got a full dance floor."],
+      ["staff","明日のお弁当、大丈夫？","What about tomorrow’s lunch boxes?"],
+      ["nana","寝てても作れるよ。","I can pack those in my sleep."],
+    ],
+    shout:["私のおごり！", "This round’s on me!"],
+    encounters:[
+      [["kawa","一曲いい？","Can I sing one?"],["nana","この繋ぎだけ聴いて！","Wait for this transition!"]],
+      [["nana","ちょっと一服。","Smoke break."],["mura","その間、回しとこか？","Want me on the decks?"]],
+      [["staff","もう酔った？","Tipsy yet?"],["nana","まだ選曲中。","Still picking tracks."]],
+      [["manager","もう朝だよ。","It’s morning."],["nana","あっ、ご飯炊けた。","Oh, the rice is done."]],
+    ],
+    closing:[
+      ["nana","……昨日、何時に帰ったっけ。","When did I get home?"],
+      ["staff","お弁当、もうできてるよ。","Lunch is already packed."],
+      ["nana","あれ、朝ごはんもできてる。","Huh. Breakfast is ready too."],
+    ],
+  },
+  mura: {
+    opening: [
+      ["mura", "Could I get a glass of red, please?", "Could I get a glass of red, please?"],
+      ["manager", "赤ね。今日は何時まで？", "Red it is. How late are you staying?"],
+      ["mura", "Just one glass. I promise.", "Just one glass. I promise."],
+      ["ping", "それ昨日も言ってたよ。", "You said that yesterday."],
+      ["mura", "……で、日本酒は何があるん？", "…So, what sake have ya got?"],
+    ],
+    shout:["朝まで付き合ってや！", "You’re staying till sunrise!"],
+    encounters:[
+      [["mura","May I have the mic?", "May I have the mic?"],["kawa","発音良すぎて譲っちゃった。","That was smooth. It’s yours."]],
+      [["ping","終電だよ！","Last train!"],["mura","始発があるやん。","That’s what the first train’s for."]],
+      [["staff","次も日本酒？","More sake?"],["mura","うち、もう飲んだっけ？","Wait, did I have some already?"]],
+      [["manager","そろそろ閉めるよ。","Time to close up."],["mura","今エンジンかかったとこやで！","I’m just getting started!"]],
+    ],
+    closing:[
+      ["mura","Good morning! 昨日、何杯飲んだ？","Good morning! How many did I have?"],
+      ["ping","カルダモンだけで数えるのやめた。","I lost count at the cardamom."],
+      ["mura","ほな、数え直そか。","Let’s start over then."],
+    ],
+  },
+  ping: {
+    opening: [
+      ["manager","Asa、今日はひとり？","Just you tonight, Asa?"],
+      ["asa","ううん。うちの奥さんも。","My wife’s coming too."],
+      ["ping","こんばんは。猪、持ってきたよ。","Hi! I brought wild boar."],
+      ["manager","肉だよね？","You mean the meat, right?"],
+      ["ping","……あ、今そっち行った。","…Oh, there he goes."],
+    ],
+    shout:["みんな、足元気をつけて！","Watch your step!"],
+    encounters:[
+      [["ping","そのマイク、罠だよ。","That mic’s a trap."],["kawa","先に言えよ！","Tell me sooner!"]],
+      [["asa","終電、間に合う？","Can we make the last train?"],["ping","たぬきに聞いて。","Ask the tanuki."]],
+      [["ping","今の曲、結婚式で流れたら……","Imagine this at a wedding…"],["staff","誰の？","Whose?"]],
+      [["kawa","もう一軒！","One more bar!"],["ping","その前にitoやろう。","One round of ito first."]],
+    ],
+    closing:[
+      ["asa","また結婚式のこと考えてた？","Thinking about a wedding again?"],
+      ["ping","うん。いい式だった……","It was beautiful…"],
+      ["asa","誰のか知らないのにね。","We don’t even know them."],
+    ],
+  },
   tomo: {
     opening: [
       ["manager", "Tomo、今日は客だよね？", "Tomo, you’re off tonight, right?"],
@@ -362,6 +435,9 @@ export const voice = {
   asa: "#76ebff",
   ten: "#ff99cb",
   fuji: "#ffad52",
+  nana: "#ff78c3",
+  mura: "#ff91b0",
+  ping: "#b6ed82",
   tomo: "#ffcb83",
   kai: "#68ffd4",
   staff: "#63ffe0",
@@ -373,10 +449,16 @@ export function lead(g: {
   isKawa?: boolean;
   isAsa?: boolean;
   isTen?: boolean;
+  isNana?: boolean;
+  isMura?: boolean;
+  isPing?: boolean;
   isTomo?: boolean;
   isKai?: boolean;
   isFuji?: boolean;
 }): Hero {
+  if (g.isNana) return "nana";
+  if (g.isMura) return "mura";
+  if (g.isPing) return "ping";
   if (g.isTomo) return "tomo";
   if (g.isKai) return "kai";
   return g.isFuji

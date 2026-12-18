@@ -4,13 +4,16 @@ import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { kaiRoster } from "./kaiPose";
+import { nanaMenu } from "./nana";
+import { muraMenu } from "./mura";
+import { pingMenu } from "./ping";
 import { tomoMenu } from "./tomoPlayer";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -193,6 +196,9 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
+  nana: [100, "……お弁当、詰めたっけ？", "Did I pack lunch…?"],
+  mura: [100, "……最後の一杯、覚えてへん。", "I don’t remember that last one…"],
+  ping: [100, "……いい式だったね。", "What a beautiful wedding…"],
   tomo: [100, "……俺もう帰ります。", "I’m going home…"],
   kai: [100, "……今日は早仕舞い。", "Closing early tonight."],
   fuji: [100, "……銭湯寄って帰ろ。", "Bathhouse on the way home."],
@@ -357,6 +363,9 @@ function summary(g: Shift) {
     layers: g.asa.layers,
     diners: g.traits.buddies.length,
     tenPath: g.ten.path,
+    nanaPath: g.nana.path,
+    muraPath: g.mura.path,
+    pingPath: g.ping.path,
     fujiPath: g.fuji.path,
     tomoPath: g.tomoPlayer.path,
     kaiPath: g.kaiPlayer.path,
@@ -388,7 +397,13 @@ export default function Game({ en }: { en: boolean }) {
   const [shorts, setShorts] = useState(false);
   const [hero, setHero] = useState<Hero>("manager");
   const traitDescription = (name: string) =>
-    name === "Tomo"
+    name === "Nana"
+      ? t("飲むほどレコードが強くなる酒豪。ステップとDJをLv.2にすると10連ビート。酔っても家族のご飯は忘れない。","Each drink boosts vinyl shots. Step and DJ Lv.2 unlock ten beats. Even tipsy, she cooks for the family.")
+      : name === "Mura"
+      ? t("酔い度50%で英語から関西弁に。朝4時から飲む速さが倍に！ ワインとカルダモンをLv.2で乾杯10連発。","At 50% spirit, English turns to Kansai dialect. Drinks twice as fast from 4 AM. Wine and Cardamom Lv.2 unlock ten toasts.")
+      : name === "Ping"
+      ? t("Asaの妻。猟銃と罠で狩る。おじさんに威力＋35%、女性に−20%。猟銃と夫婦の呼吸をLv.2で夫婦の十連奏！","Asa’s wife. Hunt with a shotgun and traps. +35% vs older men, −20% vs women. Raise Hunting gun and In sync to Lv.2 for a duet!")
+      : name === "Tomo"
       ? t("日本酒を速投。Meguとのパチンコ勝負に勝つと10秒間攻撃力＋30%。速投と弾き語りをLv.2にしてラストソング！", "Toss sake fast. Beat Megu at pachinko for +30% power for 10s. Raise First round and Acoustic solo to Lv.2 for Last song!")
       : name === "Kai"
       ? t("イカが敵を貫通。剣先で近くを薙ぎ払い、濃いめの一杯で足止め。イカ直送とケースの住人をLv.2にすると人形10連撃！", "Pierce with squid, sweep nearby guests and stun groups with drinks. Raise Squid express and Pocket pals to Lv.2 for a ten-doll combo!")
@@ -562,6 +577,9 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
+      hero === "nana" && staffUnlocked(record) && !daily && !demo() ? "nana" :
+      hero === "mura" && staffUnlocked(record) && !daily && !demo() ? "mura" :
+      hero === "ping" && staffUnlocked(record) && !daily && !demo() ? "ping" :
       hero === "tomo" && tomoUnlocked(record) && !daily && !demo() ? "tomo" :
       hero === "kai" && kaiUnlocked(record) && !daily && !demo() ? "kai" :
       hero === "fuji" && staffUnlocked(record) && !daily && !demo()
@@ -622,7 +640,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isTomo || shift.isKai || shift.isFuji
+      shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1249,6 +1267,9 @@ export default function Game({ en }: { en: boolean }) {
       !!game.current?.river,
       game.current?.isKai,
       game.current?.isTomo,
+      game.current?.isPing,
+      game.current?.isMura,
+      game.current?.isNana,
     )
       .then((images) => {
         if (dead) return;
@@ -1532,6 +1553,7 @@ export default function Game({ en }: { en: boolean }) {
       {mode === "opening" ? (
         <Opening
           hero={openingHero}
+          bar={venue === "bar"}
           en={en}
           finish={finishOpening}
           audio={getAudio}
@@ -2255,6 +2277,9 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
+                {s.muraPath && <p>{s.muraPath.name[+en]}　{s.muraPath.effect[+en]}</p>}
+                {s.pingPath && <p>{s.pingPath.name[+en]}　{s.pingPath.effect[+en]}</p>}
                 {s.tomoPath && <p>{s.tomoPath.name[+en]}　{s.tomoPath.effect[+en]}</p>}
                 {s.kaiPath && <p>{s.kaiPath.name[+en]}　{s.kaiPath.effect[+en]}</p>}
                 {s.fujiPath && (
@@ -2465,7 +2490,7 @@ export default function Game({ en }: { en: boolean }) {
                                           "一杯ごとに攻撃力＋25%。Tenはふらつかない",
                                           "Gain 25% power per drink without staggering",
                                         )
-                                      : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
+                                      : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
                                         ? t(
                                             "直球のバスケボールが1つ増える",
                                             "Throw one more basketball",
@@ -2723,7 +2748,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
+                                  s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -2895,7 +2920,7 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
+                                    ? s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
                                       ? t("直球", "Basketball")
                                       : s.who === "Ten"
                                         ? t("肉球", "Paw prints")
@@ -2911,7 +2936,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
+                                    : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"
@@ -2992,8 +3017,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu、Kawa、Asa、Ten、Fujiが参戦！ 営業開始後に選べます",
-                                "Megu, Kawa, Asa, Ten and Fuji unlocked! Choose after OPEN BAR.",
+                                "Megu、Kawa、Asa、Ten、Fuji、Ping、Mura、Nanaが参戦！ 営業開始後に選べます",
+                                "Megu, Kawa, Asa, Ten, Fuji, Ping, Mura and Nana unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
                           )}

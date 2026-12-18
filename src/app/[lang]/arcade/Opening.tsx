@@ -3,15 +3,17 @@ import type { Mixer } from "./audio";
 import css from "./opening.module.css";
 
 import { crewNames, type Hero } from "@/lib/sales";
-import { stories } from "./story";
+import { kawaBarOpening, stories } from "./story";
 
 export function Opening({
   hero,
+  bar,
   en,
   finish,
   audio,
 }: {
   hero: Hero;
+  bar: boolean;
   en: boolean;
   finish: () => void;
   audio: () => Mixer | null;
@@ -19,9 +21,12 @@ export function Opening({
   const [beat, setBeat] = useState(0);
   const [shout, setShout] = useState(false);
   const done = useRef(false);
-  const { opening: lines, shout: finalLine } = stories[hero];
+  const kawaIntro = bar && hero === "kawa";
+  const { opening: lines, shout: finalLine } = kawaIntro ? kawaBarOpening : stories[hero];
   const [speaker, ja, english] = lines[beat];
-  const duration = [2800, 2600, 2700, 2400, 3500][beat];
+  const duration = kawaIntro
+    ? [3500, 3900, 1500, 3500][beat]
+    : [2800, 2600, 2700, 2400, 3500][beat];
   const last = beat === lines.length - 1;
   const skip = useCallback(() => {
     if (done.current) return;
@@ -70,9 +75,25 @@ export function Opening({
   return (
     <section className={css.stage} data-speaker={speaker}>
       <div className={css.scene} aria-hidden="true">
-        <div className={css.rush} />
-        <div className={css.crew} data-show={beat > 0 && !last} />
-        <div className={css.cut} data-show={last} data-hero={hero} />
+        {kawaIntro ? (
+          lines.map((_, index) => (
+            <div
+              key={index}
+              className={css.kawaPanel}
+              data-show={beat === index}
+              style={{
+                backgroundImage: `url(/arcade/kawa-opening-${index}.webp)`,
+                backgroundPosition: ["48% 0%", "63% 36%", "40% 36%", "64% 36%"][index],
+              }}
+            />
+          ))
+        ) : (
+          <>
+            <div className={css.rush} />
+            <div className={css.crew} data-show={beat > 0 && !last} />
+            <div className={css.cut} data-show={last} data-hero={hero} />
+          </>
+        )}
       </div>
       <div className={css.label}>20:00　/　LAST CALL</div>
       <div className={css.box} aria-live="polite" aria-atomic="true">
