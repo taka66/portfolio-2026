@@ -1,3 +1,6 @@
+import { drawKaraokeEvent } from "./karaokeEvents";
+import { drawVenueCutIn, drawIzakayaEvent } from "./izakayaEvents";
+import { drawKaraokeParty } from "./karaokeParty";
 import {shot, lost, pachinko as drawPachinko, timeRoom} from "./tomoNightArt";
 import { drawTomoProp } from "./tomoPixels";
 import { drawTomoService } from "./tomoService";
@@ -143,6 +146,8 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
+      ...(bossArt === "kai" ? ["izakaya-events"] : []),
+      ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
     ].map(async (name) => {
       const img = new Image();
       img.src = "/arcade/" + name + ".webp";
@@ -151,8 +156,12 @@ export async function art(
     }),
   );
   // Keep the established relative indexes for every hero and boss sheet.
+  const izakayaEvents = bossArt === "kai" ? images.pop() : undefined;
+  const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
+  const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
+  const party = bossArt === "tomo" ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { hoodie, mohawk, backbar, chord, stove, images, muneLook, tomoNight, tomoRoom };
+  return { hoodie, mohawk, backbar, chord, stove, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -241,10 +250,13 @@ export function draw(
   );
   c.imageSmoothingEnabled = false;
   const bossSheet = images[images.length - (s.isStaff ? 9 : 6)];
-  if (s.floor.club && !s.isTomo) drawTomoService(c, s, images[10], reduce);
+  if (s.floor.club && artSet.party)
+    drawKaraokeParty(c, artSet.party, s.time, reduce,
+      s.spotlight.karaoke.id === 0 && s.time - s.spotlight.karaoke.started < 5);
+  if (s.floor.club && !s.isTomo && s.time >= s.spotlight.karaoke.slowUntil) drawTomoService(c, s, images[10], reduce);
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
-  if (s.izakaya) drawDrinkers(c,bossSheet,artSet.hoodie,s.time,reduce);
+  if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, !!s.spotlight.izakaya.helper);
   const trip = s.hasTables && !s.isDj ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
     drawBarCrew(
@@ -1019,7 +1031,9 @@ export function draw(
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
-  drawRelay(c, s, props, reduce);
+  if (s.floor.club && artSet.karaokeGuests) drawKaraokeEvent(c, s, artSet.karaokeGuests, props, reduce);
+  if (s.izakaya) drawIzakayaEvent(c, s, artSet.hoodie, reduce);
+  else drawRelay(c, s, props, reduce);
   drawHappening(c, s, props, reduce, left, top, vw, vh);
   pour(c, s, props);
   for (const b of s.shots) {
@@ -1687,6 +1701,9 @@ export function draw(
       16,
     );
   }
+  const eventSheet = s.floor.club ? artSet.karaokeEvents : s.izakaya ? artSet.izakayaEvents : undefined;
+  if (eventSheet)
+    drawVenueCutIn(c, s, eventSheet, vw, vh, en, reduce, text);
   drawSpotlight(
     c,
     s,

@@ -82,6 +82,7 @@ export class Mixer {
     this.endCue(immediate);
     this.superStep = -1;
     for (const loop of Object.values(this.loops)) loop.stop(reset, immediate);
+    if (this.active && Object.values(this.supers).includes(this.active)) this.active.stop(reset, immediate);
     this.active = undefined;
   }
   private holdUntil = 0;
@@ -603,7 +604,8 @@ export class Mixer {
         : s.street && hero !== "denim" && hero !== "tomo"
             ? "alley"
             : "lounge";
-    const loop = this.loops[tomoBattle ? "tomoBoss" : key === "lounge" ? hero : key];
+    const guestSong = s.floor.club && !boss ? s.spotlight.karaoke.song(s.time) : undefined;
+    const loop = guestSong ? this.supers[guestSong] : this.loops[tomoBattle ? "tomoBoss" : key === "lounge" ? hero : key];
     if (this.track !== key || s.time < this.started) {
       this.track = key;
       this.started = s.time;

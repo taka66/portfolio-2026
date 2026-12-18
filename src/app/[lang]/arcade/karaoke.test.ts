@@ -137,13 +137,27 @@ it("clears dance tiles, bonus pulses and any remaining booth beats on entry", ()
   expect(s.night.beats).toBe(0);
 });
 
-it("blocks both high tables and leaves room for Tomo between them", () => {
-  for (const x of [354, 626]) {
-    const p = { x, y: 100 };
+it("blocks both upper seating groups and leaves room for Tomo between them", () => {
+  for (const [x, y, reach] of [[354, 100, 57], [626, 106, 93]]) {
+    const p = { x, y };
     clearSeats(p, 13);
-    expect(Math.abs(p.x - x)).toBeGreaterThanOrEqual(57);
+    expect(Math.abs(p.x - x)).toBeGreaterThanOrEqual(reach);
   }
   const p = { x: 490, y: 90 };
   clearSeats(p, 29);
   expect(p).toEqual({ x: 490, y: 90 });
+});
+
+it("follows the sloping window wall and keeps the lower aisle open", () => {
+  const p = { x: 845, y: 15 };
+  clearSeats(p, 13);
+  expect(p.x).toBeCloseTo(775.84);
+  p.x = 845;
+  p.y = 113;
+  clearSeats(p, 13);
+  expect(p.x).toBe(817);
+  p.x = 845;
+  p.y = 380;
+  clearSeats(p, 13);
+  expect(p.x).toBe(845);
 });

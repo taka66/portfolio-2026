@@ -2067,6 +2067,7 @@ export class Shift {
         (g === this.finale && this.kai && (this.time < this.kai.changed + 0.9 || d < (this.kai.second ? 160 : 92)));
       const rush = (this.time + g.seed) % 3.6;
       const speed =
+        (this.floor.club && g.kind !== 4 && this.time < this.spotlight.karaoke.slowUntil ? 0.45 : 1) *
         (this.isAsa ? this.asa.slow(this, d, g.kind === 4) : 1) *
         (g.skin === water && rush > 2.85
           ? 0.35

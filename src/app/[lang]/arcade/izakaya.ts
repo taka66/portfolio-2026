@@ -62,10 +62,11 @@ export function drawDrinkers(
   hoodie: HTMLImageElement,
   t: number,
   reduce: boolean,
+  fighting = false,
 ) {
   const sip = (offset: number) => !reduce && (t + offset) % 5 < 1.25;
   // The regular in black stays on the customer side of the counter.
-  c.drawImage(hoodie, sip(1) ? 96 : 0, 192, 96, 96, 14, -44, 72, 72);
+  if (!fighting) c.drawImage(hoodie, sip(1) ? 96 : 0, 192, 96, 96, 14, -44, 72, 72);
   drawPatron(c, img, 0, sip(3) ? 3 : 2, 120, -6, -1, 56);
   drawPatron(c, img, 2, sip(0) ? 3 : 2, 405, -6, 1, 56);
   drawPatron(c, img, 3, sip(0.4) ? 3 : 2, 468, -6, -1, 56);

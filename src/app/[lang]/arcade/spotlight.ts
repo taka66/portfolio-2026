@@ -1,3 +1,5 @@
+import { KaraokeEvents } from "./karaokeEvents";
+import { IzakayaEvents } from "./izakayaEvents";
 import { Relay, type Team } from "./relay";
 import { Ultimate, superRecipe } from "./ultimate";
 import type { Shift } from "./game";
@@ -74,6 +76,8 @@ export const lines = [
 ] as const;
 
 export class Spotlight {
+  karaoke = new KaraokeEvents();
+  izakaya = new IzakayaEvents();
   relay = new Relay();
   superMove = new Ultimate();
   charge = 0;
@@ -208,10 +212,20 @@ export class Spotlight {
             )[hero][this.team % 3];
       this.team++;
       this.nextTeam = t + 30;
-      this.play(g, id);
-      this.relay.begin(g, id);
+      if (g.izakaya || g.floor.club) {
+        this.cue = -1;
+        this.cutUntil = t + 1.6;
+        g.hurt = Math.max(g.hurt, 1.6);
+        if (g.floor.club) this.karaoke.begin(g);
+        else this.izakaya.begin(g);
+      } else {
+        this.play(g, id);
+        this.relay.begin(g, id);
+      }
     }
-    this.relay.tick(g, spotlightSource + 1);
+    if (g.floor.club) this.karaoke.tick(g, spotlightSource + 1);
+    else if (g.izakaya) this.izakaya.tick(g, spotlightSource + 1);
+    else this.relay.tick(g, spotlightSource + 1);
     if (
       g.staff.riding &&
       u[bike] >= 2 &&

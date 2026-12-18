@@ -308,6 +308,8 @@ function summary(g: Shift) {
     recipeBook: g.recipeBook,
     anniversary: g.anniversary,
     isStaff: g.isStaff,
+    izakaya: g.izakaya,
+    karaoke: g.floor.club,
     who: crewNames[lead(g)],
     loss: losses[lead(g)],
     events: g.night.events.attempts,
@@ -2571,7 +2573,13 @@ export default function Game({ en }: { en: boolean }) {
                           {s.who}　{traitDescription(s.who)}
                         </p>
                         <p>
-                          {t(
+                          {s.karaoke ? t(
+                            "180人撃破ごとに40コンボ以上で、カラオケイベントが発生！",
+                            "Reach a 40 combo after every 180 KOs for a karaoke event!",
+                          ) : s.izakaya ? t(
+                            "180人撃破ごとに40コンボ以上で、居酒屋イベントが発生！",
+                            "Reach a 40 combo after every 180 KOs for an izakaya event!",
+                          ) : t(
                             "180人撃破ごとに40コンボ以上で連携。3回目は全員集合！",
                             "Chain 40 hits after every 180 KOs. Every third assist brings the whole crew.",
                           )}

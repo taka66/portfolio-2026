@@ -10,12 +10,17 @@ export const seating = [
   { x: 332, y: 277, rx: 70, ry: 68 },
   { x: 699, y: 286, rx: 64, ry: 78 },
   { x: 354, y: 100, rx: 44, ry: 31 },
-  { x: 626, y: 100, rx: 44, ry: 31 },
+  { x: 626, y: 106, rx: 80, ry: 68 },
   // Anchor each stool to the counter so nobody gets stuck in the gap.
   ...stools.map((y) => ({ x: bar.right, y, rx: 40, ry: 18 })),
 ];
 
 export function clearSeats(p: Point, body: number) {
+  // The window wall starts near (788, 13) and widens toward the foreground.
+  // Only constrain the upper corner, leaving the aisle by the rack open.
+  const wallX = 788 + 0.42 * Math.max(0, p.y - 13);
+  p.x = Math.min(p.x, wallX - body);
+
   // Treat the kitchen as a wall, but leave the aisle below its end open.
   if (p.x < bar.right + body && p.y < bar.bottom + body) {
     if (bar.right - p.x < bar.bottom - p.y) p.x = bar.right + body;
