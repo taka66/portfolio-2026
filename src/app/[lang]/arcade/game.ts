@@ -1,3 +1,4 @@
+import { Setlog, setlog, setlogCard } from "./setlog";
 import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
 import { BarVisit } from "./leopard";
@@ -114,6 +115,7 @@ export const fujiSource = tenSource + tenMenu.length;
 export const kaiSource = fujiSource + fujiMenu.length;
 export const tomoSource = kaiSource + kaiMenu.length;
 export const fireSource = tomoSource + tomoMenu.length;
+export const setlogSource = fireSource + 1;
 export const crew = {
   tomo: { hp: 98, speed: 152, power: 15, delay: 0.62 },
   kai: { hp: 105, speed: 147, power: 16, delay: 0.72 },
@@ -252,6 +254,7 @@ export const menu = [
   ...fujiMenu,
   ...kaiMenu,
   ...tomoMenu,
+  setlogCard,
 ] as const;
 const basicRecipes = [
   {
@@ -347,6 +350,7 @@ export const caps = [
   ...fujiMenu.map((_, i) => (ball + i === bath ? 1 : 3)),
   ...kaiMenu.map(() => 3),
   ...tomoMenu.map((_,i) => quickSake+i===room ? 1 : 3),
+  3,
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -529,6 +533,7 @@ export class Shift {
   get isTen() {
     return this.hero === crew.ten;
   }
+  setlog = new Setlog();
   asa = new Asa();
   get isAsa() {
     return this.hero === crew.asa;
@@ -560,7 +565,7 @@ export class Shift {
   }
   traits = new Traits();
   river?: Riverside;
-  totals = Array(fireSource + 1).fill(0) as number[];
+  totals = Array(setlogSource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -816,6 +821,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      this.setlog.multiplier(this.time) *
       (this.time < this.tomoPlayer.intoxicatedUntil ? 1.8 : 1) *
       (this.tomoDuel?.power(this.time) ?? 1) *
       (this.isKawa && this.time < this.kawa.reconciliation.boostedUntil ? 1.3 : 1) *
@@ -1158,6 +1164,7 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i === setlog) return this.isAsa || this.isKawa;
     if (i >= quickSake) return this.isTomo;
     if (i >= squidThrow) return this.isKai;
     if (i >= ball) return this.isFuji;
@@ -1190,6 +1197,7 @@ export class Shift {
         (i) =>
           !exclude.includes(i) &&
           this.canEquip(i) &&
+          (i !== setlog || this.level >= 9) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
           (i !== shirt ||
@@ -1325,6 +1333,8 @@ export class Shift {
       const skill = [host, wheel, climb, retort, room][this.level - 9];
       featured[this.level] = [skill, ...(featured[this.level] ?? [this.level % 4])];
     }
+    if ((this.isAsa || this.isKawa) && this.level === 9)
+      featured[9] = [setlog, ...(featured[9] ?? [])];
     // A redraw excludes all previous cards. Respect story unlocks first.
     const scheduled = exclude.length ? [] : (featured[this.level] ?? []);
     const personal = pool.filter(isPersonal);
@@ -1807,6 +1817,7 @@ export class Shift {
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
     this.traits.tick(this, clockStep);
     if (this.isStaff) this.staff.tick(this, dt);
+    if (this.isAsa || this.isKawa) this.setlog.tick(this, setlogSource);
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
     this.infusions.tick(this, dt);

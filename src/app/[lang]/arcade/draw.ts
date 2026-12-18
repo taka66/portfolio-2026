@@ -155,6 +155,7 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
+      ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
@@ -171,8 +172,9 @@ export async function art(
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
+  const setlog = asa || kawa ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -1842,6 +1844,8 @@ export function draw(
     );
     c.restore();
   }
+  if (artSet.setlog)
+    s.setlog.draw(c, s, artSet.setlog, vw, vh, p.x - left, p.y - top, reduce, en, arcadeFace);
   const visit=s.tomoPlayer.roomAge;
   if(s.isTomo && visit>=0 && visit<4)timeRoom(c,artSet.tomoNight!,artSet.tomoRoom!,vw,vh,visit,en,reduce,text);
   c.restore();

@@ -9,7 +9,7 @@ import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -2896,7 +2896,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i === fireSource ? t("焚き火", "Campfire") : i === 20
+                                    : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"

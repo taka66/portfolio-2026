@@ -1,3 +1,4 @@
+import { setlog } from "./setlog";
 import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
@@ -12,6 +13,20 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === setlog)
+    return (
+      <i className={css.icon} aria-hidden="true" style={{
+        backgroundImage: "url(/arcade/setlog.webp)",
+        backgroundSize: "200% 200%",
+        backgroundPosition: "100% 0",
+      }}>
+        <i style={{
+          display: "block", width: "100%", height: "100%",
+          background: "url(/arcade/setlog.webp) 100% 100% / 200% 200%",
+          clipPath: "polygon(100% 0, 100% 100%, 0 100%)",
+        }} />
+      </i>
+    );
   if (id >= host && id <= room) {
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/tomo-night-icons.webp)",backgroundSize:"500% 100%",backgroundPosition: ((id-host)*25)+"% 0"}} />;
   }
