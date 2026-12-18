@@ -64,6 +64,11 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
       g.spawn = 0;
       g.encore.nextSpecial = Infinity;
       g.tick(1 / 60, 0, 0);
+      const regular = g.visit?.guest ?? g.guests.find((a) => a.role === index)!;
+      const base = p.skin === 18 || p.skin === 19 ? 264 : 220;
+      const scale = 1 + g.time / 140 + (g.time / 128) ** 2;
+      expect(regular.max).toBeCloseTo(base * scale);
+      expect(regular.hp).toBe(regular.max);
     } else {
       g.encore.nextSpecial = 0;
       g.encore.tick(g, 1 / 60);
@@ -99,4 +104,20 @@ it("shows new regulars first and keeps the all-unlocked preview separate from sa
   expect(render(4)).not.toContain("マイク独占");
   expect(render(0, true)).toContain("マイク独占");
   expect(record.seen).toBe(5);
+});
+
+it("pays the special guest bonus once and settles it at closing", () => {
+  const g = new Shift();
+  g.time = 35;
+  g.spawn = 0;
+  g.night.nextWave = Infinity;
+  g.tick(1 / 60, 0, 0);
+  const regular = g.guests.find((a) => a.special)!;
+  const before = g.tips;
+  g.damage(regular, 9999);
+  g.damage(regular, 9999);
+  expect(g.tips).toBe(before + 3);
+  g.mode = "win";
+  g.extend();
+  expect(g.tips).toBe(0);
 });

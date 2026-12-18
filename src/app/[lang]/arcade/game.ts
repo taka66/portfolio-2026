@@ -746,12 +746,12 @@ export class Shift {
     g.skin = profile.skin;
     g.role = role;
     g.speed = type === "hoodie" ? 68 : 58;
+    g.max = g.hp *= type === "hoodie" || type === "mohawk" ? 6 : 5;
     if (type === "leopard") {
       this.visit = new BarVisit(g);
       return;
     }
     g.r = type === "hoodie" || type === "heckler" ? 21 : 14;
-    g.max = g.hp *= type === "hoodie" ? 6 : type === "heckler" ? 5 : type === "striker" ? 2.5 : 3;
     this.guests.push(g);
   }
   private updateVisit(dt: number, reduce: boolean) {
@@ -854,6 +854,7 @@ export class Shift {
     this.guestKOs.fill(0);
     this.mode = "play";
   }
+  private regularTips = 0;
   paidTips = 0;
   vipKills = 0;
   get vipBonus() {
@@ -884,6 +885,7 @@ export class Shift {
   }
   get tips() {
     return (
+      this.regularTips +
       this.staff.raceTips +
       this.ten.dragTips +
       this.kawa.tips +
@@ -1105,7 +1107,14 @@ export class Shift {
     }
     if (g.role !== undefined) {
       this.spotlight.seen |= 1 << g.role;
-      if (!this.daily) this.guestKOs[g.role]++;
+      if (!this.daily) {
+        this.guestKOs[g.role]++;
+        if (g.role >= firstExtra) {
+          const bonus = 3;
+          this.regularTips += bonus;
+          this.fx(g, 34, "#ffda72", "+" + bonus + " TIPS", 0.72);
+        }
+      }
     }
     this.spotlight.gain(
       this.time,

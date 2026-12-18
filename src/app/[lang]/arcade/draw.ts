@@ -1,3 +1,4 @@
+import { drawSales } from "./salesMeter";
 import { drawKaraokeEvent } from "./karaokeEvents";
 import { drawVenueCutIn, drawIzakayaEvent } from "./izakayaEvents";
 import { drawKaraokeParty } from "./karaokeParty";
@@ -1422,8 +1423,12 @@ export function draw(
         rect(x, y, 3, y < vh / 2 ? 26 : -26, "white");
       }
   }
-  const comboY = vh * 0.27;
   const scoring = !s.daily && !s.endless;
+  const comboY = Math.max(scoring ? 136 : 0, vh * 0.27);
+  if (scoring && !e.finish && !s.intro && !e.cut) {
+    const crowded = vw < 620 && (n.until > s.time || (s.finale?.hp ?? 0) > 0);
+    drawSales(c, s, crowded ? 47 : 9, reduce, arcadeFace);
+  }
   const paid = scoring && s.cleanChain >= cleanStart;
   if (scoring && !e.finish && !s.intro && s.time - floor.lastClose < 1.1) {
     const y = comboY + 83;
