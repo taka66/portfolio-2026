@@ -24,7 +24,7 @@ it("sends ten men then a pair who toast and get stronger once", () => {
     expect(g.toastAt).toBeUndefined();
   }
 });
-it("keeps the heavyweight at the counter and out of the enemy roster", () => {
+it("keeps the guitarist as the first special guest", () => {
   const s = new Shift();
   s.street = true;
   s.time = 35;
@@ -127,4 +127,27 @@ it("the regular leaves his stool, fights as an ally and returns", () => {
   }
   expect(g.spotlight.izakaya.helper).toBeUndefined();
   expect(g.guests).toHaveLength(1);
+});
+
+it("waits for the heavyweight to return before spawning his enemy and defers his assist during combat", () => {
+  const s = eventShift(4);
+  s.spotlight.tick(s);
+  Object.assign(s, {regularIndex: 8, spawn: 0, cool: Infinity});
+  s.night.nextWave = Infinity;
+  s.tick(1/60,0,0);
+  expect(s.spotlight.izakaya.helper).toBeDefined();
+  expect(s.heavyweightFighting).toBe(false);
+  s.spotlight.izakaya.helper = undefined;
+  s.spawn = 0;
+  s.tick(1/60,0,0);
+  expect(s.heavyweightFighting).toBe(true);
+  s.time += 35;
+  s.kills = 360;
+  s.chain = 40;
+  s.spotlight.izakaya.remaining = [4];
+  s.spotlight.tick(s);
+  expect(s.spotlight.izakaya.helper).toBeUndefined();
+  s.damage(s.guests.find(g => g.special?.type === "hoodie")!,1e6);
+  s.spotlight.tick(s);
+  expect(s.spotlight.izakaya.helper).toBeDefined();
 });

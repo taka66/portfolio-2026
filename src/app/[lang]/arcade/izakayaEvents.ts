@@ -61,15 +61,22 @@ export class IzakayaEvents {
   private left = 0;
   private previous = 0;
 
+  waitingForHeavyweight(s: Shift) {
+    return this.remaining.length === 1 && this.remaining[0] === 4 && s.heavyweightFighting;
+  }
+
   begin(s: Shift) {
     if (!this.remaining.length) this.remaining = houseEvents.map((_, i) => i);
-    const choices = this.remaining.filter(
+    const available = s.heavyweightFighting
+      ? this.remaining.filter(i => i !== 4) : this.remaining;
+    if (!available.length) return;
+    const choices = available.filter(
       (i) =>
         i !== this.id &&
         (i !== 0 || s.hp < s.maxHp) &&
         (i !== 3 || s.guests.length < 160),
     );
-    const pool = choices.length ? choices : this.remaining;
+    const pool = choices.length ? choices : available;
     this.id = pool[Math.floor(s.random() * pool.length)];
     this.remaining.splice(this.remaining.indexOf(this.id), 1);
     this.started = this.previous = s.time;

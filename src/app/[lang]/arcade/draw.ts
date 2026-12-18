@@ -1,3 +1,4 @@
+import { drawLuckyGuest, drawPayout } from "./luckyGuests";
 import { drawSales } from "./salesMeter";
 import { drawKaraokeEvent } from "./karaokeEvents";
 import { drawVenueCutIn, drawIzakayaEvent } from "./izakayaEvents";
@@ -52,7 +53,8 @@ import { aroma, slowMark } from "./barEffects";
 import { djTrip, drawDj, drawService } from "./dj";
 import { barRoom, drawTables, drawCounterDrinks } from "./tables";
 import { drawFloor, tickets } from "./floor";
-import { cleanRate, cleanStart, grazeRate } from "@/lib/sales";
+import { cleanStart } from "@/lib/sales";
+import { cleanTier, prices, luckyLifetime } from "@/lib/arcadeBonus";
 import { grade, comboWindow, milestones, sssTarget } from "./encore";
 import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
@@ -85,8 +87,9 @@ export async function art(
   tomoHero = false,
 ) {
   loadSigns();
-  const [hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, ...images] = await Promise.all(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
+      "lucky-guests",
       "hoodie",
       "mohawk",
       "maltese",
@@ -175,7 +178,7 @@ export async function art(
   const kawaAsa = kawa ? images.pop() : undefined;
   const setlog = asa || kawa ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -232,15 +235,15 @@ export function draw(
     c.lineWidth = width;
     c.stroke();
   };
-  const text = (t: string, x: number, y: number, col: string, size = 14) => {
+  const text = (t: string, x: number, y: number, col: string, size = 14, maxWidth = 10000) => {
     c.textAlign = "center";
     c.font =
       Math.round(size * (/[ぁ-鿿]/.test(t) ? 1 : 1.28)) + "px " + arcadeFace;
     c.strokeStyle = ink;
     c.lineWidth = 3;
-    c.strokeText(t, x, y);
+    c.strokeText(t, x, y, maxWidth);
     c.fillStyle = col;
-    c.fillText(t, x, y);
+    c.fillText(t, x, y, maxWidth);
   };
   c.save();
   c.scale(zoom, zoom);
@@ -270,7 +273,7 @@ export function draw(
   if (s.floor.club && !s.isTomo && s.time >= s.spotlight.karaoke.slowUntil) drawTomoService(c, s, images[10], reduce);
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
-  if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, !!s.spotlight.izakaya.helper);
+  if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, !!s.spotlight.izakaya.helper || s.heavyweightFighting);
   const trip = s.hasTables && !s.isDj ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
     drawBarCrew(
@@ -665,10 +668,19 @@ export function draw(
     if (line) text(line, v.x, v.y - 52, gold, 14);
   }
   for (const g of s.guests) {
+    if (g.lucky && g.hp > 0) {
+      const { tier, until } = g.lucky;
+      const color = ["#ffce50", "#ff9e34", "#fff4a1"][tier];
+      const name = (en ? ["Big tipper", "High roller", "Oil baron"] : ["羽振りのいい客", "太客", "石油王"])[tier];
+      const y = g.y - 54;
+      text(name, g.x, y, color, 12);
+      rect(g.x - 21, y + 4, 42, 5, ink);
+      rect(g.x - 20, y + 5, 40 * clamp((until - s.time) / luckyLifetime, 0, 1), 3, color);
+    }
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
     const big = g.kind === 4;
-    const size = g.special instanceof Owner ? 112 : g.special
+    const size = g.lucky ? 68 : g.special instanceof Owner ? 112 : g.special
       ? regularSize(g, g.special)
       : g === s.finale
           ? 128
@@ -708,6 +720,8 @@ export function draw(
     else if (s.kai && g === s.finale) drawKai(c,s,g,bossSheet,reduce);
     else if (g.special instanceof Owner) g.special.draw(c,g,bossSheet,reduce);
     else if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
+    else if (g.lucky) drawLuckyGuest(c, artSet.luckyGuests, g, g.lucky.tier,
+      g.x < (s.tomo?.rival(g)?.x ?? p.x) ? 1 : -1, step, size);
     else if (g.patron!==undefined) {
       const sipping=g.toastAt!==undefined && s.time>=g.toastAt;
       const frame=sipping?(reduce || s.time-g.toastAt!<0.3?2:3):Math.floor(step)%2;
@@ -738,10 +752,10 @@ export function draw(
     if (g.burn) drawBurn(c, g, s.time, reduce);
     if (big || g.hp < g.max) {
       const w = big ? 64 : 25;
-      rect(g.x - w / 2 - 1, g.y - size * 0.64 - 12, w + 2, 5, ink);
+      rect(g.x - w / 2 - 1, g.lucky ? g.y + size * 0.42 : g.y - size * 0.64 - 12, w + 2, 5, ink);
       rect(
         g.x - w / 2,
-        g.y - size * 0.64 - 11,
+        g.lucky ? g.y + size * 0.42 + 1 : g.y - size * 0.64 - 11,
         (w * g.hp) / g.max,
         3,
         big ? gold : pink,
@@ -1235,6 +1249,12 @@ export function draw(
   for (const f of s.effects) {
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;
+    if (f.accent === "bills" || f.accent === "champagne" || f.accent === "coins") {
+      drawPayout(c, f.accent, f.x, f.y, t, reduce);
+      text(f.text, clamp(f.x, left + 64, left + vw - 64),
+        Math.max(top + 25, f.y - 58 - (reduce ? 0 : t * 26)), f.color, 17, 120);
+      continue;
+    }
     if (f.accent === "bell") {
       c.save();
       c.translate(f.x, f.y - 60);
@@ -1333,7 +1353,8 @@ export function draw(
         (big ? 22 : 14) + pop * (big ? 10 : 3),
       );
     } else if (f.text)
-      text(f.text, f.x, f.y - 25 - t * 34, f.color, f.life > 0.5 ? 26 : 15);
+      text(f.text, f.x, f.y - 25 - t * 34, f.color,
+        f.text.includes("¥") ? 17 : f.life > 0.5 ? 26 : 15);
   }
   if (s.isKawa && !s.kawa.remaining) {
     const k = s.kawa, scene = k.reconciliation;
@@ -1431,11 +1452,11 @@ export function draw(
   }
   const paid = scoring && s.cleanChain >= cleanStart;
   if (scoring && !e.finish && !s.intro && s.time - floor.lastClose < 1.1) {
-    const y = comboY + 83;
+    const y = comboY + 86;
     rect(9, y - 16, 92, 40, ink);
     rect(9, y - 16, 3, 40, gold);
-    text(en ? "GRAZE" : "紙一重", 55, y, gold, 13);
-    text("+" + grazeRate, 55, y + 18, mint, 16);
+    text((en ? "GRAZE " : "紙一重 ") + "×" + floor.lastTier, 55, y, gold, 12, 82);
+    text("+" + floor.lastAward, 55, y + 18, mint, 16, 82);
   }
   if (s.chain > 1 && !e.finish && !s.intro) {
     const glow = s.time < e.rankUntil;
@@ -1452,13 +1473,14 @@ export function draw(
       const pulse = reduce ? 0 : Math.max(0, 1 - age / 0.18);
       text("NO HIT", x, y + 40, "white", 11);
       if (paid) {
-        text("+" + s.cleanKOs * cleanRate, x, y + 57, mint, 15 + pulse * 3);
+        const tier = cleanTier(s.cleanChain);
+        text("+" + prices.clean[tier] + "/KO", x, y + 57, mint, 13 + pulse * 2, 82);
         if (age < 0.55) {
           c.save();
           if (!reduce) c.globalAlpha = Math.min(1, (0.55 - age) * 5);
           text(
-            "+" + s.cleanBurst * cleanRate,
-            x + 73,
+            "+" + s.cleanBurst,
+            x + 88,
             y + 56 - (reduce ? 0 : age * 34),
             gold,
             16,

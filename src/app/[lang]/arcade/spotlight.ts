@@ -196,6 +196,7 @@ export class Spotlight {
       t > this.cutUntil &&
       !move.live(t) &&
       t >= this.nextTeam &&
+      !(g.izakaya && this.izakaya.waitingForHeavyweight(g)) &&
       g.chain >= 40 &&
       g.guests.some((a) => a.hp > 0) &&
       this.team < Math.floor(g.kills / 180)

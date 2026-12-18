@@ -38,6 +38,8 @@ it.each([
   expect(s.visit).toBeUndefined();
   expect(s.guests).toContain(v.guest);
   expect(profiles[v.guest.role!].skin).toBe(23);
+  s.damage(v.guest, 9999);
+  expect(s.bonuses.regular).toEqual([1, 0, 0, 0]);
 });
 
 it("throws a dodgeable straight crutch and resumes walking while it flies", () => {

@@ -106,10 +106,17 @@ export class Kai {
         this.next = t + 1.55;
       }
     }
+    let close = false, hit = false;
     for (const a of this.attacks) {
       if (t < a.start + a.duration) continue;
       a.duration = -1;
-      if (s.hurt || Math.hypot(a.x - p.x, a.y - p.y) > a.radius) continue;
+      const distance = Math.hypot(a.x - p.x, a.y - p.y);
+      if (distance > a.radius) {
+        if (distance < a.radius + 14) close = true;
+        continue;
+      }
+      hit = true;
+      if (s.hurt) continue;
       if (a.frame === glass || a.frame === tapir) {
         this.locked = t + (a.frame === glass ? 0.45 : 0.32);
         s.fx(p, 35, "#ffd369", a.frame === glass ? "!!" : "Zzz", 0.5);
@@ -123,6 +130,8 @@ export class Kai {
         }
       }
     }
+    if (close && !hit && s.moving && !s.hurt && !s.staff.riding && !s.mune.car.riding)
+      s.floor.dodge(s);
     this.attacks = this.attacks.filter((a) => a.duration > 0);
     return false;
   }

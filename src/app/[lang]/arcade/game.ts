@@ -1,3 +1,4 @@
+import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, speedTier, vipPrice } from "@/lib/arcadeBonus";
 import { Setlog, setlog, setlogCard } from "./setlog";
 import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
@@ -394,6 +395,8 @@ export type Guest = Point & {
   toastAt?: number;
   special?: Regular;
   vip?: boolean;
+  hostileAt?: number;
+  lucky?: { tier: number; until: number };
   swept?: number;
   burn?: { until: number; next: number; source: number };
   role?: number;
@@ -443,7 +446,7 @@ type Bottle = Point & {
 type Fx = Point & {
   total?: number;
   critical?: boolean;
-  accent?: "bell" | "tea" | "kick";
+  accent?: "bell" | "tea" | "kick" | "bills" | "champagne" | "coins";
   from?: Point;
   age: number;
   life: number;
@@ -733,21 +736,34 @@ export class Shift {
     g.special = new Regular(extraSkins.get(g.skin)!);
     return profiles[g.role].name;
   }
+  get heavyweightFighting() {
+    return this.guests.some(g => g.hp > 0 && g.special?.type === "hoodie");
+  }
+  private get regularRotation() {
+    // Keep side modes on their original rosters.
+    return this.hasTables || this.izakaya || (this.floor.club && !this.floor.tour)
+      ? extraSkins.size : 2;
+  }
+  private get regularRole() {
+    // Kai's first visitor remains the guitarist. Each role appears once per cycle.
+    return firstExtra + (this.regularIndex + (this.izakaya ? 1 : 0)) % this.regularRotation;
+  }
   private spawnRegular() {
+    const role = this.regularRole;
     const index = this.regularIndex++;
-    const rotation = this.hasTables ? extraSkins.size : 2;
-    const role = firstExtra + (this.izakaya ? 1 : index % rotation);
+    const rotation = this.regularRotation;
     const profile = profiles[role];
     const type = extraSkins.get(profile.skin)!;
     this.nextRegular = this.time + 26;
     this.night.announce(this, profile.name);
     const g = this.createGuest(2);
+    g.hostileAt = this.time;
     g.special = new Regular(type, Math.floor(index / rotation) % 2 === 1);
     g.skin = profile.skin;
     g.role = role;
     g.speed = type === "hoodie" ? 68 : 58;
     g.max = g.hp *= type === "hoodie" || type === "mohawk" ? 6 : 5;
-    if (type === "leopard") {
+    if (type === "leopard" && this.hasTables) {
       this.visit = new BarVisit(g);
       return;
     }
@@ -763,6 +779,7 @@ export class Shift {
     }
     if (!visit.tick(this, dt, reduce)) return;
     const g = visit.guest;
+    g.hostileAt = this.time;
     g.x = visit.x;
     g.y = visit.y;
     this.guests.push(g);
@@ -856,9 +873,9 @@ export class Shift {
   }
   private regularTips = 0;
   paidTips = 0;
-  vipKills = 0;
+  readonly bonuses = newBonuses();
   get vipBonus() {
-    return this.daily || this.endless ? 0 : this.vipKills * 5000;
+    return this.daily || this.endless ? 0 : this.bonuses.vip * vipPrice;
   }
   get iceCount() {
     const n = this.upgrades[4];
@@ -870,18 +887,19 @@ export class Shift {
   get djRadius() {
     return this.owned & equipment.speakers ? 78 : 52;
   }
+  get result() {
+    return {
+      kills: this.kills,
+      peak: this.peak,
+      cleanKOs: this.cleanKOs,
+      grazes: this.floor.grazes,
+      bonuses: this.bonuses,
+      seconds: Math.floor(this.time - (this.endless ? duration : 0)),
+      win: this.mode === "win",
+    };
+  }
   get revenue() {
-    return this.daily || this.endless
-      ? 0
-      : this.vipBonus +
-          sales({
-            kills: this.kills,
-            peak: this.peak,
-            cleanKOs: this.cleanKOs,
-            grazes: this.floor.grazes,
-            seconds: Math.floor(this.time),
-            win: this.mode === "win",
-          });
+    return this.daily || this.endless ? 0 : sales(this.result);
   }
   get tips() {
     return (
@@ -907,6 +925,20 @@ export class Shift {
   }
   add(kind: number, angle?: number) {
     this.guests.push(this.createGuest(kind, angle));
+  }
+  private luckyVisits = [0, 0, 0];
+  private markLucky(start: number) {
+    if (this.daily || this.endless) return;
+    for (let i = start; i < this.guests.length; i++) {
+      const g = this.guests[i];
+      // Reuse the spawn roll without shifting combat or upgrade RNG.
+      if (g.special) continue;
+      const tier = luckyTier(g.seed / 6.28);
+      if (tier !== undefined && this.luckyVisits[tier] < luckyLimit(tier, this.time)) {
+        this.luckyVisits[tier]++;
+        g.lucky = { tier, until: this.time + luckyLifetime };
+      }
+    }
   }
   private createGuest(kind: number, angle = this.random() * Math.PI * 2): Guest {
     const elite = kind === 4;
@@ -945,6 +977,7 @@ export class Shift {
     return {
       ...pos,
       skin,
+      hostileAt: elite ? this.time : undefined,
       regular: elite ? this.boss - 1 : undefined,
       kind,
       hp,
@@ -1054,9 +1087,24 @@ export class Shift {
     this.kills++;
     this.traits.recruit(this, g);
     if (this.isStaff) this.earned.ramen++;
-    if (g.vip && !this.endless && !this.daily) {
-      this.vipKills++;
-      this.fx(g, 34, "#ffda72", "VIP +5000", 0.72);
+    if (!this.endless && !this.daily) {
+      if (g.vip) {
+        this.bonuses.vip++;
+        this.fx(g, 34, "#ffda72", "VIP +" + vipPrice, 0.72);
+      } else if (g.lucky) {
+        const tier = g.lucky.tier;
+        this.bonuses.lucky[tier]++;
+        this.fx(g, 0, "#ffdd65", "+¥" + prices.lucky[tier].toLocaleString("ja-JP"),
+          0.95, (["bills", "champagne", "coins"] as const)[tier]);
+      } else if (g.hostileAt !== undefined) {
+        const key = elite ? "boss" : "regular";
+        const tier = speedTier(elite, this.time - g.hostileAt);
+        if (tier >= 0) {
+          this.bonuses[key][tier]++;
+          this.fx({ x: g.x, y: g.y - 36 }, 32, "#65ffcf",
+            (elite ? "BOSS +¥" : "KO +¥") + prices[key][tier].toLocaleString("ja-JP"), 0.88);
+        }
+      }
     }
     this.floor.light(g);
     if (this.floor.bonus.has(5) && ++this.ticketKills % 160 === 0) {
@@ -1098,12 +1146,14 @@ export class Shift {
     this.cleanChain++;
     if (this.cleanChain >= cleanStart && !this.daily && !this.endless) {
       this.cleanKOs++;
+      const tier = cleanTier(this.cleanChain);
+      this.bonuses.clean[tier]++;
       // Group a volley into one popup so it never covers the playfield.
       if (this.time - this.cleanBurstAt >= 0.15) {
         this.cleanBurstAt = this.time;
         this.cleanBurst = 0;
       }
-      this.cleanBurst++;
+      this.cleanBurst += prices.clean[tier];
     }
     if (g.role !== undefined) {
       this.spotlight.seen |= 1 << g.role;
@@ -1470,6 +1520,7 @@ export class Shift {
   takeHit(amount: number, immunity: number, shake: number) {
     if (this.isTomo && this.tomoPlayer.guard(this)) return false;
     this.cleanChain = 0;
+    this.floor.chain = 0;
     this.hp = Math.max(0, this.hp - amount);
     this.hurt = immunity;
     this.shake = shake;
@@ -1552,6 +1603,9 @@ export class Shift {
       this.hitStop = Math.max(0, this.hitStop - dt);
       if (!reduce) dt *= 0.26;
     }
+    for (const g of this.guests) {
+      if (g.lucky && this.time >= g.lucky.until) g.hp = 0;
+    }
     this.comboTime -= dt;
     if (this.comboTime <= 0) this.chain = this.cleanChain = 0;
     this.effects = this.effects.filter((f) => (f.age += dt) < f.life);
@@ -1633,9 +1687,11 @@ export class Shift {
     if (this.spawn <= 0 && this.guests.length < 160) {
       const t = this.time,
         roll = this.random();
+      const start = this.guests.length;
       let arrivals=1;
       if (
         !this.visit && t >= this.nextRegular &&
+        !(this.izakaya && this.spotlight.izakaya.helper && extraSkins.get(profiles[this.regularRole].skin) === "hoodie") &&
         !this.encore.cut &&
         !this.night.waveRemaining &&
         !this.guests.some((g) => g.special && g.hp > 0)
@@ -1656,6 +1712,7 @@ export class Shift {
         this.add(0);
         if (t > 240) this.add(1);
       }
+      this.markLucky(start);
       this.spawn =
         arrivals * (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
         (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
@@ -2215,6 +2272,7 @@ export class Shift {
           return;
       }
     }
+    this.floor.resolveShot(this);
     this.guests = this.guests.filter((g) => g.hp > 0);
     // Let the full crew finish their checkout cut-in before opening the reward.
     const checkingOut =

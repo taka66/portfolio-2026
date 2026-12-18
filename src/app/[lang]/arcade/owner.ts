@@ -28,6 +28,8 @@ type Note = Point & {
   age: number;
   frame: number;
   speed: number;
+  near?: boolean;
+  grazed?: boolean;
 };
 export class Owner extends Regular {
   constructor() {
@@ -40,6 +42,7 @@ export class Owner extends Regular {
   private notes: Note[] = [];
   private flying?: Point;
   private struck = false;
+  private crestPass = { near: false, grazed: false };
   private enterPose(action: Owner["action"]) {
     this.action = action;
     this.age = 0;
@@ -51,7 +54,9 @@ export class Owner extends Regular {
       n.age += dt;
       n.x += dt * n.speed * Math.cos(n.angle);
       n.y += dt * n.speed * Math.sin(n.angle);
-      if (Math.hypot(n.x - s.p.x, n.y - s.p.y) < 15) {
+      const distance = Math.hypot(n.x - s.p.x, n.y - s.p.y);
+      s.floor.pass(s, n, distance, 15);
+      if (distance < 15) {
         damage = n.frame === 11 ? 16 : 12;
         return false;
       }
@@ -72,14 +77,14 @@ export class Owner extends Regular {
     } else if (this.action === "windup" && t >= 0.65) {
       this.enterPose("throw");
       this.struck = false;
+      this.crestPass = { near: false, grazed: false };
       s.sound("throw");
     } else if (this.action === "throw") {
       const offset = crestPath(this.crest, this.angle, Math.min(1, t / flight));
       this.flying = { x: g.x + offset.x, y: g.y + offset.y };
-      if (
-        !this.struck &&
-        Math.hypot(this.flying.x - s.p.x, this.flying.y - s.p.y) < 21
-      ) {
+      const distance = Math.hypot(this.flying.x - s.p.x, this.flying.y - s.p.y);
+      if (!this.struck) s.floor.pass(s, this.crestPass, distance, 21);
+      if (!this.struck && distance < 21) {
         damage = 19;
         this.struck = true;
       }

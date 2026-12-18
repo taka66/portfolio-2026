@@ -1,3 +1,10 @@
+import {
+  bonusSales,
+  validBonuses,
+  cleanThresholds,
+  prices,
+  type Bonuses,
+} from "./arcadeBonus";
 export const releasedStages = ["bar", "street", "club"] as const;
 export type ReleasedStage = (typeof releasedStages)[number];
 export function isReleasedStage(value: unknown): value is ReleasedStage {
@@ -8,6 +15,7 @@ export type Result = {
   peak: number;
   cleanKOs?: number;
   grazes?: number;
+  bonuses?: Bonuses;
   seconds: number;
   win: boolean;
 };
@@ -40,9 +48,9 @@ export function qualifies(boards: Boards, hero: Hero, score: number) {
       position(boards.byHero[hero], score) < 10)
   );
 }
-export const cleanStart = 75;
-export const cleanRate = 100;
-export const grazeRate = 1000;
+export const cleanStart = cleanThresholds[0];
+export const cleanRate = prices.clean[0];
+export const grazeRate = prices.graze[0];
 export const grazeCooldown = 0.6;
 // Even a perfect run has to build up the streak again after each combo.
 function maxCleanKOs(kills: number, peak: number) {
@@ -52,10 +60,11 @@ function maxCleanKOs(kills: number, peak: number) {
 export const sales = (r: Result) =>
   500 * r.kills +
   100 * r.peak +
-  cleanRate * (r.cleanKOs ?? 0) +
-  grazeRate * (r.grazes ?? 0) +
+  (r.bonuses
+    ? bonusSales(r.bonuses)
+    : cleanRate * (r.cleanKOs ?? 0) + 1000 * (r.grazes ?? 0)) +
   (r.win ? 50000 : 0);
-export function valid(r: Result) {
+export function valid(r: Result, stage?: ReleasedStage) {
   return (
     !!r &&
     [r.kills, r.peak, r.seconds].every(Number.isSafeInteger) &&
@@ -74,7 +83,17 @@ export function valid(r: Result) {
       (Number.isSafeInteger(r.grazes) &&
         r.grazes >= 0 &&
         r.grazes <= Math.ceil((r.seconds + 1) / grazeCooldown))) &&
-    r.kills <= 20 + r.seconds * 20
+    r.kills <= 20 + r.seconds * 20 &&
+    (r.bonuses === undefined ||
+      validBonuses(
+        r.bonuses,
+        r.kills,
+        r.peak,
+        r.seconds,
+        r.cleanKOs ?? 0,
+        r.grazes ?? 0,
+        stage,
+      ))
   );
 }
 export function position(rows: Row[], score: number) {

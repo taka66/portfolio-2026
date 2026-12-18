@@ -30,7 +30,7 @@ type Action =
   | "pounce"
   | "fetch"
   | "chord";
-type Shot = Point & { frame: number; angle: number; age: number; hit: boolean };
+type Shot = Point & { frame: number; angle: number; age: number; hit: boolean; near?: boolean; grazed?: boolean };
 const retortAt = 0.9;
 const retortReach = 208;
 const retortAngle = Math.PI / 7;
@@ -67,7 +67,7 @@ export class Regular {
   private launch(frame: number, angle: number, g: Point) {
     this.shots.push({ frame, angle, x: g.x, y: g.y, age: 0, hit: false });
   }
-  private fly(g: Guest, p: Point, dt: number) {
+  private fly(g: Guest, s: Shift, dt: number) {
     let damage = 0;
     for (const b of this.shots) {
       b.age += dt;
@@ -82,7 +82,11 @@ export class Regular {
         b.x += speed * dt * Math.cos(b.angle);
         b.y += speed * dt * Math.sin(b.angle);
       }
-      if (!b.hit && delta(b, p) < (b.frame === 12 ? 21 : 16)) {
+      if (b.hit) continue;
+      const distance = delta(b, s.p);
+      const radius = b.frame === 12 ? 21 : 16;
+      s.floor.pass(s, b, distance, radius);
+      if (distance < radius) {
         damage = b.frame === 12 ? 13 : 9;
         b.hit = true;
       }
@@ -95,7 +99,7 @@ export class Regular {
   tick(s: Shift, g: Guest, dt: number) {
     if (s.encore.cut) return 0;
     const p = s.p;
-    const shot = this.shots.length ? this.fly(g, p, dt) : 0;
+    const shot = this.shots.length ? this.fly(g, s, dt) : 0;
     if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;

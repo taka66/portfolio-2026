@@ -494,7 +494,13 @@ export class Tomo {
         break;
       }
       default: {
-        if (!hit || s.hurt > 0 || s.staff.riding || s.mune.car.riding) break;
+        if (s.hurt > 0 || s.staff.riding || s.mune.car.riding) break;
+        if (!hit) {
+          if (s.moving && ["quick", "sake", "kick", "hot", "guitar"].includes(this.move) &&
+            this.marks.some(m => Math.hypot(s.p.x - m.x, s.p.y - m.y) < this.radius + 14))
+            s.floor.dodge(s);
+          break;
+        }
         this.applied = true;
         if (this.move === "bill") {
           const cost = Math.max(0, Math.min(s.tips, 3));

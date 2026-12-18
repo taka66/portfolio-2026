@@ -79,7 +79,7 @@ it("highlights only the closest offscreen danger per edge", () => {
   expect(list[1]).toBe(g.guests[1]);
   expect(warnings(g.guests, -40, 0, 500, 200)).toHaveLength(0);
 });
-it("only awards the extra local sales once per VIP and excludes overtime", () => {
+it("only awards the sales bonus once per VIP and excludes overtime", () => {
   const g = new Shift();
   g.owned = equipment.vip;
   g.time = 45;

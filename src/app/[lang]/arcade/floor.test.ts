@@ -217,7 +217,7 @@ function micRun(offsets: number[], moving = true) {
 }
 it("pays once for a moving graze and keeps the crit and combo extension", () => {
   const g = micRun([-40, 40]);
-  expect(g.revenue).toBe(1000);
+  expect(g.revenue).toBe(5000);
   expect(g.floor.critical).toBe(true);
   expect(g.comboTime).toBe(3.5);
   g.time += 0.3;
@@ -225,7 +225,7 @@ it("pays once for a moving graze and keeps the crit and combo extension", () => 
   expect(g.floor.grazes).toBe(1);
   g.time += 0.4;
   g.floor.dodge(g);
-  expect(g.revenue).toBe(2000);
+  expect(g.revenue).toBe(15000);
 });
 it("excludes standing still, safe distances, overlapping hits and unscored modes", () => {
   expect(micRun([40], false).floor.grazes).toBe(0);

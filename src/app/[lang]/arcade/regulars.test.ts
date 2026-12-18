@@ -140,25 +140,28 @@ it("lets players sidestep the marked pounce", () => {
   expect(r.aim.y).toBe(y);
   expect(s.hp).toBe(hp);
 });
-it.each(["street", "club", "bar"])("restricts the Maltese to the bar in %s", (venue) => {
+it.each(["street", "club"])("cycles all nine regulars exactly once per rotation in %s", venue => {
   const s = new Shift();
   s.street = venue === "street";
   s.floor.club = venue === "club";
-  s.night.nextWave = 5;
-  s.encore.nextSpecial = Infinity;
-  for (const time of [35, 65, 95]) {
+  s.night.nextWave = s.cool = s.encore.nextSpecial = Infinity;
+  const seen = [];
+  for (let i = 0; i < 10; i++) {
     s.guests = [];
-    s.time = time;
+    s.time = 35 + i * 27;
     s.spawn = 0;
     s.tick(1 / 60, 0, 0);
-  }
-  const guest = s.guests.find((g) => g.special)!;
-  expect(guest.special?.type === "maltese").toBe(venue === "bar");
-  if (venue === "bar") {
+    const guests = s.guests.filter(g => g.special);
+    expect(guests).toHaveLength(1);
+    expect(s.visit).toBeUndefined();
+    const guest = guests[0];
+    seen.push(guest.special!.type);
+    expect(guest.special!.type).toBe(extraSkins.get(guest.skin));
     s.damage(guest, 1e6);
-    expect(s.guestKOs[14]).toBe(1);
-    expect(restore({seen:s.spotlight.seen}).seen).toBe(1 << 14);
+    expect(s.guestKOs[guest.role!]).toBe(i === 9 ? 2 : 1);
   }
+  expect(new Set(seen.slice(0,9))).toEqual(new Set(extraSkins.values()));
+  expect(seen[9]).toBe(seen[0]);
 });
 
 it("drinks, sketches, then hits once when the vinyl figure lands", () => {

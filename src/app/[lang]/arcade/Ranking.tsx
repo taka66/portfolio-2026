@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import {
   cleanRate,
-  grazeRate,
   cleanStart,
   sales,
   position,
@@ -421,13 +420,13 @@ function Panel({
                     : "店内クリア後に生き残った時間"
                   : en
                     ? "KO × 500 + best combo × 100 + clear 50,000"
-                    : "KO × 500円 ＋ 最大コンボ × 100円 ＋ 完走5万円"}
+                    : "KO × 500円 ＋ 最大コンボ × 100円 ＋ クリア5万円"}
                 {tab !== "ot" && (
                   <>
                     <br />
                     {en
-                      ? `No-hit combo: +¥${cleanRate}/KO from KO ${cleanStart} · Graze +¥${grazeRate}`
-                      : `ノーダメージコンボ${cleanStart}人目から1人＋${cleanRate}円　紙一重＋${grazeRate}円`}
+                      ? `No-hit from KO ${cleanStart} +¥${cleanRate}–500 · Graze +¥1,000–50,000 · Fast KOs, VIP & golden guest bonuses`
+                      : `ノーダメージ${cleanStart}人目から＋${cleanRate}〜500円　紙一重＋1,000〜50,000円　早期撃破・VIP・金色の客でさらに加算`}
                   </>
                 )}
               </p>

@@ -1,3 +1,4 @@
+import { prices, shotCooldown } from "@/lib/arcadeBonus";
 import { djThief, profiles } from "./guests";
 import { grazeCooldown } from "@/lib/sales";
 import type { Point, Shift } from "./game";
@@ -89,11 +90,43 @@ export class Floor {
         }
       }
   }
-  dodge(s: Shift) {
+  lastAward = 0;
+  lastTier = 0;
+  private lastShot = -Infinity;
+  private pendingShot = -Infinity;
+  private canGraze(s: Shift) {
+    return s.moving && !s.hurt && !s.staff.riding && !s.mune.car.riding;
+  }
+  // Award on the way out, so a shot headed straight at the player cannot score.
+  pass(s: Shift, shot: { near?: boolean; grazed?: boolean }, distance: number, radius: number) {
+    if (shot.grazed) return;
+    if (distance < radius || !this.canGraze(s)) {
+      shot.near = false;
+    } else if (distance < radius + 14) {
+      shot.near = true;
+    } else if (shot.near) {
+      shot.grazed = true;
+      this.pendingShot = s.time;
+    }
+  }
+  resolveShot(s: Shift) {
+    if (this.pendingShot === s.time && this.canGraze(s) && s.time - this.lastShot >= shotCooldown)
+      this.dodge(s, true);
+    this.pendingShot = -Infinity;
+  }
+  dodge(s: Shift, projectile = false) {
     if (s.time - this.lastClose < grazeCooldown) return;
-    if (!s.daily && !s.endless) this.grazes++;
+    if (projectile) this.lastShot = s.time;
     this.chain = s.time - this.lastClose < 6 ? this.chain + 1 : 1;
     this.lastClose = s.time;
+    if (!s.daily && !s.endless) {
+      this.grazes++;
+      const key = projectile ? "shot" : "graze";
+      const tier = Math.min(4, this.chain - 1);
+      s.bonuses[key][tier]++;
+      this.lastAward = prices[key][tier];
+      this.lastTier = tier + 1;
+    }
     this.critical = true;
     s.comboTime = Math.max(s.comboTime, 3.5);
     s.hitStop = 0.12;

@@ -208,3 +208,81 @@ it("binds tickets, overall and character ranks to a released stage", async () =>
     vi.unstubAllEnvs();
   }
 });
+
+it("checks tier counts and includes VIP and all bonuses on both boards", async () => {
+  vi.stubEnv("VERCEL", "");
+  vi.useFakeTimers();
+  try {
+    const { newBonuses } = await import("@/lib/arcadeBonus");
+    const { POST } = await import("./route");
+    const send = (data: unknown) =>
+      POST(
+        new Request("http://localhost/api/arcade/ranking", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(data),
+        }),
+      );
+    const { id } = await (
+      await send({ action: "start", hero: "manager" })
+    ).json();
+    vi.advanceTimersByTime(100000);
+    const bonuses = newBonuses();
+    bonuses.vip = 1;
+    bonuses.clean[0] = 1;
+    bonuses.graze[0] = 1;
+    bonuses.shot[1] = 1;
+    bonuses.lucky[1] = 1;
+    bonuses.regular[1] = 1;
+    bonuses.boss[2] = 1;
+    const run = {
+      kills: 100,
+      peak: 75,
+      seconds: 100,
+      cleanKOs: 1,
+      grazes: 2,
+      bonuses,
+      win: false,
+    };
+    expect(valid(run, "club")).toBe(false);
+    const entry = {
+      action: "submit",
+      name: "SCO",
+      id,
+      hero: "manager",
+      result: run,
+    };
+    for (const changes of [
+      { vip: 4 },
+      { boss: [2, 0, 0, 0] },
+      { clean: [0, 0, 0, 0, 1] },
+      { shot: [0, 0, 0, 0, 1] },
+      { regular: [-1, 0, 0, 0] },
+      { lucky: [0, 0, 50] },
+      { lucky: [] },
+    ]) {
+      expect(
+        (
+          await send({
+            ...entry,
+            result: { ...run, bonuses: { ...bonuses, ...changes } },
+          })
+        ).status,
+      ).toBe(400);
+    }
+    expect(sales(run)).toBe(159600);
+    const response = await send(entry);
+    expect(response.status).toBe(200);
+    const board = await response.json();
+    for (const rows of [board.rows, board.heroRows])
+      expect(rows).toContainEqual({
+        name: "SCO",
+        hero: "manager",
+        score: sales(run),
+      });
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

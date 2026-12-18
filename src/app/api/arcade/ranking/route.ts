@@ -175,7 +175,7 @@ export async function POST(req: Request) {
           seconds < 1 ||
           seconds >= 6600 ||
           body.result.win !== false
-        : !valid(body.result))
+        : !valid(body.result, stage))
     )
       return reply({}, 400);
     const item = {

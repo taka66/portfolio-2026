@@ -95,8 +95,8 @@ export const fittings = [
     ja: "VIP席",
     en: "VIP table",
     detail: [
-      "店内に毎分3人の強客。1人につき累計売上＋¥5,000（ランキング加算外）。購入後に切替可",
-      "3 tough guests per minute in the bar. +¥5,000 lifetime sales each, excluded from ranking. Toggle after purchase.",
+      "店内に毎分3人の強客。1人につき売上＋5,000円。ランキングにも加算。購入後に切替可",
+      "3 tough guests per minute in the bar. +¥5,000 each, including ranked sales. Toggle after purchase.",
     ],
   },
 ] as const;

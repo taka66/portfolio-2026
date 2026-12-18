@@ -1,3 +1,4 @@
+import { amount } from "@/lib/arcadeBonus";
 "use client";
 import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
@@ -331,8 +332,11 @@ function summary(g: Shift) {
     rareChoice: g.rareChoice,
     revenue: g.revenue,
     vipBonus: g.vipBonus,
-    grazeBonus: g.endless ? 0 : g.floor.grazes * grazeRate,
-    cleanBonus: g.endless ? 0 : g.cleanKOs * cleanRate,
+    grazeBonus: g.endless ? 0 : amount(g.bonuses, "graze") + amount(g.bonuses, "shot"),
+    grazes: g.floor.grazes,
+    cleanBonus: g.endless ? 0 : amount(g.bonuses, "clean"),
+    quickBonus: g.endless ? 0 : amount(g.bonuses, "regular") + amount(g.bonuses, "boss"),
+    luckyBonus: g.endless ? 0 : amount(g.bonuses, "lucky"),
     overtime: g.endless,
     timedOut: g.mode === "lost" && g.time === duration && !g.endless,
 
@@ -1330,14 +1334,7 @@ export default function Game({ en }: { en: boolean }) {
                     ticket: ticket.current,
                     overtime: g.endless,
                     hero: lead(g),
-                    result: {
-                      kills: g.kills,
-                      peak: g.peak,
-                      cleanKOs: g.cleanKOs,
-                      grazes: g.floor.grazes,
-                      seconds: Math.floor(g.time - (g.endless ? duration : 0)),
-                      win: g.mode === "win",
-                    },
+                    result: g.result,
                   });
                   ticket.current = null;
                 }
@@ -2592,8 +2589,8 @@ export default function Game({ en }: { en: boolean }) {
                           {!daily &&
                             !s.overtime &&
                             t(
-                              `${cleanStart}人目から1人につき＋${cleanRate}円。`,
-                              ` Earn ¥${cleanRate} per KO from the ${cleanStart}th onward.`,
+                              `${cleanStart}人目から＋${cleanRate}円。150、300、500、1,000人で＋150、200、300、500円にアップ。`,
+                              ` Earn ¥${cleanRate} from KO ${cleanStart}, then ¥150/200/300/500 at 150/300/500/1,000.`,
                             )}
                         </p>
                         {s.skill && (
@@ -2610,16 +2607,22 @@ export default function Game({ en }: { en: boolean }) {
                         </p>
                         <p>
                           {t(
-                            "マイクを紙一重でかわすと次は会心。",
-                            "Graze a mic for a critical hit.",
+                            "移動中に攻撃範囲や飛び道具を紙一重でかわすと次は会心。",
+                            "Graze a blast or projectile while moving for a critical hit.",
                           )}
                           {!daily &&
                             !s.overtime &&
                             t(
-                              `紙一重で＋${grazeRate}円。`,
-                              ` Earn ¥${grazeRate} per graze.`,
+                              `6秒以内に続けると範囲攻撃は${grazeRate}〜50,000円、飛び道具は1,000〜10,000円。被弾でリセット。`,
+                              ` Chain within 6s for ¥${grazeRate}–50,000 per blast or ¥1,000–10,000 per projectile. A hit resets the chain.`,
                             )}
                         </p>
+                        {!daily && !s.overtime && (
+                          <p>{t(
+                            "固有客は3秒以内で3万円、ボスは5秒以内で10万円。金色の客は8秒で帰るのでお早めに！",
+                            "Beat a special guest in 3s for ¥30,000 or a boss in 5s for ¥100,000. Golden guests leave after 8s!",
+                          )}</p>
+                        )}
                         <section className={css.book}>
                           <label>
                             {t(
@@ -2853,9 +2856,21 @@ export default function Game({ en }: { en: boolean }) {
                             <div>
                               <span>
                                 {t("うち紙一重", "Graze bonus included")} ×{" "}
-                                {s.grazeBonus / grazeRate}
+                                {s.grazes}
                               </span>
                               ¥{s.grazeBonus.toLocaleString("ja-JP")}
+                            </div>
+                          )}
+                          {s.quickBonus > 0 && (
+                            <div>
+                              <span>{t("うち固有客・ボス撃破", "Special guests & bosses")}</span>
+                              ¥{s.quickBonus.toLocaleString("ja-JP")}
+                            </div>
+                          )}
+                          {s.luckyBonus > 0 && (
+                            <div>
+                              <span>{t("うち金色の客", "Golden guests")}</span>
+                              ¥{s.luckyBonus.toLocaleString("ja-JP")}
                             </div>
                           )}
                           {s.vipBonus > 0 && (
