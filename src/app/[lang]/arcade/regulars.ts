@@ -1,3 +1,7 @@
+import { beat, danceLength, tickDancer } from "./dancer";
+import { drawFigure, tickArtist } from "./artist";
+import { Maltese } from "./maltese";
+import type { RegularType } from "./guests";
 import type { Guest, Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 import { clearTables } from "./tables";
@@ -7,6 +11,9 @@ type Action =
   | "brace"
   | "dash"
   | "brake"
+  | "shriek"
+  | "dance"
+  | "pose"
   | "drink"
   | "sleep"
   | "rage"
@@ -14,6 +21,11 @@ type Action =
   | "land"
   | "windup"
   | "throw"
+  | "sketch"
+  | "summon"
+  | "point"
+  | "pounce"
+  | "fetch"
   | "chord";
 type Shot = Point & { frame: number; angle: number; age: number; hit: boolean };
 const slamRadius = 76;
@@ -28,13 +40,15 @@ export class Regular {
   aim = { x: 0, y: 0 };
   angle = 0;
   shots: Shot[] = [];
+  readonly dog?: Maltese;
   constructor(
-    readonly type: "hoodie" | "mohawk",
+    readonly type: RegularType,
     alternate = false,
   ) {
+    if (type === "maltese") this.dog = new Maltese();
     this.alternate = alternate;
   }
-  private enter(action: Action) {
+  enter(action: Action) {
     this.action = action;
     this.age = 0;
   }
@@ -69,9 +83,13 @@ export class Regular {
     if (s.encore.cut) return 0;
     const p = s.p;
     const shot = this.shots.length ? this.fly(g, p, dt) : 0;
-    if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw")
+    if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
+        this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
     this.age += dt;
+    if (this.type === "dancer") return tickDancer(this, s, g, dt);
+    if (this.type === "artist") return tickArtist(this, s, g, dt);
+    if (this.dog) return this.dog.tick(this, s, g, dt);
     const t = this.age;
     switch (this.action) {
       case "walk": {
@@ -172,7 +190,24 @@ export class Regular {
         return reduce ? 5 : 5 + (Math.floor(t * 12) % 2);
       case "brake":
         return 7;
+      case "sketch":
+        if (t < 0.24) return 7;
+        return reduce ? 8 : [8, 9, 8, 9, 10][Math.min(4, Math.floor((t - 0.24) / 0.2))];
+      case "summon":
+        return 11;
+      case "point":
+      case "pounce":
+        return 7;
+      case "fetch":
+        return 6;
+      case "shriek":
+        return 7;
+      case "dance":
+        return reduce ? 10 : 8 + (Math.floor(2 * t / beat) % 8);
+      case "pose":
+        return 15;
       case "drink":
+        if (this.dog || this.type === "artist" || this.type === "dancer") return t < 0.3 ? 4 : t < 0.92 ? 5 : 6;
         return t < 0.3 ? 8 : 9;
       case "sleep":
         return t < 0.4 ? 10 : 11;
@@ -207,6 +242,7 @@ export function drawRegular(
     c.drawImage(img, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, x, y, w, w);
   c.save();
   if (
+    r.action === "shriek" ||
     r.action === "brace" ||
     r.action === "windup" ||
     (r.action === "chord" && r.age < 0.7)
@@ -220,7 +256,7 @@ export function drawRegular(
     for (const a of r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
       c.beginPath();
       c.moveTo(0, 0);
-      const length = r.action === "brace" ? 246 : 300;
+      const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
       c.lineTo(length * Math.cos(a), length * Math.sin(a));
       c.stroke();
     }
@@ -243,7 +279,9 @@ export function drawRegular(
   c.fill();
   c.scale(r.dir, 1);
   const lift =
-    !reduce && r.action === "jump"
+    !reduce && r.action === "dance"
+      ? 8 * Math.abs(Math.sin(Math.PI * r.age / beat))
+      : !reduce && r.action === "jump"
       ? Math.sin((r.age / 0.55) * Math.PI) * 62
       : 0;
   const breath = !reduce && r.action === "sleep" ? Math.sin(r.age * 4) * 2 : 0;
@@ -255,6 +293,8 @@ export function drawRegular(
     size,
   );
   c.restore();
+  if (r.action === "summon") drawFigure(c, g, r, reduce, sprite);
+  r.dog?.draw(c, r, g.step, reduce, sprite);
   if (r.action === "sleep") {
     c.fillStyle = "#befaff";
     c.font = "bold 14px monospace";

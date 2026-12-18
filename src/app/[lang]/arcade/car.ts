@@ -28,6 +28,7 @@ export class VintageCar {
     if (
       moving &&
       !s.mune.stage &&
+      !s.mune.levitation.active(s.time) &&
       s.time >= this.nextRide &&
       !s.spotlight.superMove.live(s.time) &&
       s.guests.some(

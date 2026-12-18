@@ -134,6 +134,10 @@ export class Floor {
       this.club = this.leg === 2;
       // A tour carries the crew across rooms, but venue effects end at the door.
       s.encore.shot = undefined;
+      if (this.leg === 1)
+        s.guests = s.guests.filter(
+          (g) => g.special?.type !== "maltese" && g.special?.type !== "artist" && g.special?.type !== "dancer",
+        );
       if (this.club) {
         s.night.beats = 0;
         s.guests = s.guests.filter((guest) => guest.skin !== profiles[djThief].skin);

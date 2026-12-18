@@ -390,6 +390,13 @@ export class Mixer {
       this.note(125, 0.13, 0.075, "sine", 0, 42);
       return;
     }
+    if (id === "shriek") {
+      for (const h of [1, 2, 3]) {
+        this.note(370 * h, 0.14, 0.053 / h, "sine", 0, 960 * h);
+        this.note(960 * h, 0.38, 0.055 / h, "sine", 0.12, 580 * h);
+      }
+      return;
+    }
     if (id === "slap" || id === "slapEnd") {
       const f = id === "slap" ? 82.41 : 55;
       this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);

@@ -4,8 +4,8 @@ import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
-import { acoustic, cigarette, reconcile } from "./kawa";
-import { riff, stir, vintage, mv, chai } from "./mune";
+import { acoustic, cigarette, reconcile, spinAsa } from "./kawa";
+import { riff, stir, vintage, mv, chai, levitate } from "./mune";
 import { toast, staffIcons, pachinko, boatRace } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
@@ -104,6 +104,12 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
         }}
       />
     );
+  if (id === spinAsa)
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/kawa-asa.webp)",
+      backgroundSize: "400% 200%",
+      backgroundPosition: "0 0",
+    }} />;
   if (id === reconcile)
     return <i className={css.icon} aria-hidden="true" style={{
       backgroundImage: "url(/arcade/kawa-toast.webp)",
@@ -154,6 +160,14 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       />
     );
   }
+  if (id === levitate)
+    return (
+      <i className={css.icon} aria-hidden="true" style={{
+        backgroundImage: "url(/arcade/mune-levitation.webp)",
+        backgroundSize: "600% 200%",
+        backgroundPosition: "100% 0%",
+      }} />
+    );
   if (id === chai)
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage: "url(/arcade/chai.webp)", backgroundSize: "contain"}} />;
   if (id === mv)

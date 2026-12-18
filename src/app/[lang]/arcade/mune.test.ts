@@ -8,6 +8,7 @@ import {
   vintage,
   mv,
   chai,
+  levitate,
   muneSource,
 } from "./mune";
 
@@ -38,6 +39,7 @@ it("features Mune's skills at their featured levels and keeps them exclusive", (
     [stir, 5],
     [vintage, 7],
     [mv, 8],
+    [levitate, 10],
   ]) {
     const s = new Shift();
     s.level = level;
@@ -350,4 +352,26 @@ it.each([1, 2, 3])("brews a stationary chai lure at rank %i", (level) => {
   s.time = 13;
   s.mune.tick(s, 0);
   expect(s.mune.pot?.x).toBe(s.p.x);
+});
+
+it.each([1, 2, 3])("levitates and strikes every living enemy five times at rank %i", (level) => {
+  const { s, target } = setup();
+  const far = { ...target, x: 845, y: 530 };
+  const dead = { ...target, hp: 0 };
+  s.guests.push(far, dead);
+  s.upgrades[levitate] = level;
+  advance(s, 60);
+  expect(target.hp).toBe(2000);
+  expect(s.mune.levitation.pose(s.time)).toBe(4);
+  expect(s.mune.car.drive(s, true, 1)).toBe(1);
+  s.upgrades[mv] = 1;
+  advance(s, 180);
+  expect(s.mune.stage).toBeUndefined();
+  expect(target.hp).toBe(2000 - 5 * Math.round(s.power * (0.15 + level * 0.1)));
+  expect(far.hp).toBe(target.hp);
+  expect(dead.hp).toBe(0);
+  expect(s.totals[muneSource + 5]).toBe(2 * (2000 - target.hp));
+  advance(s, 40);
+  expect(s.mune.levitation.active(s.time)).toBe(false);
+  expect(s.mune.stage).toBeDefined();
 });

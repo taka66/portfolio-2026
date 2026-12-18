@@ -1,3 +1,4 @@
+import { Levitation } from "./levitation";
 import { beat, takes, performer, stageAt, type Stage } from "./musicVideo";
 import { lemon, fizz, wine } from "./specials";
 import { VintageCar } from "./car";
@@ -14,7 +15,8 @@ export const riff = toast + staffMenu.length,
   stir = riff + 1,
   vintage = riff + 2,
   mv = riff + 3,
-  chai = riff + 4;
+  chai = riff + 4,
+  levitate = riff + 5;
 export const muneSource = staffSource + staffMenu.length;
 export const muneMenu = [
   [
@@ -46,6 +48,12 @@ export const muneMenu = [
     "My masala chai",
     "携帯コンロでチャイを沸かす。1秒後、香りで周りの一般客を誘導。強化で範囲と時間がアップ",
     "Brew chai on a portable stove. After 1s the aroma draws regular guests. Level up for wider, longer attraction.",
+  ],
+  [
+    "教祖降臨",
+    "Divine levitation",
+    "髪を結び、印を結んで空中浮遊。敵全体に弱ダメージを5回与える。強化で威力アップ",
+    "Tie your hair, form a hand seal and levitate. Hit all enemies lightly five times. Level up for more damage.",
   ],
 ] as const;
 export const munePaths = [
@@ -94,6 +102,7 @@ type Pulse = Point & {
 type Twister = Point & { start: number; radius: number; tick: number };
 export class MuneSkills {
   car = new VintageCar();
+  levitation = new Levitation();
   pot?: Point & { start: number; end: number; radius: number };
   private nextBrew = 0;
   scent(g: Guest, time: number) {
@@ -184,6 +193,7 @@ export class MuneSkills {
     const t = s.time;
     if (
       !this.stage &&
+      !this.levitation.active(t) &&
       t >= this.nextShoot &&
       !this.car.riding &&
       !s.encore.cut &&
@@ -269,10 +279,12 @@ export class MuneSkills {
       s.sound("stir");
       s.fx(p, 30, "#ffcc80", "CHAI", 0.7);
     }
+    this.levitation.tick(s, u[levitate], muneSource + 5);
     if (u[mv]) this.shoot(s, u[mv]);
     if (!u[riff] && !u[stir] && !this.pulses.length) return;
     const reach = 98 + u[riff] * 22;
     if (
+      !this.levitation.active(t) &&
       t - this.start >= 0.84 &&
       ((u[riff] && t >= this.nextRiff) || (u[stir] && t >= this.nextStir))
     ) {

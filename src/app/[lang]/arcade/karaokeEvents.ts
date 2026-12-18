@@ -263,6 +263,7 @@ export function drawKaraokeEvent(
   }
   if (e.id === 4 && a < 10) {
     pairs[e.pair].forEach((row, i) => {
+      if (row === 1 && s.isKawa && s.kawa.sleepyDuet.live(t)) return;
       const self = [false, s.isAsa, s.isKawa, s.isFuji][row];
       const p = self ? s.p : { x: 435 + i * 61, y: 171 };
       if (!self) actor(p, row, step, i ? -1 : 1);

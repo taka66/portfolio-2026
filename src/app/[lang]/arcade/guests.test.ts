@@ -60,7 +60,7 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
     if (p.skin >= 18) {
       g.guests = [];
       g.night.nextWave = 1;
-      g.time = p.skin === 18 ? 35 : 65;
+      g.time = 35 + (p.skin - 18) * 30;
       g.spawn = 0;
       g.encore.nextSpecial = Infinity;
       g.tick(1 / 60, 0, 0);

@@ -35,6 +35,9 @@ function Sprite({
           />
         );
       })}
+      {guestFrame(profiles[index].skin, 0).sheet === "maltese" && (
+        <span className={css.dog} />
+      )}
     </i>
   );
 }

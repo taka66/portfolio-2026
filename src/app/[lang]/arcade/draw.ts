@@ -57,6 +57,7 @@ import { drawBarCrew } from "./barCrew";
 import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
 import { bartender, drawFeedback } from "./counter";
+import { extraSkins } from "./guests";
 import { drawRegular, regularSize } from "./regulars";
 import { guestFrame, roles } from "./guests";
 import { jersey } from "./walk";
@@ -83,13 +84,17 @@ export async function art(
   tomoHero = false,
 ) {
   loadSigns();
-  const [hoodie, mohawk, backbar, chord, stove, ...images] = await Promise.all(
+  const [hoodie, mohawk, maltese, artist, dancer, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
       "hoodie",
       "mohawk",
+      "maltese",
+      "artist",
+      "dancer",
       "backbar",
       "final-chord",
       "chai",
+      "mune-levitation",
       river ? "riverside" : bossArt === "kai" ? "izakaya" : "room",
       muneArt("mune-walk", muneLook),
       "stride",
@@ -146,6 +151,7 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
+      ...(kawa ? ["kawa-asa"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
     ].map(async (name) => {
@@ -160,8 +166,9 @@ export async function art(
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
   const party = bossArt === "tomo" ? images.pop() : undefined;
+  const kawaAsa = kawa ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { hoodie, mohawk, backbar, chord, stove, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -629,7 +636,9 @@ export function draw(
       );
       c.rotate(t * 12);
       c.translate(-f.x, -f.y);
-      if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
+      const sheet = extraSkins.get(f.skin);
+      if (sheet) c.drawImage(artSet[sheet], 0, 0, 96, 96, f.x - 30, f.y - 38, 60, 60);
+      else if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
       else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
@@ -848,7 +857,9 @@ export function draw(
       );
     }
   }
-  if (morph !== undefined) {
+  if (s.mune.levitation.active(s.time)) {
+    s.mune.levitation.draw(c, s, artSet.levitation, artSet.muneLook === "plum", reduce);
+  } else if (morph !== undefined) {
     c.save();
     c.globalAlpha = s.hurt && Math.sin(s.time * 38) > 0 ? 0.5 : 1;
     c.translate(p.x, p.y);
@@ -938,6 +949,8 @@ export function draw(
       images[images.length - 10],
       reduce,
     );
+  else if (s.isKawa && artSet.kawaAsa && s.kawa.sleepyDuet.live(s.time))
+    s.kawa.sleepyDuet.draw(c, s, artSet.kawaAsa, reduce);
   else if (s.isKawa && s.kawa.reconciliation.pose(s.time) >= 0)
     drawReconciliation(c, s, images[images.length - 9], reduce);
   else if (s.isKawa) drawKawa(c, s, images[images.length - 2], reduce);

@@ -128,10 +128,41 @@ export const profiles = [
       "Watch for the returning mohawk. Slip between the notes when he strums.",
     ],
   },
+  {
+    name: ["犬連れのワインおじさん", "Wine & Maltese"],
+    skin: 20,
+    quote: ["あずき、行っといで！", "Go get 'em, Azuki!"],
+    tip: [
+      "ワインをひと口飲んで指をさすと、マルチーズが飛びかかる。点線が見えたら横に避けよう。帰り道は安全。",
+      "After a sip he points and his Maltese pounces. Sidestep the dotted line. The return trip is safe.",
+    ],
+  },
+  {
+    name: ["赤髪のソフビ作家", "Vinyl toy artist"],
+    skin: 21,
+    quote: ["バスカーのソーダ割りと、こいつを一体！", "One Busker highball and one of these!"],
+    tip: [
+      "描いたソフビが紙から飛び出して飛び蹴り！ 絵を見せたら着地点の円から離れよう。",
+      "His sketch springs to life! Leave the marked circle before the toy lands its flying kick.",
+    ],
+  },
+  {
+    name: ["赤縁のシャンパンダンサー", "Champagne dancer"],
+    skin: 22,
+    quote: ["ひと口だけね。……キィヤァァ！", "Just a sip… EEEEEEK!"],
+    tip: [
+      "奇声を上げたら怒涛の10ステップ！ 横に避けて、最後の踏み込みからも離れよう。",
+      "Her shriek signals ten wild steps! Sidestep the rush and keep clear of the final stomp.",
+    ],
+  },
 ] as const;
-export const extraSkins = new Map<number, "hoodie" | "mohawk">([
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer";
+export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
+  [20, "maltese"],
+  [21, "artist"],
+  [22, "dancer"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -139,7 +170,11 @@ export const roles = profiles.map((p) => p.name);
 
 export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
-  if (sheet) return { frame: Math.floor(step) % 4, steps: false, sheet };
+  if (sheet) {
+    const phase = Math.floor(step) % 4;
+    const frame = sheet === "artist" || sheet === "dancer" ? [8, 9, 10, 11][phase] : phase;
+    return { frame, steps: false, sheet };
+  }
   const cell = walkCell(skin, step);
   const frame = cell >= 0 ? cell : skin < 8 ? skin + 4 : skin - 8;
   return { frame, steps: cell >= 0 };

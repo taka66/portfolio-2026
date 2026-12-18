@@ -3,9 +3,9 @@ import { Shift } from "./game";
 import { Regular } from "./regulars";
 import { restore } from "./ledger";
 
-function encounter(type: "hoodie" | "mohawk", alternate = false) {
+function encounter(type: "hoodie" | "mohawk" | "maltese" | "artist" | "dancer", alternate = false) {
   const s = new Shift();
-  s.street = true;
+  s.street = type === "hoodie" || type === "mohawk";
   s.time = 2;
   s.spawn = s.cool = Infinity;
   s.add(2, 0);
@@ -15,7 +15,7 @@ function encounter(type: "hoodie" | "mohawk", alternate = false) {
     special: r,
     x: s.p.x - 180,
     y: s.p.y,
-    skin: type === "hoodie" ? 18 : 19,
+    skin: type === "hoodie" ? 18 : type === "mohawk" ? 19 : type === "maltese" ? 20 : type === "artist" ? 21 : 22,
     speed: 0,
     hp: 10000,
     max: 10000,
@@ -107,5 +107,106 @@ it("retains both new guest book slots and limits concurrent special guests", () 
   s.damage(second, 1e6);
   const record = restore({ seen: s.spotlight.seen, guestKOs: s.guestKOs });
   expect(record.seen).toBe(3 << 12);
-  expect(record.guestKOs.slice(-2)).toEqual([1, 1]);
+  expect(record.guestKOs.slice(12, 14)).toEqual([1, 1]);
+});
+
+it("sips wine, points and sends the Maltese out for just one hit", () => {
+  const { s, r, run } = encounter("maltese");
+  const hp = s.hp;
+  run(95);
+  expect(r.action).toBe("drink");
+  expect(r.frame(0, false)).toBe(5);
+  run(55);
+  expect(r.action).toBe("point");
+  expect(s.hp).toBe(hp);
+  run(60);
+  expect(r.action).toBe("fetch");
+  expect(s.hp).toBe(hp - 12);
+  const home = { ...r.dog!.position! };
+  s.hurt = 0;
+  run(45);
+  expect(s.hp).toBe(hp - 12);
+  expect(r.action).toBe("walk");
+  expect(r.dog!.position!.x).toBeLessThan(home.x);
+});
+it("lets players sidestep the marked pounce", () => {
+  const { s, r, run } = encounter("maltese");
+  const hp = s.hp;
+  run(150);
+  const y = s.p.y;
+  s.p.y += 80;
+  run(55);
+  expect(r.aim.y).toBe(y);
+  expect(s.hp).toBe(hp);
+});
+it.each(["street", "club", "bar"])("restricts the Maltese to the bar in %s", (venue) => {
+  const s = new Shift();
+  s.street = venue === "street";
+  s.floor.club = venue === "club";
+  s.night.nextWave = 5;
+  s.encore.nextSpecial = Infinity;
+  for (const time of [35, 65, 95]) {
+    s.guests = [];
+    s.time = time;
+    s.spawn = 0;
+    s.tick(1 / 60, 0, 0);
+  }
+  const guest = s.guests.find((g) => g.special)!;
+  expect(guest.special?.type === "maltese").toBe(venue === "bar");
+  if (venue === "bar") {
+    s.damage(guest, 1e6);
+    expect(s.guestKOs[14]).toBe(1);
+    expect(restore({seen:s.spotlight.seen}).seen).toBe(1 << 14);
+  }
+});
+
+it("drinks, sketches, then hits once when the vinyl figure lands", () => {
+  const { s, r, run } = encounter("artist");
+  const hp = s.hp;
+  run(95);
+  expect(r.frame(0, false)).toBe(5);
+  run(75);
+  expect(r.action).toBe("sketch");
+  run(50);
+  expect(r.frame(0, false)).toBe(11);
+  expect(s.hp).toBe(hp);
+  run(80);
+  expect(s.hp).toBe(hp - 14);
+  s.hurt = 0;
+  run(30);
+  expect(s.hp).toBe(hp - 14);
+  expect(r.action).toBe("walk");
+});
+it("allows dodging the kick and removes the summon on a venue change", () => {
+  const { s, r, run, g } = encounter("artist");
+  const hp = s.hp;
+  run(220);
+  expect(r.action).toBe("summon");
+  s.p.y += 70;
+  run(80);
+  expect(s.hp).toBe(hp);
+  s.floor.tour = true;
+  s.time = 200;
+  s.floor.tick(s);
+  expect(s.guests).not.toContain(g);
+});
+
+it("locks the dancer's line at the shriek and lets the player dodge all ten steps", () => {
+  for (const dodge of [false, true]) {
+    const {s, r, run} = encounter("dancer");
+    run(100);
+    expect(r.action).toBe("drink");
+    expect(r.frame(0, false)).toBe(5);
+    run(40);
+    expect(r.action).toBe("shriek");
+    expect(s.hp).toBe(s.maxHp);
+    if (dodge) s.p.y -= 110;
+    run(40);
+    expect(r.action).toBe("dance");
+    run(140);
+    expect(r.action).toBe("pose");
+    expect(s.hp).toBe(s.maxHp - (dodge ? 0 : 8));
+    run(50);
+    expect(r.action).toBe("walk");
+  }
 });

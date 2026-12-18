@@ -1,3 +1,4 @@
+import { SleepyDuet } from "./sleepyDuet";
 import { guestSize } from "./field";
 import { Reconciliation } from "./reconciliation";
 import type { Guest, Shift } from "./game";
@@ -9,7 +10,8 @@ export const acoustic = riff + muneMenu.length,
   stomp = acoustic + 2,
   hug = acoustic + 3,
   cigarette = acoustic + 4,
-  reconcile = acoustic + 5;
+  reconcile = acoustic + 5,
+  spinAsa = acoustic + 6;
 export const kawaMenu = [
   [
     "アコギ弾き語り",
@@ -46,6 +48,12 @@ export const kawaMenu = [
     "Fight & Make Up",
     "Mune・Ten・Meguの誰かと喧嘩して周囲にダメージ。5秒後に乾杯し、攻撃力が30%上昇",
     "Argue with Mune, Ten or Megu for area damage. Toast 5s later for +30% power.",
+  ],
+  [
+    "ぐるぐるAsa",
+    "Asa on Repeat",
+    "寝ているAsaの頭をぐるぐる回して熱唱。1周ごとに衝撃波を放つ。全3周",
+    "Sing while circling sleeping Asa’s head. Each of three turns releases a shockwave.",
   ],
 ] as const;
 export const kawaPaths = [
@@ -121,6 +129,7 @@ export const men = new Set([4, 6, 8, 10, 11, 14, 16, 17, 18, 19]);
 const restDuration = 2.4;
 export class Kawa {
   reconciliation = new Reconciliation();
+  sleepyDuet = new SleepyDuet();
   path?: (typeof kawaPaths)[number];
   fans = 0;
   joinedAt = -Infinity;
@@ -227,8 +236,9 @@ export class Kawa {
     const t = s.time,
       p = s.p,
       u = s.upgrades;
-    if (u[reconcile]) this.reconciliation.tick(s, u[reconcile], source + reconcile - acoustic);
     if (this.path?.key === "live") this.busk(s, source);
+    if (u[spinAsa] && this.sleepyDuet.tick(s, u[spinAsa], source + spinAsa - acoustic)) return;
+    if (u[reconcile]) this.reconciliation.tick(s, u[reconcile], source + reconcile - acoustic);
     const distance = (a: typeof p) => Math.hypot(a.x - p.x, a.y - p.y);
     if (this.steps && t >= this.nextStep) {
       this.steps--;

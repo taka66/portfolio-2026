@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { Shift, kawaSource } from "./game";
 import { guestSize } from "./field";
-import { drawShow, kawaPaths, acoustic, karaoke, stomp, hug, reconcile, cigarette } from "./kawa";
+import { drawShow, kawaPaths, acoustic, karaoke, stomp, hug, reconcile, cigarette, spinAsa } from "./kawa";
 import { round } from "./drinks";
 import { lead } from "./story";
 import { spotlightSource } from "./spotlight";
@@ -24,7 +24,7 @@ function setup() {
 it("keeps the Kawa songbook exclusive", () => {
   const { g } = setup();
   expect(lead(g)).toBe("kawa");
-  for (const id of [acoustic, karaoke, stomp, hug, reconcile, cigarette]) {
+  for (const id of [acoustic, karaoke, stomp, hug, reconcile, cigarette, spinAsa]) {
     expect(g.available([])).toContain(id);
     for (const hero of ["manager", "staff", "dj", "asa"] as const)
       expect(new Shift(0, hero).available([])).not.toContain(id);
@@ -284,4 +284,39 @@ it.each([true, false])("draws guest-sized fans and notes outside the dance floor
   expect(people).toBe(8);
   expect(notes).toBeGreaterThanOrEqual(8);
   expect(stack).toHaveLength(0);
+});
+
+it.each([1, 2, 3])("releases one shockwave per full turn of sleeping Asa at rank %i", (rank) => {
+  const { g, guests: [near, far] } = setup();
+  g.upgrades[spinAsa] = rank;
+  far.x = g.p.x + 130 + rank * 15;
+  g.face = 1;
+  const amount = Math.round(g.power * (0.8 + rank * 0.35));
+  g.random = () => 0.5;
+  const x = g.p.x;
+  for (let i = 0; i <= 200; i++) {
+    g.time = 1 + i / 60;
+    g.kawa.tick(g, kawaSource);
+    if (i === 30) g.face = -1;
+    const hits = Math.min(3, Math.floor(i / 60 / 0.92));
+    expect(near.hp).toBe(5000 - hits * amount);
+    expect(far.hp).toBe(5000);
+  }
+  expect(g.effects.filter(f => f.x === x - 30)).toHaveLength(3);
+  expect(g.totals[kawaSource + spinAsa - acoustic]).toBe(3 * amount);
+  expect(g.kawa.sleepyDuet.live(g.time)).toBe(false);
+});
+it("offers the duet at level 8 and waits for the reconciliation toast", () => {
+  const { g } = setup();
+  g.level = 8;
+  g.offer();
+  expect(g.choices).toContain(spinAsa);
+  g.upgrades[spinAsa] = 1;
+  g.kawa.reconciliation.started = 0;
+  g.time = 4;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.sleepyDuet.live(4)).toBe(false);
+  g.time = 7;
+  g.kawa.tick(g, kawaSource);
+  expect(g.kawa.sleepyDuet.live(7)).toBe(true);
 });

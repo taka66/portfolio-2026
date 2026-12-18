@@ -42,6 +42,7 @@ import {
   hug,
   cigarette,
   reconcile,
+  spinAsa,
 } from "./kawa";
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
@@ -71,6 +72,7 @@ import {
   vintage,
   mv,
   chai,
+  levitate,
   riff,
   stir,
 } from "./mune";
@@ -451,6 +453,7 @@ export type Sound =
   | "electric"
   | "ping"
   | "phone"
+  | "shriek"
   | "crazy"
   | "checkout"
   | "oldies"
@@ -725,12 +728,13 @@ export class Shift {
   }
   private spawnRegular() {
     const index = this.regularIndex++;
-    const role = firstExtra + (this.izakaya ? 1 : index % 2);
+    const rotation = this.hasTables ? extraSkins.size : 2;
+    const role = firstExtra + (this.izakaya ? 1 : index % rotation);
     const profile = profiles[role];
     const type = extraSkins.get(profile.skin)!;
     this.add(2);
     const g = this.guests[this.guests.length - 1];
-    g.special = new Regular(type, index % 4 >= 2);
+    g.special = new Regular(type, Math.floor(index / rotation) % 2 === 1);
     g.skin = profile.skin;
     g.role = role;
     g.r = type === "hoodie" ? 21 : 14;
@@ -1199,6 +1203,7 @@ export class Shift {
       featured[5] = [0, 2, stir];
       featured[7] = [vintage, mule, spice];
       featured[8] = [mv, 0, 3];
+      featured[10] = [levitate, 1];
     }
     if (this.isTomo && this.level >= 2 && this.level <= 6)
       featured[this.level] = [quickSake + ((this.level - 1) % tomoMenu.length), this.level % 4];
@@ -1237,6 +1242,7 @@ export class Shift {
       featured[5] = [0, 2, hug];
       featured[6] = [cigarette, tea, round];
       featured[7] = [reconcile, mule, spice];
+      featured[8] = [spinAsa, 0, 3];
     }
     if (this.isDj) {
       featured[2] = [0, 1, sway];
