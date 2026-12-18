@@ -59,7 +59,7 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
   for (const [index, p] of profiles.entries()) {
     if (p.skin >= 18) {
       g.guests = [];
-      g.night.nextWave = 1;
+      g.night.nextWave = Infinity;
       g.time = 35 + (p.skin - 18) * 30;
       g.spawn = 0;
       g.encore.nextSpecial = Infinity;
@@ -67,6 +67,11 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
     } else {
       g.encore.nextSpecial = 0;
       g.encore.tick(g, 1 / 60);
+    }
+    if (g.visit) {
+      expect(g.visit.guest.role).toBe(index);
+      g.spawn = g.cool = Infinity;
+      for (let i = 0; i < 600 && g.visit; i++) g.tick(1 / 60, 0, 0, true);
     }
     expect(g.guests.find((a) => a.role === index)).toMatchObject({
       role: index,

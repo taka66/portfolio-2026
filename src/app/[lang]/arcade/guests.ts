@@ -155,14 +155,24 @@ export const profiles = [
       "Her shriek signals ten wild steps! Sidestep the rush and keep clear of the final stomp.",
     ],
   },
+  {
+    name: ["豹柄の他店スタッフ", "Off-duty bartender"],
+    skin: 23,
+    quote: ["店終わったから寄っちゃった。生ひとつ！", "Just finished my shift. A beer, please!"],
+    tip: [
+      "カウンターで挨拶して、3杯飲むと敵になる。松葉杖を振りかぶったら横に避けよう。",
+      "After a hello and three beers, he joins the fight. Sidestep when he raises his crutch.",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
   [20, "maltese"],
   [21, "artist"],
   [22, "dancer"],
+  [23, "leopard"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));

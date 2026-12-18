@@ -94,6 +94,13 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "leopard") {
+          if (t >= 3.5 && delta(g, p) <= 300) {
+            this.angle = Math.atan2(p.y - g.y, p.x - g.x);
+            this.enter("windup");
+          }
+          break;
+        }
         const band = this.type === "mohawk";
         if (t < 0.72 || delta(g, p) > (band ? 285 : 225)) break;
         this.angle = Math.atan2(p.y - g.y, p.x - g.x);
@@ -160,13 +167,13 @@ export class Regular {
       }
       case "windup":
         if (t >= 0.65) {
-          this.launch(12, this.angle, g);
+          this.launch(this.type === "leopard" ? 15 : 12, this.angle, g);
           this.enter("throw");
           s.sound("throw");
         }
         break;
       case "throw":
-        if (!this.shots.length) this.enter("walk");
+        if (this.type === "leopard" ? t >= 0.32 : !this.shots.length) this.enter("walk");
         break;
       case "chord":
         if (t >= 0.7 && t - dt < 0.7) {
@@ -181,6 +188,11 @@ export class Regular {
   }
   frame(step: number, reduce: boolean) {
     const t = this.age;
+    if (this.type === "leopard") {
+      if (this.action === "windup") return t < 0.27 ? 12 : 13;
+      if (this.action === "throw") return 14;
+      return reduce ? 8 : 8 + Math.floor(step);
+    }
     switch (this.action) {
       case "walk":
         return reduce ? 0 : Math.floor(step);
@@ -303,10 +315,11 @@ export function drawRegular(
   for (const b of r.shots) {
     c.save();
     c.translate(b.x, b.y);
-    if (b.frame === 12 && !reduce) c.rotate(b.age * 16);
+    if ((b.frame === 12 || r.type === "leopard") && !reduce) c.rotate(b.age * 16);
     c.shadowColor = b.frame === 12 ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
-    sprite(b.frame, -20, -20, 40);
+    const width = r.type === "leopard" ? 60 : 40;
+    sprite(b.frame, -width / 2, -width / 2, width);
     c.restore();
   }
   c.restore();

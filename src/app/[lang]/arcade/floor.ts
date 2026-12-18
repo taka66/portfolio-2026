@@ -136,7 +136,7 @@ export class Floor {
       s.encore.shot = undefined;
       if (this.leg === 1)
         s.guests = s.guests.filter(
-          (g) => g.special?.type !== "maltese" && g.special?.type !== "artist" && g.special?.type !== "dancer",
+          (g) => g.special?.type !== "maltese" && g.special?.type !== "artist" && g.special?.type !== "dancer" && g.special?.type !== "leopard",
         );
       if (this.club) {
         s.night.beats = 0;

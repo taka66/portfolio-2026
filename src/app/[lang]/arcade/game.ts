@@ -1,5 +1,6 @@
 import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
+import { BarVisit } from "./leopard";
 import { Owner } from "./owner";
 import { addPatrons, type Patron } from "./izakaya";
 import { Kai } from "./kai";
@@ -717,6 +718,7 @@ export class Shift {
       : this.hasTables ? ["オーナー", "Owner"] : ["帰らない幹事", "The Holdout"];
   }
   nextMic = 10;
+  visit?: BarVisit;
   private nextRegular = 35;
   private regularIndex = 0;
   private patronIndex = 0;
@@ -732,16 +734,35 @@ export class Shift {
     const role = firstExtra + (this.izakaya ? 1 : index % rotation);
     const profile = profiles[role];
     const type = extraSkins.get(profile.skin)!;
-    this.add(2);
-    const g = this.guests[this.guests.length - 1];
+    this.nextRegular = this.time + 26;
+    this.night.announce(this, profile.name);
+    const g = this.createGuest(2);
     g.special = new Regular(type, Math.floor(index / rotation) % 2 === 1);
     g.skin = profile.skin;
     g.role = role;
-    g.r = type === "hoodie" ? 21 : 14;
     g.speed = type === "hoodie" ? 68 : 58;
+    if (type === "leopard") {
+      this.visit = new BarVisit(g);
+      return;
+    }
+    g.r = type === "hoodie" ? 21 : 14;
     g.max = g.hp *= type === "hoodie" ? 6 : 3;
-    this.nextRegular = this.time + 26;
-    this.night.announce(this, profile.name);
+    this.guests.push(g);
+  }
+  private updateVisit(dt: number, reduce: boolean) {
+    const visit = this.visit;
+    if (!visit) return;
+    if (!this.hasTables) {
+      this.visit = undefined;
+      return;
+    }
+    if (!visit.tick(this, dt, reduce)) return;
+    const g = visit.guest;
+    g.x = visit.x;
+    g.y = visit.y;
+    this.guests.push(g);
+    this.visit = undefined;
+    this.fx(g, 32, "#ffaf51", "!!", 0.55);
   }
   hazards: (Point & { from: Point; age: number; r: number; call?: Call })[] =
     [];
@@ -876,7 +897,10 @@ export class Shift {
     if (this.floor.club) clearSeats(point, body);
     else if (this.hasTables) clearTables(point, body, this.toppled);
   }
-  add(kind: number, angle = this.random() * Math.PI * 2) {
+  add(kind: number, angle?: number) {
+    this.guests.push(this.createGuest(kind, angle));
+  }
+  private createGuest(kind: number, angle = this.random() * Math.PI * 2): Guest {
     const elite = kind === 4;
     const baseHp = elite
       ? 600 + this.time * 7
@@ -910,7 +934,7 @@ export class Shift {
       pos.y = H - 42;
     }
     this.spotlight.visitors++;
-    this.guests.push({
+    return {
       ...pos,
       skin,
       regular: elite ? this.boss - 1 : undefined,
@@ -924,7 +948,7 @@ export class Shift {
       dazed: 0,
       step: 0,
       seed: this.random() * 6.28,
-    });
+    };
   }
   fx(
     p: Point,
@@ -1585,13 +1609,14 @@ export class Shift {
       this.add(0, i * 1.256);
       if(this.izakaya)this.guests[this.guests.length-1].patron=([0,1,0,2,3] as const)[i];
     }
+    this.updateVisit(dt, reduce);
     this.spawn -= dt;
     if (this.spawn <= 0 && this.guests.length < 160) {
       const t = this.time,
         roll = this.random();
       let arrivals=1;
       if (
-        t >= this.nextRegular &&
+        !this.visit && t >= this.nextRegular &&
         !this.encore.cut &&
         !this.night.waveRemaining &&
         !this.guests.some((g) => g.special && g.hp > 0)

@@ -84,13 +84,14 @@ export async function art(
   tomoHero = false,
 ) {
   loadSigns();
-  const [hoodie, mohawk, maltese, artist, dancer, backbar, chord, stove, levitation, ...images] = await Promise.all(
+  const [hoodie, mohawk, maltese, artist, dancer, leopard, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
       "hoodie",
       "mohawk",
       "maltese",
       "artist",
       "dancer",
+      "leopard",
       "backbar",
       "final-chord",
       "chai",
@@ -168,7 +169,7 @@ export async function art(
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -649,6 +650,14 @@ export function draw(
       : 0;
   if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   drawExhaust(c, s, reduce);
+  if (s.visit) {
+    const v = s.visit;
+    const frame = v.frame(reduce);
+    c.drawImage(artSet.leopard, (frame % 4) * 96, Math.floor(frame / 4) * 96, 96, 96,
+      Math.round(v.x) - 35, v.y - 45, 70, 70);
+    const line = v.line(en);
+    if (line) text(line, v.x, v.y - 52, gold, 14);
+  }
   for (const g of s.guests) {
     if (g.vip) text("VIP", g.x, g.y - 44, gold, 13);
     if (g.role !== undefined && !g.special) text("!", g.x, g.y - 35, gold, 18);
