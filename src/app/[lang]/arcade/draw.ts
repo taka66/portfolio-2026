@@ -29,6 +29,7 @@ import {
   tool,
   type StaffLook,
 } from "./staff";
+import { drawRio, drawRioPick } from "./rioArt";
 import { drawNana, drawVinyl } from "./nanaArt";
 import { drawMura, drawGlass } from "./muraArt";
 import { drawPing } from "./pingArt";
@@ -91,6 +92,7 @@ export async function art(
   pingHero = false,
   muraHero = false,
   nanaHero = false,
+  rioHero = false, rioCap = false,
 ) {
   loadSigns();
   const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, ...images] = await Promise.all(
@@ -120,7 +122,7 @@ export async function art(
       "pat",
       ...(bossArt === "tomo" ? ["karaoke", "tomo-service"] : []),
       ...(withDjPlayer ? ["dj-floor", "dj-cap"] : []),
-      ...(nanaHero || muraHero || pingHero || kaiHero || tomoHero ? [] : fuji
+      ...(rioHero || nanaHero || muraHero || pingHero || kaiHero || tomoHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
           ? ["ten-drag", "ten-summon", "ten-parade", tenHoodie ? "ten-hoodie" : "ten-wardrobe"]
@@ -141,7 +143,7 @@ export async function art(
       bossArt === "owner" ? "owner-boss" : bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      nanaHero ? "nana-scenes" : muraHero ? "mura-scenes" : pingHero ? "ping-scenes" : tomoHero ? "tomo-scenes" : kaiHero ? "kai-scenes" : fuji
+      rioHero ? "rio-scenes" : nanaHero ? "nana-scenes" : muraHero ? "mura-scenes" : pingHero ? "ping-scenes" : tomoHero ? "tomo-scenes" : kaiHero ? "kai-scenes" : fuji
         ? "fuji-scenes"
         : ten
           ? "ten-scenes"
@@ -150,7 +152,7 @@ export async function art(
             : kawa
               ? "kawa-scenes"
               : "awakening",
-      nanaHero ? "nana" : muraHero ? "mura" : pingHero ? "ping" : tomoHero ? "tomo" : kaiHero ? "kai" : fuji
+      rioHero ? (rioCap ? "rio-cap" : "rio") : nanaHero ? "nana" : muraHero ? "mura" : pingHero ? "ping" : tomoHero ? "tomo" : kaiHero ? "kai" : fuji
         ? "fuji"
         : ten
           ? "ten"
@@ -872,7 +874,7 @@ export function draw(
     );
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isNana && !s.isMura && !s.isPing && !s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+  else if (!s.isRio && !s.isNana && !s.isMura && !s.isPing && !s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   circle(p.x, p.y + 1, 20, ink, 4);
@@ -943,7 +945,8 @@ export function draw(
       }
       c.restore();
     }
-  } else if (s.isNana) drawNana(c, s, images[images.length-2], reduce);
+  } else if (s.isRio) drawRio(c, s, images[images.length-2], reduce);
+  else if (s.isNana) drawNana(c, s, images[images.length-2], reduce);
   else if (s.isMura) drawMura(c, s, images[images.length-2], artSet.hoodie, reduce);
   else if (s.isPing) drawPing(c, s, images[images.length-2], images[images.length-3], artSet.pingTeam, reduce);
   else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], artSet.tomoNight!, reduce);
@@ -1116,6 +1119,11 @@ export function draw(
                 ? pink
                 : "#13ae9b",
       );
+    if (b.basic === "rioPick") {
+      drawRioPick(c);
+      c.restore();
+      continue;
+    }
     if (b.basic === "vinyl") {
       drawVinyl(c);
       c.restore();

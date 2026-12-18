@@ -1,3 +1,4 @@
+import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
 import { rifle, wedding } from "./ping";
@@ -16,6 +17,14 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= rioRiff && id <= waterBreak) {
+    const frame = [5, 10, 6, 7, 11, 13][id - rioRiff];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/rio.webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
+    }}/>;
+  }
   if (id >= danceStep && id <= breakfast) {
     const frame = [6, 8, 11, 12, 13, 14, 15][id - danceStep];
     return <i className={css.icon} aria-hidden="true" style={{

@@ -21,6 +21,27 @@ export const kawaBarOpening = {
 } as const satisfies { opening: readonly [Line, Line, Line, Line]; shout: Story["shout"] };
 
 export const stories = {
+  rio: {
+    opening: [
+      ["rio","ここ、ステージないんだ。","No stage here?"],
+      ["manager","今日は客席しか空いてないよ。","Just the floor tonight."],
+      ["rio","最高。じゃ、真ん中でやるね。","Perfect. I’ll play right in the middle."],
+      ["nana","景気づけに一杯！","One for the road!"],
+      ["rio","待って、それ終演後にして！","Save that for after the set!"],
+    ],
+    shout:["全員、最前列！", "Everyone’s front row!"],
+    encounters:[
+      [["kawa","これ何拍子？","What time signature is this?"],["rio","数えないで、跳んで！","Stop counting and jump!"]],
+      [["rio","マイク向けるから！","I’ll point the mic at you!"],["asa","歌詞、まだ聞いてないよ。","I haven’t heard the words yet."]],
+      [["staff","おかわり？","Another round?"],["rio","水で！ 足がもう変拍子！","Water! My feet are in odd time!"]],
+      [["manager","最後の一曲ね。","Last song."],["rio","うちの曲、長いよ？","Our songs run long, you know."]],
+    ],
+    closing:[
+      ["rio","今日のフロア、すごい揺れたね。","The floor was really swaying."],
+      ["manager","揺れてたの、Rioだけだよ。","That was just you, Rio."],
+      ["rio","……一口しか飲んでないのに。","…But I only had a sip."],
+    ],
+  },
   nana: {
     opening: [
       ["nana","Muneさん、ここにいる人、全員に一杯！","Mune, a round for everyone!"],
@@ -435,6 +456,7 @@ export const voice = {
   asa: "#76ebff",
   ten: "#ff99cb",
   fuji: "#ffad52",
+  rio: "#ffad57",
   nana: "#ff78c3",
   mura: "#ff91b0",
   ping: "#b6ed82",
@@ -449,6 +471,7 @@ export function lead(g: {
   isKawa?: boolean;
   isAsa?: boolean;
   isTen?: boolean;
+  isRio?: boolean;
   isNana?: boolean;
   isMura?: boolean;
   isPing?: boolean;
@@ -456,6 +479,7 @@ export function lead(g: {
   isKai?: boolean;
   isFuji?: boolean;
 }): Hero {
+  if (g.isRio) return "rio";
   if (g.isNana) return "nana";
   if (g.isMura) return "mura";
   if (g.isPing) return "ping";

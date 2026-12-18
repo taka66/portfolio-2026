@@ -170,6 +170,7 @@
   }
 }
 
+.cut[data-hero="rio"],
 .cut[data-hero="nana"],
 .cut[data-hero="mura"],
 .cut[data-hero="ping"],
@@ -188,6 +189,7 @@
   display: grid;
   place-items: center;
 }
+.cut[data-hero="rio"]::before,
 .cut[data-hero="nana"]::before,
 .cut[data-hero="mura"]::before,
 .cut[data-hero="ping"]::before,
@@ -212,6 +214,7 @@
 .cut[data-hero="dj"]::before {
   background-position: center bottom;
 }
+.cut[data-hero="rio"]::before {background-image:url(/arcade/rio-scenes.webp);background-position:center top;}
 .cut[data-hero="nana"]::before {background-image:url(/arcade/nana-scenes.webp);background-position:center top;}
 .cut[data-hero="mura"]::before {background-image:url(/arcade/mura-scenes.webp);background-position:center top;}
 .cut[data-hero="ping"]::before {background-image:url(/arcade/ping-scenes.webp);background-position:center top;}

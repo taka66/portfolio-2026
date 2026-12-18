@@ -1,3 +1,4 @@
+import { rioRiff, leadVoice } from "./rio";
 import { danceStep, mixDeck } from "./nana";
 import { vintageWine, cardamom } from "./mura";
 import { rifle, couple } from "./ping";
@@ -121,10 +122,16 @@ export const ultimates = [
     line: ["まだまだ踊れるよ！", "Keep those feet moving!"],
     effect: ["フロアと客席に交互に響く10連ビート", "Ten beats alternate between Nana and the crowd."],
   },
+  {
+    base: rioRiff, partner: leadVoice, level: 2,
+    name: ["最後の一曲、もう一回", "One more last song"],
+    line: ["一緒に歌って！", "Sing it with me!"],
+    effect: ["ギターと歌声が交互に響く10連撃", "Ten alternating guitar and vocal blasts."],
+  },
 ] as const;
 export function superRecipe(g: Shift) {
   return ultimates[
-    g.isNana ? 11 : g.isMura ? 10 : g.isPing ? 9 : g.isTomo ? 8 : g.isKai ? 7 : g.isFuji
+    g.isRio ? 12 : g.isNana ? 11 : g.isMura ? 10 : g.isPing ? 9 : g.isTomo ? 8 : g.isKai ? 7 : g.isFuji
       ? 6
       : g.isTen
         ? 5
@@ -165,6 +172,7 @@ export class Ultimate {
       beat = Math.floor((this.age(t) - 1) * 2);
     if (beat <= this.beat || beat >= 10) return;
     this.beat = beat;
+    if (g.isRio) { g.rio.beat(g, source, true); return; }
     if (g.isNana) { g.nana.beat(g, source, true); return; }
     if (g.isMura) { g.mura.toast(g, source, true); return; }
     if (g.isPing) { g.ping.salvo(g, source, true); return; }
@@ -247,7 +255,7 @@ export function drawSuper(
 ) {
   const u = g.spotlight.superMove,
     age = u.age(g.time);
-  if (g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
+  if (g.isRio || g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isTen || g.isAsa || g.isKawa || age >= 6 || age < 1) return;
   const phase = ((age - 1) * 2) % 1;
   c.save();
   if (g.isStaff) {

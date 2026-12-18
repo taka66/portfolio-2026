@@ -138,7 +138,7 @@ export function restore(value: unknown): Ledger {
     tips: valid(a.tips),
     owned: valid(a.owned) & ((1 << fittings.length) - 1),
     vipOff: a.vipOff === true,
-    book: valid(a.book) & 0xfffffff,
+    book: valid(a.book) & 0x1fffffff,
     badges: valid(a.badges) & 31,
     secret: equipped(a.secret, valid(a.badges) & 31),
   };

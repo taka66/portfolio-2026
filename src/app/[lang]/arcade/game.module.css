@@ -1240,6 +1240,7 @@
   padding: 8px 0 12px;
   box-shadow: 0 5px #09061b;
 }
+.roster [data-hero="rio"] {--accent:#ffad57;}
 .roster [data-hero="nana"] {--accent:#ff78c3;}
 .roster [data-hero="mura"] {--accent:#ff91b0;}
 .roster [data-hero="ping"] {--accent:#b6ed82;}

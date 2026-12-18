@@ -4,6 +4,7 @@ import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
 import { kaiRoster } from "./kaiPose";
+import { rioMenu } from "./rio";
 import { nanaMenu } from "./nana";
 import { muraMenu } from "./mura";
 import { pingMenu } from "./ping";
@@ -13,7 +14,7 @@ import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -115,6 +116,8 @@ const muneLooks = [
   ["ivory", "白シャツ", "White shirt"],
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
+const rioLookKey = "lastcall.rio.look";
+const rioLooks = [["bare","帽子なし","No hat"],["cap","ニット帽","Knit bonnet"]] as const;
 const tenLookKey = "lastcall.ten.look";
 const tenLooks = [
   ["knit", "ニット", "Knit"],
@@ -196,6 +199,7 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
+  rio: [100, "まだ、一杯目……", "That was my first drink…"],
   nana: [100, "……お弁当、詰めたっけ？", "Did I pack lunch…?"],
   mura: [100, "……最後の一杯、覚えてへん。", "I don’t remember that last one…"],
   ping: [100, "……いい式だったね。", "What a beautiful wedding…"],
@@ -363,6 +367,7 @@ function summary(g: Shift) {
     layers: g.asa.layers,
     diners: g.traits.buddies.length,
     tenPath: g.ten.path,
+    rioPath: g.rio.path,
     nanaPath: g.nana.path,
     muraPath: g.mura.path,
     pingPath: g.ping.path,
@@ -397,7 +402,9 @@ export default function Game({ en }: { en: boolean }) {
   const [shorts, setShorts] = useState(false);
   const [hero, setHero] = useState<Hero>("manager");
   const traitDescription = (name: string) =>
-    name === "Nana"
+    name === "Rio"
+      ? t("日本とフィリピンにルーツを持つ小柄なギターボーカル。一杯で足元がふらつく。リフと歌声をLv.2で10連撃。","Petite Filipino-Japanese singer-guitarist. One drink leaves her unsteady. Riff and vocals at Lv.2 unlock ten hits.")
+      : name === "Nana"
       ? t("飲むほどレコードが強くなる酒豪。ステップとDJをLv.2にすると10連ビート。酔っても家族のご飯は忘れない。","Each drink boosts vinyl shots. Step and DJ Lv.2 unlock ten beats. Even tipsy, she cooks for the family.")
       : name === "Mura"
       ? t("酔い度50%で英語から関西弁に。朝4時から飲む速さが倍に！ ワインとカルダモンをLv.2で乾杯10連発。","At 50% spirit, English turns to Kansai dialect. Drinks twice as fast from 4 AM. Wine and Cardamom Lv.2 unlock ten toasts.")
@@ -444,6 +451,7 @@ export default function Game({ en }: { en: boolean }) {
   const [selection, setSelection] = useState<"title" | "stage" | "crew">("title");
   const choosing = selection === "crew";
   const selecting = selection !== "title";
+  const [rioLook,setRioLook] = useState<"bare"|"cap">("bare");
   const [tenLook, setTenLook] = useState<"knit" | "hoodie">("knit");
   const [preferredMuneLook, setMuneLook] = useState<MuneLook>("ivory");
   const [preferredLook, setLook] = useState<StaffLook>(looks[0][0]);
@@ -577,6 +585,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
+      hero === "rio" && staffUnlocked(record) && !daily && !demo() ? "rio" :
       hero === "nana" && staffUnlocked(record) && !daily && !demo() ? "nana" :
       hero === "mura" && staffUnlocked(record) && !daily && !demo() ? "mura" :
       hero === "ping" && staffUnlocked(record) && !daily && !demo() ? "ping" :
@@ -640,7 +649,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
+      shift.isRio || shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1153,6 +1162,7 @@ export default function Game({ en }: { en: boolean }) {
       }
       try {
         if (localStorage.getItem(muneLookKey) === "plum") setMuneLook("plum");
+        if (localStorage.getItem(rioLookKey) === "cap") setRioLook("cap");
         if (localStorage.getItem(tenLookKey) === "hoodie") setTenLook("hoodie");
         setShorts(localStorage.getItem(fujiLookKey) === "shorts");
         setLook(readLook(localStorage.getItem(lookKey)));
@@ -1270,6 +1280,8 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.isPing,
       game.current?.isMura,
       game.current?.isNana,
+      game.current?.isRio,
+      rioLook === "cap",
     )
       .then((images) => {
         if (dead) return;
@@ -1468,7 +1480,7 @@ export default function Game({ en }: { en: boolean }) {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
     };
-  }, [answer, active, en, pick, save, resumeLoot, look, muneLook, tenLook]);
+  }, [answer, active, en, pick, save, resumeLoot, look, muneLook, tenLook, rioLook]);
   const title = !active && mode !== "opening";
   return (
     <main
@@ -1892,7 +1904,7 @@ export default function Game({ en }: { en: boolean }) {
                                     : "select-" +
                                       (id === "staff"
                                         ? look
-                                        : id === "ten" && tenLook === "hoodie"
+                                        : id === "rio" && rioLook === "cap" ? "rio-cap" : id === "ten" && tenLook === "hoodie"
                                           ? "ten-hoodie"
                                           : id === "fuji" && shorts
                                           ? "fuji-shorts"
@@ -2072,6 +2084,9 @@ export default function Game({ en }: { en: boolean }) {
                     en={en}
                   />
                 )}
+              {choosing && hero === "rio" && !daily && (
+                <OutfitPicker label={t("Rioの帽子", "Rio’s hat")} options={rioLooks} selected={rioLook} onSelect={setRioLook} storageKey={rioLookKey} en={en}/>
+              )}
               {choosing && hero === "ten" && !daily && (
                 <OutfitPicker
                   label={t("Tenの衣装", "Ten outfits")}
@@ -2277,6 +2292,7 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {s.rioPath && <p>{s.rioPath.name[+en]}　{s.rioPath.effect[+en]}</p>}
                 {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
                 {s.muraPath && <p>{s.muraPath.name[+en]}　{s.muraPath.effect[+en]}</p>}
                 {s.pingPath && <p>{s.pingPath.name[+en]}　{s.pingPath.effect[+en]}</p>}
@@ -2490,7 +2506,7 @@ export default function Game({ en }: { en: boolean }) {
                                           "一杯ごとに攻撃力＋25%。Tenはふらつかない",
                                           "Gain 25% power per drink without staggering",
                                         )
-                                      : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
+                                      : s.who === "Rio" && id === 0 ? t("一度に投げるピックが1枚増える","Throw an extra pick") : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
                                         ? t(
                                             "直球のバスケボールが1つ増える",
                                             "Throw one more basketball",
@@ -2748,7 +2764,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
+                                  s.who === "Rio" ? "url(/arcade/rio-scenes.webp)" : s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -2920,7 +2936,7 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
+                                    ? s.who === "Rio" ? rioMenu[0][+en] : s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
                                       ? t("直球", "Basketball")
                                       : s.who === "Ten"
                                         ? t("肉球", "Paw prints")
@@ -2936,7 +2952,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
+                                    : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"
@@ -3017,8 +3033,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu、Kawa、Asa、Ten、Fuji、Ping、Mura、Nanaが参戦！ 営業開始後に選べます",
-                                "Megu, Kawa, Asa, Ten, Fuji, Ping, Mura and Nana unlocked! Choose after OPEN BAR.",
+                                "Megu、Kawa、Asa、Ten、Fuji、Ping、Mura、Nana、Rioが参戦！ 営業開始後に選べます",
+                                "Megu, Kawa, Asa, Ten, Fuji, Ping, Mura, Nana and Rio unlocked! Choose after OPEN BAR.",
                               )}
                             </strong>
                           )}
