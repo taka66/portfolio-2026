@@ -95,7 +95,7 @@ export async function art(
   rioHero = false, rioCap = false,
 ) {
   loadSigns();
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, ...images] = await Promise.all(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
       "lucky-guests",
       "hoodie",
@@ -107,6 +107,7 @@ export async function art(
       "longhair",
       "striker",
       "heckler",
+      "daisuke",
       "backbar",
       "final-chord",
       "chai",
@@ -188,7 +189,7 @@ export async function art(
   const setlog = asa || kawa ? images.pop() : undefined;
   const pingTeam = pingHero ? images.splice(-3) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;

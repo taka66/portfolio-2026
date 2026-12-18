@@ -12,6 +12,7 @@ type Action =
   | "dash"
   | "brake"
   | "retort"
+  | "cook"
   | "shoot"
   | "hairFlip"
   | "shriek"
@@ -31,6 +32,18 @@ type Action =
   | "fetch"
   | "chord";
 type Shot = Point & { frame: number; angle: number; age: number; hit: boolean; near?: boolean; grazed?: boolean };
+const isBoomerang = (type: RegularType, b: Shot) => type === "mohawk" && b.frame === 12;
+
+// Daisuke's sheet pairs each cooking pose (4–7) with a dish (12–15).
+const dishes = [
+  { speed: 205, angles: [0], size: 36 }, // ramen
+  { speed: 250, angles: [-0.18, 0.18], size: 27 }, // nigiri
+  { speed: 330, angles: [0], size: 30 }, // yakiniku
+  { speed: 190, angles: [-0.34, 0, 0.34], size: 31 }, // gapao
+];
+const windupAt = 0.85;
+const serveAt = 1.28;
+const handAt = (g: Point, dir: number) => ({ x: g.x + dir * 17, y: g.y - 10 });
 const retortAt = 0.9;
 const retortReach = 208;
 const retortAngle = Math.PI / 7;
@@ -47,6 +60,8 @@ export class Regular {
   action: Action = "walk";
   age = 0;
   dir = 1;
+  dishIndex = 0;
+  get dish() { return dishes[this.dishIndex]; }
   private alternate: boolean;
   private origin = { x: 0, y: 0 };
   aim = { x: 0, y: 0 };
@@ -71,28 +86,29 @@ export class Regular {
     let damage = 0;
     for (const b of this.shots) {
       b.age += dt;
-      if (b.frame === 12) {
+      if (isBoomerang(this.type, b)) {
         const t = Math.min(1, b.age / 1.6);
         const along = 300 * Math.sin(Math.PI * t),
           across = (t < 0.5 ? 14 : 38) * Math.sin(2 * Math.PI * t);
         b.x = g.x + along * Math.cos(b.angle) - across * Math.sin(b.angle);
         b.y = g.y + along * Math.sin(b.angle) + across * Math.cos(b.angle);
       } else {
-        const speed = this.type === "striker" ? 310 : 175;
+        const speed = this.type === "daisuke" ? dishes[b.frame - 12].speed :
+          this.type === "striker" ? 310 : 175;
         b.x += speed * dt * Math.cos(b.angle);
         b.y += speed * dt * Math.sin(b.angle);
       }
       if (b.hit) continue;
       const distance = delta(b, s.p);
-      const radius = b.frame === 12 ? 21 : 16;
+      const radius = isBoomerang(this.type, b) ? 21 : 16;
       s.floor.pass(s, b, distance, radius);
       if (distance < radius) {
-        damage = b.frame === 12 ? 13 : 9;
+        damage = isBoomerang(this.type, b) ? 13 : 9;
         b.hit = true;
       }
     }
     this.shots = this.shots.filter((b) =>
-      b.frame === 12 ? b.age < 1.6 : !b.hit && b.age < 2.4,
+      isBoomerang(this.type, b) ? b.age < 1.6 : !b.hit && b.age < 2.4,
     );
     return damage;
   }
@@ -111,6 +127,14 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "daisuke") {
+          if (t >= 1 && delta(g, p) <= 300) {
+            const hand = handAt(g, this.dir);
+            this.angle = Math.atan2(p.y - hand.y, p.x - hand.x);
+            this.enter("cook");
+          }
+          break;
+        }
         if (this.type === "heckler") {
           if (t >= 1 && delta(g, p) <= retortReach) {
             this.angle = Math.atan2(p.y - g.y, p.x - g.x);
@@ -153,6 +177,17 @@ export class Regular {
         if (next === "drink") s.sound("glass");
         break;
       }
+      case "cook":
+        if (t >= serveAt && t - dt < serveAt) {
+          for (const offset of this.dish.angles)
+            this.launch(12 + this.dishIndex, this.angle + offset, handAt(g, this.dir));
+          s.sound("throw");
+        }
+        if (t >= serveAt + 0.86) {
+          this.dishIndex = (this.dishIndex + 1) % dishes.length;
+          this.enter("walk");
+        }
+        break;
       case "retort":
         if (t >= retortAt && t - dt < retortAt) {
           s.sound("slapEnd");
@@ -258,6 +293,10 @@ export class Regular {
         if (this.type === "striker" && t >= 0.8)
           return reduce ? 4 : 4 + Math.floor(step) % 3;
         return reduce ? 0 : Math.floor(step);
+      case "cook":
+        if (t < windupAt) return 4 + this.dishIndex;
+        if (t < serveAt) return 8;
+        return t < serveAt + 0.15 ? 9 : t < serveAt + 0.53 ? 10 : 11;
       case "shoot":
         if (reduce) return t < kickAt ? 7 : 12;
         if (t < kickAt) return t < 0.18 ? 7 : t < 0.36 ? 8 : t < 0.5 ? 9 : t < 0.77 ? 10 : 11;
@@ -329,6 +368,7 @@ export function drawRegular(
     c.drawImage(img, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, x, y, w, w);
   c.save();
   if (
+    (r.action === "cook" && r.age < serveAt) ||
     (r.action === "shoot" && r.age < kickAt) ||
     r.action === "shriek" ||
     r.action === "brace" ||
@@ -336,13 +376,13 @@ export function drawRegular(
     (r.action === "chord" && r.age < 0.7)
   ) {
     c.save();
-    const origin = r.action === "shoot" ? ballAt(g, r.dir) : g;
+    const origin = r.action === "cook" ? handAt(g, r.dir) : r.action === "shoot" ? ballAt(g, r.dir) : g;
     c.translate(origin.x, origin.y);
     c.rotate(r.angle);
     c.setLineDash([6, 5]);
     c.strokeStyle = r.action === "brace" ? "#ffad55" : "#ff9dda";
     c.lineWidth = 2;
-    for (const a of r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
+    for (const a of r.action === "cook" ? r.dish.angles : r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
       c.beginPath();
       c.moveTo(0, 0);
       const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
@@ -427,6 +467,8 @@ export function drawRegular(
       ? Math.sin((r.age / 0.55) * Math.PI) * 62
       : 0;
   const breath = !reduce && r.action === "sleep" ? Math.sin(r.age * 4) * 2 : 0;
+  if (!reduce && r.action === "cook" && r.age < windupAt)
+    c.translate(0, -Math.abs(Math.sin(r.age * 15)) * 2);
   if (g.flash > 0) c.filter = "brightness(1.6)";
   sprite(
     r.frame(g.step, reduce),
@@ -435,6 +477,8 @@ export function drawRegular(
     size,
   );
   c.restore();
+  if (r.action === "cook" && r.age >= windupAt && r.age < serveAt)
+    sprite(12 + r.dishIndex, g.x - 10 * r.dir - 12, g.y - 27, 24);
   if (r.action === "summon") drawFigure(c, g, r, reduce, sprite);
   r.dog?.draw(c, r, g.step, reduce, sprite);
   if (r.action === "sleep") {
@@ -445,10 +489,10 @@ export function drawRegular(
   for (const b of r.shots) {
     c.save();
     c.translate(b.x, b.y);
-    if ((b.frame === 12 || r.type === "leopard" || r.type === "striker") && !reduce) c.rotate(b.age * 16);
-    c.shadowColor = b.frame === 12 ? "#ffc4ff" : "#ffffff";
+    if ((isBoomerang(r.type, b) || r.type === "leopard" || r.type === "striker") && !reduce) c.rotate(b.age * 16);
+    c.shadowColor = isBoomerang(r.type, b) ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
-    const width = r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
+    const width = r.type === "daisuke" ? dishes[b.frame - 12].size : r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
     sprite(b.frame, -width / 2, -width / 2, width);
     c.restore();
   }

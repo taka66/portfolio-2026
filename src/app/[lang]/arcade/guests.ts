@@ -191,8 +191,17 @@ export const profiles = [
       "Dodge sideways before he points and shouts. Strike while he adjusts his cap.",
     ],
   },
+  {
+    name: ["Daisuke", "Daisuke"],
+    skin: 27,
+    quote: ["お待ちどう！ そっち投げるで！", "Order up! Catch!"],
+    tip: [
+      "ラーメン、寿司、焼肉、ガパオの順に作って投げる。片脚を上げたら予告線を外し、ポーズを決めている間に反撃！",
+      "He cooks ramen, sushi, grilled beef and Thai basil rice in turn. Dodge the lines when he lifts a knee, then strike while he poses!",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -203,6 +212,7 @@ export const extraSkins = new Map<number, RegularType>([
   [24, "longhair"],
   [25, "striker"],
   [26, "heckler"],
+  [27, "daisuke"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -212,7 +222,8 @@ export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
   if (sheet) {
     const phase = Math.floor(step) % 4;
-    const frame = sheet === "heckler" ? [6, 7, 9, 10][phase] :
+    const frame = sheet === "daisuke" ? [4, 8, 10, 11][phase] :
+      sheet === "heckler" ? [6, 7, 9, 10][phase] :
       sheet === "striker" ? 4 + phase :
       sheet === "longhair" ? [0, 4, 5, 6][phase] :
       sheet === "artist" || sheet === "dancer" ? 8 + phase : phase;

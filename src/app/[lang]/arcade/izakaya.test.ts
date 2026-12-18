@@ -1,5 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { Shift } from "./game";
+import { extraSkins } from "./guests";
 import { addPatrons } from "./izakaya";
 
 it("sends ten men then a pair who toast and get stronger once", () => {
@@ -132,7 +133,7 @@ it("the regular leaves his stool, fights as an ally and returns", () => {
 it("waits for the heavyweight to return before spawning his enemy and defers his assist during combat", () => {
   const s = eventShift(4);
   s.spotlight.tick(s);
-  Object.assign(s, {regularIndex: 8, spawn: 0, cool: Infinity});
+  Object.assign(s, {regularIndex: extraSkins.size - 1, spawn: 0, cool: Infinity});
   s.night.nextWave = Infinity;
   s.tick(1/60,0,0);
   expect(s.spotlight.izakaya.helper).toBeDefined();

@@ -38,7 +38,7 @@ it("caps graze streaks at tier five and resets them after six seconds or a hit",
   expect(s.floor.lastAward).toBe(5000);
 });
 
-it.each(["striker", "leopard", "mohawk"] as const)(
+it.each(["striker", "leopard", "mohawk", "daisuke"] as const)(
   "rewards a passing %s shot only once and never on impact",
   (type) => {
     for (const miss of [true, false]) {

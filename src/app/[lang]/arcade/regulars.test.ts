@@ -140,13 +140,13 @@ it("lets players sidestep the marked pounce", () => {
   expect(r.aim.y).toBe(y);
   expect(s.hp).toBe(hp);
 });
-it.each(["street", "club"])("cycles all nine regulars exactly once per rotation in %s", venue => {
+it.each(["street", "club"])("cycles all regulars exactly once per rotation in %s", venue => {
   const s = new Shift();
   s.street = venue === "street";
   s.floor.club = venue === "club";
   s.night.nextWave = s.cool = s.encore.nextSpecial = Infinity;
   const seen = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i <= extraSkins.size; i++) {
     s.guests = [];
     s.time = 35 + i * 27;
     s.spawn = 0;
@@ -158,10 +158,10 @@ it.each(["street", "club"])("cycles all nine regulars exactly once per rotation 
     seen.push(guest.special!.type);
     expect(guest.special!.type).toBe(extraSkins.get(guest.skin));
     s.damage(guest, 1e6);
-    expect(s.guestKOs[guest.role!]).toBe(i === 9 ? 2 : 1);
+    expect(s.guestKOs[guest.role!]).toBe(i === extraSkins.size ? 2 : 1);
   }
-  expect(new Set(seen.slice(0,9))).toEqual(new Set(extraSkins.values()));
-  expect(seen[9]).toBe(seen[0]);
+  expect(new Set(seen.slice(0, extraSkins.size))).toEqual(new Set(extraSkins.values()));
+  expect(seen[extraSkins.size]).toBe(seen[0]);
 });
 
 it("drinks, sketches, then hits once when the vinyl figure lands", () => {
@@ -271,4 +271,38 @@ it("locks the heckler's cone, strikes once and pauses to fix his cap", () => {
     run(22);
     expect(r.action).toBe("walk");
   }
+});
+
+it("Daisuke cooks each dish, winds up and releases a single volley along the warning lines", () => {
+  const { s, g, r } = encounter("daisuke");
+  for (const [index, count] of [1, 2, 1, 3, 1].entries()) {
+    const dish = index % 4;
+    r.tick(s, g, 1);
+    expect(r.frame(0, false)).toBe(4 + dish);
+    const angle = r.angle;
+    s.p.y += 100;
+    r.tick(s, g, 0.9);
+    expect(r.frame(0, true)).toBe(8);
+    expect(r.shots).toHaveLength(0);
+    r.tick(s, g, 0.4);
+    expect(r.frame(0, false)).toBe(9);
+    expect(r.shots.map(b => b.angle)).toEqual(r.dish.angles.map(a => angle + a));
+    expect(r.shots.map(b => b.frame)).toEqual(Array(count).fill(12 + dish));
+    r.tick(s, g, 0.22);
+    expect(r.frame(0, false)).toBe(10);
+    r.tick(s, g, 0.4);
+    expect(r.frame(0, false)).toBe(11);
+    r.tick(s, g, 0.25);
+    expect(r.action).toBe("walk");
+    s.p.y -= 100;
+  }
+});
+
+it("Daisuke's ramen hits once and never boomerangs back", () => {
+  const { s, r, run } = encounter("daisuke");
+  run(140);
+  expect(r.shots[0].frame).toBe(12);
+  run(60);
+  expect(s.hp).toBeLessThan(s.maxHp);
+  expect(r.shots).toHaveLength(0);
 });
