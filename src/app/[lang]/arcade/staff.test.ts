@@ -10,6 +10,7 @@ import {
   mine,
   pachinko,
   boatRace,
+  murmur,
   staffSource,
   staffPaths,
   drawStaff,
@@ -483,4 +484,35 @@ it("keeps Nana and Rio records while pausing both characters", () => {
   expect(playableHeroes).toEqual(expect.arrayContaining(["mura", "ping"]));
   const bestKOs = { bar: { nana: 24, rio: 31 } };
   expect(restore({ bestKOs }).bestKOs).toEqual(bestKOs);
+});
+
+it("pauses before Megu mutters and only stops nearby regulars once", () => {
+  const s = setup();
+  const close = target(s, 90), far = target(s, 210);
+  const boss = target(s, 100);
+  boss.kind = 4;
+  s.upgrades[murmur] = 1;
+  s.staff.nextRound = Infinity;
+  const tick = () => s.staff.tick(s, 1 / 60);
+  tick();
+  expect(s.staff.murmuring(s.time)).toBe(true);
+  expect(close.dazed).toBe(0);
+  s.time += 0.5;
+  tick();
+  expect(close.dazed).toBeCloseTo(1.6);
+  expect(far.dazed).toBe(0);
+  expect(boss.dazed).toBe(0);
+  close.dazed = 0;
+  s.time += 0.3;
+  tick();
+  expect(close.dazed).toBe(0);
+  s.time += 2;
+  tick();
+  expect(s.staff.murmuring(s.time)).toBe(false);
+  s.time += 10;
+  s.upgrades[murmur] = 5;
+  tick();
+  s.time += 0.5;
+  tick();
+  expect(far.dazed).toBeCloseTo(2.6);
 });

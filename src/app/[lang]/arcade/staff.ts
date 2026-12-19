@@ -1,3 +1,4 @@
+import { drawMurmur } from "./murmurText";
 import { Reels } from "./reels";
 import type { Guest, Point, Shift } from "./game";
 import { djMenu, djSource, sway } from "./djSkills";
@@ -18,7 +19,8 @@ export const toast = sway + djMenu.length,
   shaker = toast + 2,
   mine = toast + 3,
   pachinko = toast + 4,
-  boatRace = toast + 5;
+  boatRace = toast + 5,
+  murmur = toast + 6;
 export const staffSource = djSource + djMenu.length;
 export const staffMenu = [
   [
@@ -56,6 +58,12 @@ export const staffMenu = [
     "Full throttle",
     "最大3艇で2周。万舟券で大波とチップ＋5。2連敗で6秒間ブチギレ、攻撃力1.5倍",
     "Race two laps with up to 3 boats. A long shot pays 5 tips and a tidal wave. Lose twice in a row for 1.5× power for 6s.",
+  ],
+  [
+    "だから社会主義なんだよ",
+    "That's why it's socialism",
+    "天井を見つめてぼそっと呟き、周囲の客の足を止める。強化で範囲と時間が伸びる",
+    "Stare at the ceiling and mutter, stopping nearby guests. Upgrades increase range and duration.",
   ],
 ] as const;
 export const staffPaths = [
@@ -355,11 +363,43 @@ export class Staff {
     }
     return target;
   }
+  murmurAt = -Infinity;
+  private nextMurmur = 0;
+  private spoken = false;
+
+  murmuring(t: number) {
+    return t - this.murmurAt < 2;
+  }
+
+  private mutter(s: Shift, level: number) {
+    const t = s.time;
+    const nearby = (g: Guest) => g.hp > 0 && g.kind !== 4 &&
+      Math.hypot(g.x - s.p.x, g.y - s.p.y) <= 140 + 20 * level;
+    if (t >= this.nextMurmur && !this.riding && !this.invited.length &&
+        t >= this.drinkUntil && t >= this.cheersAt + 0.46 &&
+        t >= this.jackpotAt + 1.2 && !s.spotlight.superMove.live(t) &&
+        s.guests.some(nearby)) {
+      this.murmurAt = t;
+      this.nextMurmur = t + 12 - level * 0.6;
+      this.spoken = false;
+      s.cast(staffSource + murmur - toast);
+    }
+    if (!this.spoken && this.murmuring(t) && t - this.murmurAt >= 0.5) {
+      this.spoken = true;
+      for (const g of s.guests) {
+        if (!nearby(g)) continue;
+        g.dazed = Math.max(g.dazed, 1.35 + 0.25 * level);
+        s.fx(g, 12, "#bbcce2", "…", 0.6);
+      }
+    }
+  }
+
   drive(s: Shift, moving: boolean) {
     const level = s.upgrades[bike],
       t = s.time;
     if (
       level &&
+      !this.murmuring(t) &&
       !s.spotlight.superMove.live(t) &&
       moving &&
       t >= this.drinkUntil &&
@@ -403,7 +443,8 @@ export class Staff {
         s.fx(g, 23, "#ffb042", "", 0.18);
       }
     }
-    if (!this.riding && t >= this.nextRound) {
+    if (u[murmur]) this.mutter(s, u[murmur]);
+    if (!this.riding && !this.murmuring(t) && t >= this.nextRound) {
       const radius =
         145 + u[toast] * 16 + (this.path?.key === "rounds" ? 32 : 0);
       this.invited = s.guests
@@ -508,6 +549,8 @@ export function drawStaff(
   reduce: boolean,
   en: boolean,
   font: string,
+  murmurArt?: HTMLImageElement,
+  look: StaffLook = "staff-floor",
 ) {
   const { p, time: t, staff: a } = s,
     delay = t - a.cheersAt;
@@ -565,8 +608,10 @@ export function drawStaff(
       c.fillRect(-42 - ((i * 11 + t * 120) % 33), 10 + i * 4, 9 + i, 2);
     }
   }
+  const quiet = a.murmuring(t);
+  const elapsed = t - a.murmurAt;
   // Celebrate at the current player position without affecting movement or hitboxes.
-  if (!reduce && !a.riding && !s.spotlight.superMove.live(t)) {
+  if (!quiet && !reduce && !a.riding && !s.spotlight.superMove.live(t)) {
     const cue =
       a.raceCue && (!a.pachinkoCue || a.raceCue.start >= a.pachinkoCue.start)
         ? a.raceCue
@@ -586,7 +631,13 @@ export function drawStaff(
   }
   if (s.hurt && Math.sin(t * 38) > 0) c.filter = "brightness(1.65)";
   const age = t - a.jackpotAt;
-  if (age >= 0 && age < 1.2 && !a.riding && !s.spotlight.superMove.live(t)) {
+  if (quiet && murmurArt) {
+    const row = looks.findIndex(([id]) => id === look);
+    const col = reduce ? 1 : elapsed < 0.16 || elapsed > 1.87 ? 0
+      : elapsed >= 0.5 && elapsed < 1.5 && Math.floor(elapsed * 9) % 2 ? 2 : 1;
+    c.drawImage(murmurArt, col * grid, row * grid, grid, grid,
+      -size / 2, standingTop, size, size);
+  } else if (age >= 0 && age < 1.2 && !a.riding && !s.spotlight.superMove.live(t)) {
     // The seated pose includes Megu. Anchor her seat at the player's feet.
     const f = reduce ? 2 : Math.floor(age / 0.3);
     c.drawImage(luck, f * 96, 0, 96, 96, -34, -65, 94, 94);
@@ -604,7 +655,19 @@ export function drawStaff(
     );
   }
   c.restore();
-  if (a.invited.length || cheers) {
+  if (quiet && elapsed >= 0.5) {
+    if (!en) return drawMurmur(c, p.x, p.y - 53);
+    c.save();
+    c.textAlign = "center";
+    c.font = "13px " + font;
+    c.lineWidth = 4;
+    c.strokeStyle = "#211d30";
+    c.fillStyle = "#e0e5f2";
+    const line = "That's why it's socialism…";
+    c.strokeText(line, p.x, p.y - 53);
+    c.fillText(line, p.x, p.y - 53);
+    c.restore();
+  } else if (a.invited.length || cheers) {
     c.save();
     c.textAlign = "center";
     c.font = "bold 14px " + font;

@@ -77,6 +77,7 @@ import {
   mine,
   pachinko,
   boatRace,
+  murmur,
 } from "./staff";
 import {
   MuneSkills,
@@ -1579,6 +1580,7 @@ export class Shift {
       featured[5] = [0, 2, mine];
       featured[6] = [pachinko, 0, 1];
       featured[7] = [boatRace, 2, 3];
+      featured[8] = [murmur, 0, 1];
     }
     this.choices = [];
     if (

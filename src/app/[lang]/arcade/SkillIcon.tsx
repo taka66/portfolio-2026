@@ -15,7 +15,7 @@ import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
 import { acoustic, cigarette, reconcile, spinAsa } from "./kawa";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
-import { toast, staffIcons, pachinko, boatRace } from "./staff";
+import { toast, staffIcons, murmur, pachinko, boatRace } from "./staff";
 import { sway, bass, slips } from "./djSkills";
 import css from "./skillIcon.module.css";
 
@@ -138,6 +138,14 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       />
     );
   }
+  if (id === murmur)
+    return (
+      <i className={css.icon} aria-hidden="true" style={{
+        backgroundImage: "url(/arcade/megu-murmur.webp)",
+        backgroundSize: "300% 300%",
+        backgroundPosition: "50% 0",
+      }} />
+    );
   if (id === pachinko || id === boatRace)
     return (
       <i

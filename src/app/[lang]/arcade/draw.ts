@@ -179,6 +179,7 @@ export async function art(
       ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending", "ping-home", "ping-pins", "ping-sewing-pins", "ping-rivalry", "kawa", "ping-cat"] : []),
       ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
+      ...(staffLook ? ["megu-murmur"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
     ], progress, signal,
@@ -188,12 +189,13 @@ export async function art(
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
   const party = bossArt === "tomo" ? images.pop() : undefined;
+  const murmurArt = staffLook ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const setlog = asa || kawa ? images.pop() : undefined;
   const pingTeam = pingHero ? images.splice(-14) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-4) : [];
-  return { chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -1061,6 +1063,8 @@ export function draw(
       reduce,
       en,
       arcadeFace,
+      artSet.murmurArt,
+      artSet.staffLook,
     );
   else if (s.isDj) {
     const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;

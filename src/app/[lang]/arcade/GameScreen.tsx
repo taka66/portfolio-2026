@@ -37,6 +37,7 @@ import {
   staffMenu,
   staffSource,
   toast as staffToast,
+  murmur,
   bike,
   shaker,
   mine,
@@ -1073,7 +1074,7 @@ export default function Game({ en }: { en: boolean }) {
     }
     if (preview() === "staff-skills") {
       shift.cool = 1.1;
-      for (const id of [staffToast, bike, shaker, mine]) shift.upgrades[id] = 1;
+      for (const id of [staffToast, bike, shaker, mine, murmur]) shift.upgrades[id] = 1;
       shift.time = 2;
       shift.hp -= 8;
       shift.need = 90;
