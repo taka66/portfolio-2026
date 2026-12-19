@@ -1,6 +1,8 @@
+import { drawRivalry } from "./rivalry";
+import { drawPins } from "./pinArt";
 import type { Shift } from "./game";
 import {
-  bandBeat,
+  bandBeat, dishShelf, pourOver,
   finale,
   traps,
   meal,
@@ -16,7 +18,7 @@ export function drawPing(
   s: Shift,
   sheet: HTMLImageElement,
   scenes: HTMLImageElement,
-  [team, asa, kawa, drums, guitar, vocal, bass, ending]: HTMLImageElement[],
+  [team, asa, kawa, drums, guitar, vocal, bass, ending, home, pins, sewingPins, rivalrySheet, kawaWalk]: HTMLImageElement[],
   reduce: boolean,
 ) {
   const { ping, p, time: t } = s;
@@ -45,6 +47,42 @@ export function drawPing(
       size,
     );
     c.restore();
+  }
+  if (ping.shelf) {
+    const wall = ping.shelf;
+    sprite(home, 3, wall.x, wall.y - 10, 80);
+    c.save();
+    c.fillStyle = "#a5efff";
+    c.fillRect(wall.x - 28, wall.y + 26, 56 * Math.max(0, Math.min(1, (wall.until - t) / 3)), 2);
+    c.restore();
+  }
+  if (ping.coffee) {
+    const cup = ping.coffee;
+    c.save();
+    c.translate(cup.x, cup.y);
+    c.strokeStyle = "#ffd095";
+    c.lineWidth = 1.5;
+    c.globalAlpha *= 0.35;
+    c.beginPath();
+    c.arc(0, 0, cup.radius, 0, Math.PI * 2);
+    c.stroke();
+    if (!reduce) {
+      const u = (t * 0.85) % 1;
+      c.globalAlpha *= 1 - u;
+      c.beginPath();
+      c.arc(0, 0, cup.radius * u, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+    sprite(home, 7, cup.x, cup.y + 10, 40);
+    if (!reduce) for (let i = 0; i < 3; i++) {
+      const v = (t + i / 3) % 1;
+      c.save();
+      c.globalAlpha *= 1 - v;
+      c.fillStyle = "#fff0c4";
+      c.fillRect(Math.round(cup.x + 6 * Math.sin(v * 7)), Math.round(cup.y - 4 - v * 25), 3, 4);
+      c.restore();
+    }
   }
   for (const a of ping.traps) sprite(team, 8 + a.kind, a.x, a.y + 9, 40);
   for (const a of ping.pets)
@@ -95,6 +133,33 @@ export function drawPing(
   const step = reduce ? 0 : Math.floor(t * 7) % 4;
   let face = s.face;
   if (action) {
+    if (action.rivalry) {
+      drawRivalry(c,s,action.rivalry,reduce,(f,x,y,size,dir) => {
+        if (f < 16) sprite(rivalrySheet,f,x,y,size,dir);
+        else sprite(f < 20 ? guitar : kawaWalk,f%4,x,y,size,dir);
+      });
+      return;
+    }
+    if (action.play) {
+      drawPins(c,p,action.play,age,action.sourceSide,reduce,
+        (f,x,y,size,face) => sprite(pins,f,x,y,size,face),
+        (frame,x,y) => sprite(sewingPins,frame,x,y,36,1,2));
+      return;
+    }
+    if (skill === dishShelf || skill === pourOver) {
+      const dir = action.sourceSide;
+      if (skill === dishShelf) {
+        if (!action.beat && age > 0.18) {
+          const a = Math.atan2(action.target.y - p.y, action.target.x - p.x);
+          sprite(home, 2, p.x + 60 * Math.cos(a), p.y + 60 * Math.sin(a) - 10, 80);
+        }
+        sprite(home, !reduce && age > 0.28 ? 1 : 0, p.x + 6 * dir, p.y - 10, 72, dir);
+      } else if (!action.beat) {
+        const pose = reduce ? 5 : age < 0.3 ? 4 : age < 0.98 ? 5 : 6;
+        sprite(home, pose, p.x + (pose === 6 ? 9 : 1) * dir, p.y - 10, 72, dir);
+      } else sprite(sheet, 4, p.x + dir * 5, p.y - 10, 72, dir);
+      return;
+    }
     if (action.band) {
       const band = action.band;
       const sign = action.sourceSide;

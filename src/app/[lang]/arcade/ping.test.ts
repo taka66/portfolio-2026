@@ -1,3 +1,8 @@
+import { bowling, golf, pinfall, pinMenu, scatter } from "./pingPins";
+import { rivalry, rivalryCard } from "./rivalry";
+import { rivalrySource, pinSource } from "./game";
+import { Regular } from "./regulars";
+import { dishShelf, pourOver, homeMenu } from "./ping";
 import { expect, it } from "vitest";
 import { heroes } from "@/lib/sales";
 import { Shift, caps, menu, pingSource } from "./game";
@@ -167,4 +172,159 @@ it.each([
   }
   expect(s.ping.action).toBeUndefined();
   expect(s.dualStaff).toBe(true);
+});
+
+it("offers the two appended home skills only to Ping", () => {
+  expect(menu.slice(dishShelf, pourOver + 1)).toEqual(homeMenu);
+  for (const hero of heroes) {
+    const pool = new Shift(0, hero).available([]);
+    for (const skill of [dishShelf, pourOver])
+      expect(pool.includes(skill)).toBe(hero === "ping");
+  }
+});
+
+it("stacks plates, blocks Daisuke's food and lets shots past after expiry", () => {
+  const { s, g, advance } = setup(dishShelf);
+  advance(0.4);
+  expect(s.ping.shelf).toBeUndefined();
+  advance(0.4);
+  const shelf = s.ping.shelf!;
+  expect(shelf.x).toBeCloseTo(s.p.x + 60);
+  s.ping.repel(g);
+  expect(g.x).toBeGreaterThan(shelf.x + 29);
+  const r = new Regular("daisuke");
+  const fire = () => {
+    r.shots.push({x: shelf.x, y: shelf.y, frame: 12, age: 0, angle: Math.PI, hit: false});
+    r.tick(s, g, 1/60);
+  };
+  fire();
+  expect(r.shots).toHaveLength(0);
+  expect(s.hurt).toBe(0);
+  advance(5);
+  expect(s.ping.shelf).toBeUndefined();
+  fire();
+  expect(r.shots).toHaveLength(1);
+});
+
+it("brews before placing coffee, stops each guest once and leaves bosses alone", () => {
+  const { s, g, advance } = setup(pourOver);
+  advance(1);
+  expect(s.ping.coffee).toBeUndefined();
+  advance(0.4);
+  const cup = s.ping.coffee!;
+  expect(s.ping.smelling(g, s.time)).toBe(true);
+  const boss = {...g, kind: 4};
+  const late = {...g, dazed: 0, x: cup.x + 150};
+  s.guests.push(boss, late);
+  s.p.x -= 90;
+  advance(2.1);
+  expect(s.ping.smelling(g, s.time)).toBe(false);
+  expect(s.ping.smelling(boss, s.time)).toBe(false);
+  expect(s.ping.smelling(late, s.time)).toBe(false);
+  late.x = cup.x;
+  advance(0.1);
+  expect(s.ping.smelling(late, s.time)).toBe(true);
+  advance(3);
+  expect(s.ping.coffee).toBeUndefined();
+});
+
+it("appends four Ping attacks and keeps their damage totals separate", () => {
+  expect(menu.slice(scatter, pinfall+1)).toEqual(pinMenu);
+  for (const skill of [scatter, bowling, golf, pinfall]) {
+    const {s,advance} = setup(skill);
+    expect(s.available([])).toContain(skill);
+    expect(new Shift(0,"asa").available([])).not.toContain(skill);
+    advance(2);
+    expect(s.totals[pinSource + skill - scatter]).toBeGreaterThan(0);
+    expect(s.ping.action).toBeUndefined();
+  }
+});
+
+it("pins only the nearest guest and finishes on the third count", () => {
+  const {s,g,advance} = setup(pinfall);
+  const near = {...g, hp:100, x:s.p.x-25};
+  s.guests.push(near);
+  advance(1);
+  expect(s.ping.held).toBe(near);
+  expect(s.ping.action?.play?.hits).toBe(2);
+  s.damage(near, 9999);
+  expect(near.hp).toBe(100);
+  advance(0.35);
+  expect(near.hp).toBeLessThanOrEqual(0);
+  expect(s.ping.held).toBeUndefined();
+  expect(g.hp).toBe(2000);
+});
+
+it("waits for pinfall range and cannot execute a boss", () => {
+  const {s,g,advance} = setup(pinfall);
+  g.x = s.p.x+130;
+  advance(1);
+  expect(s.ping.action).toBeUndefined();
+  g.kind = 4;
+  g.x = s.p.x+40;
+  advance(1.5);
+  expect(g.hp).toBeGreaterThan(0);
+  expect(g.hp).toBeLessThan(2000);
+});
+
+it("rolls through a guest once before the strike, while golf only hits the cup", () => {
+  for (const skill of [bowling,golf]) {
+    const {s,g,advance} = setup(skill);
+    g.x = s.p.x+230;
+    const mid = {...g,x:s.p.x+90,hp:500};
+    s.guests.push(mid);
+    advance(0.95);
+    expect(mid.hp).toBe(skill === bowling ? 500-2*s.power : 500);
+    expect(g.hp).toBe(2000);
+    advance(0.5);
+    expect(g.hp).toBeLessThan(2000);
+  }
+});
+
+it("offers 仁義なき争い to Ping only", () => {
+  expect(menu[rivalry]).toEqual(rivalryCard);
+  for (const id of heroes)
+    expect(new Shift(0, id).available([]).includes(rivalry)).toBe(id === "ping");
+});
+
+it("waits for both invitations, then skips with Asa and hits each guest once", () => {
+  const {s,g,advance} = setup(rivalry);
+  s.random = () => 0.2;
+  g.x = s.p.x + 35;
+  const boss = {...g,kind:4};
+  s.guests.push(boss);
+  advance(1.6);
+  expect(s.ping.action?.rivalry?.answer).toBeUndefined();
+  expect(g.hp).toBe(2000);
+  advance(0.4);
+  expect(s.ping.action?.rivalry?.answer).toBe("ping");
+  expect(g.hp).toBeLessThanOrEqual(0);
+  expect(s.totals[rivalrySource]).toBeGreaterThan(2000);
+  expect(boss.hp).toBeGreaterThan(0);
+  const hp = boss.hp;
+  advance(2.4);
+  expect(boss.hp).toBe(hp);
+  expect(s.ping.action).toBeUndefined();
+});
+
+it("turns disappointment into a temporary power boost", () => {
+  const {s,advance} = setup(rivalry);
+  const normal = s.power;
+  s.random = () => 0.5;
+  advance(3);
+  expect(s.ping.action?.rivalry?.answer).toBe("kawa");
+  expect(s.power).toBeCloseTo(normal*1.5);
+  advance(8);
+  expect(s.power).toBe(normal);
+});
+
+it("toasts only once with the group and caps recovery at max HP", () => {
+  const {s,advance} = setup(rivalry);
+  s.hp = s.maxHp-10;
+  advance(2);
+  expect(s.ping.action?.rivalry?.answer).toBe("all");
+  advance(2.5);
+  expect(s.hp).toBe(s.maxHp);
+  expect(s.spotlight.charge).toBe(5);
+  expect(s.ping.action).toBeUndefined();
 });

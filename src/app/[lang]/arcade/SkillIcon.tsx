@@ -1,7 +1,9 @@
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
-import { rifle, wedding, couple } from "./ping";
+import { rivalry } from "./rivalry";
+import { scatter, pinfall } from "./pingPins";
+import { rifle, wedding, couple, dishShelf, pourOver } from "./ping";
 import { setlog } from "./setlog";
 import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
@@ -17,6 +19,24 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === rivalry) return <i className={css.icon} aria-hidden="true" style={{
+    backgroundImage: "url(/arcade/ping-rivalry.webp)",
+    backgroundSize: "400% auto",
+    backgroundPosition: "0% 33.333%",
+  }}/>;
+  if (id >= scatter && id <= pinfall) {
+    const frame = [15, 12, 14, 10][id - scatter];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/ping-pins.webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (frame%4)*100/3+"% "+Math.floor(frame/4)*100/3+"%",
+    }}/>;
+  }
+  if (id === dishShelf || id === pourOver) return <i className={css.icon} aria-hidden="true" style={{
+    backgroundImage: "url(/arcade/ping-home.webp)",
+    backgroundSize: "400% auto",
+    backgroundPosition: id === dishShelf ? "100% 0%" : "100% 100%",
+  }}/>;
   if (id >= rioRiff && id <= waterBreak) {
     const frame = [5, 10, 6, 7, 11, 13][id - rioRiff];
     return <i className={css.icon} aria-hidden="true" style={{

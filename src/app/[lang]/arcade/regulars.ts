@@ -99,6 +99,11 @@ export class Regular {
         b.y += speed * dt * Math.sin(b.angle);
       }
       if (b.hit) continue;
+      if (s.isPing && s.ping.block(s, b)) {
+        b.hit = true;
+        b.age = Infinity;
+        continue;
+      }
       const distance = delta(b, s.p);
       const radius = isBoomerang(this.type, b) ? 21 : 16;
       s.floor.pass(s, b, distance, radius);
@@ -116,6 +121,7 @@ export class Regular {
     if (s.encore.cut) return 0;
     const p = s.p;
     const shot = this.shots.length ? this.fly(g, s, dt) : 0;
+    if (s.isPing && s.ping.smelling(g, s.time)) return shot;
     if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
@@ -378,6 +384,7 @@ export function drawRegular(
   r: Regular,
   img: HTMLImageElement,
   reduce: boolean,
+  pinDir = 0,
 ) {
   const size = regularSize(g, r);
   const cell = img.width / 4;
@@ -476,6 +483,10 @@ export function drawRegular(
   c.beginPath();
   c.ellipse(0, size * 0.31, size * 0.32, 5, 0, 0, 2 * Math.PI);
   c.fill();
+  if (pinDir) {
+    c.translate(0, 17);
+    c.rotate(pinDir * Math.PI / 2);
+  }
   c.scale(r.dir, 1);
   const lift =
     !reduce && r.action === "dance"

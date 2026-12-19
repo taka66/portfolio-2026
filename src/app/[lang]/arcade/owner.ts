@@ -55,6 +55,7 @@ export class Owner extends Regular {
       n.x += dt * n.speed * Math.cos(n.angle);
       n.y += dt * n.speed * Math.sin(n.angle);
       const distance = Math.hypot(n.x - s.p.x, n.y - s.p.y);
+      if (s.isPing && s.ping.block(s, n)) return false;
       s.floor.pass(s, n, distance, 15);
       if (distance < 15) {
         damage = n.frame === 11 ? 16 : 12;
@@ -83,6 +84,7 @@ export class Owner extends Regular {
       const offset = crestPath(this.crest, this.angle, Math.min(1, t / flight));
       this.flying = { x: g.x + offset.x, y: g.y + offset.y };
       const distance = Math.hypot(this.flying.x - s.p.x, this.flying.y - s.p.y);
+      if (!this.struck && s.isPing && s.ping.block(s, this.flying)) this.struck = true;
       if (!this.struck) s.floor.pass(s, this.crestPass, distance, 21);
       if (!this.struck && distance < 21) {
         damage = 19;

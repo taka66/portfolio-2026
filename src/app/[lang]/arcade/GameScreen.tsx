@@ -7,6 +7,8 @@ import { kaiRoster } from "./kaiPose";
 import { rioMenu } from "./rio";
 import { nanaMenu } from "./nana";
 import { muraMenu } from "./mura";
+import { rivalryCard } from "./rivalry";
+import { pinMenu } from "./pingPins";
 import { pingMenu } from "./ping";
 import { tomoMenu } from "./tomoPlayer";
 import { kaiMenu } from "./kaiPlayer";
@@ -14,7 +16,7 @@ import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -2964,7 +2966,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
+                                    : i === rivalrySource ? rivalryCard[+en] : i >= pinSource ? pinMenu[i-pinSource][+en] : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"

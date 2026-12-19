@@ -1,18 +1,24 @@
+import { Rivalry, rivalry } from "./rivalry";
 import type { Guest, Point, Shift } from "./game";
-import { setlog } from "./setlog";
+import { clamp, W, H } from "./field";
+import { dishShelf, pourOver, scatter, bowling, golf, pinfall, nearest, PinPlay } from "./pingPins";
+import { rifle, traps, boar, tanuki, meal, friends, couple, quarrel, ito, pin, wedding } from "./pingIds";
+export * from "./pingIds";
 
-// Append to the saved skill list without moving existing discovery bits.
-export const rifle = setlog + 1,
-  traps = rifle + 1,
-  boar = rifle + 2,
-  tanuki = rifle + 3,
-  meal = rifle + 4,
-  friends = rifle + 5,
-  couple = rifle + 6,
-  quarrel = rifle + 7,
-  ito = rifle + 8,
-  pin = rifle + 9,
-  wedding = rifle + 10;
+// Keep Mura, Nana and Rio's existing discovery IDs intact.
+export { dishShelf, pourOver };
+export const homeMenu = [
+  ["とっておきの器", "Porcelain wall", "和皿を飾った棚で敵の進路と飛び道具を防ぐ。強化で長持ち", "Display Japanese plates to block guests and shots. Upgrades last longer."],
+  ["一杯ずつ、丁寧に", "Slow pour", "コーヒーの香りで近くの客が一度立ち止まる。強化で範囲と時間アップ", "The aroma stops each nearby guest once. Upgrades increase radius and duration."],
+] as const;
+const rotation = [
+  [traps, 5], [boar, 7], [tanuki, 8], [meal, 21],
+  [friends, 10], [couple, 10], [quarrel, 10], [ito, 15],
+  [pin, 8], [wedding, 18], [dishShelf, 14], [pourOver, 12],
+  [scatter, 9], [bowling, 10], [golf, 12], [pinfall, 11], [rivalry, 20],
+] as const;
+const brewTime = 1.25;
+const shelfTime = 0.62;
 
 export const pingMenu = [
   [
@@ -134,6 +140,8 @@ export const finale = {
   end: 3.6,
 };
 type Action = {
+  play?: PinPlay;
+  rivalry?: Rivalry;
   bowed?: boolean;
   band: number;
   sourceSide: number;
@@ -149,6 +157,7 @@ const women = new Set([7, 12, 14, 22]);
 const amber = "#ffc95c",
   green = "#b6ed82";
 export class Ping {
+  sorrowUntil = 0;
   path?: (typeof pingPaths)[number];
   marked?: Guest;
   markEnd = 0;
@@ -156,7 +165,33 @@ export class Ping {
   traps: Trap[] = [];
   pets: Animal[] = [];
   action?: Action;
+  get held() {
+    const a = this.action;
+    return a?.skill === pinfall && a.play && a.play.hits < 3 && a.target.kind !== 4 ? a.target : undefined;
+  }
   get fullBand() { return this.action?.band === 4; }
+  shelf?: Point & { until: number };
+  coffee?: Point & { until: number; radius: number; level: number; served: WeakSet<Guest> };
+  private pauses = new WeakMap<Guest, number>();
+  smelling(g: Guest, time: number) {
+    return (this.pauses.get(g) ?? 0) > time;
+  }
+  block(s: Shift, shot: Point) {
+    const wall = this.shelf;
+    if (!wall || wall.until <= s.time || distance(wall, shot) > 34) return false;
+    s.fx(shot, 18, "#a5efff", "守", 0.3);
+    s.sound("ping");
+    return true;
+  }
+  repel(g: Guest) {
+    const wall = this.shelf;
+    if (!wall) return;
+    const d = distance(wall, g);
+    if (d >= 30 + g.r) return;
+    const a = Math.atan2(g.y - wall.y, g.x - wall.x);
+    g.x = wall.x + Math.cos(a) * (30 + g.r);
+    g.y = wall.y + Math.sin(a) * (30 + g.r);
+  }
   private trapIndex = 0;
   private ready = new Map<number, number>();
   private next = 0;
@@ -212,6 +247,17 @@ export class Ping {
   }
   tick(s: Shift, dt: number, base: number) {
     const t = s.time;
+    if (this.shelf && t >= this.shelf.until) this.shelf = undefined;
+    if (this.coffee && t >= this.coffee.until) this.coffee = undefined;
+    const cup = this.coffee;
+    if (cup) for (const g of s.guests) {
+      if (g.hp <= 0 || g.kind === 4 || cup.served.has(g) || distance(g, cup) > cup.radius) continue;
+      cup.served.add(g);
+      const pause = 1.5 + 0.5 * cup.level;
+      this.pauses.set(g, t + pause);
+      g.dazed = Math.max(g.dazed, pause);
+      s.fx({ x: g.x, y: g.y - 36 }, 0, "#ffdfab", "いい香り…", 0.85);
+    }
     this.traps = this.traps.filter((tr) => {
       if (t >= tr.until) return false;
       const victim = s.guests.find(
@@ -263,6 +309,14 @@ export class Ping {
     if (this.action) {
       const a = this.action,
         age = t - a.start;
+      if (a.rivalry) {
+        if (a.rivalry.tick(s, a.level, a.source)) this.action = undefined;
+        return;
+      }
+      if (a.play) {
+        if (a.play.tick(s, age, a.target, a.level, a.source, a.sourceSide)) this.action = undefined;
+        return;
+      }
       if (a.band) {
         // Four quarter notes. Double kick adds the offbeats.
         const count = a.band === 1 ? 4 : 8;
@@ -275,6 +329,30 @@ export class Ping {
           s.sound("cheers");
         }
         if (age >= (a.band === 4 ? finale.end : finale.chord + 0.24)) this.action = undefined;
+        return;
+      }
+      if (a.skill === dishShelf || a.skill === pourOver) {
+        const shelf = a.skill === dishShelf;
+        const at = shelf ? shelfTime : brewTime;
+        if (!a.beat && age >= at) {
+          const dx = a.target.x - s.p.x, dy = a.target.y - s.p.y;
+          const angle = Math.atan2(dy, dx);
+          if (shelf) {
+            this.shelf = {
+              x: clamp(s.p.x + 60 * Math.cos(angle), 30, W - 30),
+              y: clamp(s.p.y + 60 * Math.sin(angle), 30, H - 30),
+              until: t + 3 + 2 * a.level,
+            };
+          } else {
+            this.coffee = {
+              x: clamp(s.p.x + a.sourceSide * 26, 12, W - 12), y: s.p.y,
+              until: t + 5, radius: 85 + 20 * a.level, level: a.level, served: new WeakSet(),
+            };
+          }
+          a.beat++;
+          s.sound("ping");
+        }
+        if (age >= at + 0.18) this.action = undefined;
         return;
       }
       const beats =
@@ -295,11 +373,11 @@ export class Ping {
       return;
     }
     if (t < this.next || s.spotlight.superMove.live(t)) return;
-    const target = this.target(s);
-    if (!target) return;
-    const count = pingMenu.length - 1;
+    const primary = this.target(s);
+    if (!primary) return;
+    const count = rotation.length;
     for (let i = 0; i < count; i++) {
-      const skill = traps + this.cursor;
+      const [skill, delay] = rotation[this.cursor];
       this.cursor = (this.cursor + 1) % count;
       const level = s.upgrades[skill];
       if (
@@ -308,19 +386,23 @@ export class Ping {
         (skill === meal && s.hp > s.maxHp * 0.8)
       )
         continue;
-      const delay = [5, 7, 8, 21, 10, 10, 10, 15, 8, 18][skill - traps];
+      const target = skill === pinfall ? nearest(s, level) : primary;
+      if (!target) continue;
       const social =
         skill >= friends && skill <= quarrel && this.path?.id === friends;
       this.ready.set(skill, t + (delay - level + 1) * (social ? 0.7 : 1));
       this.next = t + 1.35;
       this.action = {
         skill,
-        sourceSide: s.p.x < 100 ? -1 : 1,
+        sourceSide: skill >= dishShelf ? (target.x < s.p.x ? -1 : 1) : s.p.x < 100 ? -1 : 1,
         band: skill === couple ? bandStage(s.level, level) : 0,
         target,
         level,
         start: t,
-        source: base + skill - rifle,
+        rivalry: skill === rivalry ? new Rivalry(t) : undefined,
+        play: skill >= scatter && skill <= pinfall ? new PinPlay(s, skill, target, level) : undefined,
+        source: skill >= scatter ? s.pinSource + skill - scatter
+          : skill >= dishShelf ? 0 : base + skill - rifle,
         beat: 0,
       };
       break;

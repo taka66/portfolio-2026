@@ -1,5 +1,5 @@
 import type { Guest, Point, Shift } from "./game";
-import { wedding } from "./ping";
+import { wedding } from "./pingIds";
 
 export const vintageWine = wedding + 1,
   bottomlessSake = vintageWine + 1,

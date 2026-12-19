@@ -172,7 +172,7 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
-      ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending"] : []),
+      ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending", "ping-home", "ping-pins", "ping-sewing-pins", "ping-rivalry", "kawa"] : []),
       ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
@@ -191,7 +191,7 @@ export async function art(
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const setlog = asa || kawa ? images.pop() : undefined;
-  const pingTeam = pingHero ? images.splice(-8) : [];
+  const pingTeam = pingHero ? images.splice(-13) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   return { pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
@@ -753,10 +753,17 @@ export function draw(
       c.rotate(sway * 0.19);
       c.translate(-g.x, -g.y - size * 0.32);
     }
+    const pinned = s.isPing && s.ping.held === g;
+    if (pinned && !g.special) {
+      c.save();
+      c.translate(g.x, g.y + 17);
+      c.rotate((s.ping.action?.sourceSide ?? 1) * Math.PI / 2);
+      c.translate(-g.x, -g.y);
+    }
     if (s.tomo && g === s.finale) drawTomo(c,s,g,bossSheet,reduce);
     else if (s.kai && g === s.finale) drawKai(c,s,g,bossSheet,reduce);
     else if (g.special instanceof Owner) g.special.draw(c,g,bossSheet,reduce);
-    else if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce);
+    else if (g.special) drawRegular(c, g, g.special, artSet[g.special.type], reduce, pinned ? s.ping.action?.sourceSide : 0);
     else if (g.lucky) drawLuckyGuest(c, artSet.luckyGuests, g, g.lucky.tier,
       g.x < (s.tomo?.rival(g)?.x ?? p.x) ? 1 : -1, step, size);
     else if (g.patron!==undefined) {
@@ -778,6 +785,7 @@ export function draw(
         g.flash > 0,
         step,
       );
+    if (pinned && !g.special) c.restore();
     if (sway && !big) c.restore();
     if (
       radius &&

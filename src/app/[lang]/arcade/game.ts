@@ -2,7 +2,9 @@ import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, sp
 import { Rio, rioMenu, rioPaths, rioRiff, leadVoice, oddMeter, feedback, singBack, waterBreak } from "./rio";
 import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
 import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake } from "./mura";
-import { Ping, pingMenu, pingPaths, rifle } from "./ping";
+import { rivalryCard, rivalry } from "./rivalry";
+import { pinMenu, scatter } from "./pingPins";
+import { Ping, dishShelf, pourOver, homeMenu, pingMenu, pingPaths, rifle } from "./ping";
 import { Setlog, setlog, setlogCard } from "./setlog";
 import { TomoPlayer, tomoMenu, tomoPaths, quickSake, bikeRush, rethink, host, wheel, climb, retort, room } from "./tomoPlayer";
 import { KaiPlayer, kaiMenu, kaiPaths, squidThrow } from "./kaiPlayer";
@@ -126,6 +128,8 @@ export const pingSource = setlogSource + 1;
 export const muraSource = pingSource + pingMenu.length;
 export const nanaSource = muraSource + muraMenu.length;
 export const rioSource = nanaSource + nanaMenu.length;
+export const pinSource = rioSource + rioMenu.length;
+export const rivalrySource = pinSource + pinMenu.length;
 export const crew = {
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
   nana: { hp: 100, speed: 155, power: 15, delay: 0.65 },
@@ -277,6 +281,9 @@ export const menu = [
   ...muraMenu,
   ...nanaMenu,
   ...rioMenu,
+  ...homeMenu,
+  ...pinMenu,
+  rivalryCard,
 ] as const;
 const basicRecipes = [
   {
@@ -377,6 +384,9 @@ export const caps = [
   ...muraMenu.map(() => 3),
   ...nanaMenu.map(() => 3),
   ...rioMenu.map(() => 3),
+  ...homeMenu.map(() => 3),
+  ...pinMenu.map(() => 3),
+  3, // 仁義なき争い
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -617,7 +627,8 @@ export class Shift {
   }
   traits = new Traits();
   river?: Riverside;
-  totals = Array(rioSource + rioMenu.length).fill(0) as number[];
+  readonly pinSource = pinSource;
+  totals = Array(rivalrySource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -906,6 +917,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.isPing && this.time < this.ping.sorrowUntil ? 1.5 : 1) *
       this.setlog.multiplier(this.time) *
       (this.time < this.tomoPlayer.intoxicatedUntil ? 1.8 : 1) *
       (this.tomoDuel?.power(this.time) ?? 1) *
@@ -1089,6 +1101,8 @@ export class Shift {
       this.time - g.hostileAt < 1.5;
   }
   damage(g: Guest, power: number, source = 0) {
+    // Resolve the three-count before stray pellets can finish the pinned guest.
+    if (this.isPing && this.ping.held === g) return;
     if (g === this.finale && this.tomo?.guarded(this.time)) return;
     if (g.hp <= 0 || (this.intro > 0 && this.tomo && g === this.finale))
       return;
@@ -1299,6 +1313,7 @@ export class Shift {
     if (this.offer(this.choices)) this.redraws--;
   }
   private canEquip(i: number) {
+    if (i >= dishShelf) return this.isPing;
     if (i >= rioRiff) return this.isRio;
     if (i >= danceStep) return this.isNana;
     if (i >= vintageWine) return this.isMura;
@@ -1382,7 +1397,12 @@ export class Shift {
       featured[this.level] = [[mixDeck,onMe,bento,smokeBreak,familyMeal,smokeBreak,breakfast,danceStep][this.level-2], this.level % 4];
     if (this.isMura && this.level >= 2 && this.level <= 8)
       featured[this.level] = [[bilingual,bottomlessSake,cardamom,bigFriend,kickOff,vintageWine,bigFriend][this.level-2], this.level % 4];
-    if (this.isPing && this.level >= 2 && this.level <= 12)
+    if (this.isPing && this.level === 18) featured[18] = [rivalry, 2];
+    if (this.isPing && this.level >= 14 && this.level < 14 + pinMenu.length)
+      featured[this.level] = [scatter + this.level - 14, this.level % 4];
+    if (this.isPing && (this.level === 12 || this.level === 13))
+      featured[this.level] = [this.level === 12 ? dishShelf : pourOver, this.level % 4];
+    if (this.isPing && this.level >= 2 && this.level <= 11)
       featured[this.level] = [rifle + (this.level - 1) % pingMenu.length, this.level % 4];
     if (this.isTomo && this.level >= 2 && this.level <= 6)
       featured[this.level] = [quickSake + ((this.level - 1) % tomoMenu.length), this.level % 4];
@@ -1711,6 +1731,14 @@ export class Shift {
       y = ride.y;
     }
     const locked = this.time < (this.kai?.locked ?? this.tomo?.locked ?? 0);
+    const skipping = this.isPing && this.ping.action?.rivalry?.skipping(this.time);
+    if (skipping && !x && !y) {
+      const guest = this.ping.target(this);
+      if (guest) {
+        x = guest.x - p.x;
+        y = guest.y - p.y;
+      }
+    }
     if (locked || this.time < this.mura.lostUntil) x = y = 0;
     const throttle = this.isTomo ? this.tomoPlayer.ride(this, !!(x || y)) : ride
       ? 2.25
@@ -1724,7 +1752,7 @@ export class Shift {
               ? this.mune.car.drive(this, !!(x || y), carLevel)
               : 1;
     const speed =
-      (throttle *
+      (throttle * (skipping ? 1.6 : 1) *
         (this.time < (this.kai?.slowed ?? this.tomo?.slowed ?? 0) ? 0.45 : 1) *
         (this.isDj && this.time < this.spotlight.rest ? 0.78 : 1) *
         (this.time < this.encore.slow ? 0.28 : 1) *
@@ -1966,6 +1994,12 @@ export class Shift {
     if (!this.encore.cut) for (const h of this.hazards) h.age += dt;
     for (const h of this.hazards) {
       if (h.age < 1.1) continue;
+      if (this.isPing && this.ping.shelf) {
+        const dx = h.x - h.from.x, dy = h.y - h.from.y;
+        const wall = this.ping.shelf;
+        const u = clamp(((wall.x - h.from.x) * dx + (wall.y - h.from.y) * dy) / (dx*dx + dy*dy || 1), 0, 1);
+        if (this.ping.block(this, {x: h.from.x + u*dx, y: h.from.y + u*dy})) continue;
+      }
       this.fx(h, h.r, "#e11959");
       if (
         this.moving &&
@@ -2007,6 +2041,7 @@ export class Shift {
     }
     if (
       this.cool <= 0 &&
+      !this.ping.held && !skipping &&
       this.time >= this.fuji.taxiUntil &&
       this.time >= this.mura.lostUntil &&
       ((this.isPing && this.ping.lock(this)) || this.guests.some((g) => g.hp > 0 && dist(g, p) < 220))
@@ -2291,7 +2326,9 @@ export class Shift {
       g.ice -= dt;
       g.dazed -= dt;
       const d = dist(g, p) || 1;
-      this.encore.act(this, g, d);
+      if (this.isPing && this.ping.held === g) continue;
+      const smelling = this.isPing && this.ping.smelling(g, this.time);
+      if (!smelling) this.encore.act(this, g, d);
       const specialHit = g.special?.tick(this, g, dt / this.attackInterval) ?? 0;
       if(g.toastAt!==undefined && this.time>=g.toastAt+0.65 && !this.encore.cut){
         g.toastAt=undefined;
@@ -2336,7 +2373,7 @@ export class Shift {
         (g.step + Math.min(dt * 10, speed / (g.kind === 4 ? 12 : 7))) % 4;
       g.x += speed * Math.cos(a);
       g.y += speed * Math.sin(a);
-      if (!acting) {
+      if (!acting && !smelling) {
         const key = Math.floor(g.y / 32) * 64 + Math.floor(g.x / 32);
         for (let j = -1; j <= 1; j++)
           for (let i = -1; i <= 1; i++) {
@@ -2377,6 +2414,7 @@ export class Shift {
             break;
           }
         }
+      if (this.isPing && g.special?.action !== "jump") this.ping.repel(g);
       if (g.special?.action !== "jump" && !(g === this.finale && this.tomo?.airborne(this.time))) this.clearFurniture(g, g.r);
       if (
         g.hp > 0 &&
@@ -2388,7 +2426,7 @@ export class Shift {
         !((g.special?.type === "nana" || g.special?.type === "rio") && this.entering(g)) &&
         !(this.isKawa && this.kawa.held === g && g.dazed > 0) &&
         (specialHit ||
-          ((!acting || (g.special?.action === "dash" && g.dazed <= 0)) &&
+          (!smelling && (!acting || (g.special?.action === "dash" && g.dazed <= 0)) &&
             dist(p, g) < g.r + 8))
       ) {
         if (this.traits.counter(this)) continue;
