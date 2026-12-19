@@ -73,7 +73,6 @@ import {
   cleanRate,
   grazeRate,
   crewNames,
-  heroes,
   type Hero,
 } from "@/lib/sales";
 import { events as barEvents } from "./happenings";
@@ -100,6 +99,7 @@ import {
   bestKO,
   type ReleasedStage,
   unlockAfter,
+  playableHeroes,
   staffUnlocked,
   djUnlocked,
   kaiUnlocked,
@@ -116,6 +116,9 @@ const muneLooks = [
   ["ivory", "白シャツ", "White shirt"],
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
+const firstCrew = playableHeroes
+  .filter(id => !["manager", "kai", "tomo", "dj"].includes(id))
+  .map(id => crewNames[id]);
 const rioLookKey = "lastcall.rio.look";
 const rioLooks = [["bare","帽子なし","No hat"],["cap","耳当て帽","Trapper hat"]] as const;
 const tenLookKey = "lastcall.ten.look";
@@ -400,7 +403,8 @@ export default function Game({ en }: { en: boolean }) {
   const [openingHero, setOpeningHero] =
     useState<keyof typeof stories>("manager");
   const [shorts, setShorts] = useState(false);
-  const [hero, setHero] = useState<Hero>("manager");
+  const [selectedHero, setHero] = useState<Hero>("manager");
+  const hero = playableHeroes.includes(selectedHero) ? selectedHero : "manager";
   const traitDescription = (name: string) =>
     name === "Rio"
       ? t("日本とフィリピンにルーツを持つ小柄なギターボーカル。一杯で足元がふらつく。リフと歌声をLv.2で10連撃。","Petite Filipino-Japanese singer-guitarist. One drink leaves her unsteady. Riff and vocals at Lv.2 unlock ten hits.")
@@ -1876,7 +1880,7 @@ export default function Game({ en }: { en: boolean }) {
                     role="group"
                     aria-label={t("キャラ選択", "Character")}
                   >
-                    {heroes
+                    {playableHeroes
                       .filter((id) => id !== "tomo" || tomoUnlocked(record))
                       .filter((id) => id !== "kai" || kaiUnlocked(record))
                       .filter((id) => id !== "dj" || djUnlocked(record))
@@ -3033,8 +3037,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                "Megu、Kawa、Asa、Ten、Fuji、Ping、Mura、Nana、Rioが参戦！ 営業開始後に選べます",
-                                "Megu, Kawa, Asa, Ten, Fuji, Ping, Mura, Nana and Rio unlocked! Choose after OPEN BAR.",
+                                `${firstCrew.join("、")}が参戦！ 営業開始後に選べます`,
+                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Choose after OPEN BAR.`,
                               )}
                             </strong>
                           )}
