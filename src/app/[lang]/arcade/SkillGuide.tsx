@@ -1,3 +1,4 @@
+import { personalLimit, sharedLimit } from "./slots";
 import { useEffect, useRef, useState } from "react";
 import { crewNames, heroes, type Hero } from "@/lib/sales";
 import { pathsByHero, menu, caps, startingSkill } from "./game";
@@ -136,6 +137,9 @@ export function SkillGuide({ initial, en, describe, close, current }: Props) {
         aria-label={crewNames[hero] + " " + tabs[page][lang]}
       >
         <ScrollHint en={en} />
+        <p className={css.intro}>{en
+          ? `${personalLimit} personal slots (including your starter), ${sharedLimit} shared. Meals and new path gifts are free. Evolve a pair in the same category to free a slot. Two personal skills at Lv.2 unlock follow-up damage.`
+          : `初期技を含めて固有${personalLimit}枠、共通${sharedLimit}枠。まかないと分岐で覚える新技は枠外。同じ枠種の2技を進化させると1枠空きます。固有技2つがLv.2になると追撃が発動します。`}</p>
         {!page && (
           <p className={css.intro}>
             {paused &&

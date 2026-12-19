@@ -1,3 +1,4 @@
+import { personalLimit, sharedLimit } from "./slots";
 import { cashBox, royalBox, crown } from "./itemArt";
 import type { Point, Shift } from "./game";
 export const royalBeats = [980, 1200, 1400, 1580, 1740, 1880, 2470];
@@ -69,19 +70,24 @@ export class Vault {
             (id !== 8 && id < 14) ||
             id === 16 ||
             id === 17 ||
-            (box.count >= 10 && id >= 20),
+            (id >= 20 && (s.upgrades[id] || box.count >= 10)),
         );
-      const unique = pool.filter((id) => !this.prizes.some((p) => p.id === id));
-      const options = unique.length ? unique : pool;
-      const known = options.filter((id) => s.upgrades[id] || id < 4);
-      const choices = known.length && i < 2 ? known : options;
-      if (!choices.length) {
+      // Reserve the last free slot in either category for the player's choice.
+      const slots = s.slots;
+      const eligible = pool.filter(id => s.upgrades[id] ||
+        (id >= 20 ? slots.personal < personalLimit - 1 : slots.shared < sharedLimit - 1));
+      const unique = eligible.filter((id) => !this.prizes.some((p) => p.id === id));
+      const options = unique.length ? unique : eligible;
+      const known = options.filter((id) => s.upgrades[id]);
+      const choices = known.length ? known : options;
+      const guaranteed = jackpot ? owned[i] : undefined;
+      if (!choices.length && guaranteed === undefined) {
         this.bonus++;
         this.prizes.push({ id: -1, level: this.bonus });
         continue;
       }
       const id =
-        (jackpot ? owned[i] : undefined) ??
+        guaranteed ??
         choices[Math.floor(s.random() * choices.length)];
       s.upgrade(id);
       this.prizes.push({ id, level: s.upgrades[id] });

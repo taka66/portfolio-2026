@@ -1,3 +1,4 @@
+import { lemon } from "./specials";
 import { expect, it } from "vitest";
 import { heroes } from "@/lib/sales";
 import { Shift, caps, menu, chiSource } from "./game";
@@ -48,7 +49,7 @@ it("registers Chi and reserves every Chi upgrade for her", () => {
   expect(lead(s)).toBe("chi");
   expect(s.upgrades[laugh]).toBe(1);
   expect(menu.slice(laugh)).toEqual(chiMenu);
-  expect(caps.slice(laugh)).toEqual(chiMenu.map(() => 3));
+  expect(caps.slice(laugh)).toEqual(chiMenu.map(() => 5));
   for (const id of heroes) {
     const pool = new Shift(0, id).available([]);
     for (let i = laugh; i <= romance; i++)
@@ -113,7 +114,7 @@ it("rotates all five blackout moves at half spirit, then sobers up", () => {
   s.spotlight.charge = 50;
   expect(s.power).toBeCloseTo(power * 1.3);
   run(14);
-  const hits = s.totals.slice(chiSource + chiMenu.length);
+  const hits = s.totals.slice(chiSource + chiMenu.length, chiSource + chiMenu.length + drunkMoves.length);
   expect(hits.length).toBe(drunkMoves.length);
   expect(hits.every((n) => n > 0)).toBe(true);
   expect(s.chi.boostUntil).toBeGreaterThan(s.time);
@@ -154,4 +155,15 @@ it("opens with shout and wine offers and reaches every Chi card", () => {
       ][level - 2],
     );
   }
+});
+
+it("extends laughter with lemon and echoes it at the karaoke target", () => {
+  const {s,g,run} = setup(laugh, 190);
+  s.upgrades[lemon] = s.upgrades[laugh] = 2;
+  run(1.2);
+  expect(g.hp).toBeLessThan(g.max);
+  const song = setup(karaoke, 210);
+  song.s.upgrades[karaoke] = song.s.upgrades[laugh] = 2;
+  song.run(3);
+  expect(song.s.totals[chiSource + 5]).toBeGreaterThan(0);
 });

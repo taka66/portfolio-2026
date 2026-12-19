@@ -47,7 +47,7 @@ it("features Mune's skills at their featured levels and keeps them exclusive", (
     expect(s.choices).toContain(id);
     for (const hero of ["dj", "staff", "asa", "kawa"] as const)
       expect(new Shift(0, hero).available([])).not.toContain(id);
-    for (let j = 0; j < 3; j++) s.upgrade(id);
+    for (let j = 0; j < 5; j++) s.upgrade(id);
     expect(s.available([])).not.toContain(id);
   }
 });

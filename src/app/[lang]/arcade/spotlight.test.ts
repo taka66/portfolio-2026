@@ -136,7 +136,10 @@ it.each([
   expect(g.vault.collect(g, 0.01)).toBe(true);
   expect(g.vault.collect(g, 0.01)).toBe(false);
   expect(g.vault.prizes).toHaveLength(count);
-  if (count === 12) expect(g.upgrades[5]).toBe(2);
+  if (count === 12) {
+    expect(g.vault.prizes[0]).toEqual({ id: 5, level: 2 });
+    expect(g.upgrades[5]).toBeLessThanOrEqual(5);
+  }
   expect(rewardAt(count, count - 1)).toBe(2470);
 });
 it("keeps anniversary difficulty and records separate", () => {

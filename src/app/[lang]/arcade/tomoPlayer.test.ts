@@ -110,7 +110,7 @@ it("duels Megu on schedule and applies only the winning boost for ten seconds", 
   expect(s.power).toBe(base);
 });
 
-it("offers both Tomo skills after the path choice and caps each at three", () => {
+it("offers both Tomo skills after the path choice and caps each at five", () => {
   for (const [level, id] of [
     [7, bikeRush],
     [8, rethink],
@@ -120,7 +120,7 @@ it("offers both Tomo skills after the path choice and caps each at three", () =>
     s.level = level;
     s.offer();
     expect(s.choices).toContain(id);
-    for (let i = 0; i < 3; i++) s.upgrade(id);
+    for (let i = 0; i < 5; i++) s.upgrade(id);
     expect(s.available([])).not.toContain(id);
   }
 });

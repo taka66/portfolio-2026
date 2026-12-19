@@ -2043,3 +2043,116 @@
   flex-wrap: wrap;
   margin-block: 12px;
 }
+
+.sheet .loadout {
+  margin: 6px auto 10px;
+  padding: 0 8px;
+  color: #f9eddb;
+  background: #180f2b;
+  border: 1px solid #584269;
+  border-radius: 8px;
+  text-align: left;
+  font: 13px/1.45 var(--hum);
+  --skill-size: 18px;
+}
+.sheet .loadout summary {
+  padding: 8px 0 5px;
+  cursor: pointer;
+  list-style: none;
+  max-width: 350px;
+  margin: auto;
+}
+.loadout summary::-webkit-details-marker { display: none; }
+.boxRow {
+  --edge: var(--mint);
+  display: grid;
+  grid-template-columns: 17% repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+.boxRow[data-kind="shared"] { --edge: #ffaad9; margin-top: 5px; }
+.boxRow b {
+  font-size: clamp(10px, 2.8vw, 12px);
+  line-height: 1.15;
+  color: var(--edge);
+  text-align: center;
+}
+.boxRow strong {
+  display: block;
+  font: bold 13px/1.2 monospace;
+  color: #fff6dd;
+}
+.skillBox, .emptyBox {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  place-items: center;
+  background: #0e0a20;
+  border: 2px solid #4b395f;
+  box-shadow: inset 0 3px #08061b, 0 2px #08061b;
+}
+.emptyBox::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: #493759;
+  clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%);
+}
+.skillBox {
+  --skill-size: 94%;
+  background: #352949;
+  border-color: var(--edge);
+  box-shadow: inset 0 2px #ffffff29, inset 0 -3px #1a102b, 0 2px #08061b;
+}
+.skillBox small {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  color: var(--edge);
+  padding: 0 2px;
+  font: bold 11px/1 monospace;
+  background: #0c071c;
+}
+.skillBox[data-pair="true"], .giftBox { --edge: #ffd366; }
+.skillBox[data-pair="true"] { --skill-size: 65%; background: #533342; }
+.skillBox[data-pair="true"] > :first-child { position: absolute; left: 0; top: 0; }
+.skillBox[data-pair="true"] > :nth-child(2) { position: absolute; right: 0; bottom: 10%; }
+.giftBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--edge);
+}
+.giftBox .skillBox { width: 32px; border-style: dashed; }
+.boxFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #ffe2aa;
+}
+.boxFooter > span:last-child::after { content: " ▾"; }
+.loadout[open] .boxFooter > span:last-child::after { content: " ▴"; }
+.loadout div {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.loadout div span { display: inline-flex; align-items: center; gap: 4px; }
+.sheet .loadout p { font-size: 12px; margin: 6px 0; }
+
+/* Keep the upgrade cards in view when both rows fit side by side. */
+.sheet .loadout { container-type: inline-size; }
+@container (min-width: 640px) {
+  .sheet .loadout summary {
+    max-width: 724px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .boxRow[data-kind="shared"] { margin-top: 0; }
+  .boxFooter { grid-column: 1 / -1; }
+}

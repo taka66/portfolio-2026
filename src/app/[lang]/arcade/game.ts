@@ -1,9 +1,10 @@
+import { countSlots, mealId, sharedLimit, personalLimit } from "./slots";
 import { personalSkill, baseSkill, rankHp, rankPower } from "./growth";
 import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, speedTier, vipPrice } from "@/lib/arcadeBonus";
 import { Rio, rioMenu, rioPaths, rioRiff, leadVoice, oddMeter, feedback, singBack, waterBreak } from "./rio";
 import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
 import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake } from "./mura";
-import { Chi, chiMenu, chiPaths, chiFeatured, laugh, drunkMoves } from "./chi";
+import { Chi, chiMenu, chiPaths, chiFeatured, laugh, karaoke as forcedSong, drunkMoves } from "./chi";
 import { houseCat, catCard } from "./pingCat";
 import { rivalryCard, rivalry } from "./rivalry";
 import { pinMenu, scatter } from "./pingPins";
@@ -94,7 +95,7 @@ import { TomoDuel } from "./tomoDuel";
 import { Tomo, moves as tomoMoves } from "./tomo";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
-import { DjSkills, djMenu, sway, bass, slips } from "./djSkills";
+import { DjSkills, djMenu, djSource, sway, bass, slips } from "./djSkills";
 import { SecretSkill } from "./secrets";
 import { cleanStart, sales } from "../../../lib/sales";
 import { clearSeats, aroundSeats, karaokeEntrance } from "./karaoke";
@@ -136,6 +137,7 @@ export const pinSource = rioSource + rioMenu.length;
 export const rivalrySource = pinSource + pinMenu.length;
 export const catSource = rivalrySource + 1;
 export const chiSource = catSource + 1;
+export const linkSource = chiSource + chiMenu.length + drunkMoves.length;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
@@ -405,27 +407,27 @@ export const caps = [
   3,
   4,
   1,
-  ...djMenu.map(() => 3),
-  ...staffMenu.map(() => 3),
-  ...muneMenu.map(() => 3),
-  ...kawaMenu.map(() => 3),
-  ...asaMenu.map(() => 3),
+  ...djMenu.map(() => 5),
+  ...staffMenu.map(() => 5),
+  ...muneMenu.map(() => 5),
+  ...kawaMenu.map(() => 5),
+  ...asaMenu.map(() => 5),
   ...tenMenu.map((_, i) =>
-    i === 0 ? companions.length : plush + i === dream ? 1 : 3,
+    i === 0 ? companions.length : plush + i === dream ? 1 : 5,
   ),
-  ...fujiMenu.map((_, i) => (ball + i === bath ? 1 : 3)),
-  ...kaiMenu.map(() => 3),
-  ...tomoMenu.map((_,i) => quickSake+i===room ? 1 : 3),
+  ...fujiMenu.map((_, i) => (ball + i === bath ? 1 : 5)),
+  ...kaiMenu.map(() => 5),
+  ...tomoMenu.map((_,i) => quickSake+i===room ? 1 : 5),
   3,
-  ...pingMenu.map(() => 3),
-  ...muraMenu.map(() => 3),
-  ...nanaMenu.map(() => 3),
-  ...rioMenu.map(() => 3),
-  ...homeMenu.map(() => 3),
-  ...pinMenu.map(() => 3),
-  3, // 仁義なき争い
-  3, // 猫の手も借りたい
-  ...chiMenu.map(() => 3),
+  ...pingMenu.map(() => 5),
+  ...muraMenu.map(() => 5),
+  ...nanaMenu.map(() => 5),
+  ...rioMenu.map(() => 5),
+  ...homeMenu.map(() => 5),
+  ...pinMenu.map(() => 5),
+  5, // 仁義なき争い
+  5, // 猫の手も借りたい
+  ...chiMenu.map(() => 5),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -441,6 +443,27 @@ export const recipes = [
 ];
 export const combos = [
   ...recipes,
+  // Keep these outside the original 30-bit discovery ledger.
+  {
+    base: pourOver, partner: tea, level: 2,
+    name: ["珈琲と台湾茶", "Coffee and tea"] as const,
+    effect: ["香りの範囲が広がり、コーヒーがさらに3秒続く", "Wider coffee aroma that lasts three extra seconds."] as const,
+  },
+  {
+    base: laugh, partner: lemon, level: 2,
+    name: ["弾ける笑い", "Zesty laugh"] as const,
+    effect: ["高笑いの範囲が広がり、威力も1.5倍", "Wider laughter with 50% more damage."] as const,
+  },
+  {
+    base: houseCat, partner: dishShelf, level: 2,
+    name: ["大惨事", "Crockery chaos"] as const,
+    effect: ["棚を置くと猫が皿を落として周囲を攻撃。棚は残る", "The cat knocks plates off each new shelf, damaging nearby guests."] as const,
+  },
+  {
+    base: laugh, partner: forcedSong, level: 2,
+    name: ["もらい笑い", "Contagious laughter"] as const,
+    effect: ["カラオケの相手からも笑い声が広がる", "The karaoke target echoes your laugh for area damage."] as const,
+  },
   {
     ...bottleEvolution,
     base: bottleEvolution.requires[0],
@@ -658,6 +681,7 @@ export class Shift {
   traits = new Traits();
   river?: Riverside;
   readonly pinSource = pinSource;
+  readonly catSource = catSource;
   readonly tomoSource = tomoSource;
   readonly fujiSource = fujiSource;
   readonly report = {
@@ -676,7 +700,7 @@ export class Shift {
   cast(source: number) {
     this.skillStats(source).uses++;
   }
-  totals = Array(chiSource + chiMenu.length + drunkMoves.length).fill(0) as number[];
+  totals = Array(linkSource + 1).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -934,6 +958,12 @@ export class Shift {
   shots: Bottle[] = [];
   drops: (Point & { value: number })[] = [];
   effects: Fx[] = [];
+  // A new move granted by the path is free. An already owned starter still counts.
+  pathGift?: number;
+  get slots() {
+    return countSlots(this.upgrades, combos, isPersonal, this.pathGift);
+  }
+  readonly skillOrder: number[] = [];
   upgrades = caps.map(() => 0);
   wardrobe = 0;
   get layers() {
@@ -959,11 +989,13 @@ export class Shift {
     this.target = superRecipe(this);
     if (owned & 1) this.upgrades[0] = 1;
     if (owned & 2) this.upgrades[4] = 1;
+    this.upgrades.forEach((level, id) => { if (level) this.skillOrder.push(id); });
     if (owned & 8) this.redraws += 2;
     this.health = this.maxHp;
   }
   equipStarter() {
     const skill = startingSkill[this.id];
+    if (!this.upgrades[skill]) this.skillOrder.push(skill);
     this.upgrades[skill] = Math.max(1, this.upgrades[skill]);
   }
   get maxHp() {
@@ -1156,6 +1188,40 @@ export class Shift {
     return !!g.special && g.role !== undefined && g.hostileAt !== undefined &&
       this.time - g.hostileAt < 1.5;
   }
+  // Trigger on a hit, resolve after the original attacks so a KO is only paid once.
+  private nextLink = 0;
+  private linkAt?: Point;
+  private linkStrength = 0;
+  get linkPower() { return this.linkStrength; }
+  private refreshLink() {
+    let trained = 0, extra = 0;
+    for (let i = sway; i < this.upgrades.length; i++) {
+      if (this.upgrades[i] >= 2) {
+        trained++;
+        extra += this.upgrades[i] - 1;
+      }
+    }
+    this.linkStrength = trained >= 2 ? extra : 0;
+  }
+  private followUp() {
+    const at = this.linkAt;
+    if (!at) return;
+    this.linkAt = undefined;
+    const strength = this.linkStrength;
+    const radius = 135 + Math.min(70, strength * 7);
+    // Scale from invested personal levels, independent of Overproof and volley count.
+    const power = this.hero.power * rankPower(this.rank) * (1.5 + strength * 0.75);
+    this.cast(linkSource);
+    // Ping covers the blind spot behind the shotgun while the forward volley travels.
+    const center = this.isPing && dist(at, this.p) < radius ? this.p : at;
+    this.fx(center, radius, "#72ffdd", "", 0.24);
+    // Bosses resist weak chains. A full personal build can break through.
+    const bossFactor = Math.min(4, (strength / 19) ** 3);
+    for (const target of this.guests) {
+      if (target.hp > 0 && dist(target, center) < radius)
+        this.damage(target, power * (target.kind === 4 && this.hard ? bossFactor : 1), linkSource);
+    }
+  }
   damage(g: Guest, power: number, source = 0) {
     // Resolve the three-count before stray pellets can finish the pinned guest.
     if (this.isPing && this.ping.held === g) return;
@@ -1165,6 +1231,10 @@ export class Shift {
     if (g === this.finale && this.kai &&
       (this.time < this.kai.changed + 0.9 || (!this.kai.second && g.hp <= g.max/2))) return;
     if (this.isPing) power *= this.ping.multiplier(g, this.time);
+    if (source === muneSource || source === muneSource + 3) {
+      const level = this.upgrades[source === muneSource ? riff : mv];
+      power *= 1 + 0.75 * Math.max(0, level - 3);
+    }
     const crit = source !== fireSource && (this.random() < 0.12 || this.floor.critical);
     if (source !== fireSource) this.floor.critical = false;
     const raw = Math.round(power * (crit ? 2 : 1));
@@ -1173,6 +1243,13 @@ export class Shift {
     const dealt = this.kai && g === this.finale && !this.kai.second
       ? Math.min(Math.max(0,g.hp-g.max/2),amount) : Math.min(g.hp,amount);
     if (!dealt) return;
+    const personalHit = (source >= djSource && source < muneSource + muneMenu.length) ||
+      (source >= kawaSource && source < linkSource && source !== fireSource);
+    if (this.linkStrength && this.time >= this.nextLink && !this.linkAt &&
+      (source === 0 || personalHit)) {
+      this.linkAt = { x: g.x, y: g.y };
+      this.nextLink = this.time + Math.max(0.39, 0.96 - this.linkStrength * 0.032);
+    }
     if (g === this.finale) this.tomo?.wake(this.time);
     this.totals[source] += dealt;
     this.report.biggest = Math.max(this.report.biggest, dealt);
@@ -1388,11 +1465,14 @@ export class Shift {
     this.target = this.target === recipe ? null : recipe;
   }
   available(exclude: number[]) {
+    const slots = this.slots;
     return caps
       .map((_, i) => i)
       .filter(
         (i) =>
           !exclude.includes(i) &&
+          (i === mealId || this.upgrades[i] > 0 ||
+            (isPersonal(i) ? slots.personal < personalLimit : slots.shared < sharedLimit)) &&
           canEquip(this.id, i) &&
           (i !== setlog || this.level >= 9) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
@@ -1557,6 +1637,12 @@ export class Shift {
         personal[Math.floor(this.random() * personal.length)];
       this.choices.push(...pool.splice(pool.indexOf(pick), 1));
     }
+    // Give a second pick at an owned move before the roster fills.
+    if (!this.linkStrength && this.level >= 3 && scheduled.length < 3 && this.choices.length === 1 &&
+        !this.upgrades[this.choices[0]]) {
+      const train = personal.find(id => pool.includes(id) && this.upgrades[id] === 1);
+      if (train !== undefined) this.choices.push(...pool.splice(pool.indexOf(train), 1));
+    }
     // Every fifth level offers a second build path, if it fits beside a common card.
     if (this.level % 5 === 0 && this.choices.length === 1) {
       const extra = pool.filter(isPersonal);
@@ -1602,6 +1688,19 @@ export class Shift {
         this.choices.push(...pool.splice(pool.indexOf(id), 1));
       }
     }
+    if (this.choices.length < 3 && !this.choices.some(id => isPersonal(id) && this.upgrades[id])) {
+      const learn = personal.find(id => pool.includes(id) && this.upgrades[id] === 1);
+      if (learn !== undefined && this.level >= 4 && this.level % 2 === 0)
+        this.choices.push(...pool.splice(pool.indexOf(learn), 1));
+    }
+    // Keep an upgrade within reach even when the featured cards are all new.
+    if (this.choices.length < 3 && !this.choices.some(id => this.upgrades[id])) {
+      const owned = pool.filter(id => this.upgrades[id]);
+      if (owned.length) {
+        const id = owned[Math.floor(this.random() * owned.length)];
+        this.choices.push(...pool.splice(pool.indexOf(id), 1));
+      }
+    }
     while (pool.length && this.choices.length < 3)
       this.choices.push(
         ...pool.splice(Math.floor(this.random() * pool.length), 1),
@@ -1642,6 +1741,7 @@ export class Shift {
       else if (this.isKai) this.kaiPlayer.path = kaiPaths.find((p) => p.id === i);
       else if (this.isFuji) this.fuji.path = fujiPaths.find((p) => p.id === i);
       else this.ten.path = tenPaths.find((p) => p.id === i);
+      if (!this.upgrades[i]) this.pathGift = i;
       this.choosingPath = false;
       if (this.upgrades[i] < caps[i]) this.upgrade(i);
       if (this.offer()) return;
@@ -1665,7 +1765,9 @@ export class Shift {
       return;
     }
     const completed = finishes(this.upgrades, i);
+    if (!this.upgrades[i]) this.skillOrder.push(i);
     this.upgrades[i]++;
+    if (isPersonal(i)) this.refreshLink();
     for (const { name, base, partner, level } of completed) {
       this.encore.announceRecipe(this, name, level > 1);
       if (base === mule && level === 2) this.drinks.nextKick = 0;
@@ -2199,6 +2301,7 @@ export class Shift {
       this.cast(5);
       this.bell = baseSkill.bell(u[5]);
     }
+    this.followUp();
     this.spinCap(dt);
     this.tomoDuel?.tick(this);
     if (this.isChi) this.chi.tick(this, chiSource);
@@ -2548,7 +2651,8 @@ export class Shift {
       this.time >= 300 &&
       !this.debuted &&
       !u[diva] &&
-      this.xp < this.need
+      this.xp < this.need &&
+      this.slots.shared < sharedLimit
     ) {
       this.offer();
       return;

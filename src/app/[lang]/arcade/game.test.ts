@@ -349,7 +349,8 @@ it.each([
   run(g, 5);
   expect(g.mode).toBe("loot");
   expect(g.vault.prizes).toHaveLength(count);
-  expect(new Set(g.vault.prizes.map((p) => p.id)).size).toBe(count);
+  expect(new Set(g.vault.prizes.slice(0, 5).map((p) => p.id)).size).toBe(Math.min(5, count));
+  expect(g.slots.shared).toBeLessThanOrEqual(5);
   expect(g.upgrades.reduce((a, b) => a + b, 0)).toBe(count);
   expect(g.upgrades.slice(14, 16)).toEqual([0, 0]);
   expect(g.upgrades[18]).toBe(0);

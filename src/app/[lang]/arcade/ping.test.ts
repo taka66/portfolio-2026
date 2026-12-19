@@ -1,3 +1,4 @@
+import { tea } from "./drinks";
 import { houseCat, catCard } from "./pingCat";
 import { bowling, golf, pinfall, pinMenu, scatter } from "./pingPins";
 import { rivalry, rivalryCard } from "./rivalry";
@@ -332,7 +333,7 @@ it("toasts only once with the group and caps recovery at max HP", () => {
 
 it("offers the carrier only to Ping", () => {
   expect(menu[houseCat]).toEqual(catCard);
-  expect(caps[houseCat]).toBe(3);
+  expect(caps[houseCat]).toBe(5);
   for (const id of heroes)
     expect(new Shift(0, id).available([]).includes(houseCat)).toBe(id === "ping");
 });
@@ -358,4 +359,21 @@ it.each([1, 2, 3])("lets the rank %i cat hunt independently and retire", rank =>
   expect(s.ping.cat).toBeDefined();
   advance(0.3);
   expect(s.ping.cat).toBeUndefined();
+});
+
+it("lets the cat knock dishes down without consuming the shelf", () => {
+  const {s,advance} = setup(dishShelf);
+  s.upgrades[dishShelf] = s.upgrades[houseCat] = 2;
+  advance(0.85);
+  expect(s.ping.shelf).toBeDefined();
+  expect(s.ping.cat).toBeDefined();
+  expect(s.totals[catSource]).toBeGreaterThan(0);
+});
+
+it("extends the aroma and duration of coffee with Taiwanese tea", () => {
+  const {s,advance} = setup(pourOver);
+  s.upgrades[pourOver] = s.upgrades[tea] = 2;
+  advance(1.4);
+  expect(s.ping.coffee?.radius).toBe(170);
+  expect(s.ping.coffee!.until - s.time).toBeGreaterThan(7);
 });

@@ -38,8 +38,7 @@ it("features one DJ technique at each early level without changing the manager p
     expect(s.choices).toContain(id);
     s.pick(id);
     expect(s.upgrades[id]).toBe(1);
-    s.upgrade(id);
-    s.upgrade(id);
+    for (let level = 2; level <= 5; level++) s.upgrade(id);
     expect(s.available([])).not.toContain(id);
   }
 });

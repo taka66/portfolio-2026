@@ -18,7 +18,8 @@ import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { personalLimit, sharedLimit, countSlots, slotRows, mealId } from "./slots";
+import { caps, combos, linkSource, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -372,6 +373,10 @@ function summary(g: Shift) {
     offer: g.night.house.offer,
     prizes: g.vault.prizes,
     choices: [...g.choices],
+    slots: g.slots,
+    skillOrder: [...g.skillOrder],
+    pathGift: g.pathGift,
+    linkPower: g.linkPower,
     paths: g.choosingPath ? g.paths : null,
     staffPath: g.staff.path,
     munePath: g.mune.path,
@@ -434,11 +439,71 @@ const basics: Record<string,readonly [string,string]> = {
   Megu: ["生ビール","Draft beer"], Tai: ["レコード","Records"], Mune: ["ボトル","Bottle"],
 };
 function skillName(s: ReturnType<typeof summary>, i: number, en: boolean) {
+  if (i === linkSource) return en ? "Skill chain" : "固有追撃";
   if (i === 0) return (basics[s.who] ?? basics.Mune)[+en];
   if (i === secretSource) return s.skill?.name[+en] ?? (en ? "Secret skill" : "隠しスキル");
   if (i === traitSource) return (s.who === "Mune" ? ["酔拳","Drunken fist"] :
     s.who === "Megu" ? ["飲み友達","Drinking buddies"] : ["フロア支配","Floor control"])[+en];
   return skillLabels.get(i)?.[+en] ?? (en ? "Other" : "その他");
+}
+
+function Loadout({ s, en }: { s: ReturnType<typeof summary>; en: boolean }) {
+  const { fused } = s.slots;
+  const rows = slotRows(s.upgrades, combos, isPersonal, s.skillOrder, s.pathGift);
+  const held = [...rows.personal.flat(), ...rows.shared.flat()];
+  if (s.pathGift !== undefined) held.push(s.pathGift);
+  const trained = held.filter(id => isPersonal(id) && s.upgrades[id] >= 2).length;
+  function box(ids: number[] | undefined, index: number) {
+    if (!ids) return <span key={"empty" + index} className={css.emptyBox} aria-hidden="true" />;
+    const label = ids.map(id => menu[id][+en] + " Lv." + s.upgrades[id]).join(" ＋ ");
+    return (
+      <span key={ids.join("-")} className={css.skillBox} data-pair={ids.length === 2}
+        role="img" aria-label={label} title={label}>
+        {ids.map(id => <SkillIcon key={id} id={id} level={s.upgrades[id]} />)}
+        <small>{ids.map(id => s.upgrades[id]).join("+")}</small>
+      </span>
+    );
+  }
+  return (
+    <details className={css.loadout} key={s.level}>
+      <summary>
+        {(["personal", "shared"] as const).map(kind => {
+          const own = kind === "personal";
+          const limit = own ? personalLimit : sharedLimit;
+          return (
+            <span key={kind} className={css.boxRow} data-kind={kind}>
+              <b>{own ? (en ? "Personal" : "固有") : (en ? "Shared" : "共通")}
+                <strong>{rows[kind].length}/{limit}</strong>
+              </b>
+              {Array.from({length: limit}, (_, i) => box(rows[kind][i], i))}
+            </span>
+          );
+        })}
+        <span className={css.boxFooter}>
+          <b>{en ? "Chain" : "追撃"} {s.linkPower ? "＋" + s.linkPower : trained + "/2"}</b>
+          {s.pathGift !== undefined && (
+            <span className={css.giftBox}>
+              {en ? "FREE" : "枠外"}{box([s.pathGift], 0)}
+            </span>
+          )}
+          <span>{en ? "Skill details" : "技の詳細"}</span>
+        </span>
+      </summary>
+      {[true, false].map(kind => (
+        <div key={String(kind)}>
+          {held.filter(id => isPersonal(id) === kind).map(id => (
+            <span key={id}><SkillIcon id={id} level={s.upgrades[id]} />
+              {menu[id][+en]} Lv.{s.upgrades[id]}{s.pathGift === id && (en ? " (free)" : "（枠外）")}
+            </span>
+          ))}
+        </div>
+      ))}
+      <p>{en ? "Two personal skills at Lv.2 unlock follow-up hits. Train them to increase damage and frequency."
+        : "固有技2つをLv.2にすると命中時に追撃。固有技を強化するほど威力と頻度が上がります。"}</p>
+      <p>{en ? "Evolving two slotted skills of the same type frees one slot per pair. Freed: " + fused
+        : "同じ種類の枠を使う2技を進化させると1枠空きます。解放済み " + fused + "枠"}</p>
+    </details>
+  );
 }
 
 export default function Game({ en }: { en: boolean }) {
@@ -2467,6 +2532,7 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {(mode === "pick" || mode === "pause") && <Loadout s={s} en={en} />}
                 {mode==="pick" && coaching && s.level===2 && !s.paths &&
                   <p className={css.lesson}>{t("宝石でレベルアップ！ 時間は止まっています。技を1つ選んで再開しよう。","Level up! The clock is paused. Pick one upgrade to continue.")}</p>}
                 {mode==="lost" && firstLoss && <section className={css.lesson}>
@@ -2552,8 +2618,8 @@ export default function Game({ en }: { en: boolean }) {
                   <>
                     <p>
                       {t(
-                        "今夜の進化はひとつだけ。選んだ後に通常のレベルアップもできます。",
-                        "Pick one path for tonight. Your regular level-up follows.",
+                        "分岐は今夜1つだけ。新たに覚える技は枠外です。続けて通常の強化も選べます。",
+                        "Pick one path. A new path move takes no slot. Your regular level-up follows.",
                       )}
                     </p>
                     <div className={css.choices}>
@@ -2602,6 +2668,11 @@ export default function Game({ en }: { en: boolean }) {
                       {s.choices.map((id, i) => {
                         const nextLevel =
                           s.upgrades[id] + (id === s.rareChoice ? 2 : 1);
+                        const after = [...s.upgrades];
+                        after[id] = nextLevel;
+                        const frees = countSlots(after, combos, isPersonal, s.pathGift).fused > s.slots.fused;
+                        const chain = isPersonal(id) && s.upgrades[id] < 2 && nextLevel >= 2 && !s.linkPower &&
+                          s.upgrades.some((v, k) => k !== id && isPersonal(k) && v >= 2);
                         const delta = skillGrowth(id,s.upgrades[id],nextLevel,en);
                         const needed =
                           s.target && remaining(s.target, s.upgrades, id);
@@ -2652,9 +2723,8 @@ export default function Game({ en }: { en: boolean }) {
                               </span>
                             )}
                             <strong>
-                              {isPersonal(id) && (
-                                <em className={css.personal}>{s.who}</em>
-                              )}
+                              <em className={css.personal}>{id === mealId ? t("回復", "Heal") :
+                                isPersonal(id) ? t("固有", "Personal") : t("共通", "Shared")}</em>
                               {needed ? "★ " : ""}
                               {i + 1}.{" "}
                               {id === shirt
@@ -2732,6 +2802,8 @@ export default function Game({ en }: { en: boolean }) {
                             </small>
                             {id===8 ? <b className={css.growth}>HP {s.hp} → {Math.min(s.maxHp,s.hp+35)}</b> :
                               delta && <b className={css.growth}>{t("基本値　","Base · ")}{delta}</b>}
+                            {chain && <b className={css.recipe}>{t("固有追撃を解放", "Unlock skill chain")}</b>}
+                            {frees && <b className={css.recipe}>{t("進化で1枠空く", "Frees one slot")}</b>}
                             {id === s.rareChoice && (
                               <b className={css.recipe}>
                                 ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}

@@ -1,3 +1,4 @@
+import { tea } from "./drinks";
 import { personalSkill } from "./growth";
 import { HouseCat, houseCat, releaseAt } from "./pingCat";
 import { Rivalry, rivalry } from "./rivalry";
@@ -359,11 +360,18 @@ export class Ping {
               y: clamp(s.p.y + 60 * Math.sin(angle), 30, H - 30),
               until: t + 3 + 2 * a.level,
             };
+            if (a.level >= 2 && s.upgrades[houseCat] >= 2) {
+              this.cat ??= new HouseCat(s, a.sourceSide, s.upgrades[houseCat], s.catSource);
+              this.cat.x = this.shelf.x;
+              this.cat.y = this.shelf.y;
+              s.floor.burst(s, this.shelf, 145, 4 + a.level, "大惨事！", "#8ceaff", s.catSource);
+            }
           } else {
+            const iced = a.level >= 2 && s.upgrades[tea] >= 2;
             s.report.pours++;
             this.coffee = {
               x: clamp(s.p.x + a.sourceSide * 26, 12, W - 12), y: s.p.y,
-              until: t + 5, radius: 85 + 20 * a.level, level: a.level, served: new WeakSet(),
+              until: t + (iced ? 8 : 5), radius: 85 + 20 * a.level + (iced ? 45 : 0), level: a.level, served: new WeakSet(),
             };
           }
           a.beat++;
@@ -479,7 +487,7 @@ export class Ping {
       }
       case friends:
         s.sound(beat === 2 ? "shotgun" : "slap");
-        wave(g, 55, 1, 0.25, ["１", "２", "３！"][beat]);
+        wave(g, 55 + 22 * (level - 1), 1, 0.25, ["１", "２", "３！"][beat]);
         break;
       case couple: {
         const accent = a.band === 1 || beat % 2 === 0;
@@ -492,7 +500,7 @@ export class Ping {
           s.sound("kawaVocal");
         }
         if (a.band === 4 && (beat % 4 === 0 || finish)) s.sound("asaBass");
-        wave(g, finish ? 260 : 90 + (a.band - 1) * 26,
+        wave(g, finish ? 260 : 90 + (a.band - 1) * 26 + 16 * (level - 1),
           finish ? 3 : accent ? 0.75 : 0.35, beat === 0 ? 1 : 0,
           finish ? "♫!" : accent ? "♪" : "");
         break;
@@ -500,7 +508,7 @@ export class Ping {
       case quarrel:
         wave(
           { x: p.x + (beat ? 46 : 0), y: p.y },
-          121,
+          121 + 16 * (level - 1),
           1.2,
           0.35,
           beat ? "なんで！？" : "Kawa！",

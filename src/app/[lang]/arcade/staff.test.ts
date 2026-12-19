@@ -57,8 +57,7 @@ it("keeps each crew member's menu separate", () => {
     s.offer();
     expect(s.choices).toContain(id);
     s.pick(id);
-    s.upgrade(id);
-    s.upgrade(id);
+    for (let level = 2; level <= 5; level++) s.upgrade(id);
     expect(s.available([])).not.toContain(id);
   }
 });

@@ -1,3 +1,4 @@
+import { lemon } from "./specials";
 import { personalSkill } from "./growth";
 import type { Guest, Point, Shift } from "./game";
 import { houseCat } from "./pingCat";
@@ -195,6 +196,10 @@ export class Chi {
       source,
     );
   }
+  private voiceRadius(s: Shift, i: number, level: number) {
+    const bonus = i === 0 && level >= 2 && s.upgrades[lemon] >= 2 ? 50 : 0;
+    return ((i ? 150 : 140) + level * 10 + bonus) * (this.path?.key === "voice" ? 1.35 : 1);
+  }
   tick(s: Shift, source: number) {
     const t = s.time;
     if (this.action && t - this.action.start >= duration[this.action.index])
@@ -226,8 +231,8 @@ export class Chi {
             t < this.ready[i] ||
             d >
               [
-                140 + 10 * level,
-                150 + 10 * level,
+                this.voiceRadius(s, 0, level),
+                this.voiceRadius(s, 1, level),
                 220,
                 290,
                 235,
@@ -236,8 +241,7 @@ export class Chi {
                 250,
                 120,
                 Infinity,
-              ][i] *
-                (i < 2 && this.path?.key === "voice" ? 1.35 : 1)
+              ][i]
           )
             continue;
           index = i;
@@ -305,13 +309,13 @@ export class Chi {
       s.hp += gained;
       if (gained > 0) s.fx(s.p, 44, "#72ffbf", "+" + gained, 0.7);
     };
+    const fizzy = i === 0 && level >= 2 && s.upgrades[lemon] >= 2;
     switch (i) {
       case 0:
       case 1:
         burst(
-          ((i ? 150 : 140) + level * 10) *
-            (this.path?.key === "voice" ? 1.35 : 1),
-          1.55 + 0.55 * level,
+          this.voiceRadius(s, i, level),
+          (1.55 + 0.55 * level) * (fizzy ? 1.5 : 1),
           i ? "しょっ！" : "あははは！",
         );
         break;
@@ -355,6 +359,8 @@ export class Chi {
       }
       case 5:
       case 9:
+        if (i === 5 && level >= 2 && s.upgrades[laugh] >= 2)
+          burst(150, 4 + level, "あはは！", at);
         if (i === 9) heal(4 + level * 2);
         for (const g of s.guests)
           if (
