@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
-import { staffUnlocked, restore, unlockAfter } from "./ledger";
+import { playableHeroes, staffUnlocked, restore, unlockAfter } from "./ledger";
 import {
   looks,
   readLook,
@@ -476,4 +476,12 @@ it("centers one large mobile result at a time and retains both desktop results",
   s.time = 9.21;
   render(365, 790);
   expect(panels).toHaveLength(0);
+});
+
+it("keeps Nana and Rio records while pausing both characters", () => {
+  expect(playableHeroes).not.toContain("nana");
+  expect(playableHeroes).not.toContain("rio");
+  expect(playableHeroes).toEqual(expect.arrayContaining(["mura", "ping"]));
+  const bestKOs = { bar: { nana: 24, rio: 31 } };
+  expect(restore({ bestKOs }).bestKOs).toEqual(bestKOs);
 });
