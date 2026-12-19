@@ -114,7 +114,10 @@ import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
 import { SkillGuide } from "./SkillGuide";
-import { activeRecipes } from "./guideData";
+import { available,firstMinute,introKey,newPlayer,unlockNames,unlockStage } from "./onboarding";
+import {rankFromTips,rankHp,rankPower,maxRank,tipsPerRank} from "./growth";
+import {crew} from "./game";
+import { activeRecipes, skillGrowth } from "./guideData";
 import { ScrollHint } from "./ScrollHint";
 import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
@@ -124,7 +127,7 @@ const muneLooks = [
   ["plum", "紫シャツ＋サングラス", "Plum shirt + shades"],
 ] as const;
 const firstCrew = playableHeroes
-  .filter(id => !["manager", "kai", "tomo", "dj"].includes(id))
+  .filter(id => unlockStage(id)===1)
   .map(id => crewNames[id]);
 const rioLookKey = "lastcall.rio.look";
 const rioLooks = [["bare","帽子なし","No hat"],["cap","耳当て帽","Trapper hat"]] as const;
@@ -499,6 +502,7 @@ export default function Game({ en }: { en: boolean }) {
   const hint = (id: Goal) =>
     goals[id][en ? 3 : 2] + " " + record.mastery[id] + "/" + goals[id][1];
   const [hud, setHud] = useState({
+    moved:false,
     hard: false,
     seconds: 600,
     kills: 0,
@@ -551,7 +555,21 @@ export default function Game({ en }: { en: boolean }) {
       setUnsaved(true);
     }
   }, []);
-  const rank = Math.min(10, Math.floor(record.tips / 30));
+  const rank = rankFromTips(record.tips);
+  const [tutorial,setTutorial]=useState(false);
+  const [coaching,setCoaching]=useState(false);
+  const [firstLoss,setFirstLoss]=useState(false);
+  const firstRun=useRef(false);
+  const moved=useRef(false);
+  const [showEquipment,setShowEquipment]=useState(false);
+  const hintText=coaching ? firstMinute(duration-hud.seconds,hud.moved,hud.kills,hud.level,en) : "";
+  const nextItem=fittings.find((_,i)=>!(record.owned & (1<<i)));
+  const openEquipment=()=>{
+    game.current=null;
+    setShowEquipment(true);
+    setMode("title");
+    setShop(true);
+  };
   const playing = mode === "play";
   const menuOpen =
     !playing && mode !== "loot" && mode !== "loading" && mode !== "booking";
@@ -657,6 +675,11 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    const teach = !retry && tutorial && !hard && selected==="bar" && !demo() && !daily;
+    moved.current=false;
+    setFirstLoss(false);
+    setCoaching(teach);
+    setTutorial(false);
     shift.hard = hard && hardUnlocked(record.unlocked, selected) && !daily && !demo();
     shift.fuji.shorts = shorts;
     shift.equipStarter();
@@ -1205,6 +1228,11 @@ export default function Game({ en }: { en: boolean }) {
       }
       session.current = read();
       setRecord(session.current);
+      firstRun.current=newPlayer(session.current);
+      try {
+        if(localStorage.getItem(introKey))firstRun.current=false;
+      } catch { /* Fall back to the current session. */ }
+      setTutorial(firstRun.current);
     });
     return () => {
       events.forEach((event) =>
@@ -1359,6 +1387,7 @@ export default function Game({ en }: { en: boolean }) {
           const y =
             stick.current?.dy ?? held("s", "arrowdown") - held("w", "arrowup");
           if (g.mode === "play") {
+            if (x || y) moved.current=true;
             if (g.tomo) g.tomo.viewWidth = w / fieldZoom(w, h);
             while (acc >= 1 / 60) {
               if (service) g.time += 1 / 60;
@@ -1423,6 +1452,11 @@ export default function Game({ en }: { en: boolean }) {
                     : r.unlocked;
                 if (unlocked > r.unlocked) setNewStage(unlocked);
                 if (g.mode === "win" || g.mode === "lost") {
+                  if(firstRun.current){
+                    firstRun.current=false;
+                    setFirstLoss(g.mode==="lost");
+                    try {localStorage.setItem(introKey,"1")} catch { /* Session only. */ }
+                  }
                   const { revenue, clears, unlocks } = settle(
                     r,
                     g.revenue,
@@ -1472,6 +1506,7 @@ export default function Game({ en }: { en: boolean }) {
             if (now >= next || g.mode !== "play") {
               next = now + 65;
               setHud({
+                moved:moved.current,
                 hard: g.hard,
                 seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
@@ -1652,6 +1687,45 @@ export default function Game({ en }: { en: boolean }) {
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
                 <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("キャラ別の技・組み合わせ", "Crew skills and combos")}<span>▶</span></button>
+                <details className={css.facilities} open={showEquipment} onToggle={e=>setShowEquipment(e.currentTarget.open)}>
+                  <summary>{t("店舗設備","Equipment")}　·　{balance(record)} TIPS　/　RANK {rank}</summary>
+                  <p>{t("営業終了時に15 KOごと、30秒ごとに各1 TIPS。クリアでさらに40 TIPS。購入した設備は次の営業からずっと有効。","Earn 1 tip per 15 KOs and per 30 seconds, plus 40 per clear. Purchases apply permanently from your next shift.")}</p>
+                  <p>{t("累計","Total ")} {record.tips} TIPS　·　HP +{rankHp(rank)}　{t("攻撃力","Power")} +{Math.round((rankPower(rank)-1)*100)}%</p>
+                  <p>{t("累計30 TIPSごとに最大HP＋5、攻撃力＋4%。使ってもRANKは下がりません。","Every 30 lifetime tips adds 5 max HP and 4% power. Spending keeps your rank.")}</p>
+                  <strong>{rank===maxRank?"MAX RANK":t("次のRANKまであと","Next rank in ")+((rank+1)*tipsPerRank-record.tips)+" TIPS"}</strong>
+                {fittings.map((f, i) => {
+                  const installed = !!(record.owned & (1 << i));
+                  const toggle = installed && 1 << i === equipment.vip;
+                  return (
+                    <button
+                      key={f.en}
+                      aria-pressed={toggle ? !record.vipOff : undefined}
+                      disabled={
+                        !toggle && (installed || balance(record) < f.price)
+                      }
+                      onClick={() =>
+                        save(
+                          toggle
+                            ? { ...record, vipOff: !record.vipOff }
+                            : buy(record, i),
+                        )
+                      }
+                    >
+                      <strong>{t(f.ja, f.en)}</strong>
+                      <span>
+                        {toggle
+                          ? record.vipOff
+                            ? "OFF"
+                            : "ON"
+                          : installed
+                            ? t("導入済", "INSTALLED")
+                            : f.price + " TIPS"}
+                      </span>
+                      <small>{f.detail[+en]}</small>
+                    </button>
+                  );
+                })}
+                </details>
                 <GuestBook
                   en={en}
                   record={record}
@@ -1834,47 +1908,6 @@ export default function Game({ en }: { en: boolean }) {
                     )}
                   </p>
                 )}
-                <h3>
-                  {t("店舗設備", "Equipment")}　·　{balance(record)} TIPS
-                </h3>
-                <p>
-                  {t(
-                    "購入した設備は次の営業から有効。累計ランクは下がりません。",
-                    "Permanent upgrades apply next shift. Spending keeps your rank.",
-                  )}
-                </p>
-                {fittings.map((f, i) => {
-                  const installed = !!(record.owned & (1 << i));
-                  const toggle = installed && 1 << i === equipment.vip;
-                  return (
-                    <button
-                      key={f.en}
-                      aria-pressed={toggle ? !record.vipOff : undefined}
-                      disabled={
-                        !toggle && (installed || balance(record) < f.price)
-                      }
-                      onClick={() =>
-                        save(
-                          toggle
-                            ? { ...record, vipOff: !record.vipOff }
-                            : buy(record, i),
-                        )
-                      }
-                    >
-                      <strong>{t(f.ja, f.en)}</strong>
-                      <span>
-                        {toggle
-                          ? record.vipOff
-                            ? "OFF"
-                            : "ON"
-                          : installed
-                            ? t("導入済", "INSTALLED")
-                            : f.price + " TIPS"}
-                      </span>
-                      <small>{f.detail[+en]}</small>
-                    </button>
-                  );
-                })}
                 <p>
                   {t("延長営業の最長記録", "Best overtime")}　
                   {clock(record.overtimeBest ?? 0)}
@@ -1913,6 +1946,7 @@ export default function Game({ en }: { en: boolean }) {
                 <button
                   className={css.back}
                   onClick={() => {
+                    setShowEquipment(false);
                     setShop(false);
                     setPreviewBook(false);
                     setNewGuests(0);
@@ -1929,6 +1963,9 @@ export default function Game({ en }: { en: boolean }) {
               bestKOs={record.bestKOs}
               selected={venue}
               chooseCrew={crewUnlocked}
+              unlocks={unlockNames(releasedStages.indexOf(venue)+1,record,en)}
+              tutorial={tutorial}
+              setTutorial={setTutorial}
               hard={hard}
               onHard={setHard}
               onSelect={stage => {
@@ -1952,9 +1989,7 @@ export default function Game({ en }: { en: boolean }) {
                     aria-label={t("キャラ選択", "Character")}
                   >
                     {playableHeroes
-                      .filter((id) => id !== "tomo" || tomoUnlocked(record))
-                      .filter((id) => id !== "kai" || kaiUnlocked(record))
-                      .filter((id) => id !== "dj" || djUnlocked(record))
+                      .filter(id=>available(id,record))
                       .map((id) => (
                         <button
                           key={id}
@@ -1993,11 +2028,13 @@ export default function Game({ en }: { en: boolean }) {
                         </button>
                       ))}
                   </div>
-                  <p aria-live="polite">
-                    <strong>★ {menu[startingSkill[hero]][+en]} Lv.1</strong>
-                    {"　"}
-                    {traitDescription(crewNames[hero])}　BEST KO {record.bestKOs?.[venue]?.[hero] ?? 0}
-                  </p>
+                  <p>{traitDescription(crewNames[hero])}　BEST KO {record.bestKOs?.[venue]?.[hero] ?? 0}</p>
+                  {[2,3].map(stage=>{
+                    const names=unlockNames(stage,record,en);
+                    return names && <div key={stage} className={css.unlockNotice}>
+                      <strong>{labels[stage-1][+en]}{t("クリアで解放"," · Clear to unlock")}</strong> {names}
+                    </div>
+                  })}
                 </>
               ) : (
                 <>
@@ -2206,6 +2243,11 @@ export default function Game({ en }: { en: boolean }) {
               )}
             </div>
               {choosing && (
+                <div className={css.crewDock}>
+                <div className={css.selectedStats} aria-live="polite">
+                  <strong>{crewNames[hero]}</strong> ★ {menu[startingSkill[hero]][+en]}
+                  <small>HP {crew[hero].hp+rankHp(rank)}　{t("移動","SPD")} {crew[hero].speed}　{t("基礎攻撃","ATK")} {crew[hero].power}</small>
+                </div>
                 <div className={css.confirmCrew}>
                   <button onClick={() => setSelection("stage")}>
                     {t("戻る", "BACK")}
@@ -2215,6 +2257,7 @@ export default function Game({ en }: { en: boolean }) {
                     ▶ {crewNames[hero]}
                     {t("で開始", " · START")}
                   </button>
+                </div>
                 </div>
               )}
             </div>
@@ -2281,6 +2324,10 @@ export default function Game({ en }: { en: boolean }) {
               if (stick.current?.id === e.pointerId) stick.current = null;
             }}
           />
+          {playing && hintText && <aside className={css.coach}>
+            <span aria-live="polite">{hintText}</span>
+            <button aria-label={t("遊び方を非表示","Dismiss tips")} onClick={()=>setCoaching(false)}>×</button>
+          </aside>}
           <div className={css.xp}>
             LV {hud.level}
             {hud.drinks > 0 && <span>🍺×{hud.drinks}</span>}
@@ -2374,6 +2421,13 @@ export default function Game({ en }: { en: boolean }) {
                         ? "CLOSED!"
                         : "GAME OVER"}
                 </h2>
+                {mode==="pick" && coaching && s.level===2 && !s.paths &&
+                  <p className={css.lesson}>{t("宝石でレベルアップ！ 時間は止まっています。技を1つ選んで再開しよう。","Level up! The clock is paused. Pick one upgrade to continue.")}</p>}
+                {mode==="lost" && firstLoss && <section className={css.lesson}>
+                  <strong>{t("初営業おつかれさま！","First shift complete!")}　+{s.tips} TIPS</strong>
+                  <p>{s.level===1?t("次は客を倒したら宝石に近づいて、最初のレベルアップを狙おう。","Move near the gems after a KO to reach level 2."):t("次はポーズ中の技図鑑で、手持ちの技と組み合わせられる技を探そう。","Pause and check the guide for combos with your current skills.")}</p>
+                  {nextItem && <button className={css.guideLink} onClick={openEquipment}>{t(nextItem.ja,nextItem.en)} · {balance(record)>=nextItem.price?t("購入可能","Affordable"):t("あと","Need ")+(nextItem.price-balance(record))+" TIPS"} ▶</button>}
+                </section>}
                 {s.rioPath && <p>{s.rioPath.name[+en]}　{s.rioPath.effect[+en]}</p>}
                 {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
                 {s.chiPath && <p>{s.chiPath.name[+en]}　{s.chiPath.effect[+en]}</p>}
@@ -2502,6 +2556,7 @@ export default function Game({ en }: { en: boolean }) {
                       {s.choices.map((id, i) => {
                         const nextLevel =
                           s.upgrades[id] + (id === s.rareChoice ? 2 : 1);
+                        const delta = skillGrowth(id,s.upgrades[id],nextLevel,en);
                         const needed =
                           s.target && remaining(s.target, s.upgrades, id);
                         const complete = finishes(
@@ -2561,11 +2616,7 @@ export default function Game({ en }: { en: boolean }) {
                                   ? t("上裸になる", "Shirt off")
                                   : t("タンクトップ 66", "Tank top 66")
                                 : menu[id][en ? 1 : 0]}{" "}
-                              {id === 8
-                                ? ""
-                                : "Lv." +
-                                  (s.upgrades[id] +
-                                    (id === s.rareChoice ? 2 : 1))}
+                              {id!==8 && (s.upgrades[id]?"Lv."+s.upgrades[id]+" → ":"NEW ")+"Lv."+nextLevel+(nextLevel===caps[id]?" MAX":"")}
                             </strong>
                             <small>
                               {s.staffPath?.key === "rush" &&
@@ -2633,6 +2684,8 @@ export default function Game({ en }: { en: boolean }) {
                                                         )
                                                       : menu[id][en ? 3 : 2]}
                             </small>
+                            {id===8 ? <b className={css.growth}>HP {s.hp} → {Math.min(s.maxHp,s.hp+35)}</b> :
+                              delta && <b className={css.growth}>{t("基本値　","Base · ")}{delta}</b>}
                             {id === s.rareChoice && (
                               <b className={css.recipe}>
                                 ✦ {t("レア強化  Lv.＋2", "RARE  LV. +2")}

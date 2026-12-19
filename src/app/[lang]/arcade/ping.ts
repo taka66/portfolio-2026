@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import { HouseCat, houseCat, releaseAt } from "./pingCat";
 import { Rivalry, rivalry } from "./rivalry";
 import type { Guest, Point, Shift } from "./game";
@@ -12,7 +13,7 @@ export const homeMenu = [
   ["とっておきの器", "Porcelain wall", "和皿を飾った棚で敵の進路と飛び道具を防ぐ。強化で長持ち", "Display Japanese plates to block guests and shots. Upgrades last longer."],
   ["一杯ずつ、丁寧に", "Slow pour", "コーヒーの香りで近くの客が一度立ち止まる。強化で範囲と時間アップ", "The aroma stops each nearby guest once. Upgrades increase radius and duration."],
 ] as const;
-const rotation = [
+export const rotation = [
   [traps, 5], [boar, 7], [tanuki, 8], [meal, 21],
   [friends, 10], [couple, 10], [quarrel, 10], [ito, 15],
   [pin, 8], [wedding, 18], [dishShelf, 14], [pourOver, 12],
@@ -402,7 +403,7 @@ export class Ping {
       if (!target) continue;
       const social =
         skill >= friends && skill <= quarrel && this.path?.id === friends;
-      this.ready.set(skill, t + (delay - level + 1) * (social ? 0.7 : 1));
+      this.ready.set(skill, t + personalSkill.pingDelay(delay,level) * (social ? 0.7 : 1));
       this.next = t + 1.35;
       this.action = {
         skill,

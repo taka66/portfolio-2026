@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import { Levitation } from "./levitation";
 import { beat, takes, performer, stageAt, type Stage } from "./musicVideo";
 import { lemon, fizz, wine } from "./specials";
@@ -245,7 +246,7 @@ export class MuneSkills {
       this.pulses.push({
         ...performer(stage, side),
         start: t,
-        radius: 145 + 25 * level,
+        radius: personalSkill.shoot(level),
         loud,
         band: true,
         gain: 1 + Math.min(5, this.framed) * 0.2,
@@ -273,8 +274,8 @@ export class MuneSkills {
   tick(s: Shift, dt: number) {
     const { p, time: t, upgrades: u, guests } = s;
     if (this.pot && t >= this.pot.end) this.pot = undefined;
-    if (u[chai] && t >= this.nextBrew && guests.some(g => g.hp > 0 && g.kind !== 4 && Math.hypot(g.x - p.x, g.y - p.y) <= 160 + u[chai] * 40)) {
-      this.pot = { x: p.x, y: p.y, start: t, end: t + 3 + u[chai], radius: 160 + u[chai] * 40 };
+    if (u[chai] && t >= this.nextBrew && guests.some(g => g.hp > 0 && g.kind !== 4 && Math.hypot(g.x - p.x, g.y - p.y) <= personalSkill.chai(u[chai]))) {
+      this.pot = { x: p.x, y: p.y, start: t, end: t + 3 + u[chai], radius: personalSkill.chai(u[chai]) };
       this.nextBrew = t + 13;
       s.sound("stir");
       s.fx(p, 30, "#ffcc80", "CHAI", 0.7);
@@ -282,7 +283,7 @@ export class MuneSkills {
     this.levitation.tick(s, u[levitate], muneSource + 5);
     if (u[mv]) this.shoot(s, u[mv]);
     if (!u[riff] && !u[stir] && !this.pulses.length) return;
-    const reach = 98 + u[riff] * 22;
+    const reach = personalSkill.riff(u[riff]);
     if (
       !this.levitation.active(t) &&
       t - this.start >= 0.84 &&
@@ -311,7 +312,7 @@ export class MuneSkills {
           x: nearest.x,
           y: nearest.y,
           start: t,
-          radius: 52 + 12 * u[stir],
+          radius: personalSkill.stir(u[stir]),
           tick: 0,
         };
         s.sound("stir");

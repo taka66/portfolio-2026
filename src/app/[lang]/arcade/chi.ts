@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import type { Guest, Point, Shift } from "./game";
 import { houseCat } from "./pingCat";
 
@@ -136,7 +137,7 @@ export const chiFrames = [
   [28],
   [29],
 ];
-const cooldown = [3, 4, 4, 5, 6, 9, 19, 14, 10, 14];
+export const cooldown = [3, 4, 4, 5, 6, 9, 19, 14, 10, 14];
 const duration = [
   0.72, 0.58, 0.62, 0.64, 0.82, 1, 1.65, 2.3, 1, 1.1, 0.75, 0.65, 1.25, 1, 1,
 ];
@@ -243,8 +244,7 @@ export class Chi {
           this.cursor = (i + 1) % chiMenu.length;
           this.ready[i] =
             t +
-            cooldown[i] *
-              (1 - 0.12 * (level - 1)) *
+            personalSkill.chiDelay(cooldown[i],level) *
               (i === 6 && this.path?.key === "party" ? 0.6 : 1);
           break;
         }

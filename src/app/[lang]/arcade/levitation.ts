@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import type { Shift } from "./game";
 
 const rise = 0.84,
@@ -35,7 +36,7 @@ export class Levitation {
       this.pulses++;
       if (this.pulses === 1) s.sound("bass");
       for (const g of s.guests)
-        if (g.hp > 0) s.damage(g, s.power * (0.15 + 0.1 * level), source);
+        if (g.hp > 0) s.damage(g, s.power * personalSkill.levitate(level), source);
     }
   }
   pose(t: number) {

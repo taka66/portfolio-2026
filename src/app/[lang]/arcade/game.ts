@@ -1,3 +1,4 @@
+import { personalSkill, baseSkill, rankHp, rankPower } from "./growth";
 import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, speedTier, vipPrice } from "@/lib/arcadeBonus";
 import { Rio, rioMenu, rioPaths, rioRiff, leadVoice, oddMeter, feedback, singBack, waterBreak } from "./rio";
 import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
@@ -940,7 +941,7 @@ export class Shift {
     this.upgrades[skill] = Math.max(1, this.upgrades[skill]);
   }
   get maxHp() {
-    return this.hero.hp + this.rank * 5;
+    return this.hero.hp + rankHp(this.rank);
   }
   get power() {
     return (
@@ -959,8 +960,8 @@ export class Shift {
       (this.spotlight.active && !this.isStaff && !this.isDj ? 1.35 : 1) *
       (this.floor.bonus.has(2) ? 1.15 : 1) *
       (1 + 0.2 * this.upgrades[shirt] + 0.25 * this.upgrades[round]) *
-      (1 + this.upgrades[2] * 0.35) *
-      (1 + 0.04 * this.rank) *
+      baseSkill.power(this.upgrades[2]) *
+      rankPower(this.rank) *
       (1 + 0.05 * this.vault.bonus)
     );
   }
@@ -1771,7 +1772,7 @@ export class Shift {
         (this.time < (this.kai?.slowed ?? this.tomo?.slowed ?? 0) ? 0.45 : 1) *
         (this.isDj && this.time < this.spotlight.rest ? 0.78 : 1) *
         (this.time < this.encore.slow ? 0.28 : 1) *
-        (this.hero.speed * (1 + 0.08 * u[shirt]) * (1 + 0.12 * u[6]) * dt)) /
+        (this.hero.speed * (1 + 0.08 * u[shirt]) * baseSkill.speed(u[6]) * dt)) /
       Math.max(1, Math.hypot(x, y));
     const sway = (this.isRio ? this.rio.sway(this) : 0) + (this.time < this.tomoPlayer.intoxicatedUntil ? .54*Math.sin(this.time*5) : 0) +
       (this.time < this.traits.until
@@ -2074,7 +2075,7 @@ export class Shift {
             (invited.has(a) ? a.hp - b.hp : 0),
         );
       }
-      const count = 1 + u[0] + (this.fever ? 1 : 0);
+      const count = baseSkill.volley(u[0]) + (this.fever ? 1 : 0);
       this.volleys++;
       if (this.isKawa && this.volleys % 7 === 0) this.kawa.sip(this);
       if (this.isDj && this.volleys % 4 === 0 && !this.cap) {
@@ -2107,7 +2108,7 @@ export class Shift {
         const g = locked ?? targets[i % targets.length],
           a = Math.atan2(g.y - p.y, g.x - p.x);
         if (basic === "pellet") {
-          const pellets = 2 + Math.max(1, u[rifle]);
+          const pellets = personalSkill.pellets(u[rifle]);
           for (let j = 0; j < pellets; j++) {
             const offset = j === 0 ? 0 : Math.ceil(j / 2) * (j % 2 ? 0.15 : -0.15);
             this.shots.push({
@@ -2138,7 +2139,7 @@ export class Shift {
         (this.floor.percent >= 10 ? 0.92 : 1) *
         (this.floor.bonus.has(0) ? 0.9 : 1) *
         0.92 *
-        0.85 ** u[1] *
+        baseSkill.interval(u[1]) *
         (this.night.beats ? 0.72 : 1) *
         (this.fever ? 0.76 : 1) *
         (this.lastRound ? 0.65 : 1);
@@ -2152,7 +2153,7 @@ export class Shift {
       for (const g of this.guests)
         if (dist(p, g) < radius)
           this.damage(g, this.power * (1 + u[5] * 0.45), 5);
-      this.bell = 5 - u[5] * 0.5;
+      this.bell = baseSkill.bell(u[5]);
     }
     this.spinCap(dt);
     this.tomoDuel?.tick(this);
@@ -2286,7 +2287,7 @@ export class Shift {
         }
       }
       if (u[3] && (b.source === undefined || b.pellet === 1)) {
-        const r = (30 + u[3] * 14) * (this.floor.bonus.has(1) ? 1.35 : 1);
+        const r = baseSkill.splash(u[3]) * (this.floor.bonus.has(1) ? 1.35 : 1);
         if (!b.star) this.specials.pop(this, b, r);
         this.fx(b, r, "#38ffc4", "", 0.22);
         for (const g of this.guests)
@@ -2472,7 +2473,7 @@ export class Shift {
         return false;
       }
       if (
-        d < 138 + u[7] * 42 + (this.floor.bonus.has(3) ? 60 : 0) ||
+        d < baseSkill.pickup(u[7]) + (this.floor.bonus.has(3) ? 60 : 0) ||
         this.fever ||
         this.night.beats ||
         this.vault.magnet ||

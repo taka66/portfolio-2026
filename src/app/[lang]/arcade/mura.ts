@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import type { Guest, Point, Shift } from "./game";
 import { wedding } from "./pingIds";
 
@@ -295,7 +296,7 @@ export class Mura {
           s,
           s.p,
           106 * range,
-          0.7 + 0.35 * level,
+          personalSkill.wine(level),
           this.tipsy(s) ? "乾杯や！" : "Cheers!",
           red,
           source,
@@ -307,7 +308,7 @@ export class Mura {
           s,
           s.p,
           154 * range,
-          1.4 + 0.6 * level,
+          personalSkill.sake(level),
           this.tipsy(s) ? "もう一合や！" : "More sake!",
           mint,
           source,

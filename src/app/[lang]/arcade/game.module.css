@@ -1609,6 +1609,26 @@
     gap: 8px 3vw;
   }
 }
+@media (min-width: 641px), (orientation: landscape) {
+  .crewScreen .roster:has([data-hero]) {
+    display: grid;
+    width: min(100%, 920px);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px 8px;
+  }
+  .crewScreen .roster:has([data-hero]) button {
+    width: 100%;
+    min-width: 0;
+    font-size: clamp(13px, 2.6vw, 20px);
+    padding: 2px 0 5px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .crewScreen .selectCrew { padding-top: 14px; gap: 10px; }
+  .crewScreen .selectCrew h1 { margin-bottom: 4px; }
+  .crewScreen .roster:has([data-hero]) { max-width: 520px; }
+  .crewScreen .confirmCrew button { font-size: 14px; padding: 8px 12px; }
+}
 
 .difficulty {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;max-width:95%;text-align:center}
 .difficulty button {padding:6px 16px;border:2px solid #877393;color:white;background:#170f29;font:20px var(--score)}
@@ -1843,7 +1863,7 @@
     padding: 9px 6px;
   }
   .selectCrew:has(.stages) {
-    padding-top: 44px;
+    padding-top: 12px;
   }
 }
 @media (max-width: 420px) {
@@ -1866,5 +1886,132 @@
   }
   .sheet .choices button {
     min-width: 0;
+  }
+}
+.coach {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 var(--edge);
+  background: #201537;
+  color: #fef3cf;
+  border-top: 1px solid #655079;
+  font: 14px/1.4 var(--hum);
+}
+.coach button {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  color: var(--mint);
+  font-size: 22px;
+}
+.selectCrew .unlockNotice,
+.teachToggle,
+.lesson,
+.facilities {
+  background: #1c122fee;
+  border: 1px solid #594168;
+  border-radius: 8px;
+  color: #f5eafb;
+  padding: 10px 14px;
+  font: 14px/1.5 var(--hum);
+  text-align: left;
+}
+.selectCrew .unlockNotice,
+.teachToggle {
+  width: min(100%, 520px);
+  overflow-wrap: anywhere;
+}
+.unlockNotice strong,
+.lesson strong,
+.selectedStats strong {
+  color: #ffda80;
+  margin-right: 6px;
+}
+.teachToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  margin-bottom: auto;
+}
+.teachToggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mint);
+  flex: none;
+}
+.lesson {
+  margin: 10px auto;
+  max-width: 480px;
+}
+.lesson .guideLink {
+  display: block;
+  min-height: 42px;
+  width: 100%;
+  margin: 0;
+}
+.facilities {
+  margin-block: 10px;
+  padding: 0 12px;
+}
+.facilities summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 12px 0;
+}
+.facilities[open] {
+  padding-bottom: 10px;
+}
+.facilities strong {
+  color: #ffda80;
+}
+.crewDock {
+  background: #120c24;
+  flex: none;
+  border-top: 1px solid #705979;
+}
+.selectedStats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font: 14px/1.5 var(--hum);
+  padding: 6px 8px 0;
+}
+.selectedStats small {
+  color: var(--mint);
+  font-size: 13px;
+}
+.crewDock .confirmCrew {
+  border: 0;
+}
+.choices b.growth {
+  grid-column: 1 / -1;
+  display: block;
+  color: var(--mint);
+  font: bold 13px/1.5 var(--hum);
+}
+@media (max-height: 500px) {
+  .coach {
+    font-size: 12px;
+  }
+  .coach button {
+    height: 32px;
+  }
+  .crewDock .confirmCrew {
+    padding-block: 3px max(6px, env(safe-area-inset-bottom));
+  }
+  .crewDock .confirmCrew button {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .selectedStats {
+    font-size: 13px;
+    padding-top: 3px;
   }
 }

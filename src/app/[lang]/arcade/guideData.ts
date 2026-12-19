@@ -1,3 +1,8 @@
+import { growth, personalSkill } from "./growth";
+import { riff, stir, vintage, mv, chai, levitate } from "./mune";
+import { rotation, rifle } from "./ping";
+import { vintageWine, bottomlessSake } from "./mura";
+import { cooldown, laugh } from "./chi";
 import type { Hero } from "@/lib/sales";
 import {
   canEquip,
@@ -44,3 +49,58 @@ const attainable = new Set(
 export const activeRecipes = recipes
   .map((recipe, index) => ({ recipe, index }))
   .filter(({ recipe }) => attainable.has(recipe));
+
+export function skillGrowth(id: number, from: number, to: number, en: boolean) {
+  if (from >= to) return null;
+  if (id < 8) return growth(id, from, to, en);
+  const display = (
+    ja: string,
+    eng: string,
+    value: (level: number) => number,
+    unit = "",
+  ) => {
+    const format = (n: number) =>
+      n ? Number(value(n).toFixed(2)) + unit : "—";
+    return (
+      (en ? eng : ja) + " " + (from ? format(from) + " → " : "") + format(to)
+    );
+  };
+  const seconds = en ? "s" : "秒";
+  switch (id) {
+    case riff:
+      return display("射程", "Reach", personalSkill.riff);
+    case stir:
+      return display("竜巻半径", "Radius", personalSkill.stir);
+    case vintage:
+      return display("走行時間", "Drive", personalSkill.drive, seconds);
+    case mv:
+      return display("音波半径", "Radius", personalSkill.shoot);
+    case chai:
+      return display("香りの半径", "Radius", personalSkill.chai);
+    case rifle:
+      return display("散弾数", "Pellets", personalSkill.pellets);
+    case levitate:
+      return display("一撃の倍率", "Hit", personalSkill.levitate, "×");
+    case vintageWine:
+      return display("威力倍率", "Power", personalSkill.wine, "×");
+    case bottomlessSake:
+      return display("威力倍率", "Power", personalSkill.sake, "×");
+  }
+  const ping = rotation.find(([skill]) => skill === id);
+  if (ping)
+    return display(
+      "再使用",
+      "Cooldown",
+      (n) => personalSkill.pingDelay(ping[1], n),
+      seconds,
+    );
+  const chi = cooldown[id - laugh];
+  if (chi)
+    return display(
+      "再使用",
+      "Cooldown",
+      (n) => personalSkill.chiDelay(chi, n),
+      seconds,
+    );
+  return null;
+}

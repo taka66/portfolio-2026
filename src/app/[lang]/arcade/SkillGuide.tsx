@@ -3,7 +3,7 @@ import { crewNames, heroes, type Hero } from "@/lib/sales";
 import { pathsByHero, menu, caps, startingSkill } from "./game";
 import { playableHeroes } from "./ledger";
 import { drunkMoves } from "./chi";
-import { conditions, skillGuide } from "./guideData";
+import { conditions, skillGuide, skillGrowth } from "./guideData";
 import { SkillIcon } from "./SkillIcon";
 import { ScrollHint } from "./ScrollHint";
 import css from "./skillGuide.module.css";
@@ -173,35 +173,55 @@ export function SkillGuide({ initial, en, describe, close, current }: Props) {
         ) : (
           <>
             <ul>
-              {(page === 0 ? data.personal : data.shared).map((id) => (
-                <li key={id} className={css.skill}>
-                  <SkillIcon id={id} level={levels?.[id] || 1} />
-                  <div>
-                    <div className={css.label}>
-                      <strong>{menu[id][lang]}</strong>
-                      {startingSkill[hero] === id && (
-                        <em>{en ? "START" : "初期技"}</em>
-                      )}
-                      {Number.isFinite(caps[id]) && (
+              {(page === 0 ? data.personal : data.shared).map((id) => {
+                const delta = skillGrowth(
+                  id,
+                  levels?.[id] ?? (id < 8 ? 0 : 1),
+                  levels ? levels[id] + 1 : caps[id],
+                  en,
+                );
+                return (
+                  <li key={id} className={css.skill}>
+                    <SkillIcon id={id} level={levels?.[id] || 1} />
+                    <div>
+                      <div className={css.label}>
+                        <strong>{menu[id][lang]}</strong>
+                        {startingSkill[hero] === id && (
+                          <em>{en ? "START" : "初期技"}</em>
+                        )}
+                        {Number.isFinite(caps[id]) && (
+                          <small>
+                            {levels ? "Lv." + levels[id] + "/" : "MAX "}
+                            {caps[id]}
+                          </small>
+                        )}
+                      </div>
+                      <p>
+                        {id === 0 && hero !== "manager"
+                          ? en
+                            ? "Add one shot to each basic attack."
+                            : "通常攻撃の同時発射数が1つ増える。"
+                          : menu[id][lang + 2]}
+                      </p>
+                      {delta && (levels?.[id] ?? 0) < caps[id] && (
                         <small>
-                          {levels ? "Lv." + levels[id] + "/" : "MAX "}
-                          {caps[id]}
+                          {levels
+                            ? en
+                              ? "Base · "
+                              : "基本値　"
+                            : id < 8
+                              ? "Lv.0 → MAX · "
+                              : "Lv.1 → MAX · "}
+                          {delta}
                         </small>
                       )}
+                      {conditions.has(id) && (
+                        <small>{conditions.get(id)?.[lang]}</small>
+                      )}
                     </div>
-                    <p>
-                      {id === 0 && hero !== "manager"
-                        ? en
-                          ? "Add one shot to each basic attack."
-                          : "通常攻撃の同時発射数が1つ増える。"
-                        : menu[id][lang + 2]}
-                    </p>
-                    {conditions.has(id) && (
-                      <small>{conditions.get(id)?.[lang]}</small>
-                    )}
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
             {!page && hero === "chi" && (
               <>

@@ -1,3 +1,4 @@
+import { personalSkill } from "./growth";
 import { pixelItem } from "./itemArt";
 import type { Guest, Point, Shift } from "./game";
 
@@ -38,7 +39,7 @@ export class VintageCar {
       this.heading = undefined;
       if (s.mune.path?.key === "garage")
         s.mune.transform(s.mune.path.id, s.time);
-      this.end = s.time + 3 + 0.5 * level;
+      this.end = s.time + personalSkill.drive(level);
       this.nextRide = s.time + 14 - this.mods;
       this.nextPuff = s.time + 0.25;
       // One roll per outing, independent of frame rate or steering.
