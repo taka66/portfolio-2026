@@ -1,3 +1,4 @@
+import { causes } from "./combat";
 import { clamp, W } from "./field";
 import type { Point, Shift } from "./game";
 
@@ -55,7 +56,7 @@ export class Riverside {
     this.nextBurn = t + 0.8;
     for (const g of s.guests)
       if (g.hp > 0 && inFire(g)) s.damage(g, 24, source);
-    return !s.hurt && !s.encore.cut && inFire(p) && s.takeHit(6, 0.55, 0.08);
+    return !s.hurt && !s.encore.cut && inFire(p) && s.takeHit(6, 0.55, 0.08, causes.fire);
   }
 }
 

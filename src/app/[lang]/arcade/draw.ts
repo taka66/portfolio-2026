@@ -67,7 +67,7 @@ import { arcadeFace } from "./arcadeFonts";
 import { drawChest } from "./vault";
 import { bartender, drawFeedback } from "./counter";
 import { extraSkins } from "./guests";
-import { drawRegular, regularSize } from "./regulars";
+import { telegraph, drawRegular, regularSize } from "./regulars";
 import { guestFrame, roles } from "./guests";
 import { jersey } from "./walk";
 import { drawPatron, drawDrinkers } from "./izakaya";
@@ -216,6 +216,7 @@ export function draw(
   beats = 0,
   watchDj = false,
   viewport: { width: number; height: number } = c.canvas,
+  light = false,
 ) {
   const { images } = artSet;
   const p = s.p;
@@ -443,7 +444,9 @@ export function draw(
     circle(h.x, h.y, (h.r * h.age) / 1.1, "#ff1856", 3);
     text("!", h.x, h.y + 7, "#fff", 22);
   }
+  const outside = (x:number,y:number,r:number) => x+r<left || x-r>left+vw || y+r<top || y-r>top+vh;
   for (const g of s.drops) {
+    if (outside(g.x,g.y,20)) continue;
     (g.value > 1 ? bigGem : gem)(
       c,
       g.x,
@@ -698,6 +701,7 @@ export function draw(
     if (line) text(line, v.x, v.y - 52, gold, 14);
   }
   for (const g of s.guests) {
+    if (!g.special && g.kind !== 4 && outside(g.x,g.y,100)) continue;
     if (g.lucky && g.hp > 0) {
       const { tier, until } = g.lucky;
       const color = ["#ffce50", "#ff9e34", "#fff4a1"][tier];
@@ -798,6 +802,12 @@ export function draw(
     if (g.special && g.role !== undefined) {
       const y = g.y - size * 0.64;
       const x = clamp(g.x, left + 65, left + vw - 65);
+      if (s.entering(g)) {
+        const img = artSet[g.special.type], cell = img.width/4;
+        rect(x-65,y-36,26,26,gold);
+        rect(x-63,y-34,22,22,ink);
+        c.drawImage(img,0,0,cell,cell*0.6,x-64,y-35,24,23);
+      }
       text("◆ " + roles[g.role][+en], x, y - 20, gold, 12, 128);
       rect(x - 29, y - 16, 58, 7, ink);
       rect(x - 28, y - 15, 56 * clamp(g.hp / g.max,0,1), 5, s.entering(g) ? mint : gold);
@@ -1130,15 +1140,20 @@ export function draw(
     c.restore();
   }
   if (s.tomo) drawTomoMoves(c,s,reduce);
+  c.save();
+  if (s.hazards.length || s.guests.some(g => g.special && g.special.action !== "walk"))
+    c.globalAlpha *= 0.64;
   drawSpecials(c, s.specials, props);
   drawInfusions(c, s, reduce);
   drawSuper(c, s, props, reduce);
+  c.restore();
   if (s.floor.club && artSet.karaokeGuests) drawKaraokeEvent(c, s, artSet.karaokeGuests, props, reduce);
   if (s.izakaya) drawIzakayaEvent(c, s, artSet.hoodie, reduce);
   else drawRelay(c, s, props, reduce);
   drawHappening(c, s, props, reduce, left, top, vw, vh);
   pour(c, s, props);
   for (const b of s.shots) {
+    if (outside(b.x,b.y,100)) continue;
     if (b.star) {
       c.save();
       c.translate(b.x, b.y);
@@ -1344,7 +1359,10 @@ export function draw(
         c.restore();
       }
   }
+  let numbers = light ? 10 : 36;
   for (const f of s.effects) {
+    if (outside(f.x,f.y,Math.max(105,f.r*1.5))) continue;
+    if (f.total && --numbers < 0) continue;
     const t = f.age / f.life;
     c.globalAlpha = 1 - t * t;
     if (f.accent === "bills" || f.accent === "champagne" || f.accent === "coins") {
@@ -1408,7 +1426,7 @@ export function draw(
     }
     if (f.r) {
       const radius = f.r * Math.sqrt(t);
-      const blocks = f.r >= 65 ? 24 : 12;
+      const blocks = light ? 5 : f.r >= 65 ? 24 : 12;
       for (let j = 0; j < blocks; j++) {
         const a = (j * Math.PI * 2) / blocks;
         const size = f.r >= 65 ? 6 : 4;
@@ -1434,7 +1452,7 @@ export function draw(
     }
     if (f.total) {
       const big = f.critical || f.total >= 80;
-      const pop = reduce ? 0 : Math.max(0, 1 - t * 3);
+      const pop = reduce || light ? 0 : Math.max(0, 1 - t * 3);
       if (big && pop > 0) {
         const reach = Math.round(6 + 16 * (1 - pop));
         for (const dir of [-1, 1]) {
@@ -1454,6 +1472,7 @@ export function draw(
       text(f.text, f.x, f.y - 25 - t * 34, f.color,
         f.text.includes("¥") ? 17 : f.life > 0.5 ? 26 : 15);
   }
+  c.globalAlpha = 1;
   if (s.isKawa && !s.kawa.remaining) {
     const k = s.kawa, scene = k.reconciliation;
     const pose = scene.pose(s.time);
@@ -1497,10 +1516,47 @@ export function draw(
   }
   for (const guest of s.guests) {
     if (!guest.special || guest.hp <= 0) continue;
-    for (const b of guest.special.shots) {
+    const r = guest.special;
+    if (!(r instanceof Owner) && r.action !== "walk") telegraph(c, guest, r, reduce);
+    for (const b of r.shots) {
       if (b.hit) continue;
-      circle(b.x, b.y, 17, "#490e2b", 4);
-      circle(b.x, b.y, 17, "#ff5b68", 2);
+      const radius = r.radius(b);
+      if (b.x < left || b.x > left+vw || b.y < top || b.y > top+vh) {
+        const dx = p.x-b.x, dy = p.y-b.y;
+        const vx = Math.cos(b.angle), vy = Math.sin(b.angle);
+        if (dx*vx + dy*vy > 0 && Math.abs(dx*vy - dy*vx) < radius + 36)
+          text("!", clamp(b.x,left+14,left+vw-14),clamp(b.y,top+62,top+vh-32),"#ff6378",20);
+        continue;
+      }
+      circle(b.x, b.y, radius, "#490e2b", 4);
+      circle(b.x, b.y, radius, "#ff5b68", 2);
+    }
+  }
+  const hit = s.lastDamage;
+  c.save();
+  c.translate(p.x,p.y+20);
+  c.scale(1,0.36);
+  circle(0,0,21,ink,6);
+  circle(0,0,21,inDanger ? gold : mint,2);
+  if (s.hurt > 0) {
+    c.beginPath();
+    c.arc(0,0,26,-Math.PI/2,Math.PI*(2*Math.min(1,s.hurt/(hit?.immunity || 1))-0.5));
+    c.strokeStyle = "#fff8c0";
+    c.lineWidth = 4;
+    c.stroke();
+  }
+  c.restore();
+  if (hit && s.time-hit.at < 0.58) {
+    text("−"+hit.amount+" HP",clamp(p.x,left+42,left+vw-42),Math.max(top+24,p.y-62),"#ff8394",15);
+    if (hit.angle !== undefined) {
+      c.beginPath();
+      c.arc(p.x,p.y,33,hit.angle-0.42,hit.angle+0.42);
+      c.strokeStyle=ink;
+      c.lineWidth=8;
+      c.stroke();
+      c.strokeStyle="#ff4764";
+      c.lineWidth=5;
+      c.stroke();
     }
   }
   // Keep the locator stable even during fever or a hit flash.
@@ -1756,7 +1812,10 @@ export function draw(
     c.restore();
     return;
   }
-  if (e.finish) text("K.O.!", vw / 2, vh * 0.55, gold, 64);
+  if (e.finish) {
+    const impact = reduce ? 0 : Math.max(0,e.finish-0.85);
+    text("K.O.!", vw / 2, vh * 0.55, gold, 64 + 48*impact);
+  }
   const boss = s.overtime?.boss ?? s.finale;
   if (s.overtime && (!boss || boss.hp <= 0) && n.until <= s.time) {
     text(

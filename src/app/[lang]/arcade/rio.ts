@@ -182,6 +182,7 @@ export class Rio {
       const id = rioRiff + i,
         lv = u[id];
       if (!lv || t < this.next[i]) continue;
+      s.cast(base + i);
       this.next[i] = t + [3, 4.5, 8, 10, 9][i];
       this.pose(s, id);
       const src = base + i;

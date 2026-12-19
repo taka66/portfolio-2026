@@ -95,6 +95,7 @@ export class DjSkills {
       wave(-1);
       this.rightAt = time + beat;
       this.danceUntil = time + 2 * beat;
+      s.cast(djSource + 0);
       this.nextSway = time + beat * (8 - u[sway]);
     }
     if (time >= this.rightAt) {
@@ -146,6 +147,7 @@ export class DjSkills {
           }
         }
         this.pulse = { ...p, r, age: 0 };
+        s.cast(djSource + 1);
         this.nextBass = time + 6.5 - level * 0.55;
         s.sound("bass");
         for (const g of near) {
@@ -180,6 +182,7 @@ export class DjSkills {
             hit: new Set(),
           });
         }
+        s.cast(djSource + 2);
         this.nextTickets = time + 3.4 - 0.32 * level;
         this.tossUntil = time + 0.24;
         s.sound("throw");

@@ -207,6 +207,7 @@ export class MuneSkills {
       this.stage = stageAt(s.p, t);
       this.transform(mv, t);
       this.bestShot = 0;
+      s.cast(muneSource + 3);
       this.nextShoot = t + 17 - level;
       s.fx(s.p, 60, "#ff5073", "● REC", 0.7);
     }
@@ -302,11 +303,13 @@ export class MuneSkills {
         this.start = t;
         this.action = 0;
         this.beats = 3;
+        s.cast(muneSource);
         this.nextRiff = t + 4.8 - 0.45 * u[riff];
       } else if (nearest && u[stir] && t >= this.nextStir) {
         this.start = t;
         this.action = 1;
         this.transform(stir, t);
+        s.cast(muneSource + 1);
         this.nextStir = t + 6.6 - 0.5 * u[stir];
         this.wind = {
           x: nearest.x,

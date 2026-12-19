@@ -36,6 +36,7 @@ export class Drinks {
   }
   transform(s: Shift) {
     this.show = 7;
+    s.cast(diva);
     this.nextShow = s.time + 24;
     this.nextStar = 0;
     s.fx(s.p, 100, "#ffda41", "SHOW TIME!", 0.95);
@@ -64,6 +65,7 @@ export class Drinks {
     if (u[tea] && time >= this.nextTea && s.hp < s.maxHp) {
       const gain = Math.min(4 + u[tea] * 3, s.maxHp - s.hp);
       s.hp += gain;
+      s.cast(tea);
       this.nextTea = time + 13;
       s.fx(p, 48, "#91ff8d", "+" + gain + " HP", 0.9, "tea");
       s.sound("xp");
@@ -87,6 +89,7 @@ export class Drinks {
         if (count === 2 + u[shot]) break;
       }
       if (count) {
+        s.cast(shot);
         this.nextShot = time + 2.4 - u[shot] * 0.24;
         s.sound("glass");
       }
@@ -110,6 +113,7 @@ export class Drinks {
       if (hit) {
         if (!echo) s.infusions.kick(s);
         if (!echo && u[2]) this.echo = time + 0.32;
+        s.cast(mule);
         if (!echo) this.nextKick = time + 5 - u[mule] * 0.55;
         s.fx(p, r, "#ff7131", "KICK!", 0.46, "kick");
         s.sound("pop");

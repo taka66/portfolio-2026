@@ -475,6 +475,9 @@ export class Mixer {
       this.note(440, 0.21, 0.045, "triangle", 0.06, 110);
     }
     if (id === "hit") this.note(310, 0.08, 0.052, "triangle", 0, 90);
+    if (id === "regularKO") {
+      [76, 83, 88].forEach((n,i)=>this.note(hz(n), 0.15, 0.045, "triangle", i*0.052));
+    }
     if (id === "glass") {
       const f = hz([72, 74, 76, 79, 81, 84, 86, 88][this.pitchStep]);
       this.note(f, 0.115, 0.046, "triangle");

@@ -287,6 +287,7 @@ export class Mura {
       )
         continue;
       this.next = t + 1.5 * pace;
+      s.cast(source);
       this.ready.set(skill, t + [3.6, 5, 8, 6, 17, 7][index] * pace);
       const range = this.path?.id === bottomlessSake ? 1.35 : 1;
       this.pose(s, skill);

@@ -194,6 +194,7 @@ export class Staff {
     ) {
       this.center = { ...s.p };
       this.raceStart = t;
+      s.cast(staffSource + 5);
       this.nextRace = t + 10;
       this.boats = Array.from({ length: lv }, () => ({ ...s.p, dir: 1 }));
       s.sound("engine");
@@ -238,6 +239,7 @@ export class Staff {
       const seen = new Set<Guest>(),
         target = this.nearest(s, s.p, seen, 300);
       if (!target) return;
+      s.cast(staffSource + 4);
       this.nextSilver = t + (t < this.rushUntil ? 1.8 : 3.6);
       this.reels.spin(t, this.silverHits === (t < this.rushUntil ? this.rushTarget : 7) - 1);
       this.silver = { ...s.p, target, seen, age: 0, remaining: 2 + 2 * lv };
@@ -370,6 +372,7 @@ export class Staff {
     ) {
       this.rideStart = t;
       this.rideEnd = t + 1.35 + level * 0.25;
+      s.cast(staffSource + 1);
       this.nextRide = t + 14 - level * 1.25;
       this.bumped.clear();
       s.sound("engine");
@@ -411,6 +414,7 @@ export class Staff {
         )
         .slice(0, 5 + u[toast] * 3);
       if (this.invited.length) {
+        s.cast(staffSource);
         this.nextRound = t + 5.4 - 0.5 * u[toast];
         this.cheersAt = t + 0.75;
         for (const g of this.invited)
@@ -460,6 +464,7 @@ export class Staff {
           age: 0,
           remaining: 2 + 2 * u[shaker],
         };
+        s.cast(staffSource + 2);
         this.nextToss = t + 4.2 - u[shaker] * 0.35;
         s.sound("throw");
       }

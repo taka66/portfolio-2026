@@ -1,3 +1,4 @@
+import { causes } from "./combat";
 import { drawKaiPose } from "./kaiPose";
 import type { Guest, Point, Shift } from "./game";
 import { clamp, W, H } from "./field";
@@ -123,7 +124,7 @@ export class Kai {
       } else {
         if (a.frame === octopus) this.slowed = t + 1.1;
         if (
-          s.takeHit(a.frame === 4 || a.frame === elephant ? 25 : 16, 0.68, 0.12)
+          s.takeHit(a.frame === 4 || a.frame === elephant ? 25 : 16, 0.68, 0.12, causes.kai, s.finale)
         ) {
           this.attacks = [];
           return true;

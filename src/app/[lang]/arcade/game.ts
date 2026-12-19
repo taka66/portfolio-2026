@@ -60,6 +60,7 @@ import {
 import { Traits, traitSource } from "./traits";
 import { Holdout, type Call } from "./holdout";
 import { Counter } from "./counter";
+import { causes, guestCause, hitAngle, type Cause, type Hit } from "./combat";
 import { Regular } from "./regulars";
 import { counts, firstExtra, profiles, extraSkins } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
@@ -566,6 +567,7 @@ export type Sound =
   | "crit"
   | "bass"
   | "hit"
+  | "regularKO"
   | "glass"
   | "xp"
   | "bell"
@@ -656,6 +658,24 @@ export class Shift {
   traits = new Traits();
   river?: Riverside;
   readonly pinSource = pinSource;
+  readonly tomoSource = tomoSource;
+  readonly fujiSource = fujiSource;
+  readonly report = {
+    hits: 0, lost: 0, healed: 0, blocks: 0, walls: 0, pours: 0, pausedGuests: 0, specials: 0, biggest: 0, teams: 0,
+    bySkill: new Map<number, { uses: number; hits: number; kos: number }>(),
+    finisher: -1,
+  };
+  private skillStats(source: number) {
+    let row = this.report.bySkill.get(source);
+    if (!row) {
+      row = { uses: 0, hits: 0, kos: 0 };
+      this.report.bySkill.set(source, row);
+    }
+    return row;
+  }
+  cast(source: number) {
+    this.skillStats(source).uses++;
+  }
   totals = Array(chiSource + chiMenu.length + drunkMoves.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
@@ -765,7 +785,12 @@ export class Shift {
   hero: typeof crew.manager;
   p = { x: W / 2, y: 140 };
   time = 0;
-  hp: number;
+  private health = 0;
+  get hp() { return this.health; }
+  set hp(value: number) {
+    if (value > this.health) this.report.healed += value - this.health;
+    this.health = value;
+  }
   level = 1;
   xp = 0;
   need = 6;
@@ -784,6 +809,7 @@ export class Shift {
       ? 4.5
       : 4;
   }
+  lastDamage?: Hit;
   hurt = 0;
   cool = 0;
   bell = 0;
@@ -934,7 +960,7 @@ export class Shift {
     if (owned & 1) this.upgrades[0] = 1;
     if (owned & 2) this.upgrades[4] = 1;
     if (owned & 8) this.redraws += 2;
-    this.hp = this.maxHp;
+    this.health = this.maxHp;
   }
   equipStarter() {
     const skill = startingSkill[this.id];
@@ -1149,6 +1175,8 @@ export class Shift {
     if (!dealt) return;
     if (g === this.finale) this.tomo?.wake(this.time);
     this.totals[source] += dealt;
+    this.report.biggest = Math.max(this.report.biggest, dealt);
+    this.skillStats(source).hits++;
     if (this.time < this.windowEnd) {
       this.damageSum += dealt;
       if (this.volley >= 5 && this.burstScore.until === this.windowEnd + 0.75)
@@ -1204,6 +1232,9 @@ export class Shift {
       return;
     }
     const elite = g.kind === 4;
+    this.skillStats(source).kos++;
+    if (g.special && g.role !== undefined) this.report.specials++;
+    if (g === this.finale) this.report.finisher = source;
     this.kills++;
     this.traits.recruit(this, g);
     if (this.isStaff) this.earned.ramen++;
@@ -1299,7 +1330,7 @@ export class Shift {
       if (this.chain % 120 !== 0) this.sound(this.chain >= 40 ? "top" : "rank");
     }
     this.fx(g, elite ? 110 : 25, elite ? "#ffce42" : "#ff448b");
-    this.sound("glass");
+    this.sound(g.special && g.role !== undefined ? "regularKO" : "glass");
     if (!this.fever)
       this.hype += (this.chain >= 6 ? 2 : 1.25) / (1 + this.time / 115);
     if (this.hype >= 100) {
@@ -1645,11 +1676,15 @@ export class Shift {
     this.drinks.reset(this, i);
   }
   // Knockouts and recovery animations both interrupt the current frame.
-  takeHit(amount: number, immunity: number, shake: number) {
-    if (this.isTomo && this.tomoPlayer.guard(this)) return false;
+  takeHit(amount: number, immunity: number, shake: number, cause: Cause = causes.contact, origin?: Point, angle = hitAngle(this.p,origin)) {
+    if (this.isTomo && this.tomoPlayer.guard(this)) { this.cast(tomoSource + 5); this.report.blocks++; return false; }
     this.cleanChain = 0;
     this.floor.chain = 0;
-    this.hp = Math.max(0, this.hp - (this.hard ? Math.ceil(amount * 1.5) : amount));
+    const loss = Math.min(this.hp, this.hard ? Math.ceil(amount * 1.5) : amount);
+    this.report.hits++;
+    this.report.lost += loss;
+    this.hp -= loss;
+    this.lastDamage = { ...cause, amount: loss, at: this.time, immunity, angle };
     this.hurt = immunity;
     this.shake = shake;
     this.sound("hurt");
@@ -1691,6 +1726,9 @@ export class Shift {
     }
     if (this.encore.finish > 0) {
       this.encore.finish = Math.max(0, this.encore.finish - dt);
+      // Slow the final impact without advancing the clock or any hitboxes.
+      if (!reduce) for (const effect of this.effects)
+        effect.age = Math.min(effect.life, effect.age + dt * 0.2);
       return;
     }
     if (this.intro > 0) {
@@ -1858,8 +1896,10 @@ export class Shift {
         if (t > 240) this.add(1);
       }
       this.markLucky(start);
+      // Ease the opening crowd while hard-mode players still have only their starter.
+      const opening = this.hard && !this.daily ? 1 + 0.35 * Math.max(0, 1-t/60) : 1;
       this.spawn =
-        arrivals * (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
+        opening * arrivals * (this.anniversary ? 0.78 : (this.overtime?.interval ?? 1)) /
         (2.0 + t * 0.019 + (t % 45 > 37 ? 3 : 0));
     }
     if (this.time >= [90, 210, 360, 480, this.finaleAt][this.boss]) {
@@ -2029,7 +2069,7 @@ export class Shift {
         this.floor.dodge(this);
       if (dist(p, h) < h.r && !this.hurt) {
         this.floor.chain = 0;
-        if (this.takeHit(17, 0.78, 0.16)) return;
+        if (this.takeHit(17, 0.78, 0.16, causes.mic, h.from)) return;
       }
     }
     this.hazards = this.hazards.filter((h) => h.age < 1.1);
@@ -2066,6 +2106,9 @@ export class Shift {
         .filter((g) => g.hp > 0)
         .sort((a, b) => dist(a, p) - dist(b, p));
       const basic = this.basicAttack();
+      this.cast(basic === "pellet" ? pingSource : basic === "voice" ? chiSource :
+        basic === "rioPick" ? rioSource : basic === "vinyl" ? nanaSource :
+        basic === "redWine" ? muraSource : 0);
       if (basic === "mug" && this.staff.invited.length) {
         // Focus the weakest invitees while the toast window is open.
         const invited = new Set(this.staff.invited);
@@ -2153,6 +2196,7 @@ export class Shift {
       for (const g of this.guests)
         if (dist(p, g) < radius)
           this.damage(g, this.power * (1 + u[5] * 0.45), 5);
+      this.cast(5);
       this.bell = baseSkill.bell(u[5]);
     }
     this.spinCap(dt);
@@ -2347,7 +2391,7 @@ export class Shift {
       if (this.isPing && this.ping.held === g) continue;
       const smelling = this.isPing && this.ping.smelling(g, this.time);
       if (!smelling) this.encore.act(this, g, d);
-      const specialHit = g.special?.tick(this, g, dt / this.attackInterval) ?? 0;
+      const specialHit = g.special?.tick(this, g, dt) ?? 0;
       if(g.toastAt!==undefined && this.time>=g.toastAt+0.65 && !this.encore.cut){
         g.toastAt=undefined;
         g.hp=Math.min(g.max,g.hp+Math.ceil(g.max*0.15));
@@ -2447,13 +2491,18 @@ export class Shift {
           (!smelling && (!acting || (g.special?.action === "dash" && g.dazed <= 0)) &&
             dist(p, g) < g.r + 8))
       ) {
-        if (this.traits.counter(this)) continue;
+        if (this.traits.counter(this)) { this.report.blocks++; continue; }
         if (
           this.takeHit(
             specialHit ||
               (g.kind === 4 ? 25 : g.special?.action === "dash" ? 16 : 10),
             0.78,
             0.15,
+            g === this.finale ? (specialHit ? causes.owner : {
+              ...causes.contact, name: [this.headliner[0]+"・接触", this.headliner[1]+" · Contact"],
+            }) : guestCause(g, !!specialHit),
+            g,
+            specialHit && g.special?.impact ? g.special.impact.angle + Math.PI : undefined,
           )
         )
           return;

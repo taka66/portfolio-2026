@@ -193,6 +193,7 @@ export class Fuji {
       t >= this.ready[5] &&
       g.guests.some((a) => a.hp > 0 && dist(a, g.p) < 150)
     ) {
+      g.cast(g.fujiSource + 5);
       this.taxiUntil = t + 0.85;
       this.ready[5] = t + 20 - l * 3;
       this.direction = { x: x / n, y: y / n };
@@ -293,15 +294,18 @@ export class Fuji {
       (dist(p, far) > 120 || t >= this.ready[0] + 2)
     ) {
       this.lob(g, far, src, 1.35 + u[ball] * 0.3);
+      g.cast(src);
       this.ready[0] = t + 3.6 - u[ball] * 0.55;
     }
     if (u[jewelry] && t >= this.ready[1]) {
       this.bracelet = !this.bracelet;
       shoot(this.bracelet ? "bracelet" : "ring", src + 1);
+      g.cast(src + 1);
       this.ready[1] = t + 1.5 - u[jewelry] * 0.3;
     }
     if (u[highball] && t >= this.ready[2]) {
       shoot("mug", src + 2);
+      g.cast(src + 2);
       this.ready[2] = t + 4.5 - u[highball] * 0.8;
     }
     if (
@@ -314,6 +318,7 @@ export class Fuji {
       this.bagUntil = t + swingDuration;
       this.bagFace = Math.sign(near.x - p.x) || g.face;
       this.bagHit = false;
+      g.cast(src + 3);
       this.ready[3] = t + 4.1 - u[backpack] * 0.7;
     }
     if (u[compile]) {
@@ -321,6 +326,7 @@ export class Fuji {
         dt * (this.phone ? 2 : 1) * (this.path?.key === "dev" ? 2 : 1);
       if (this.build >= 4) {
         this.build = 0;
+        g.cast(src + 4);
         const mode = this.nextProgram(u[compile]);
         this.program++;
         this.deployment = { mode, start: t };
@@ -351,6 +357,7 @@ export class Fuji {
     }
     if (u[projector] && t >= this.ready[6]) {
       this.beam = { ...point(near), until: t + 0.62 };
+      g.cast(src + 6);
       this.ready[6] = t + 5.4 - u[projector] * 0.9;
       for (const a of g.guests)
         if (a.hp > 0 && dist(a, this.beam) < 60) {

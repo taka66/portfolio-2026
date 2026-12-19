@@ -250,6 +250,7 @@ export class Chi {
         }
       }
       if (index < 0) return;
+      s.cast(source + index);
       this.action = {
         index,
         start: t,

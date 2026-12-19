@@ -250,6 +250,7 @@ export class TomoPlayer {
       else wall.y = edge === p.y ? 15 : H - 15;
       this.jump = { start: { ...p }, wall, end: { x: target.x, y: target.y } };
       this.diveFace = Math.sign(target.x - wall.x) || g.face;
+      g.cast(source + 8);
       this.climbAt = t;
       g.hurt = Math.max(g.hurt, 1.35);
       g.sound("throw");
@@ -258,6 +259,7 @@ export class TomoPlayer {
       dist <= 44 + target.r &&
       t - this.slapAt >= 2.8 - 0.4 * u[retort]
     ) {
+      g.cast(source + 9);
       this.slapAt = t;
       this.slapFace = target.x < p.x ? -1 : 1;
       if (target.kind !== 4) target.dazed = Math.max(target.dazed, 0.55);
@@ -265,6 +267,7 @@ export class TomoPlayer {
       g.sound("slapEnd");
       g.night.announce(g, ["なにを四天王！？", "What the Four?!"]);
     } else if (u[host] && dist <= 145 && t - this.hostAt >= 11 - u[host]) {
+      g.cast(source + 6);
       this.hostAt = t;
       this.popped = false;
       g.sound("bell");
@@ -273,6 +276,7 @@ export class TomoPlayer {
       t - this.wheelAt >= 10 - u[wheel] &&
       t >= g.spotlight.rest
     ) {
+      g.cast(source + 7);
       this.wheelAt = t;
       this.served = false;
       g.sound("throw");
@@ -322,6 +326,7 @@ export class TomoPlayer {
       )
     ) {
       this.bikeStart = t;
+      g.cast(g.tomoSource + 4);
       this.nextBike = t + 15 - level;
       this.struck.clear();
       this.crashed = false;
@@ -423,14 +428,17 @@ export class TomoPlayer {
       }
     }
     if (u[guitar] && t >= this.nextChord && nearest < this.chordRadius(g)) {
+      g.cast(source + 1);
       this.nextChord = t + 4 - 0.45 * u[guitar];
       this.play(g, source + 1, 1.6 + 0.6 * u[guitar]);
     } else if (u[striker] && far && t >= this.nextKick) {
       this.nextKick =
         t + (4.5 - 0.5 * u[striker]) * (this.path?.key === "goal" ? 0.7 : 1);
+      g.cast(source + 2);
       this.ball = { from: { ...g.p }, to: { x: far.x, y: far.y }, start: t };
       g.sound("throw");
     } else if (u[sakeTalk] && near.length && t >= this.nextTalk) {
+      g.cast(source + 3);
       this.nextTalk = t + 6 - 0.5 * u[sakeTalk];
       this.lecture = t;
       const boss = near.some((a) => a.kind === 4);

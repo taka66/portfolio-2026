@@ -1,3 +1,4 @@
+import { causes } from "./combat";
 import { accents } from "./tomoPixels";
 export { drawTomoMoves } from "./tomoPixels";
 import type { Shift, Guest, Point } from "./game";
@@ -91,7 +92,7 @@ export class Tomo {
         Math.abs(b.y - s.p.y) < 22
       ) {
         this.applied = true;
-        return s.takeHit(14, 0.6, 0.15);
+        return s.takeHit(14, 0.6, 0.15, causes.bike, this.from);
       }
     }
     if (age >= napAt) {
@@ -468,7 +469,7 @@ export class Tomo {
         clearSeats(b, b.r);
         this.result = ["反転キック！", "Flying kick!"];
         if (hit && !s.staff.riding && !s.mune.car.riding)
-          return s.takeHit(18, 0.75, 0.14);
+          return s.takeHit(18, 0.75, 0.14, causes.climb, b);
         break;
       }
       case "flirt":
@@ -524,7 +525,7 @@ export class Tomo {
           return s.takeHit(
             Math.round(power * (t < this.boost ? 1.4 : 1)),
             0.75,
-            0.14,
+            0.14, causes.tomo, b,
           );
         }
       }

@@ -554,6 +554,7 @@ export class Ten {
       if (!a) continue;
       const theta = Math.atan2(a.y - p.y, a.x - p.x);
       this.turn = (i % attackCount) + 1;
+      s.cast(source + i);
       this.ready[i] = t + [0, 13, 8, 6, 11, 0, 13, 5, 8][i] - lv * 0.65;
       this.pose = [4, 6, 6, 7, 8, 10, 11, 7, 5][i];
       this.busy = this.poseUntil =

@@ -272,6 +272,7 @@ export class Kawa {
         .sort((a, b) => distance(a) - distance(b))
         .slice(0, level);
       if (targets.length) {
+        s.cast(source + 4);
         this.next[4] = t + 2.4;
         this.until = t + 0.3;
         this.frame = 5;
@@ -305,6 +306,7 @@ export class Kawa {
           (i !== 3 || (a.kind !== 4 && men.has(a.skin))),
       );
       if (!targets.length) continue;
+      s.cast(source + i);
       this.next[i] = t + [2.3, 5.2, 4, 3.6][i] - 0.2 * lv;
       this.until = t + (i === 2 ? 0.78 : 0.62);
       this.frame = [sit ? 8 : 10, 12, 13, 15][i];

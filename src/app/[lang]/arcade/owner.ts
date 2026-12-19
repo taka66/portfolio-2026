@@ -48,6 +48,7 @@ export class Owner extends Regular {
     this.age = 0;
   }
   override tick(s: Shift, g: Guest, dt: number) {
+    this.impact = undefined;
     if (s.encore.cut || g.hp <= 0) return 0;
     let damage = 0;
     this.notes = this.notes.filter((n) => {
@@ -58,13 +59,16 @@ export class Owner extends Regular {
       if (s.isPing && s.ping.block(s, n)) return false;
       s.floor.pass(s, n, distance, 15);
       if (distance < 15) {
+        this.impact = n;
         damage = n.frame === 11 ? 16 : 12;
         return false;
       }
       return n.age < 2.3;
     });
     if (g.dazed > 0 && this.action === "walk") return damage;
-    this.age += dt;
+    // Hasten recovery, never the windup or projectile flight.
+    this.age += this.action === "walk" || this.action === "brake" || this.action === "land"
+      ? dt / s.attackInterval : dt;
     const t = this.age;
     const second = !!s.holdout?.second;
     if (this.action === "walk") {

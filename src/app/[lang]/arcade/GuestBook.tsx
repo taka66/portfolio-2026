@@ -4,7 +4,7 @@ import type { Ledger } from "./ledger";
 import { secrets } from "./secrets";
 import css from "./guestBook.module.css";
 
-function Sprite({
+export function GuestSprite({
   index,
   animated = false,
 }: {
@@ -76,7 +76,7 @@ export function GuestBook({
               disabled={!known}
               onClick={() => select(i)}
             >
-              {known ? <Sprite index={i} /> : <i className={css.lock}>?</i>}
+              {known ? <GuestSprite index={i} /> : <i className={css.lock}>?</i>}
               <em>
                 {fresh & (1 << i) ? "NEW" : String(i + 1).padStart(2, "0")}
               </em>
@@ -86,7 +86,7 @@ export function GuestBook({
       </div>
       {guest && (
         <div aria-live="polite" className={css.card}>
-          <Sprite index={choice} animated key={choice} />
+          <GuestSprite index={choice} animated key={choice} />
           <div>
             <strong>{guest.name[+en]}</strong>{" "}
             <em>

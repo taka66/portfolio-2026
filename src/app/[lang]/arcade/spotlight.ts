@@ -86,6 +86,7 @@ export class Spotlight {
   next = 0;
   count = 0;
   team = 0;
+  firstSuper = false;
   nextTeam = 0;
   cue = -1;
   cutUntil = 0;
@@ -168,6 +169,8 @@ export class Spotlight {
       this.until = t + 6;
       this.count++;
       this.next = t;
+      g.cast(spotlightSource);
+      this.firstSuper = move.unlocked && move.started === -Infinity;
       if (move.unlocked) move.begin(g);
       this.play(g, hero);
       if (g.isAsa) g.asa.glare(g);
@@ -223,6 +226,8 @@ export class Spotlight {
               ] as const
             )[hero][this.team % 3];
       this.team++;
+      g.report.teams++;
+      g.cast(spotlightSource+1);
       this.nextTeam = t + 30;
       if (g.izakaya || g.floor.club) {
         this.cue = -1;
@@ -244,6 +249,7 @@ export class Spotlight {
       u[toast] >= 2 &&
       t >= this.nextSpray
     ) {
+      g.cast(spotlightSource + 2);
       this.nextSpray = t + 0.18;
       for (const vy of [-300, 300])
         g.shots.push({
@@ -255,6 +261,7 @@ export class Spotlight {
         });
     }
     if (u[fizz] >= 2 && u[3] >= 2 && t >= this.nextPop && g.guests.length) {
+      g.cast(spotlightSource + 2);
       this.nextPop = t + 7;
       this.burst(g, 16, spotlightSource + 2);
       g.fx(g.p, 132, "#fff7bc", "", 0.5);
@@ -345,6 +352,12 @@ export function drawSpotlight(
   if (!reduce) c.translate(Math.max(0, s.cutUntil - g.time - 1) * vw * 4, 0);
   c.fillStyle = "#110824";
   c.fillRect(x - 2, y - 3, width + 4, height + 29);
+  if (s.firstSuper && ultimate && !team) {
+    c.strokeStyle = "#ffce42";
+    c.lineWidth = 3;
+    c.strokeRect(x - 2, y - 3, width + 4, height + 29);
+    text("★ FIRST COMBO ★", vw/2, y-10, "#ffce42", 13);
+  }
   if (team) {
     const row = s.cue - 3;
     const beats = s.relay.beats(g.time);

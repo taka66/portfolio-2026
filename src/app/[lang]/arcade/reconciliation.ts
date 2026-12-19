@@ -31,6 +31,8 @@ export class Reconciliation {
     const targets = s.guests.filter(g => g.hp > 0 &&
       Math.hypot(g.x - s.p.x, g.y - s.p.y) <= radius + g.r);
     if (!targets.length) return;
+    s.cast(source);
+    s.report.teams++;
     this.started = t;
     this.next = t + 24 - 2 * level;
     this.partner = Math.floor(s.random() * partners.length);

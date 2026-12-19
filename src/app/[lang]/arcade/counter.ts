@@ -1,3 +1,4 @@
+import { causes } from "./combat";
 import { kitchenPose } from "./kai";
 import type { Guest, Shift } from "./game";
 import { equipment } from "./ledger";
@@ -127,7 +128,7 @@ export class Counter {
         !s.staff.riding &&
         s.fuji.taxiUntil <= t
       )
-        return s.takeHit(8, 0.65, 0.12);
+        return s.takeHit(8, 0.65, 0.12, causes.decks, decks);
     }
     return false;
   }

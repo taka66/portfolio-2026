@@ -26,6 +26,7 @@ export class Levitation {
         !s.guests.some((g) => g.hp > 0)
       )
         return;
+      s.cast(source);
       this.start = t;
       this.ready = t + 16;
       this.pulses = 0;

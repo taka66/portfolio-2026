@@ -40,6 +40,8 @@ export class SleepyDuet {
       )
         return false;
       this.facing = s.p.x < 60 ? -1 : s.p.x > W - 60 ? 1 : s.face;
+      s.cast(source);
+      s.report.teams++;
       this.start = t;
       this.ready = t + 14;
       this.waves = 0;

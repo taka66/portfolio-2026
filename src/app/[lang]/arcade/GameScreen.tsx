@@ -44,8 +44,9 @@ import { saveSlip } from "./slip";
 import { superRecipe } from "./ultimate";
 import { traitSource } from "./traits";
 import { spotlightSource } from "./spotlight";
-import { GuestBook, skillProgress } from "./GuestBook";
-import { roles, mergeCounts, addCounts } from "./guests";
+import { FrameBudget } from "./combat";
+import { GuestSprite, GuestBook, skillProgress } from "./GuestBook";
+import { profiles, roles, mergeCounts, addCounts } from "./guests";
 import {
   muneArt,
   ingredients,
@@ -364,6 +365,8 @@ function summary(g: Shift) {
     quickBonus: g.endless ? 0 : amount(g.bonuses, "regular") + amount(g.bonuses, "boss"),
     luckyBonus: g.endless ? 0 : amount(g.bonuses, "lucky"),
     overtime: g.endless,
+    lastDamage: g.lastDamage,
+    bossLeft: g.finale && g.finale.hp > 0 ? Math.ceil(100*g.finale.hp/g.finale.max) : 0,
     timedOut: g.mode === "lost" && g.time === duration && !g.endless,
 
     offer: g.night.house.offer,
@@ -401,10 +404,43 @@ function summary(g: Shift) {
     kills: g.kills,
     peak: g.peak,
     tips: g.tips,
-    totals: [...g.totals],
+    stats: { ...g.report },
+    total: g.totals.reduce((sum,n)=>sum+n,0),
+    rows: Array.from(g.report.bySkill, ([i,row])=>({i,v:g.totals[i],...row})).sort((a,b)=>b.v-a.v),
     skill: secrets.find((a) => a.id === g.secret.id),
   };
 }
+// Each source ID has a stable label, including partner attacks outside the upgrade menu.
+const skillLabels = new Map<number, readonly [string, string]>();
+for (const [start, cards] of [
+  [0, menu], [20, [["DJ","DJ"],["STAFF","STAFF"],["乾杯リレー","Cheers"]]],
+  [djSource,djMenu], [staffSource,staffMenu], [muneSource,muneMenu],
+  [spotlightSource, [["覚醒","Awakening"],["連携","Team"],["合成","Fusion"]]],
+  [kawaSource,kawaMenu], [asaSource,asaMenu], [tenSource,tenMenu],
+  [fujiSource,fujiMenu], [kaiSource,kaiMenu], [tomoSource,tomoMenu],
+  [fireSource, [["焚き火","Campfire"]]], [setlogSource,[["Setlog","Setlog"]]],
+  [pingSource,pingMenu], [muraSource,muraMenu], [nanaSource,nanaMenu],
+  [rioSource,rioMenu], [pinSource,pinMenu], [rivalrySource,[rivalryCard]],
+  [catSource,[catCard]], [chiSource,[...chiMenu,...drunkMoves]],
+] as const) {
+  cards.forEach((card,i)=>skillLabels.set(start+i,[card[0],card[1]]));
+}
+const basics: Record<string,readonly [string,string]> = {
+  Chi: [chiMenu[0][0],chiMenu[0][1]], Rio: [rioMenu[0][0],rioMenu[0][1]],
+  Nana: [nanaMenu[0][0],nanaMenu[0][1]], Mura: [muraMenu[0][0],muraMenu[0][1]],
+  Ping: [pingMenu[0][0],pingMenu[0][1]], Tomo: [tomoMenu[0][0],tomoMenu[0][1]],
+  Kai: ["イカ直送","Squid express"], Fuji: ["直球","Basketball"], Ten: ["肉球","Paw prints"],
+  Asa: ["Suzuの水割り","Suzu"], Kawa: ["ウィスキーと音符","Whiskey & notes"],
+  Megu: ["生ビール","Draft beer"], Tai: ["レコード","Records"], Mune: ["ボトル","Bottle"],
+};
+function skillName(s: ReturnType<typeof summary>, i: number, en: boolean) {
+  if (i === 0) return (basics[s.who] ?? basics.Mune)[+en];
+  if (i === secretSource) return s.skill?.name[+en] ?? (en ? "Secret skill" : "隠しスキル");
+  if (i === traitSource) return (s.who === "Mune" ? ["酔拳","Drunken fist"] :
+    s.who === "Megu" ? ["飲み友達","Drinking buddies"] : ["フロア支配","Floor control"])[+en];
+  return skillLabels.get(i)?.[+en] ?? (en ? "Other" : "その他");
+}
+
 export default function Game({ en }: { en: boolean }) {
   const t = (ja: string, eng: string) => (en ? eng : ja);
   const board = useRef<HTMLCanvasElement>(null),
@@ -564,7 +600,11 @@ export default function Game({ en }: { en: boolean }) {
   const [showEquipment,setShowEquipment]=useState(false);
   const hintText=coaching ? firstMinute(duration-hud.seconds,hud.moved,hud.kills,hud.level,en) : "";
   const nextItem=fittings.find((_,i)=>!(record.owned & (1<<i)));
+  const [lightMode,setLightMode] = useState(false);
+  const lightRef = useRef(false);
+  const [retryShop,setRetryShop] = useState(false);
   const openEquipment=()=>{
+    setRetryShop(true);
     game.current=null;
     setShowEquipment(true);
     setMode("title");
@@ -611,6 +651,7 @@ export default function Game({ en }: { en: boolean }) {
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false) => {
     const selected = releasedStages.indexOf(venue) <= record.unlocked ? venue : "bar";
+    setRetryShop(false);
     setProgress(0);
     setSelection("title");
     setBlocked(false);
@@ -1270,6 +1311,7 @@ export default function Game({ en }: { en: boolean }) {
       last = 0,
       acc = 0,
       next = 0;
+    const budget = new FrameBudget();
     const down = new Set<string>();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clear = () => {
@@ -1377,6 +1419,7 @@ export default function Game({ en }: { en: boolean }) {
             canvas.width = width;
             canvas.height = height;
           }
+          if (last && g.mode === "play") budget.sample(now-last);
           acc += Math.min(0.1, (now - (last || now)) / 1000);
           last = now;
           const held = (a: string, b: string) =>
@@ -1539,6 +1582,7 @@ export default function Game({ en }: { en: boolean }) {
             audio.current?.beats,
             watchDj,
             { width: w, height: h },
+            lightRef.current || budget.light,
           );
           c.restore();
           frame = requestAnimationFrame(run);
@@ -1946,6 +1990,7 @@ export default function Game({ en }: { en: boolean }) {
                 <button
                   className={css.back}
                   onClick={() => {
+                    setRetryShop(false);
                     setShowEquipment(false);
                     setShop(false);
                     setPreviewBook(false);
@@ -1954,6 +1999,7 @@ export default function Game({ en }: { en: boolean }) {
                 >
                   {t("戻る", "BACK")}
                 </button>
+                {retryShop && <button className={css.start} onClick={()=>{setShop(false);setShowEquipment(false);start(true)}}>{t("再挑戦","Retry")}</button>}
             </div>
             </div>
           ) : selection === "stage" ? (
@@ -2743,6 +2789,10 @@ export default function Game({ en }: { en: boolean }) {
                     </p>
                     {mode === "pause" ? (
                       <>
+                        <button className={css.guideLink} aria-pressed={lightMode} onClick={()=>{
+                          lightRef.current = !lightMode;
+                          setLightMode(!lightMode);
+                        }}>{t("軽量表示","Light effects")}　{lightMode ? "ON" : "AUTO"}</button>
                         <div className={css.shiftStats}>
                           <strong>{s.who}</strong>
                           <span>HP {s.hp} / {s.maxHp}</span>
@@ -2945,6 +2995,20 @@ export default function Game({ en }: { en: boolean }) {
                             ))}
                           </section>
                         )}
+                        {mode === "lost" && !s.timedOut && s.lastDamage && (
+                          <section className={css.lesson}>
+                            <strong>{t("最後の一撃","Last hit")}　{s.lastDamage.name[+en]}　−{s.lastDamage.amount} HP</strong>
+                            <p>{s.lastDamage.tip[+en]}</p>
+                            {s.lastDamage.role !== undefined && !!((record.seen ?? 0) & (1 << s.lastDamage.role)) &&
+                              <details><summary>{t("常連客図鑑を見る","View guest entry")}</summary>
+                                <GuestSprite index={s.lastDamage.role} animated/>
+                                <q>{profiles[s.lastDamage.role].quote[+en]}</q>
+                                <p>{record.guestKOs[s.lastDamage.role]} KO</p>
+                              </details>}
+
+                          </section>
+                        )}
+                        {mode === "lost" && s.bossLeft > 0 && <p>{t("ボス残りHP","Boss HP left")}　{s.bossLeft}%</p>}
                         {s.timedOut && (
                           <p>
                             {t(
@@ -2953,6 +3017,10 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                           </p>
                         )}
+                        {mode==="lost" && !daily && !demo() && <div className={css.retryOptions}>
+                          {crewUnlocked && <button className={css.back} onClick={()=>{game.current=null;setSelection("crew");setMode("title")}}>{t("キャラ変更","Change crew")}</button>}
+                          <button className={css.back} onClick={openEquipment}>{t("装備変更","Equipment")}</button>
+                        </div>}
                         {!!newGuests && (
                           <div className={css.unlocks}>
                             ★ {t("常連客図鑑に登録", "NEW REGULARS")} ★<br />
@@ -3076,89 +3144,31 @@ export default function Game({ en }: { en: boolean }) {
                             </div>
                           )}
                           <hr />
-                          {s.totals
-                            .map((v, i) => ({ v, i }))
-                            .filter((x) => x.v > 0)
-                            .sort((a, b) => b.v - a.v)
-                            .slice(0, 5)
-                            .map(({ v, i }) => (
-                              <div key={i}>
-                                <span>
-                                  {i === 0
-                                    ? s.who === "Chi" ? chiMenu[0][+en] : s.who === "Rio" ? rioMenu[0][+en] : s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
-                                      ? t("直球", "Basketball")
-                                      : s.who === "Ten"
-                                        ? t("肉球", "Paw prints")
-                                        : s.who === "Asa"
-                                          ? t("Suzuの水割り", "Suzu")
-                                          : s.who === "Kawa"
-                                            ? t(
-                                                "ウィスキーと音符",
-                                                "Whiskey & notes",
-                                              )
-                                            : s.isStaff
-                                              ? t("生ビール", "Draft beer")
-                                              : s.who === "Tai"
-                                                ? t("レコード", "Records")
-                                                : t("ボトル", "Bottle")
-                                    : i >= chiSource ? [...chiMenu, ...drunkMoves][i-chiSource][+en] : i === catSource ? catCard[+en] : i === rivalrySource ? rivalryCard[+en] : i >= pinSource ? pinMenu[i-pinSource][+en] : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
-                                      ? "DJ"
-                                      : i === 21
-                                        ? "STAFF"
-                                        : i === 22
-                                          ? t("乾杯リレー", "Cheers")
-                                          : i === secretSource
-                                            ? s.skill?.name[+en]
-                                            : i === traitSource
-                                              ? s.who === "Mune"
-                                                ? t("酔拳", "Drunken fist")
-                                                : s.who === "Megu"
-                                                  ? t(
-                                                      "飲み友達",
-                                                      "Drinking buddies",
-                                                    )
-                                                  : t(
-                                                      "フロア支配",
-                                                      "Floor control",
-                                                    )
-                                              : i >= tomoSource ? tomoMenu[i-tomoSource][+en] : i >= kaiSource ? kaiMenu[i-kaiSource][+en] : i >= fujiSource
-                                                ? fujiMenu[i - fujiSource][+en]
-                                                : i >= tenSource
-                                                  ? tenMenu[i - tenSource][+en]
-                                                  : i >= asaSource
-                                                    ? asaMenu[i - asaSource][
-                                                        +en
-                                                      ]
-                                                    : i >= kawaSource
-                                                      ? kawaMenu[
-                                                          i - kawaSource
-                                                        ][+en]
-                                                      : i >= spotlightSource
-                                                        ? [
-                                                            t(
-                                                              "覚醒",
-                                                              "Awakening",
-                                                            ),
-                                                            t("連携", "Team"),
-                                                            t("合成", "Fusion"),
-                                                          ][i - spotlightSource]
-                                                        : i >= muneSource
-                                                          ? muneMenu[
-                                                              i - muneSource
-                                                            ][+en]
-                                                          : i >= staffSource
-                                                            ? staffMenu[
-                                                                i - staffSource
-                                                              ][+en]
-                                                            : i >= djSource
-                                                              ? djMenu[
-                                                                  i - djSource
-                                                                ][+en]
-                                                              : menu[i][+en]}
-                                </span>
-                                {Math.round(v)} DMG
-                              </div>
+                          {s.rows.filter(row=>row.v>0).slice(0, 3).map(({ v, i }) => (
+                            <div key={i}><span>{skillName(s,i,en)}</span>{Math.round(v)} DMG</div>
+                          ))}
+                          <details className={css.performance}>
+                            <summary>{t("戦績と技の内訳","Battle report")}　▾</summary>
+                            <div>{t("総ダメージ / 最大一撃","Total / Best hit")}<b>{Math.round(s.total)} / {Math.round(s.stats.biggest)}</b></div>
+                            <div>{t("被弾 / 失ったHP","Hits taken / HP lost")}<b>{s.stats.hits} / {s.stats.lost}</b></div>
+                            <div>{t("回復HP / 防いだ攻撃","Healing / Blocks")}<b>{s.stats.healed} / {s.stats.blocks}</b></div>
+                            <div>{t("紙一重 / 固有客KO","Grazes / Unique KOs")}<b>{s.grazes} / {s.stats.specials}</b></div>
+                            <div>{t("連携・セッション","Teams & sessions")}<b>{s.stats.teams}</b></div>
+                            {s.stats.walls > 0 && <div>{t("和皿の棚を設置","Shelves placed")}<b>{s.stats.walls}</b></div>}
+                            {s.stats.pours > 0 && <div>{t("コーヒー / 足止め","Coffee / Guests stopped")}<b>{s.stats.pours} / {s.stats.pausedGuests}</b></div>}
+                            {s.stats.finisher >= 0 && <strong>★ {t("決め技","Finisher")}　{skillName(s,s.stats.finisher,en)}</strong>}
+                            <hr/>
+                            {s.rows.map(({v,i,hits,kos,uses})=>(
+                              <section key={i}>
+                                <div><strong>{skillName(s,i,en)}</strong><b>{Math.round(v)} DMG</b></div>
+                                <meter min={0} max={s.total || 1} value={v} />
+                                <div><span>{s.total ? Math.round(v*100/s.total) : 0}%</span>
+                                  {uses > 0 && <span>{uses}{t("回発動"," uses")}</span>}
+                                  <span>{hits} HIT</span><span>{kos} KO</span>
+                                </div>
+                              </section>
                             ))}
+                          </details>
                           {s.gains
                             .filter((id) => !unlockedGoal(record.mastery, id))
                             .map((id) => (

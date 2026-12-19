@@ -131,6 +131,7 @@ export class KaiPlayer {
       t >= this.nextSweep &&
       Math.hypot(near.x - p.x, near.y - p.y) < radius
     ) {
+      s.cast(source + 1);
       this.nextSweep = t + 3.2 - 0.45 * u[squidSweep];
       this.pose = 4;
       this.until = t + 0.28;
@@ -146,6 +147,7 @@ export class KaiPlayer {
           );
         }
     } else if (near && u[strongPour] && t >= this.nextDrink) {
+      s.cast(source + 2);
       this.nextDrink = t + 5.2 - 0.7 * u[strongPour];
       this.launch(
         s,
@@ -155,6 +157,7 @@ export class KaiPlayer {
         1 + 0.3 * u[strongPour],
       );
     } else if (near && u[dollCase] && t >= this.nextDoll) {
+      s.cast(source + 3);
       this.nextDoll = t + 3.6 - 0.55 * u[dollCase];
       this.summon(s, source + 3, 1 + 0.45 * u[dollCase]);
       if (this.path?.key === "case")

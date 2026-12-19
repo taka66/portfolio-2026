@@ -61,11 +61,13 @@ export class Regular {
   age = 0;
   dir = 1;
   dishIndex = 0;
+  radius(b: Shot) { return isBoomerang(this.type,b) ? 21 : 16; }
   get dish() { return dishes[this.dishIndex]; }
   private alternate: boolean;
   private origin = { x: 0, y: 0 };
   aim = { x: 0, y: 0 };
   angle = 0;
+  impact?: Pick<Shot,"angle"|"frame">;
   shots: Shot[] = [];
   readonly dog?: Maltese;
   constructor(
@@ -105,9 +107,10 @@ export class Regular {
         continue;
       }
       const distance = delta(b, s.p);
-      const radius = isBoomerang(this.type, b) ? 21 : 16;
+      const radius = this.radius(b);
       s.floor.pass(s, b, distance, radius);
       if (distance < radius) {
+        this.impact = b;
         damage = isBoomerang(this.type, b) ? 13 : 9;
         b.hit = true;
       }
@@ -118,6 +121,7 @@ export class Regular {
     return damage;
   }
   tick(s: Shift, g: Guest, dt: number) {
+    this.impact = undefined;
     if (s.encore.cut) return 0;
     const p = s.p;
     const shot = this.shots.length ? this.fly(g, s, dt) : 0;
@@ -125,7 +129,9 @@ export class Regular {
     if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
-    this.age += dt;
+    // Hasten recovery, never the windup or projectile flight.
+    this.age += this.action === "walk" || this.action === "brake" || this.action === "land"
+      ? dt / s.attackInterval : dt;
     if (this.type === "dancer" || this.type === "nana") return tickDancer(this, s, g, dt);
     if (this.type === "artist") return tickArtist(this, s, g, dt);
     if (this.dog) return this.dog.tick(this, s, g, dt);
@@ -391,92 +397,6 @@ export function drawRegular(
   const sprite = (f: number, x: number, y: number, w: number) =>
     c.drawImage(img, (f % 4) * cell, Math.floor(f / 4) * cell, cell, cell, x, y, w, w);
   c.save();
-  if (
-    (r.action === "cook" && r.age < serveAt) ||
-    (r.action === "shoot" && r.age < kickAt) ||
-    r.action === "shriek" ||
-    r.action === "brace" ||
-    r.action === "windup" ||
-    (r.action === "chord" && r.age < 0.7)
-  ) {
-    c.save();
-    const origin = r.action === "cook" ? handAt(g, r.dir) : r.action === "shoot" ? ballAt(g, r.dir) : g;
-    c.translate(origin.x, origin.y);
-    c.rotate(r.angle);
-    c.setLineDash([6, 5]);
-    c.strokeStyle = r.action === "brace" ? "#ffad55" : "#ff9dda";
-    c.lineWidth = 2;
-    for (const a of r.action === "cook" ? r.dish.angles : r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
-      c.beginPath();
-      c.moveTo(0, 0);
-      const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
-      c.lineTo(length * Math.cos(a), length * Math.sin(a));
-      c.stroke();
-    }
-    c.restore();
-  }
-  if (r.action === "retort" && r.age < retortAt + 0.28) {
-    const hit = r.age >= retortAt;
-    c.save();
-    c.translate(g.x, g.y);
-    c.rotate(r.angle);
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.arc(0, 0, retortReach, -retortAngle, retortAngle);
-    c.closePath();
-    c.fillStyle = hit ? "#ffb12366" : "#ff73252e";
-    c.fill();
-    c.lineWidth = hit ? 4 : 2;
-    c.strokeStyle = hit ? "#fff18a" : "#ff853e";
-    c.stroke();
-    if (hit && !reduce) {
-      c.strokeStyle = "#fff9d9";
-      for (let i = -2; i <= 2; i++) {
-        c.save();
-        c.rotate(i * retortAngle / 3);
-        c.beginPath();
-        c.moveTo(48 + (r.age - retortAt) * 420, -14);
-        c.lineTo(retortReach - Math.abs(i) * 14, -14);
-        c.stroke();
-        c.restore();
-      }
-    }
-    c.restore();
-  }
-  if (r.action === "hairFlip" && r.age < flipEnd) {
-    c.save();
-    c.translate(g.x, g.y);
-    if (r.age < flipHit) {
-      c.beginPath();
-      c.arc(0, 0, flipRadius, 0, Math.PI * 2);
-      c.fillStyle = "#ff85412b";
-      c.fill();
-      c.strokeStyle = "#ff9e61";
-      c.lineWidth = 2;
-      c.stroke();
-    }
-    if (!reduce && r.age >= flipStart) {
-      c.scale(r.dir, 0.62);
-      c.rotate((r.age - flipStart) * Math.PI * 5);
-      for (let i = 0; i < 3; i++) {
-        c.beginPath();
-        c.arc(0, 0, flipRadius - i * 6, i * 0.4, Math.PI + i * 0.7);
-        c.strokeStyle = i === 1 ? "#c8e8ff" : "#271d34";
-        c.lineWidth = i === 1 ? 2 : 5;
-        c.stroke();
-      }
-    }
-    c.restore();
-  }
-  if (r.action === "rage" || r.action === "jump") {
-    c.beginPath();
-    c.arc(r.aim.x, r.aim.y, slamRadius, 0, 2 * Math.PI);
-    c.fillStyle = "#fa363644";
-    c.fill();
-    c.lineWidth = 3;
-    c.strokeStyle = "#ffa351";
-    c.stroke();
-  }
   c.save();
   c.translate(g.x, g.y);
   c.fillStyle = "#100a2455";
@@ -528,6 +448,102 @@ export function drawRegular(
       c.fillText("♪",0,9);
     } else sprite(b.frame, -width / 2, -width / 2, width);
     c.restore();
+  }
+  c.restore();
+}
+
+export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, reduce: boolean) {
+  c.save();
+  if (
+    (r.action === "cook" && r.age < serveAt) ||
+    (r.action === "shoot" && r.age < kickAt) ||
+    r.action === "shriek" ||
+    r.action === "brace" ||
+    r.action === "windup" ||
+    (r.action === "chord" && r.age < 0.7)
+  ) {
+    c.save();
+    const origin = r.action === "cook" ? handAt(g, r.dir) : r.action === "shoot" ? ballAt(g, r.dir) : g;
+    c.translate(origin.x, origin.y);
+    c.rotate(r.angle);
+    c.setLineDash([6, 5]);
+    c.strokeStyle = "#ff4764";
+    c.lineWidth = 2;
+    for (const a of r.action === "cook" ? r.dish.angles : r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
+      c.lineTo(length * Math.cos(a), length * Math.sin(a));
+      c.strokeStyle = "#490e2b";
+      c.lineWidth = 5;
+      c.stroke();
+      c.strokeStyle = "#ff6378";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    c.restore();
+  }
+  if (r.action === "retort" && r.age < retortAt + 0.28) {
+    const hit = r.age >= retortAt;
+    c.save();
+    c.translate(g.x, g.y);
+    c.rotate(r.angle);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.arc(0, 0, retortReach, -retortAngle, retortAngle);
+    c.closePath();
+    c.fillStyle = hit ? "#ffb12366" : "#ff73252e";
+    c.fill();
+    c.lineWidth = hit ? 4 : 2;
+    c.strokeStyle = hit ? "#fff18a" : "#ff4764";
+    c.stroke();
+    if (hit && !reduce) {
+      c.strokeStyle = "#fff9d9";
+      for (let i = -2; i <= 2; i++) {
+        c.save();
+        c.rotate(i * retortAngle / 3);
+        c.beginPath();
+        c.moveTo(48 + (r.age - retortAt) * 420, -14);
+        c.lineTo(retortReach - Math.abs(i) * 14, -14);
+        c.stroke();
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+  if (r.action === "hairFlip" && r.age < flipEnd) {
+    c.save();
+    c.translate(g.x, g.y);
+    if (r.age < flipHit) {
+      c.beginPath();
+      c.arc(0, 0, flipRadius, 0, Math.PI * 2);
+      c.fillStyle = "#ff85412b";
+      c.fill();
+      c.strokeStyle = "#ff9e61";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    if (!reduce && r.age >= flipStart) {
+      c.scale(r.dir, 0.62);
+      c.rotate((r.age - flipStart) * Math.PI * 5);
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.arc(0, 0, flipRadius - i * 6, i * 0.4, Math.PI + i * 0.7);
+        c.strokeStyle = i === 1 ? "#c8e8ff" : "#271d34";
+        c.lineWidth = i === 1 ? 2 : 5;
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  if (r.action === "rage" || r.action === "jump") {
+    c.beginPath();
+    c.arc(r.aim.x, r.aim.y, slamRadius, 0, 2 * Math.PI);
+    c.fillStyle = "#fa363644";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = "#ff4764";
+    c.stroke();
   }
   c.restore();
 }

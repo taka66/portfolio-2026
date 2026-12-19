@@ -1,3 +1,4 @@
+import { causes } from "./combat";
 import { personalSkill } from "./growth";
 import { pixelItem } from "./itemArt";
 import type { Guest, Point, Shift } from "./game";
@@ -63,8 +64,7 @@ export class VintageCar {
       s.sound("bass");
       if (this.mods === 3) s.fx(p, 35, "#53ffcd", "SAFE!", 0.6);
       else {
-        s.fx({ x: p.x, y: p.y + 38 }, 10, "#ff635a", "-10 HP", 0.45);
-        if (s.takeHit(10, Math.max(0.8, s.hurt), 0.24)) return true;
+        if (s.takeHit(10, Math.max(0.8, s.hurt), 0.24, causes.car)) return true;
       }
     }
     const length = Math.hypot(dx, dy);

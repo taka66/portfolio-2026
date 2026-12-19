@@ -412,6 +412,7 @@ export class Asa {
         this.turn = (i + 1) % 4;
         this.start = t;
         this.end = t + [0.54, 0.78, 0.69, 1.13][i];
+        s.cast(source + i);
         this.next[i] = t + [7, 3.2, 4.3, 5][i] - 0.22 * lv;
         this.action = i;
         this.beat = 0;

@@ -190,6 +190,7 @@ export class Nana {
       const id = danceStep + i,
         lv = u[id];
       if (!lv || t < this.ready[i]) continue;
+      s.cast(base + i);
       this.ready[i] = t + [2.7, 4.1, this.path?.id === onMe ? 5 : 10, 13][i];
       this.pose(s, id);
       const range = this.path?.id === mixDeck ? 1.3 : 1;

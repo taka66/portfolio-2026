@@ -100,6 +100,7 @@ export class SecretSkill {
       trace(p, 36);
       g.fx(p, 28, "#54ffb8", "+" + heal + " HP", 0.75);
       g.sound("zing");
+      g.cast(secretSource);
       this.ready = t + 45;
     } else if (id === "tower") {
       if (!this.pending) return;
@@ -123,6 +124,7 @@ export class SecretSkill {
       trace(guest, 42, p);
       hit(guest, 6);
       g.sound("bass");
+      g.cast(secretSource);
       this.ready = t + 5;
     } else {
       const tray = id === "tray",
@@ -139,6 +141,7 @@ export class SecretSkill {
       g.sound(tray ? "mix" : "pop");
       this.repeat =
         tray || this.repeat ? undefined : { x: center.x, y: center.y };
+      g.cast(secretSource);
       this.ready = t + (tray ? 8 : this.repeat ? 0.5 : 11.5);
     }
   }

@@ -182,6 +182,7 @@ export class Ping {
   block(s: Shift, shot: Point) {
     const wall = this.shelf;
     if (!wall || wall.until <= s.time || distance(wall, shot) > 34) return false;
+    s.report.blocks++;
     s.fx(shot, 18, "#a5efff", "守", 0.3);
     s.sound("ping");
     return true;
@@ -257,6 +258,7 @@ export class Ping {
     if (cup) for (const g of s.guests) {
       if (g.hp <= 0 || g.kind === 4 || cup.served.has(g) || distance(g, cup) > cup.radius) continue;
       cup.served.add(g);
+      s.report.pausedGuests++;
       const pause = 1.5 + 0.5 * cup.level;
       this.pauses.set(g, t + pause);
       g.dazed = Math.max(g.dazed, pause);
@@ -351,12 +353,14 @@ export class Ping {
           const dx = a.target.x - s.p.x, dy = a.target.y - s.p.y;
           const angle = Math.atan2(dy, dx);
           if (shelf) {
+            s.report.walls++;
             this.shelf = {
               x: clamp(s.p.x + 60 * Math.cos(angle), 30, W - 30),
               y: clamp(s.p.y + 60 * Math.sin(angle), 30, H - 30),
               until: t + 3 + 2 * a.level,
             };
           } else {
+            s.report.pours++;
             this.coffee = {
               x: clamp(s.p.x + a.sourceSide * 26, 12, W - 12), y: s.p.y,
               until: t + 5, radius: 85 + 20 * a.level, level: a.level, served: new WeakSet(),
@@ -418,6 +422,8 @@ export class Ping {
           : skill >= dishShelf ? 0 : base + skill - rifle,
         beat: 0,
       };
+      if (skill !== dishShelf && skill !== pourOver) s.cast(this.action.source);
+      if (skill === couple) s.report.teams++;
       break;
     }
   }
