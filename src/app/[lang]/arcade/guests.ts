@@ -200,8 +200,18 @@ export const profiles = [
       "He cooks ramen, sushi, grilled beef and Thai basil rice in turn. Dodge the lines when he lifts a knee, then strike while he poses!",
     ],
   },
+  {
+    name: ["Rio", "Rio"], skin: 28,
+    quote: ["おつかれ！ 一曲いい？", "Hey! One song?"],
+    tip: ["エレキを弾き、顔を上げて叫ぶと音符が3方向に飛ぶ。間を抜けよう。", "Slip between the three notes when she looks up and screams."],
+  },
+  {
+    name: ["Nana", "Nana"], skin: 29,
+    quote: ["Tai、もう一杯！", "Another round, Tai!"],
+    tip: ["Taiと5杯飲むと、ダンスで突っ込んでくる。最後の一歩は大きく離れよう。", "After five rounds with Tai, sidestep her dance and keep clear of the finish."],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -213,6 +223,8 @@ export const extraSkins = new Map<number, RegularType>([
   [25, "striker"],
   [26, "heckler"],
   [27, "daisuke"],
+  [28, "rio"],
+  [29, "nana"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));

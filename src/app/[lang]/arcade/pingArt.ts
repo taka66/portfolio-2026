@@ -1,9 +1,10 @@
 import type { Shift } from "./game";
 import {
+  bandBeat,
+  finale,
   traps,
   meal,
   friends,
-  couple,
   quarrel,
   ito,
   pin,
@@ -15,7 +16,7 @@ export function drawPing(
   s: Shift,
   sheet: HTMLImageElement,
   scenes: HTMLImageElement,
-  [team, asa, kawa]: HTMLImageElement[],
+  [team, asa, kawa, drums, guitar, vocal, bass, ending]: HTMLImageElement[],
   reduce: boolean,
 ) {
   const { ping, p, time: t } = s;
@@ -26,15 +27,16 @@ export function drawPing(
     y: number,
     size: number,
     dir = 1,
+    columns = 4,
   ) {
-    const cell = img.width / 4;
+    const cell = img.width / columns;
     c.save();
     c.translate(Math.round(x), Math.round(y));
     c.scale(dir, 1);
     c.drawImage(
       img,
-      (frame % 4) * cell,
-      Math.floor(frame / 4) * cell,
+      (frame % columns) * cell,
+      Math.floor(frame / columns) * cell,
       cell,
       cell,
       -size / 2,
@@ -93,7 +95,55 @@ export function drawPing(
   const step = reduce ? 0 : Math.floor(t * 7) % 4;
   let face = s.face;
   if (action) {
-    if (skill === friends || skill === couple || skill === pin)
+    if (action.band) {
+      const band = action.band;
+      const sign = action.sourceSide;
+      // Keep the bassist's feet anchored despite the extra padding in his sheet.
+      const bassX = p.x - sign * 129;
+      const bassSize = 80;
+      const bassY = p.y + 33 - bassSize / 2;
+      if (band === 4 && age >= finale.rest) {
+        const bow = !reduce && age >= finale.bow && age < finale.rise ? 1 : 0;
+        c.save();
+        if (!reduce) c.globalAlpha *= Math.max(0, Math.min(1, (finale.end - age) / 0.26));
+        sprite(guitar, bow ? 15 : 12, p.x - sign * 65, p.y - 9, 72, sign);
+        sprite(vocal, 4 + bow, p.x + sign * 61, p.y - 10, 70, -sign, 3);
+        sprite(ending, 2 + bow, bassX, bassY, bassSize, sign, 2);
+        if (bow) sprite(ending, 1, p.x, p.y - 1, 88, 1, 2);
+        else sprite(drums, 7, p.x, p.y - 6, 88);
+        c.restore();
+        return;
+      }
+      const chord = band === 4 && age >= finale.chord;
+      const frame = reduce ? 1 : chord ? 3 : Math.floor(age / bandBeat) % 4;
+      const hit = chord || age % bandBeat >= bandBeat / 2;
+      const pose = reduce ? 1 : hit ? (frame % 2 ? 2 : 1) : 0;
+      sprite(guitar, 12 + frame, p.x - sign * 65, p.y - 9, 72, sign);
+      if (band >= 3) sprite(vocal, frame, p.x + sign * 61, p.y - 10, 70, -sign, 3);
+      if (band === 4) sprite(bass, frame, bassX, bassY, bassSize, sign);
+      c.save();
+      if (!reduce && s.hurt && Math.sin(t * 38) > 0) c.globalAlpha = 0.65;
+      const cell = drums.width / 4;
+      c.drawImage(drums, pose * cell, band >= 2 ? cell : 0, cell, cell,
+        Math.round(p.x) - 44, Math.round(p.y) - 50, 88, 88);
+      // Flash the struck drum head, alternating the two kicks on eighth notes.
+      if (!reduce && action.beat > 0) {
+        const gap = band === 1 ? bandBeat : bandBeat / 2;
+        const since = age - (bandBeat / 2 + (action.beat - 1) * gap);
+        if (since >= 0 && since < 0.12) {
+          const kickX = band === 1 ? 0 : action.beat % 2 ? -15 : 15;
+          c.beginPath();
+          c.arc(p.x + kickX, p.y + 17, 8 + since * 35, 0, Math.PI * 2);
+          c.globalAlpha *= (1 - since / 0.12) * 0.85;
+          c.strokeStyle = "#ffce76";
+          c.lineWidth = 2;
+          c.stroke();
+        }
+      }
+      c.restore();
+      return;
+    }
+    if (skill === friends || skill === pin)
       face = action.target.x < p.x ? -1 : 1;
     if (skill === friends) {
       const { x, y } = action.target;
@@ -155,10 +205,9 @@ export function drawPing(
           22,
         );
       }
-    } else if (skill === couple) frame = age < 0.4 ? 5 : 6;
-    else frame = 13;
+    } else frame = 13;
   }
-  if (skill === couple || s.spotlight.superMove.live(t))
+  if (s.spotlight.superMove.live(t))
     sprite(asa, step, p.x - face * 36, p.y - 13, 70, face);
   c.save();
   if (!reduce && s.hurt && Math.sin(t * 38) > 0) c.globalAlpha = 0.65;

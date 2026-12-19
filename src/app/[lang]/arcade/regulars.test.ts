@@ -105,6 +105,7 @@ it("retains both new guest book slots and limits concurrent special guests", () 
   s.tick(1 / 60, 0, 0);
   const second = s.guests.find((g) => g.special)!;
   expect(second.special?.type).toBe("mohawk");
+  s.time += 1.6;
   s.damage(second, 1e6);
   const record = restore({ seen: s.spotlight.seen, guestKOs: s.guestKOs });
   expect(record.seen).toBe(3 << 12);
@@ -151,12 +152,17 @@ it.each(["street", "club"])("cycles all regulars exactly once per rotation in %s
     s.time = 35 + i * 27;
     s.spawn = 0;
     s.tick(1 / 60, 0, 0);
+    if (s.arrival) {
+      s.spawn = Infinity;
+      for (let j = 0; j < 480 && s.arrival; j++) s.tick(1/60, 0, 0, true);
+    }
     const guests = s.guests.filter(g => g.special);
     expect(guests).toHaveLength(1);
     expect(s.visit).toBeUndefined();
     const guest = guests[0];
     seen.push(guest.special!.type);
     expect(guest.special!.type).toBe(extraSkins.get(guest.skin));
+    s.time += 1.6;
     s.damage(guest, 1e6);
     expect(s.guestKOs[guest.role!]).toBe(i === extraSkins.size ? 2 : 1);
   }
@@ -305,4 +311,15 @@ it("Daisuke's ramen hits once and never boomerangs back", () => {
   run(60);
   expect(s.hp).toBeLessThan(s.maxHp);
   expect(r.shots).toHaveLength(0);
+});
+
+it("Rio bows into the mic, then belts the chord before returning to a walk", () => {
+  const rio = new Regular("rio");
+  rio.action = "chord";
+  expect([0, 0.4, 0.68, 0.85, 1.08].map(t => {
+    rio.age = t;
+    return rio.frame(0, false);
+  })).toEqual([9, 8, 10, 11, 10]);
+  rio.action = "walk";
+  expect(rio.frame(2, false)).toBe(2);
 });

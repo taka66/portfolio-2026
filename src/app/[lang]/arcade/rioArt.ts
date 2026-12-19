@@ -35,7 +35,7 @@ export function drawRio(
   if (age < 0.8 && r.action) {
     if (r.action === feedback) f = age < 0.46 ? 7 : 6;
     else if (r.action === leadVoice || r.action === singBack)
-      f = reduce ? 10 : 8 + Math.floor(age * 5);
+      f = reduce ? 10 : [9, 8, 10, 11][Math.floor(age * 5)];
     else if (r.action === rioRiff) f = reduce ? 5 : 4 + Math.floor(age * 4);
     else f = 15;
   } else if (drunk)

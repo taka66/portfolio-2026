@@ -83,7 +83,7 @@ export class Kai {
           if (doll === bunny && !all)
             cast(bunny, x + Math.sign(p.x - b.x) * 82, y, 46, 0.94, 0.42);
         }
-        this.next = t + (all ? 2.35 : 1.32);
+        this.next = t + (all ? 2.35 : 1.32) * s.attackInterval;
       } else {
         const move = turn % 4;
         this.pose = move === 1 ? 3 : move === 2 && dist < 130 ? 4 : 2;
@@ -103,7 +103,7 @@ export class Kai {
               0.87,
             );
         }
-        this.next = t + 1.55;
+        this.next = t + 1.55 * s.attackInterval;
       }
     }
     let close = false, hit = false;

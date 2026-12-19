@@ -27,7 +27,9 @@ export function bartender(s: Shift, reduce: boolean) {
   }
   if (!s.hasTables) return;
   const t = s.time;
-  if (s.isStaff || s.isDj) {
+  if (s.arrival?.partner === "Megu") return;
+  if (s.dualStaff && s.arrival?.partner !== "Mune" && s.p.x >= 565) return { x: 626, name: "Mune" };
+  if ((s.isStaff || s.isDj) && s.arrival?.partner !== "Mune") {
     const pose = servicePose(t, s.isDj, reduce);
     if (
       (pose.action === "mix" || pose.action === "shot") &&
@@ -87,7 +89,7 @@ export class Counter {
     if (t >= this.nextCheck) {
       const onTime = t - this.nextCheck < 0.5;
       this.nextCheck = 44 + 48 * (1 + Math.floor((t - 44) / 48));
-      if (onTime && !s.banter.line && s.night.until <= t && !s.encore.cut && !s.finale && s.random() < 0.45) {
+      if (onTime && s.arrival?.partner !== "Tai" && !s.banter.line && s.night.until <= t && !s.encore.cut && !s.finale && s.random() < 0.45) {
         this.mistake = t;
         this.sounded = false;
         this.crossed = false;

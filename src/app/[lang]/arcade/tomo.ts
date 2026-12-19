@@ -293,7 +293,7 @@ export class Tomo {
     this.start = s.time;
     this.fired = false;
     this.result = undefined;
-    this.next = s.time + (this.encore ? 1.68 : 2.15);
+    this.next = s.time + (this.encore ? 1.68 : 2.15) * s.attackInterval;
     this.marks = [];
     this.fans = [];
     this.rivals = [];

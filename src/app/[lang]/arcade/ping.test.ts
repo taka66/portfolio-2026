@@ -137,3 +137,34 @@ it("applies affinities to the visible guest and reads the room at low HP", () =>
   expect(g.dazed).toBe(2);
   expect(g.hp).toBe(1570 - 2 * s.power);
 });
+
+it.each([
+  [7, 1, 1], [12, 1, 2], [20, 1, 3], [31, 3, 3], [32, 2, 3], [32, 3, 4],
+])("plays the session at player Lv.%i and skill rank %i", (level, rank, stage) => {
+  const { s, advance } = setup(couple);
+  const sounds: string[] = [];
+  s.sound = id => sounds.push(id);
+  s.level = level;
+  s.upgrades[couple] = rank;
+  advance(0.1);
+  expect(s.ping.action?.band).toBe(stage);
+  expect(s.dualStaff).toBe(stage !== 4);
+  advance(1.6);
+  expect(sounds.filter(id => id === "asaDrum")).toHaveLength(stage === 1 ? 4 : 8);
+  expect(sounds.filter(id => id === "electric")).toHaveLength(stage === 4 ? 5 : 4);
+  expect(sounds.includes("kawaVocal")).toBe(stage >= 3);
+  expect(sounds.includes("strum")).toBe(stage >= 3);
+  expect(sounds).not.toContain("asaKeys");
+  expect(sounds.includes("asaBass")).toBe(stage === 4);
+  expect(sounds).not.toContain("cheers");
+  if (stage === 4) {
+    advance(0.8);
+    expect(s.ping.fullBand).toBe(true);
+    expect(s.dualStaff).toBe(false);
+    advance(1.25);
+    expect(sounds.filter(id => id === "cheers")).toHaveLength(1);
+    expect(sounds.filter(id => id === "asaDrum")).toHaveLength(8);
+  }
+  expect(s.ping.action).toBeUndefined();
+  expect(s.dualStaff).toBe(true);
+});

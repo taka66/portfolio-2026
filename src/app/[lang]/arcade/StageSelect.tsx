@@ -1,4 +1,4 @@
-import { bestKO, type BestKOs, labels, releasedStages, type ReleasedStage } from "./ledger";
+import { hardUnlocked, bestKO, type BestKOs, labels, releasedStages, type ReleasedStage } from "./ledger";
 import css from "./game.module.css";
 
 const artwork = {
@@ -12,6 +12,8 @@ type Props = {
   unlocked: number;
   bestKOs?: BestKOs;
   selected: ReleasedStage;
+  hard: boolean;
+  onHard: (hard: boolean) => void;
   chooseCrew: boolean;
   onSelect: (stage: ReleasedStage) => void;
   onBack: () => void;
@@ -19,7 +21,7 @@ type Props = {
 };
 
 export function StageSelect({
-  en, unlocked, bestKOs, selected, chooseCrew, onSelect, onBack, onConfirm,
+  en, unlocked, bestKOs, selected, hard, onHard, chooseCrew, onSelect, onBack, onConfirm,
 }: Props) {
   const heading = en ? "SELECT STAGE" : "ステージ選択";
   return (
@@ -75,6 +77,13 @@ export function StageSelect({
           );
         })}
       </div>
+      {hardUnlocked(unlocked, selected) && (
+        <div className={css.difficulty} role="group" aria-label={en ? "Difficulty" : "難易度"}>
+          <button aria-pressed={!hard} onClick={() => onHard(false)}>NORMAL</button>
+          <button aria-pressed={hard} onClick={() => onHard(true)}>HARD</button>
+          <small>{en ? "HARD · Tougher enemies, faster attacks, more damage" : "HARDでは敵のHPと火力が上がり、固有敵とボスの攻撃間隔が短くなります"}</small>
+        </div>
+      )}
       <div className={css.confirmCrew}>
         <button onClick={onBack}>{en ? "BACK" : "戻る"}</button>
         <button className={css.start} onClick={onConfirm}>

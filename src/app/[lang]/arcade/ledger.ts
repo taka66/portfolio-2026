@@ -171,6 +171,10 @@ export const labels = [
   ["カラオケバー", "KARAOKE BAR"],
   ["ハシゴ酒", "TOUR"],
 ] as const;
+export function hardUnlocked(unlocked: number, stage: ReleasedStage) {
+  return unlocked > releasedStages.indexOf(stage);
+}
+
 export function unlockAfter(current: number, cleared: string) {
   return current < venues.length - 1 && venues[current] === cleared
     ? current + 1

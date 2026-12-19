@@ -20,6 +20,7 @@ import { crewNames } from "@/lib/sales";
 import { voice } from "./story";
 import { drawSuper } from "./ultimate";
 import { drawSpotlight, spotlightSource } from "./spotlight";
+import { drawArrival, drawToastMug } from "./guestArrival";
 import { drawServiceMune } from "./service";
 import {
   drawRecovery,
@@ -95,7 +96,7 @@ export async function art(
   rioHero = false, rioCap = false,
 ) {
   loadSigns();
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, backbar, chord, stove, levitation, ...images] = await Promise.all(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, ...images] = await Promise.all(
     [
       "lucky-guests",
       "hoodie",
@@ -108,6 +109,9 @@ export async function art(
       "striker",
       "heckler",
       "daisuke",
+      "rio",
+      "nana",
+      "dj-floor",
       "backbar",
       "final-chord",
       "chai",
@@ -168,7 +172,7 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
-      ...(pingHero ? ["ping-team", "select-asa", "select-kawa"] : []),
+      ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending"] : []),
       ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
@@ -187,9 +191,9 @@ export async function art(
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const setlog = asa || kawa ? images.pop() : undefined;
-  const pingTeam = pingHero ? images.splice(-3) : [];
+  const pingTeam = pingHero ? images.splice(-8) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  return { pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -285,7 +289,8 @@ export function draw(
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
   if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, !!s.spotlight.izakaya.helper || s.heavyweightFighting || !!s.mura.helper);
-  const trip = s.hasTables && !s.isDj ? djTrip(s.time, reduce) : null;
+  const visitingTai = s.arrival?.partner === "Tai";
+  const trip = s.hasTables && !s.isDj && !visitingTai ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
     drawBarCrew(
       c,
@@ -293,15 +298,24 @@ export function draw(
       beats,
       !!(s.night.beats || s.fever || s.lastRound),
       reduce,
-      !!trip || s.isDj || s.time - s.counter.mistake < 1.9,
+      !!trip || visitingTai || s.isDj || s.time - s.counter.mistake < 1.9,
       s.time,
       watchDj,
       images[8],
-      s.isStaff,
+      s.isStaff || s.arrival?.partner === "Megu",
       s.isDj,
     );
+    if (s.dualStaff && s.arrival?.partner !== "Mune") {
+      const frame = reduce ? 0 : Math.floor(s.time * 4) % 4;
+      c.save();
+      c.beginPath();
+      c.rect(582, -122, 88, 69);
+      c.clip();
+      c.drawImage(images[images.length - 4], frame * 96, 0, 96, 96, 590, -105, 72, 72);
+      c.restore();
+    }
     drawCounterDrinks(c, artSet.backbar);
-    if (s.isStaff || s.isDj) drawServiceMune(c, images, s.time, s.isDj, reduce);
+    if ((s.isStaff || s.isDj) && s.arrival?.partner !== "Mune") drawServiceMune(c, images, s.time, s.isDj, reduce);
   }
   const e = s.encore;
   if (s.river) drawRiver(c, s, reduce);
@@ -351,7 +365,7 @@ export function draw(
       c.restore();
     }
     if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
-    if (!s.isDj) drawService(c, s.time, reduce);
+    if (!s.isDj && !visitingTai) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
     drawFeedback(c, s, artSet.chord, reduce);
     const host = s.time >= s.counter.nextDrink && bartender(s, reduce);
@@ -670,6 +684,11 @@ export function draw(
       : 0;
   if (s.isKawa) drawShow(c, s, images[images.length - 8], reduce);
   drawExhaust(c, s, reduce);
+  if (s.arrival) {
+    drawArrival(c, s.arrival, s, artSet[s.arrival.who],
+      visitingTai ? artSet.taiToast : images[6],
+      images[images.length - (s.isStaff ? 7 : 4)], reduce, en, text);
+  }
   if (s.visit) {
     const v = s.visit;
     const frame = v.frame(reduce);
@@ -702,6 +721,13 @@ export function draw(
               : guestSize;
     const step = reduce ? 0 : g.step;
     if (big) circle(g.x, g.y, 31, pink, 2);
+    if (g.special && g.role !== undefined) {
+      c.beginPath();
+      c.ellipse(g.x, g.y + size * 0.29, size * 0.36, 7, 0, 0, Math.PI * 2);
+      c.lineWidth = 3;
+      c.strokeStyle = gold;
+      c.stroke();
+    }
     if (g === s.finale && s.holdout?.second) {
       for (let i = 0; i < 10; i++) {
         const a = (i * Math.PI) / 5 + (reduce ? 0 : s.time * 2);
@@ -761,7 +787,14 @@ export function draw(
     )
       slowMark(c, Math.round(g.x), Math.round(g.y + size * 0.24));
     if (g.burn) drawBurn(c, g, s.time, reduce);
-    if (big || g.hp < g.max) {
+    if (g.special && g.role !== undefined) {
+      const y = g.y - size * 0.64;
+      const x = clamp(g.x, left + 65, left + vw - 65);
+      text("◆ " + roles[g.role][+en], x, y - 20, gold, 12, 128);
+      rect(x - 29, y - 16, 58, 7, ink);
+      rect(x - 28, y - 15, 56 * clamp(g.hp / g.max,0,1), 5, s.entering(g) ? mint : gold);
+      text("▼", g.x, y - 3 + (reduce ? 0 : 2*Math.sin(s.time*6)), gold, 10);
+    } else if (big || g.hp < g.max) {
       const w = big ? 64 : 25;
       rect(g.x - w / 2 - 1, g.lucky ? g.y + size * 0.42 : g.y - size * 0.64 - 12, w + 2, 5, ink);
       rect(
@@ -1014,7 +1047,9 @@ export function draw(
     const step = reduce ? 1 : Math.floor(s.stride * 0.66) % 4;
 
     const skillPose = s.djSkills.pose(s.time, reduce);
-    const frame =
+    const toast = s.arrival?.playerTai && s.arrival.drinking && !s.moving &&
+      skillPose == null && !s.cap && s.throwing <= 0 && superAge >= 6 ? s.arrival : null;
+    const frame = toast ? (toast.sip ? 11 : 9) :
       superAge < 6
         ? danceFrame(superAge * 2, reduce)
         : s.cap
@@ -1033,9 +1068,10 @@ export function draw(
       p.x,
       p.y - 2,
       81,
-      s.face,
+      toast ? toast.side : s.face,
       !!s.hurt && Math.sin(s.time * 38) > 0,
     );
+    if (toast) drawToastMug(c, p.x, p.y + 4, toast.sip, toast.side);
     if (s.cap) {
       c.save();
       c.translate(s.cap.x, s.cap.y);
@@ -1428,6 +1464,20 @@ export function draw(
   c.restore();
   c.save();
   c.scale(zoom, zoom);
+  // Keep the nearest named threat visible even on narrow portrait screens.
+  let nearest = Infinity;
+  let edge: {x:number; y:number; name:string} | undefined;
+  for (const g of s.guests) {
+    if (!g.special || g.role === undefined || g.hp <= 0) continue;
+    const x = g.x-left, y = g.y-top;
+    if (x >= 0 && x <= vw && y >= 0 && y <= vh) continue;
+    const distance = Math.hypot(g.x-p.x,g.y-p.y);
+    if (distance >= nearest) continue;
+    nearest = distance;
+    const arrow = x < 0 ? "◀" : x > vw ? "▶" : y < 0 ? "▲" : "▼";
+    edge = { x:clamp(x,52,vw-52), y:clamp(y,74,vh-54), name:arrow+" "+roles[g.role][+en] };
+  }
+  if (edge) text(edge.name,edge.x,edge.y,gold,12,100);
   if (s.owned & equipment.camera) {
     warnings(s.guests, left, top, vw, vh).forEach((g, i) => {
       if (!g) return;

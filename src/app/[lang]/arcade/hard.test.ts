@@ -1,0 +1,88 @@
+import { expect, it } from "vitest";
+import { Shift } from "./game";
+import { hardUnlocked, releasedStages, playableHeroes } from "./ledger";
+import { bartender } from "./counter";
+
+function encounter(slot: number, id: Shift["id"] = "manager", hard = false) {
+  const s = new Shift(0, id);
+  s.hard = hard;
+  s.time = 35;
+  s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+  Object.assign(s, {regularIndex: slot, spawn: 0});
+  s.tick(1/60,0,0,true);
+  s.spawn = Infinity;
+  return s;
+}
+
+it("unlocks hard independently after each stage, including the last", () => {
+  for (let i=0;i<=3;i++)
+    expect(releasedStages.filter(stage=>hardUnlocked(i,stage))).toEqual(releasedStages.slice(0,i));
+});
+it("scales hard enemies, bosses, damage and cooldowns", () => {
+  const normal = encounter(0), hard = encounter(0,"manager",true);
+  for (const kind of [0,4]) {
+    normal.add(kind); hard.add(kind);
+    expect(hard.guests.at(-1)!.hp).toBeCloseTo(normal.guests.at(-1)!.hp*(kind===4?1.6:1.75));
+  }
+  expect(hard.guests[0].hp).toBeCloseTo(normal.guests[0].hp*1.75);
+  expect(hard.attackInterval).toBe(0.7);
+  hard.takeHit(10,0.5,0);
+  expect(hard.hp).toBe(hard.maxHp-15);
+});
+it("prevents burst KOs on entry and counts only damage actually dealt", () => {
+  const s=encounter(0), g=s.guests[0];
+  s.damage(g,1e6); s.damage(g,1e6);
+  expect(g.hp).toBe(Math.ceil(g.max/10));
+  expect(s.totals[0]).toBeCloseTo(g.max-g.hp);
+  s.time+=1.51;
+  s.damage(g,1e6);
+  expect(s.kills).toBe(1);
+});
+it.each([["manager","Megu"],["staff","Mune"],["asa","Mune"]] as const)("greets Rio with %s playing", (hero,host)=>{
+  const s=encounter(2,hero);
+  expect(s.arrival?.partner).toBe(host);
+  expect(s.arrival?.who).toBe("rio");
+  expect(playableHeroes).not.toContain("rio");
+  for(let i=0;i<310;i++)s.tick(1/60,0,0,true);
+  const g=s.guests.find(g=>g.special?.type==="rio")!;
+  g.x=s.p.x-155;g.y=s.p.y;g.dazed=0;
+  for(let i=0;i<100;i++)g.special!.tick(s,g,1/60);
+  expect(g.special!.shots.length).toBe(3);
+});
+it("holds Nana outside combat for five rounds with Tai",()=>{
+  const s=encounter(4,"dj");
+  expect(playableHeroes).not.toContain("nana");
+  expect(s.arrival?.partner).toBe("Tai");
+  const rounds=new Set<number>();
+  for(let i=0;i<420;i++){
+    if (s.arrival!.drinking) rounds.add(s.arrival!.round);
+    expect(s.guests).not.toContain(s.arrival!.guest);
+    s.tick(1/60,0,0,true);
+  }
+  expect([...rounds]).toEqual([1,2,3,4,5]);
+  for(let i=0;i<20;i++)s.tick(1/60,0,0,true);
+  expect(s.guests.some(g=>g.special?.type==="nana")).toBe(true);
+});
+it("serves drinks from both ends of the counter without duplicating the player",()=>{
+  const s=new Shift(0,"asa");
+  s.p.x=626; expect(bartender(s,true)?.name).toBe("Mune");
+  s.p.x=380; expect(bartender(s,true)?.name).toBe("Megu");
+  expect(new Shift().dualStaff).toBe(false);
+  expect(new Shift(0,"staff").dualStaff).toBe(false);
+});
+
+it.each([2,4])("continues from the meeting point without teleporting (slot %i)", slot => {
+  const s = encounter(slot,"asa");
+  const guest = s.arrival!.guest;
+  const startX = guest.x;
+  for (let i=0; i<100; i++) s.tick(1/60,0,0,true);
+  expect(guest.x).toBeGreaterThan(startX + 100);
+  for (let i=0; i<400 && s.arrival; i++) {
+    const {x,y} = guest;
+    s.p.x=x; s.p.y=y;
+    s.tick(1/60,0,0,true);
+    expect(Math.hypot(guest.x-x,guest.y-y)).toBeLessThan(5);
+  }
+  expect(s.guests).toContain(guest);
+  expect(s.hp).toBe(s.maxHp);
+});

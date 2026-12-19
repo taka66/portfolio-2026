@@ -230,3 +230,13 @@
   background-image: url(/arcade/kawa-scenes.webp);
   background-position: center top;
 }
+
+.rush[data-pan=true] {animation:reveal .36s steps(8), scanRoom 4.8s ease-in-out both}
+@keyframes scanRoom {
+  0%, 8% {background-position:0% 0%}
+  92%, 100% {background-position:100% 100%}
+}
+.cut[data-hero="manager"] {background-position:50% 40%}
+@media (prefers-reduced-motion: reduce) {
+  .rush[data-pan=true] {background-size:contain;background-repeat:no-repeat;background-position:center}
+}

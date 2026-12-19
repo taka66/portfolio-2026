@@ -54,8 +54,8 @@ export const pingMenu = [
   [
     "夫婦の呼吸",
     "In sync",
-    "夫のAsaの音波で足止めして追い撃ち",
-    "Your husband Asa stuns with sound. Finish with a shot.",
+    "Asaと演奏。本人Lv.12で2バス、20でKawa、32＋技Lv.3でMune加入",
+    "Drum with Asa. Double kick at Lv.12, Kawa at 20, Mune at 32 with skill Lv.3.",
   ],
   [
     "Kawa、ちょっと！",
@@ -120,7 +120,23 @@ type Animal = Point & {
   source: number;
 };
 type Trap = Point & { kind: number; until: number; level: number };
+export function bandStage(level: number, rank: number) {
+  if (level >= 32 && rank >= 3) return 4;
+  if (level >= 20) return 3;
+  return level >= 12 ? 2 : 1;
+}
+export const bandBeat = 0.32;
+export const finale = {
+  chord: 4 * bandBeat,
+  rest: 1.72,
+  bow: 2.12,
+  rise: 2.92,
+  end: 3.6,
+};
 type Action = {
+  bowed?: boolean;
+  band: number;
+  sourceSide: number;
   skill: number;
   start: number;
   target: Guest;
@@ -140,6 +156,7 @@ export class Ping {
   traps: Trap[] = [];
   pets: Animal[] = [];
   action?: Action;
+  get fullBand() { return this.action?.band === 4; }
   private trapIndex = 0;
   private ready = new Map<number, number>();
   private next = 0;
@@ -246,10 +263,24 @@ export class Ping {
     if (this.action) {
       const a = this.action,
         age = t - a.start;
+      if (a.band) {
+        // Four quarter notes. Double kick adds the offbeats.
+        const count = a.band === 1 ? 4 : 8;
+        if (a.beat < count && age >= bandBeat / 2 + a.beat * (4 * bandBeat / count)) {
+          this.perform(s, a);
+          a.beat++;
+        }
+        if (a.band === 4 && !a.bowed && age >= finale.bow) {
+          a.bowed = true;
+          s.sound("cheers");
+        }
+        if (age >= (a.band === 4 ? finale.end : finale.chord + 0.24)) this.action = undefined;
+        return;
+      }
       const beats =
         a.skill === friends
           ? 3
-          : a.skill === couple || a.skill === quarrel
+          : a.skill === quarrel
             ? 2
             : 1;
       if (
@@ -284,6 +315,8 @@ export class Ping {
       this.next = t + 1.35;
       this.action = {
         skill,
+        sourceSide: s.p.x < 100 ? -1 : 1,
+        band: skill === couple ? bandStage(s.level, level) : 0,
         target,
         level,
         start: t,
@@ -347,10 +380,22 @@ export class Ping {
         s.sound(beat === 2 ? "shotgun" : "slap");
         wave(g, 55, 1, 0.25, ["１", "２", "３！"][beat]);
         break;
-      case couple:
-        s.sound(beat ? "shotgun" : "asaBass");
-        wave(g, beat ? 48 : 90, beat ? 2 : 0.8, beat ? 0 : 1, "♪");
+      case couple: {
+        const accent = a.band === 1 || beat % 2 === 0;
+        s.sound("asaDrum");
+        const finish = beat === 7 && a.band === 4;
+        if (accent || finish) s.sound("electric");
+        if (finish) s.sound("strum");
+        if (a.band >= 3 && beat % 4 === 2) {
+          s.sound("strum");
+          s.sound("kawaVocal");
+        }
+        if (a.band === 4 && (beat % 4 === 0 || finish)) s.sound("asaBass");
+        wave(g, finish ? 260 : 90 + (a.band - 1) * 26,
+          finish ? 3 : accent ? 0.75 : 0.35, beat === 0 ? 1 : 0,
+          finish ? "♫!" : accent ? "♪" : "");
         break;
+      }
       case quarrel:
         wave(
           { x: p.x + (beat ? 46 : 0), y: p.y },

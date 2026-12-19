@@ -120,7 +120,7 @@ export class Regular {
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
     this.age += dt;
-    if (this.type === "dancer") return tickDancer(this, s, g, dt);
+    if (this.type === "dancer" || this.type === "nana") return tickDancer(this, s, g, dt);
     if (this.type === "artist") return tickArtist(this, s, g, dt);
     if (this.dog) return this.dog.tick(this, s, g, dt);
     const t = this.age;
@@ -158,6 +158,13 @@ export class Regular {
           if (t >= 3.5 && delta(g, p) <= 300) {
             this.angle = Math.atan2(p.y - g.y, p.x - g.x);
             this.enter("windup");
+          }
+          break;
+        }
+        if (this.type === "rio") {
+          if (t >= 0.85 && delta(g,p) <= 300) {
+            this.angle = Math.atan2(p.y-g.y,p.x-g.x);
+            this.enter("chord");
           }
           break;
         }
@@ -274,7 +281,7 @@ export class Regular {
         if (t >= 0.7 && t - dt < 0.7) {
           for (let i = -1; i <= 1; i++)
             this.launch(14 + i, this.angle + i * 0.28, g);
-          s.sound("strum");
+          s.sound(this.type === "rio" ? "electric" : "strum");
         }
         if (t >= 1.18) this.enter("walk");
         break;
@@ -283,6 +290,15 @@ export class Regular {
   }
   frame(step: number, reduce: boolean) {
     const t = this.age;
+    if (this.type === "rio" && this.action === "chord") {
+      if (reduce) return t < 0.7 ? 8 : 10;
+      return t < 0.35 ? 9 : t < 0.6 ? 8 : t < 0.76 ? 10 : t < 1 ? 11 : 10;
+    }
+    if (this.type === "nana" && this.action !== "walk") {
+      if (this.action === "drink") return 10;
+      if (this.action === "dance") return 4 + (reduce ? 0 : Math.floor(t/beat)%4);
+      return this.action === "pose" ? 9 : 6;
+    }
     if (this.type === "leopard") {
       if (this.action === "windup") return t < 0.27 ? 12 : 13;
       if (this.action === "throw") return 14;
@@ -364,8 +380,9 @@ export function drawRegular(
   reduce: boolean,
 ) {
   const size = regularSize(g, r);
+  const cell = img.width / 4;
   const sprite = (f: number, x: number, y: number, w: number) =>
-    c.drawImage(img, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, x, y, w, w);
+    c.drawImage(img, (f % 4) * cell, Math.floor(f / 4) * cell, cell, cell, x, y, w, w);
   c.save();
   if (
     (r.action === "cook" && r.age < serveAt) ||
@@ -493,7 +510,12 @@ export function drawRegular(
     c.shadowColor = isBoomerang(r.type, b) ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
     const width = r.type === "daisuke" ? dishes[b.frame - 12].size : r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
-    sprite(b.frame, -width / 2, -width / 2, width);
+    if (r.type === "rio") {
+      c.fillStyle = "#fff484";
+      c.font = "bold 26px sans-serif";
+      c.textAlign = "center";
+      c.fillText("♪",0,9);
+    } else sprite(b.frame, -width / 2, -width / 2, width);
     c.restore();
   }
   c.restore();

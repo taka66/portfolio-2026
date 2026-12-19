@@ -1608,3 +1608,10 @@
     gap: 8px 3vw;
   }
 }
+
+.difficulty {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;max-width:95%;text-align:center}
+.difficulty button {padding:6px 16px;border:2px solid #877393;color:white;background:#170f29;font:20px var(--score)}
+.difficulty button[aria-pressed=true] {border-color:#fff4cc;background:#42fadd;color:#170f29}
+.difficulty button:last-of-type[aria-pressed=true] {background:#ff5576}
+.difficulty small {font-size:12px;color:#ffe1c6;max-width:34em}
+.hardBadge {color:#ff879c;font:16px var(--score);margin-right:6px}

@@ -1,7 +1,7 @@
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
-import { rifle, wedding } from "./ping";
+import { rifle, wedding, couple } from "./ping";
 import { setlog } from "./setlog";
 import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
@@ -41,6 +41,11 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
     }}/>;
   }
+  if (id === couple) return <i className={css.icon} aria-hidden="true" style={{
+    backgroundImage: "url(/arcade/ping-drums.webp)",
+    backgroundSize: "400% auto",
+    backgroundPosition: "33.333% 100%",
+  }}/>;
   if (id >= rifle && id <= wedding) {
     const icons = [
       ["ping",6],["ping-team",8],["ping-team",0],["ping-team",5],

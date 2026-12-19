@@ -54,24 +54,31 @@ it("ignores daily sessions and ordinary guests", () => {
   expect(g.guestKOs).toEqual(counts());
 });
 it("matches every profile to its live sprite and keeps each pose in the sheet", () => {
-  const g = new Shift();
-  g.time = 42;
+  const ordinary = new Shift();
   for (const [index, p] of profiles.entries()) {
+    const g = p.skin >= 18 ? new Shift() : ordinary;
+    g.time = 42;
     if (p.skin >= 18) {
       g.guests = [];
+      // Test each saved profile independently of the order of the bar rotation.
+      Object.assign(g, { regularIndex: [0,1,10,3,11,5,6,7,8,9,2,4].indexOf(p.skin-18) });
       g.night.nextWave = Infinity;
-      g.time = 35 + (p.skin - 18) * 30;
+      g.time = 35;
       g.spawn = 0;
       g.encore.nextSpecial = Infinity;
       g.tick(1 / 60, 0, 0);
-      const regular = g.visit?.guest ?? g.guests.find((a) => a.role === index)!;
-      const base = p.skin === 18 || p.skin === 19 ? 264 : 220;
+      const regular = g.arrival?.guest ?? g.visit?.guest ?? g.guests.find((a) => a.role === index)!;
+      const base = p.skin === 18 || p.skin === 19 ? 792 : 660;
       const scale = 1 + g.time / 140 + (g.time / 128) ** 2;
       expect(regular.max).toBeCloseTo(base * scale);
       expect(regular.hp).toBe(regular.max);
     } else {
       g.encore.nextSpecial = 0;
       g.encore.tick(g, 1 / 60);
+    }
+    if (g.arrival) {
+      g.spawn = g.cool = Infinity;
+      for (let i = 0; i < 480 && g.arrival; i++) g.tick(1 / 60, 0, 0, true);
     }
     if (g.visit) {
       expect(g.visit.guest.role).toBe(index);
@@ -114,6 +121,7 @@ it("pays the special guest bonus once and settles it at closing", () => {
   g.tick(1 / 60, 0, 0);
   const regular = g.guests.find((a) => a.special)!;
   const before = g.tips;
+  g.time += 1.6;
   g.damage(regular, 9999);
   g.damage(regular, 9999);
   expect(g.tips).toBe(before + 3);

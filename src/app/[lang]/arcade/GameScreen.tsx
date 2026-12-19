@@ -99,6 +99,7 @@ import {
   bestKO,
   type ReleasedStage,
   unlockAfter,
+  hardUnlocked,
   playableHeroes,
   staffUnlocked,
   djUnlocked,
@@ -413,7 +414,7 @@ export default function Game({ en }: { en: boolean }) {
       : name === "Mura"
       ? t("酔い度50%で英語から関西弁に。朝4時から飲む速さが倍に！ ワインとカルダモンをLv.2で乾杯10連発。","At 50% spirit, English turns to Kansai dialect. Drinks twice as fast from 4 AM. Wine and Cardamom Lv.2 unlock ten toasts.")
       : name === "Ping"
-      ? t("Asaの妻。猟銃と罠で狩る。おじさんに威力＋35%、女性に−20%。猟銃と夫婦の呼吸をLv.2で夫婦の十連奏！","Asa’s wife. Hunt with a shotgun and traps. +35% vs older men, −20% vs women. Raise Hunting gun and In sync to Lv.2 for a duet!")
+      ? t("Asaの妻。猟銃と罠で狩る。おじさんに威力＋35%、女性に−20%。猟銃と夫婦の呼吸をLv.2で夫婦の十連奏！ ドラムでAsaとセッションし、最終的に4人バンドへ。","Asa’s wife. Hunt with a shotgun and traps. +35% vs older men, −20% vs women. Raise Hunting gun and In sync to Lv.2 for a duet! Drum with Asa and build a four-piece band.")
       : name === "Tomo"
       ? t("日本酒を速投。Meguとのパチンコ勝負に勝つと10秒間攻撃力＋30%。速投と弾き語りをLv.2にしてラストソング！", "Toss sake fast. Beat Megu at pachinko for +30% power for 10s. Raise First round and Acoustic solo to Lv.2 for Last song!")
       : name === "Kai"
@@ -465,6 +466,7 @@ export default function Game({ en }: { en: boolean }) {
   const fitting = useRef<HTMLDialogElement>(null);
   const [jukebox, setJukebox] = useState(false);
   const [shop, setShop] = useState(false),
+    [hard, setHard] = useState(false),
     [venue, setVenue] = useState<ReleasedStage>("bar"),
     [unsaved, setUnsaved] = useState(false);
   const [record, setRecord] = useState(restore(null)),
@@ -637,6 +639,7 @@ export default function Game({ en }: { en: boolean }) {
     );
     audio.current.stopBattle(true);
     const shift = game.current;
+    shift.hard = hard && hardUnlocked(record.unlocked, selected) && !daily && !demo();
     shift.fuji.shorts = shorts;
     shift.equipStarter();
     if (shift.isDj) shift.traits.musicPhase = () => audio.current?.beatPhase();
@@ -1865,7 +1868,12 @@ export default function Game({ en }: { en: boolean }) {
               bestKOs={record.bestKOs}
               selected={venue}
               chooseCrew={crewUnlocked}
-              onSelect={setVenue}
+              hard={hard}
+              onHard={setHard}
+              onSelect={stage => {
+                if (stage !== venue) setHard(false);
+                setVenue(stage);
+              }}
               onBack={() => setSelection("title")}
               onConfirm={() => crewUnlocked ? setSelection("crew") : start()}
             />
@@ -1873,7 +1881,7 @@ export default function Game({ en }: { en: boolean }) {
             <div className={choosing ? css.selectCrew : css.copy}>
               {choosing ? (
                 <>
-                  <h1>{t("キャラ選択", "SELECT CREW")}</h1>
+                  <h1>{t("キャラ選択", "SELECT CREW")}{hard && " · HARD"}</h1>
                   <div
                     className={css.roster}
                     onKeyDown={navigateCrew}
@@ -2170,7 +2178,7 @@ export default function Game({ en }: { en: boolean }) {
                 <b style={{ width: (hud.hp / hud.max) * 100 + "%" }} />
               </i>
             </div>
-            <strong>{clock(hud.seconds)}</strong>
+            <strong>{game.current?.hard && <span className={css.hardBadge}>HARD</span>}{clock(hud.seconds)}</strong>
             <div>
               KO {hud.kills}{" "}
               <i>
@@ -3066,6 +3074,7 @@ export default function Game({ en }: { en: boolean }) {
                             className={css.start}
                             onClick={() => {
                               game.current = null;
+                              setHard(false);
                               setVenue(releasedStages[newStage]);
                               setSelection("stage");
                               setMode("title");

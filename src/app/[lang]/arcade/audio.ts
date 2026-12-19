@@ -352,6 +352,13 @@ export class Mixer {
       );
       return;
     }
+    if (id === "kawaVocal") {
+      // A rising vocal-like lead over the E power chord.
+      this.note(hz(59), 0.32, 0.06, "triangle", 0, hz(64));
+      this.note(hz(71), 0.26, 0.018, "sine", 0, hz(76));
+      this.note(hz(64), 0.27, 0.045, "triangle", 0.27, hz(62));
+      return;
+    }
     if (id === "electric") {
       [52, 59, 64].forEach((n, i) =>
         this.note(hz(n), 0.13, 0.025, "sawtooth", i * 0.037),

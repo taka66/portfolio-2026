@@ -26,7 +26,7 @@ export function Opening({
   const [speaker, ja, english] = lines[beat];
   const duration = kawaIntro
     ? [3500, 3900, 1500, 3500][beat]
-    : [2800, 2600, 2700, 2400, 3500][beat];
+    : [bar ? 4800 : 2800, 2600, 2700, 2400, 3500][beat];
   const last = beat === lines.length - 1;
   const skip = useCallback(() => {
     if (done.current) return;
@@ -89,7 +89,7 @@ export function Opening({
           ))
         ) : (
           <>
-            <div className={css.rush} />
+            <div className={css.rush} data-pan={bar} />
             <div className={css.crew} data-show={beat > 0 && !last} />
             <div className={css.cut} data-show={last} data-hero={hero} />
           </>
