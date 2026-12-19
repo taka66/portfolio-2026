@@ -1,3 +1,4 @@
+import { HouseCat, houseCat, releaseAt } from "./pingCat";
 import { Rivalry, rivalry } from "./rivalry";
 import type { Guest, Point, Shift } from "./game";
 import { clamp, W, H } from "./field";
@@ -15,7 +16,7 @@ const rotation = [
   [traps, 5], [boar, 7], [tanuki, 8], [meal, 21],
   [friends, 10], [couple, 10], [quarrel, 10], [ito, 15],
   [pin, 8], [wedding, 18], [dishShelf, 14], [pourOver, 12],
-  [scatter, 9], [bowling, 10], [golf, 12], [pinfall, 11], [rivalry, 20],
+  [scatter, 9], [bowling, 10], [golf, 12], [pinfall, 11], [rivalry, 20], [houseCat, 14],
 ] as const;
 const brewTime = 1.25;
 const shelfTime = 0.62;
@@ -157,6 +158,7 @@ const women = new Set([7, 12, 14, 22]);
 const amber = "#ffc95c",
   green = "#b6ed82";
 export class Ping {
+  cat?: HouseCat;
   sorrowUntil = 0;
   path?: (typeof pingPaths)[number];
   marked?: Guest;
@@ -247,6 +249,7 @@ export class Ping {
   }
   tick(s: Shift, dt: number, base: number) {
     const t = s.time;
+    if (this.cat?.tick(s, dt)) this.cat = undefined;
     if (this.shelf && t >= this.shelf.until) this.shelf = undefined;
     if (this.coffee && t >= this.coffee.until) this.coffee = undefined;
     const cup = this.coffee;
@@ -309,6 +312,15 @@ export class Ping {
     if (this.action) {
       const a = this.action,
         age = t - a.start;
+      if (a.skill === houseCat) {
+        if (!a.beat && age >= releaseAt) {
+          a.beat++;
+          this.cat = new HouseCat(s, a.sourceSide, a.level, a.source);
+          s.sound("ping");
+        }
+        if (age >= 1) this.action = undefined;
+        return;
+      }
       if (a.rivalry) {
         if (a.rivalry.tick(s, a.level, a.source)) this.action = undefined;
         return;

@@ -1,3 +1,4 @@
+import { ScrollHint } from "./ScrollHint";
 import { useEffect, useRef, useState } from "react";
 import type { Ledger } from "./ledger";
 import { jukeboxTracks } from "./jukeboxTracks";
@@ -65,6 +66,7 @@ export function Jukebox({
         close();
       }}
     >
+      <ScrollHint en={en} />
       <header>
         <div className={css.head}>
           <b>JUKEBOX</b>

@@ -1,6 +1,7 @@
+import { houseCat, catCard } from "./pingCat";
 import { bowling, golf, pinfall, pinMenu, scatter } from "./pingPins";
 import { rivalry, rivalryCard } from "./rivalry";
-import { rivalrySource, pinSource } from "./game";
+import { catSource, rivalrySource, pinSource } from "./game";
 import { Regular } from "./regulars";
 import { dishShelf, pourOver, homeMenu } from "./ping";
 import { expect, it } from "vitest";
@@ -327,4 +328,34 @@ it("toasts only once with the group and caps recovery at max HP", () => {
   expect(s.hp).toBe(s.maxHp);
   expect(s.spotlight.charge).toBe(5);
   expect(s.ping.action).toBeUndefined();
+});
+
+it("offers the carrier only to Ping", () => {
+  expect(menu[houseCat]).toEqual(catCard);
+  expect(caps[houseCat]).toBe(3);
+  for (const id of heroes)
+    expect(new Shift(0, id).available([]).includes(houseCat)).toBe(id === "ping");
+});
+
+it.each([1, 2, 3])("lets the rank %i cat hunt independently and retire", rank => {
+  const { s, g, advance } = setup(houseCat);
+  s.upgrades[houseCat] = rank;
+  advance(0.5);
+  expect(s.ping.cat).toBeUndefined();
+  advance(0.7);
+  expect(s.ping.action).toBeUndefined();
+  const first = s.totals[catSource];
+  expect(first).toBeGreaterThan(0);
+  g.hp = 0;
+  s.add(0, 0);
+  const other = s.guests[1];
+  Object.assign(other, { x: s.p.x - 80, y: s.p.y, hp: 2000, max: 2000 });
+  advance(1.5);
+  expect(s.ping.cat?.dir).toBe(-1);
+  expect(s.totals[catSource]).toBeGreaterThan(first);
+  expect(other.hp).toBeLessThan(2000);
+  advance(1.8 + rank);
+  expect(s.ping.cat).toBeDefined();
+  advance(0.3);
+  expect(s.ping.cat).toBeUndefined();
 });

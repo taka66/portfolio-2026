@@ -183,3 +183,4 @@
 .panel .stageTabs button:hover {
   outline-offset: 1px;
 }
+.panel > button:last-child {position:sticky;bottom:0;z-index:2;min-height:42px;box-shadow:0 0 0 4px #150e25}

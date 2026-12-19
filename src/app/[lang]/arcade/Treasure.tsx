@@ -1,3 +1,4 @@
+import { ScrollHint } from "./ScrollHint";
 import { useEffect } from "react";
 import type { Mixer } from "./audio";
 import { rewardAt, type Prize } from "./vault";
@@ -44,6 +45,7 @@ export function Treasure({
       className={css.stage}
       data-royal={count >= 7 || undefined}
     >
+      <ScrollHint en={en} />
       {count >= 7 && (
         <div className={css.cascade} aria-hidden="true">
           {Array.from({ length: 7 }, (_, i) => (
@@ -166,6 +168,8 @@ export function Treasure({
             ? count + " upgrades applied · All-around burst on return"
             : count + "つの強化を獲得！ 再開時に全方向へ一斉投げ"}
         </p>
+      </div>
+      <div className={css.resume}>
         <button onClick={resume}>
           {en ? "BACK TO THE BAR" : "営業再開"}　▶
         </button>

@@ -1,3 +1,4 @@
+import { houseCat } from "./pingCat";
 import { drawRivalry } from "./rivalry";
 import { drawPins } from "./pinArt";
 import type { Shift } from "./game";
@@ -18,7 +19,7 @@ export function drawPing(
   s: Shift,
   sheet: HTMLImageElement,
   scenes: HTMLImageElement,
-  [team, asa, kawa, drums, guitar, vocal, bass, ending, home, pins, sewingPins, rivalrySheet, kawaWalk]: HTMLImageElement[],
+  [team, asa, kawa, drums, guitar, vocal, bass, ending, home, pins, sewingPins, rivalrySheet, kawaWalk, catSheet]: HTMLImageElement[],
   reduce: boolean,
 ) {
   const { ping, p, time: t } = s;
@@ -47,6 +48,11 @@ export function drawPing(
       size,
     );
     c.restore();
+  }
+  if (ping.cat) {
+    const { frame, x, y, lift, dir } = ping.cat;
+    const feet = frame === 8 ? 10 : frame === 6 ? 13 : 8;
+    sprite(catSheet, frame, x, y + 20 - feet - (reduce ? 0 : lift), 34, dir, 3);
   }
   if (ping.shelf) {
     const wall = ping.shelf;
@@ -133,6 +139,10 @@ export function drawPing(
   const step = reduce ? 0 : Math.floor(t * 7) % 4;
   let face = s.face;
   if (action) {
+    if (skill === houseCat) {
+      sprite(catSheet, action.beat ? 2 : age < 0.32 ? 0 : 1, p.x, p.y - 7, 58, action.sourceSide, 3);
+      return;
+    }
     if (action.rivalry) {
       drawRivalry(c,s,action.rivalry,reduce,(f,x,y,size,dir) => {
         if (f < 16) sprite(rivalrySheet,f,x,y,size,dir);

@@ -567,7 +567,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "mura" ? "ten" : leadId === "ping" ? "asa" : leadId === "kai" && s.izakaya ? "denim"
+    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "chi" || leadId === "mura" ? "ten" : leadId === "ping" ? "asa" : leadId === "kai" && s.izakaya ? "denim"
       : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;

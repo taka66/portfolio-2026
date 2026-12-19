@@ -2,6 +2,8 @@ import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, sp
 import { Rio, rioMenu, rioPaths, rioRiff, leadVoice, oddMeter, feedback, singBack, waterBreak } from "./rio";
 import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
 import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake } from "./mura";
+import { Chi, chiMenu, chiPaths, chiFeatured, laugh, drunkMoves } from "./chi";
+import { houseCat, catCard } from "./pingCat";
 import { rivalryCard, rivalry } from "./rivalry";
 import { pinMenu, scatter } from "./pingPins";
 import { Ping, dishShelf, pourOver, homeMenu, pingMenu, pingPaths, rifle } from "./ping";
@@ -130,7 +132,10 @@ export const nanaSource = muraSource + muraMenu.length;
 export const rioSource = nanaSource + nanaMenu.length;
 export const pinSource = rioSource + rioMenu.length;
 export const rivalrySource = pinSource + pinMenu.length;
+export const catSource = rivalrySource + 1;
+export const chiSource = catSource + 1;
 export const crew = {
+  chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
   nana: { hp: 100, speed: 155, power: 15, delay: 0.65 },
   mura: { hp: 100, speed: 148, power: 16, delay: 0.68 },
@@ -145,6 +150,33 @@ export const crew = {
   dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
+export function canEquip(hero: keyof typeof crew, i: number) {
+  if (i >= laugh) return hero === "chi";
+  if (i >= dishShelf) return hero === "ping";
+  if (i >= rioRiff) return hero === "rio";
+  if (i >= danceStep) return hero === "nana";
+  if (i >= vintageWine) return hero === "mura";
+  if (i >= rifle) return hero === "ping";
+  if (i === setlog) return hero === "asa" || hero === "kawa";
+  if (i >= quickSake) return hero === "tomo";
+  if (i >= squidThrow) return hero === "kai";
+  if (i >= ball) return hero === "fuji";
+  if (i >= plush) return hero === "ten";
+  if (i >= vinyl) return hero === "asa";
+  if (i >= acoustic) return hero === "kawa";
+  if (i < sway) return true;
+  if (i < toast) return hero === "dj";
+  if (i < riff) return hero === "staff";
+  return hero === "manager";
+}
+
+export const pathsByHero = {
+  manager: munePaths, staff: staffPaths, dj: [], kawa: kawaPaths,
+  asa: asaPaths, ten: tenPaths, fuji: fujiPaths, kai: kaiPaths,
+  tomo: tomoPaths, ping: pingPaths, mura: muraPaths, nana: nanaPaths,
+  rio: rioPaths, chi: chiPaths,
+} as const satisfies Record<keyof typeof crew, readonly unknown[]>;
+
 export const startingSkill = {
   manager: riff,
   staff: toast,
@@ -153,6 +185,7 @@ export const startingSkill = {
   ten: plush,
   fuji: ball,
   kai: squidThrow,
+  chi: laugh,
   rio: rioRiff,
   nana: danceStep,
   mura: vintageWine,
@@ -284,6 +317,8 @@ export const menu = [
   ...homeMenu,
   ...pinMenu,
   rivalryCard,
+  catCard,
+  ...chiMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -387,6 +422,8 @@ export const caps = [
   ...homeMenu.map(() => 3),
   ...pinMenu.map(() => 3),
   3, // 仁義なき争い
+  3, // 猫の手も借りたい
+  ...chiMenu.map(() => 3),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -459,6 +496,8 @@ type Bottle = Point & {
   fujiItem?: "ring" | "bracelet" | "mug" | "pixel" | "seek";
   tenItem?: "mini" | "stick" | "bowl";
   basic?:
+    | "voice"
+    | "lacrosse"
     | "rioPick"
     | "vinyl"
     | "redWine"
@@ -559,6 +598,8 @@ export class Shift {
   choosingPath = false;
   readonly tomoDuel?: TomoDuel;
   tomoPlayer = new TomoPlayer();
+  chi = new Chi();
+  get isChi() { return this.id === "chi"; }
   rio = new Rio();
   get isRio() { return this.hero === crew.rio; }
   nana = new Nana();
@@ -575,21 +616,7 @@ export class Shift {
     return this.hero === crew.fuji;
   }
   get paths() {
-    if (this.isRio) return rioPaths;
-    if (this.isNana) return nanaPaths;
-    if (this.isMura) return muraPaths;
-    if (this.isPing) return pingPaths;
-    if (this.isTomo) return tomoPaths;
-    if (this.isKai) return kaiPaths;
-    if (this.isFuji) return fujiPaths;
-    if (this.isStaff) return staffPaths;
-    return this.hero === crew.manager
-      ? munePaths
-      : this.isKawa
-        ? kawaPaths
-        : this.isAsa
-          ? asaPaths
-          : tenPaths;
+    return pathsByHero[this.id];
   }
   ten = new Ten();
   get isTen() {
@@ -616,7 +643,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
-    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo || this.isPing || this.isMura || this.isNana || this.isRio) return next;
+    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo || this.isPing || this.isMura || this.isNana || this.isRio || this.isChi) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -628,7 +655,7 @@ export class Shift {
   traits = new Traits();
   river?: Riverside;
   readonly pinSource = pinSource;
-  totals = Array(rivalrySource + 1).fill(0) as number[];
+  totals = Array(chiSource + chiMenu.length + drunkMoves.length).fill(0) as number[];
   random() {
     if (!this.daily) return Math.random();
     this.seed = (this.seed * 16807) % 2147483647;
@@ -672,6 +699,7 @@ export class Shift {
     if (b.age >= 0.8) this.cap = undefined;
   }
   private basicAttack(): NonNullable<Bottle["basic"]> {
+    if (this.isChi) return "voice";
     if (this.isRio) return "rioPick";
     if (this.isNana) return "vinyl";
     if (this.isMura) return "redWine";
@@ -917,6 +945,7 @@ export class Shift {
   get power() {
     return (
       this.hero.power *
+      (this.isChi ? this.chi.power(this) : 1) *
       (this.isPing && this.time < this.ping.sorrowUntil ? 1.5 : 1) *
       this.setlog.multiplier(this.time) *
       (this.time < this.tomoPlayer.intoxicatedUntil ? 1.8 : 1) *
@@ -1312,29 +1341,11 @@ export class Shift {
     if (this.choosingPath || this.mode !== "pick" || !this.redraws) return;
     if (this.offer(this.choices)) this.redraws--;
   }
-  private canEquip(i: number) {
-    if (i >= dishShelf) return this.isPing;
-    if (i >= rioRiff) return this.isRio;
-    if (i >= danceStep) return this.isNana;
-    if (i >= vintageWine) return this.isMura;
-    if (i >= rifle) return this.isPing;
-    if (i === setlog) return this.isAsa || this.isKawa;
-    if (i >= quickSake) return this.isTomo;
-    if (i >= squidThrow) return this.isKai;
-    if (i >= ball) return this.isFuji;
-    if (i >= plush) return this.isTen;
-    if (i >= vinyl) return this.isAsa;
-    if (i >= acoustic) return this.isKawa;
-    if (i < sway) return true;
-    if (i < toast) return this.isDj;
-    if (i < riff) return this.isStaff;
-    return this.hero === crew.manager;
-  }
   get recipeBook() {
     return combos.filter((r) =>
       [r.base, r.partner].every(
         (id) =>
-          this.canEquip(id) &&
+          canEquip(this.id, id) &&
           (id !== diva || this.canShow || this.upgrades[id] >= r.level),
       ),
     );
@@ -1350,7 +1361,7 @@ export class Shift {
       .filter(
         (i) =>
           !exclude.includes(i) &&
-          this.canEquip(i) &&
+          canEquip(this.id, i) &&
           (i !== setlog || this.level >= 9) &&
           (i !== director || (this.canDirect && this.time >= 180)) &&
           (i !== diva || (this.canShow && this.time >= 300)) &&
@@ -1397,6 +1408,7 @@ export class Shift {
       featured[this.level] = [[mixDeck,onMe,bento,smokeBreak,familyMeal,smokeBreak,breakfast,danceStep][this.level-2], this.level % 4];
     if (this.isMura && this.level >= 2 && this.level <= 8)
       featured[this.level] = [[bilingual,bottomlessSake,cardamom,bigFriend,kickOff,vintageWine,bigFriend][this.level-2], this.level % 4];
+    if (this.isPing && this.level === 19) featured[19] = [houseCat, 3];
     if (this.isPing && this.level === 18) featured[18] = [rivalry, 2];
     if (this.isPing && this.level >= 14 && this.level < 14 + pinMenu.length)
       featured[this.level] = [scatter + this.level - 14, this.level % 4];
@@ -1481,7 +1493,7 @@ export class Shift {
       this.kawa.path ??
       this.asa.path ??
       this.ten.path ??
-      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path ?? this.ping.path ?? this.mura.path ?? this.nana.path ?? this.rio.path;
+      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path ?? this.ping.path ?? this.mura.path ?? this.nana.path ?? this.rio.path ?? this.chi.path;
     if (path && this.level % 3 === 0) {
       const skill =
         path.skills.find(
@@ -1496,6 +1508,8 @@ export class Shift {
           (id): id is NonNullable<typeof id> => id !== undefined,
         );
     }
+    if (this.isChi && chiFeatured[this.level - 2] !== undefined)
+      featured[this.level] = [chiFeatured[this.level - 2], ...(featured[this.level] ?? [])];
     if (this.isTomo && this.level >= 9 && this.level <= 13) {
       const skill = [host, wheel, climb, retort, room][this.level - 9];
       featured[this.level] = [skill, ...(featured[this.level] ?? [this.level % 4])];
@@ -1587,6 +1601,7 @@ export class Shift {
       else if (this.isAsa) this.asa.path = asaPaths.find((p) => p.id === i);
       else if (this.isStaff)
         this.staff.path = staffPaths.find((p) => p.id === i);
+      else if (this.isChi) this.chi.path = chiPaths.find(p => p.id === i);
       else if (this.isRio) this.rio.path = rioPaths.find((p) => p.id === i);
       else if (this.isNana) this.nana.path = nanaPaths.find((p) => p.id === i);
       else if (this.isMura) this.mura.path = muraPaths.find((p) => p.id === i);
@@ -1740,7 +1755,7 @@ export class Shift {
       }
     }
     if (locked || this.time < this.mura.lostUntil) x = y = 0;
-    const throttle = this.isTomo ? this.tomoPlayer.ride(this, !!(x || y)) : ride
+    const throttle = this.isChi && this.chi.riding ? 2.1 : this.isTomo ? this.tomoPlayer.ride(this, !!(x || y)) : ride
       ? 2.25
       : this.time < this.fuji.sleepyUntil
         ? 0.58
@@ -2141,7 +2156,8 @@ export class Shift {
     }
     this.spinCap(dt);
     this.tomoDuel?.tick(this);
-    if (this.isRio) this.rio.tick(this, rioSource);
+    if (this.isChi) this.chi.tick(this, chiSource);
+    else if (this.isRio) this.rio.tick(this, rioSource);
     else if (this.isNana) this.nana.tick(this, nanaSource);
     else if (this.isMura) this.mura.tick(this, dt, muraSource);
     else if (this.isPing) this.ping.tick(this, dt, pingSource);
@@ -2177,7 +2193,7 @@ export class Shift {
         (g) => (!b.guided || b.guided.hp <= 0 || g === b.guided) && g !== b.through && !b.pierced?.includes(g) && g.hp > 0 && dist(b, g) < g.r + 6,
       );
       if (!hit) return b.life > 0;
-      if (b.basic === "redWine") this.spotlight.gain(this.time, 2);
+      if (b.basic === "voice" || b.basic === "redWine") this.spotlight.gain(this.time, 2);
       if (b.basic === "pellet") this.spotlight.gain(this.time, 1);
       if (b.basic === "sake") this.spotlight.gain(this.time, 2);
       if (b.basic === "squid") this.spotlight.gain(this.time, 2);
@@ -2216,6 +2232,7 @@ export class Shift {
       this.damage(
         hit,
         this.power *
+          (b.basic === "voice" ? 1 + .18 * u[laugh] : 1) *
           (b.basic === "rioPick" ? this.rio.strength(this) : 1) *
           (b.basic === "vinyl" ? this.nana.strength(this) : 1) *
           (b.basic === "redWine" ? 1 + 0.18 * u[vintageWine] : 1) *
@@ -2226,7 +2243,7 @@ export class Shift {
           (invited ? 1.5 : b.through ? 0.65 : 1) *
           (hit.role === 9 ? 0.45 : 1) *
           (bottle && unlockedGoal(this.mastery, "bottle") ? 1.1 : 1),
-        b.source ?? (b.basic === "rioPick" ? rioSource : b.basic === "vinyl" ? nanaSource : b.basic === "redWine" ? muraSource : b.star ? diva : 0),
+        b.source ?? (b.basic === "voice" ? chiSource : b.basic === "rioPick" ? rioSource : b.basic === "vinyl" ? nanaSource : b.basic === "redWine" ? muraSource : b.star ? diva : 0),
       );
       if (b.basic === "smash" || b.basic === "record") {
         const smash = b.basic === "smash";
@@ -2491,7 +2508,7 @@ export class Shift {
       this.level++;
       this.need += this.level >= 10 ? 15 : 8;
       if (
-        (this.isRio || this.isNana || this.isMura || this.isPing || this.isTomo || this.isKai || this.isFuji ||
+        (this.isChi || this.isRio || this.isNana || this.isMura || this.isPing || this.isTomo || this.isKai || this.isFuji ||
           this.isTen ||
           this.isStaff ||
           this.isAsa ||
@@ -2501,6 +2518,7 @@ export class Shift {
         !this.mune.path &&
         !this.kawa.path &&
         this.level === 5 &&
+        !this.chi.path &&
         !this.rio.path &&
         !this.nana.path &&
         !this.mura.path &&

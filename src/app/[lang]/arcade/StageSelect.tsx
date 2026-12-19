@@ -1,3 +1,4 @@
+import { ScrollHint } from "./ScrollHint";
 import { hardUnlocked, bestKO, type BestKOs, labels, releasedStages, type ReleasedStage } from "./ledger";
 import css from "./game.module.css";
 
@@ -26,6 +27,7 @@ export function StageSelect({
   const heading = en ? "SELECT STAGE" : "ステージ選択";
   return (
     <div className={css.selectCrew}>
+      <ScrollHint en={en} />
       <h1>{heading}</h1>
       <div
         className={css.stages}

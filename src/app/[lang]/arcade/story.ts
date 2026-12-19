@@ -21,6 +21,27 @@ export const kawaBarOpening = {
 } as const satisfies { opening: readonly [Line, Line, Line, Line]; shout: Story["shout"] };
 
 export const stories = {
+  chi: {
+    opening: [
+      ["chi","今日は炭酸水にしとく！","Just sparkling water for me!"],
+      ["manager","じゃあ、この赤は？","What about this red?"],
+      ["mura","グラス、3つください。","Three glasses, please."],
+      ["ping","もう開けちゃったよ。","Already opened it."],
+      ["chi","あははは！ じゃ、一杯だけ！","Hahaha! Okay, just one!"],
+    ],
+    shout:["しょっ！","Sho!"],
+    encounters:[
+      [["chi","次、この曲歌って！","Sing this one!"],["kawa","サビすら知らないよ！","I don't even know the chorus!"]],
+      [["ping","終電、間に合う？","Will we make the last train?"],["chi","馬なら間に合う！","On horseback!"]],
+      [["chi","しょっ！","Sho!"],["staff","声でグラス揺れてるよ！","You're rattling the glasses!"]],
+      [["mura","何本目やったっけ？","How many bottles now?"],["chi","数えてない！","Lost count!"]],
+    ],
+    closing:[
+      ["chi","昨日、私なにした？","What did I do last night?"],
+      ["manager","店で馬、走らせてたよ。","You raced a horse through the bar."],
+      ["chi","……で、何着？","…Did I win?"],
+    ],
+  },
   rio: {
     opening: [
       ["rio","ここ、ステージないんだ。","No stage here?"],
@@ -458,6 +479,7 @@ export const voice = {
   fuji: "#ffad52",
   rio: "#ffad57",
   nana: "#ff78c3",
+  chi: "#91dcff",
   mura: "#ff91b0",
   ping: "#b6ed82",
   tomo: "#ffcb83",
@@ -473,12 +495,14 @@ export function lead(g: {
   isTen?: boolean;
   isRio?: boolean;
   isNana?: boolean;
+  isChi?: boolean;
   isMura?: boolean;
   isPing?: boolean;
   isTomo?: boolean;
   isKai?: boolean;
   isFuji?: boolean;
 }): Hero {
+  if (g.isChi) return "chi";
   if (g.isRio) return "rio";
   if (g.isNana) return "nana";
   if (g.isMura) return "mura";

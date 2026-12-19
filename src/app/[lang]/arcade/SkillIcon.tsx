@@ -1,6 +1,8 @@
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
+import { laugh, romance, chiFrames } from "./chi";
+import { houseCat } from "./pingCat";
 import { rivalry } from "./rivalry";
 import { scatter, pinfall } from "./pingPins";
 import { rifle, wedding, couple, dishShelf, pourOver } from "./ping";
@@ -19,6 +21,20 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= laugh && id <= romance) {
+    const frames = chiFrames[id-laugh];
+    const frame = frames[frames.length-1] % 16;
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: frames[frames.length-1] >= 16 ? "url(/arcade/chi-extra.webp)" : "url(/arcade/chi.webp)",
+      backgroundSize: "400% auto",
+      backgroundPosition: (frame%4)*100/3+"% "+Math.floor(frame/4)*100/3+"%",
+    }}/>;
+  }
+  if (id === houseCat) return <i className={css.icon} aria-hidden="true" style={{
+    backgroundImage: "url(/arcade/ping-cat.webp)",
+    backgroundSize: "300% auto",
+    backgroundPosition: "100% 100%",
+  }}/>;
   if (id === rivalry) return <i className={css.icon} aria-hidden="true" style={{
     backgroundImage: "url(/arcade/ping-rivalry.webp)",
     backgroundSize: "400% auto",

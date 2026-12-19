@@ -132,7 +132,7 @@
   margin: 22px 0 10px;
   font-size: 13px;
 }
-.panel button {
+.resume button {
   font-weight: 900;
   background: #ffdf6e;
   color: #201127;
@@ -184,7 +184,7 @@
   .panel p {
     margin: 10px 0 6px;
   }
-  .panel button {
+  .resume button {
     padding: 8px 26px;
   }
 }
@@ -455,3 +455,5 @@
 .stage:has(.list[data-multi]) h2 {
   font-size: clamp(24px, 8vw, 64px);
 }
+.stage { grid-template-rows: 1fr auto; gap:10px; overscroll-behavior:contain; padding-bottom:max(12px,env(safe-area-inset-bottom)) }
+.resume { position:sticky; bottom:0; padding:8px; z-index:2; width:100%; text-align:center; background:#180e29f7; border-radius:8px }

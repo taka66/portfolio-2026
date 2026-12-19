@@ -1,0 +1,33 @@
+/* Reserve a narrow rail, including on the last page, so the hint never covers a choice. */
+[data-scrollable]:has(> .more) {
+  padding-right: max(36px, calc(32px + env(safe-area-inset-right))) !important;
+  overscroll-behavior: contain;
+}
+button.more[data-scroll-hint] {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  right: max(3px, env(safe-area-inset-right));
+  width: 26px;
+  min-width: 0;
+  height: 78px;
+  padding: 4px 0;
+  border: 1px solid #58d1c0;
+  border-radius: 12px;
+  color: #96ffe9;
+  font: 12px/1.25 var(--hum);
+  background: #140e29;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+button.more[data-scroll-hint][hidden] {
+  display: none;
+}
+.more span {
+  writing-mode: horizontal-tb;
+  color: #ffda81;
+}

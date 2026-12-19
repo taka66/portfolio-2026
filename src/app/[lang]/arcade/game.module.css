@@ -1256,6 +1256,7 @@
   50% { background-position: 100% 0; }
 }
 .roster [data-hero="nana"] {--accent:#ff78c3;}
+.roster [data-hero="chi"] {--accent:#91dcff;}
 .roster [data-hero="mura"] {--accent:#ff91b0;}
 .roster [data-hero="ping"] {--accent:#b6ed82;}
 .roster [data-hero="fuji"] {--accent:#ffaf54;}
@@ -1615,3 +1616,255 @@
 .difficulty button:last-of-type[aria-pressed=true] {background:#ff5576}
 .difficulty small {font-size:12px;color:#ffe1c6;max-width:34em}
 .hardBadge {color:#ff879c;font:16px var(--score);margin-right:6px}
+
+.shell .guideLink {
+  color: var(--mint);
+  background: #181028;
+  border: 1px solid var(--mint);
+  border-radius: 5px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .tools { max-width: calc(100vw - 14px); gap: 4px; flex-wrap: wrap; justify-content: end; }
+  .tools button { padding-inline: 6px; }
+  .confirmCrew { gap: 6px; flex-wrap: wrap; }
+  .confirmCrew button { font-size: 13px; padding-inline: 9px; }
+}
+
+/* Keep the primary action independent of the scroll position. */
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #0e071ebd;
+  backdrop-filter: blur(5px);
+}
+.sheet > .overlay {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+  grid-template-columns: minmax(0, 1fr);
+  overscroll-behavior: contain;
+  padding: 12px max(16px, env(safe-area-inset-right)) 16px
+    max(16px, env(safe-area-inset-left));
+  backdrop-filter: none;
+}
+.sheet article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dock {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px max(14px, calc(8px + env(safe-area-inset-bottom)));
+  background: #130c23;
+  border-top: 1px solid #705979;
+}
+.dock .start,
+.dock .back {
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 20px;
+  font-size: 15px;
+}
+.dock .start {
+  min-width: min(42vw, 210px);
+}
+.sheet .pauseCard,
+.overlay .loading,
+.leave {
+  margin: auto;
+  width: min(100%, 460px);
+  padding: 18px;
+  border: 1px solid #886787;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #2d1a3a, #140e25 65%);
+  color: #fff7e6;
+  font: 15px/1.5 var(--hum);
+  text-align: center;
+  box-shadow: 0 5px 0 #100921;
+}
+.pauseCard h2,
+.loading h2 {
+  font-size: 32px;
+  margin: 0;
+  color: #ffda80;
+}
+.pauseCard p {
+  margin: 7px auto;
+}
+.shiftStats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--mint);
+}
+.goal {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  margin: 12px 0;
+  text-align: left;
+  background: #110b20;
+  border: 1px solid #69516c;
+  border-radius: 6px;
+}
+.goal strong {
+  color: #ffcf72;
+}
+.goal span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  --skill-size: 24px;
+}
+.pauseCard .guideLink {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 10px;
+}
+.pauseCard details {
+  border-top: 1px solid #5c466d;
+  text-align: left;
+}
+.pauseCard summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: #f6d894;
+}
+.leave {
+  width: min(92vw, 390px);
+  border-color: #ff668b;
+  touch-action: pan-y;
+}
+.leave::backdrop {
+  background: #070315db;
+}
+.leave h3 {
+  margin: 0;
+  color: #ffdc7e;
+}
+.leave button {
+  margin: 5px;
+  min-height: 44px;
+}
+.loading progress {
+  display: block;
+  width: 100%;
+  margin: 16px 0;
+  accent-color: var(--mint);
+}
+.fitting header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #180f2b;
+}
+.passThrough {
+  display: contents;
+}
+.crewScreen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.crewScreen .selectCrew {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.crewScreen .confirmCrew {
+  background: #120c24;
+  border-top: 1px solid #705979;
+  padding: 8px 4px max(12px, env(safe-area-inset-bottom));
+  margin: 0;
+  flex-wrap: wrap;
+}
+.sheet {
+  padding-top: max(58px, calc(env(safe-area-inset-top) + 46px));
+}
+
+.selectCrew .roster,
+.selectCrew .stages {
+  max-width: 100%;
+}
+.selectCrew,
+.overlay,
+.fitting {
+  overscroll-behavior: contain;
+}
+@media (max-height: 500px) {
+  .sheet {
+    padding-top: 0;
+  }
+  .sheet > .overlay {
+    margin-right: max(84px, calc(76px + env(safe-area-inset-right)));
+    padding-block: 12px;
+    padding-inline: max(14px, env(safe-area-inset-left))
+      max(14px, env(safe-area-inset-right));
+  }
+  .dock {
+    padding-block: 5px max(8px, env(safe-area-inset-bottom));
+  }
+  .sheet .pauseCard {
+    padding: 10px 14px;
+  }
+  .pauseCard h2 {
+    font-size: 24px;
+    line-height: 1.1;
+  }
+  .pauseCard p {
+    margin: 4px 0;
+  }
+  .goal {
+    margin: 6px 0;
+    padding: 6px 10px;
+    grid-template-columns: 1fr 1fr;
+    font-size: 13px;
+  }
+  .goal strong {
+    grid-column: 1/-1;
+  }
+  .shell .tools {
+    top: max(3px, env(safe-area-inset-top));
+  }
+  .shell .choices button {
+    min-width: 0;
+    padding: 9px 6px;
+  }
+  .selectCrew:has(.stages) {
+    padding-top: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .sheet .pauseCard {
+    padding: 12px;
+  }
+  .dock {
+    gap: 10px;
+  }
+  .dock .start,
+  .dock .back {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .shell .confirmCrew button {
+    padding-inline: 6px;
+    letter-spacing: 0;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .sheet .choices button {
+    min-width: 0;
+  }
+}

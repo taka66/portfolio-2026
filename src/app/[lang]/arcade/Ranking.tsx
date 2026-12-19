@@ -1,3 +1,4 @@
+import { ScrollHint } from "./ScrollHint";
 import { useEffect, useState, useRef } from "react";
 import {
   cleanRate,
@@ -75,7 +76,7 @@ export function Ranking({
   }, [run, open]);
   const [boards, setBoards] = useState<Boards>({
       rows: [],
-      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [], ten: [], fuji: [], kai: [], tomo: [], ping: [], mura: [], nana: [], rio: [] },
+      byHero: { manager: [], staff: [], dj: [], kawa: [], asa: [], ten: [], fuji: [], kai: [], tomo: [], ping: [], mura: [], nana: [], rio: [], chi: [] },
     }),
     [error, setError] = useState(false),
     [entry, setEntry] = useState(false),
@@ -264,6 +265,7 @@ function Panel({
         if (!busy) close();
       }}
     >
+      <ScrollHint en={en} />
       {typing && <header>{labels[releasedStages.indexOf(stage)][+en]}</header>}
       {!typing && (
         <div className={css.tabs + " " + css.stageTabs} role="group" aria-label={en ? "Stage" : "ステージ"}>

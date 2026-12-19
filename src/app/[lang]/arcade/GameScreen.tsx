@@ -6,7 +6,9 @@ import { asaMenu, vinyl } from "./asa";
 import { kaiRoster } from "./kaiPose";
 import { rioMenu } from "./rio";
 import { nanaMenu } from "./nana";
+import { chiMenu, drunkMoves } from "./chi";
 import { muraMenu } from "./mura";
+import { catCard } from "./pingCat";
 import { rivalryCard } from "./rivalry";
 import { pinMenu } from "./pingPins";
 import { pingMenu } from "./ping";
@@ -16,7 +18,7 @@ import { fujiMenu } from "./fuji";
 import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
-import { caps, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -65,7 +67,6 @@ import {
   isPersonal,
   menu,
   duration,
-  recipes,
   remaining,
   finishes,
 } from "./game";
@@ -112,6 +113,9 @@ import {
 import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
+import { SkillGuide } from "./SkillGuide";
+import { activeRecipes } from "./guideData";
+import { ScrollHint } from "./ScrollHint";
 import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
 const muneLookKey = "lastcall.mune.look";
@@ -205,6 +209,7 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
+  chi: [100, "……昨日、私なにした？", "What did I do last night?"],
   rio: [100, "まだ、一杯目……", "That was my first drink…"],
   nana: [100, "……お弁当、詰めたっけ？", "Did I pack lunch…?"],
   mura: [100, "……最後の一杯、覚えてへん。", "I don’t remember that last one…"],
@@ -320,6 +325,7 @@ function read() {
 }
 function summary(g: Shift) {
   return {
+    hp: g.hp, maxHp: g.maxHp,
     target: g.target,
     hasDjBooth: g.hasDjBooth,
     recipeBook: g.recipeBook,
@@ -327,6 +333,7 @@ function summary(g: Shift) {
     isStaff: g.isStaff,
     izakaya: g.izakaya,
     karaoke: g.floor.club,
+    hero: g.id,
     who: crewNames[lead(g)],
     loss: losses[lead(g)],
     events: g.night.events.attempts,
@@ -375,6 +382,7 @@ function summary(g: Shift) {
     tenPath: g.ten.path,
     rioPath: g.rio.path,
     nanaPath: g.nana.path,
+    chiPath: g.chi.path,
     muraPath: g.mura.path,
     pingPath: g.ping.path,
     fujiPath: g.fuji.path,
@@ -403,14 +411,18 @@ export default function Game({ en }: { en: boolean }) {
   const [mode, setMode] = useState<
     Shift["mode"] | "title" | "opening" | "loading" | "error"
   >("title");
+  const [progress, setProgress] = useState(0);
+  const leaveDialog = useRef<HTMLDialogElement>(null);
   const [openingHero, setOpeningHero] =
     useState<keyof typeof stories>("manager");
   const [shorts, setShorts] = useState(false);
   const [selectedHero, setHero] = useState<Hero>("manager");
   const hero = playableHeroes.includes(selectedHero) ? selectedHero : "manager";
   const traitDescription = (name: string) =>
-    name === "Rio"
-      ? t("日本とフィリピンにルーツを持つ小柄なギターボーカル。一杯で足元がふらつく。リフと歌声をLv.2で10連撃。","Petite Filipino-Japanese singer-guitarist. One drink leaves her unsteady. Riff and vocals at Lv.2 unlock ten hits.")
+    name === "Chi"
+      ? t("酔い度50％で記憶が飛び、攻撃力＋30％と酔った時の5技が解禁。高笑いとしょっ！をLv.2にすると10連撃。","At 50% spirit, black out for +30% power and five extra moves. Big laugh and Sho! Lv.2 unlock a ten-hit combo.")
+      : name === "Rio"
+      ? t("激しいロックを歌う小柄なギターボーカル。一杯で足元がふらつく。リフと歌声をLv.2で10連撃。","Petite rock singer and guitarist. One drink leaves her unsteady. Riff and vocals at Lv.2 unlock ten hits.")
       : name === "Nana"
       ? t("飲むほどレコードが強くなる酒豪。ステップとDJをLv.2にすると10連ビート。酔っても家族のご飯は忘れない。","Each drink boosts vinyl shots. Step and DJ Lv.2 unlock ten beats. Even tipsy, she cooks for the family.")
       : name === "Mura"
@@ -455,6 +467,7 @@ export default function Game({ en }: { en: boolean }) {
                     "レコードが当たると周囲も攻撃。4拍ごとの音波に客3人かボスを巻き込むと、音波が強くなりレコードの攻撃範囲も広がる。",
                     "Records hit nearby guests too. Catch 3 guests or a boss in the four-beat pulse to boost its power and widen record blasts.",
                   );
+  const [guide, setGuide] = useState<Hero>();
   const [selection, setSelection] = useState<"title" | "stage" | "crew">("title");
   const choosing = selection === "crew";
   const selecting = selection !== "title";
@@ -486,6 +499,7 @@ export default function Game({ en }: { en: boolean }) {
   const hint = (id: Goal) =>
     goals[id][en ? 3 : 2] + " " + record.mastery[id] + "/" + goals[id][1];
   const [hud, setHud] = useState({
+    hard: false,
     seconds: 600,
     kills: 0,
     chain: 0,
@@ -579,6 +593,7 @@ export default function Game({ en }: { en: boolean }) {
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false) => {
     const selected = releasedStages.indexOf(venue) <= record.unlocked ? venue : "bar";
+    setProgress(0);
     setSelection("title");
     setBlocked(false);
     setNewStage(0);
@@ -593,6 +608,7 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
+      hero === "chi" && staffUnlocked(record) && !daily && !demo() ? "chi" :
       hero === "rio" && staffUnlocked(record) && !daily && !demo() ? "rio" :
       hero === "nana" && staffUnlocked(record) && !daily && !demo() ? "nana" :
       hero === "mura" && staffUnlocked(record) && !daily && !demo() ? "mura" :
@@ -658,7 +674,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isRio || shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
+      shift.isChi || shift.isRio || shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1206,9 +1222,20 @@ export default function Game({ en }: { en: boolean }) {
     if (!["title", "opening", "loading", "play"].includes(mode))
       audio.current?.endOpening();
   }, [mode]);
+  const inShift = ["play", "pick", "pause", "booking", "loot"].includes(mode);
+  useEffect(() => {
+    if (!inShift) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [inShift]);
   const active = mode !== "opening" && mode !== "title" && mode !== "error";
   useEffect(() => {
     if (!active) return;
+    const loading = new AbortController();
     const c = board.current!.getContext("2d")!;
     let dead = false,
       frame = 0,
@@ -1241,6 +1268,7 @@ export default function Game({ en }: { en: boolean }) {
         }
         return;
       }
+      if ((k === " " || k === "enter") && e.target instanceof HTMLElement && e.target.closest("[data-scroll-hint]")) return;
       if (game.current?.mode === "loot") {
         if (k === " " || k === "enter") {
           e.preventDefault();
@@ -1267,6 +1295,8 @@ export default function Game({ en }: { en: boolean }) {
     window.addEventListener("keydown", keydown);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
+    screen.orientation?.addEventListener("change", blur);
+    window.addEventListener("orientationchange", blur);
     document.addEventListener("visibilitychange", blur);
     const toast = preview() === "toast";
     const service = preview() === "service" || preview() === "service-tai";
@@ -1291,6 +1321,8 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.isNana,
       game.current?.isRio,
       rioLook === "cap",
+      game.current?.isChi,
+      setProgress, loading.signal,
     )
       .then((images) => {
         if (dead) return;
@@ -1440,6 +1472,7 @@ export default function Game({ en }: { en: boolean }) {
             if (now >= next || g.mode !== "play") {
               next = now + 65;
               setHud({
+                hard: g.hard,
                 seconds: Math.ceil(Math.abs(duration - g.time)),
                 hp: g.hp,
                 canRevive:
@@ -1478,19 +1511,23 @@ export default function Game({ en }: { en: boolean }) {
         frame = requestAnimationFrame(run);
       })
       .catch(() => {
+        loading.abort();
         if (!dead) setMode("error");
       });
     return () => {
       dead = true;
+      loading.abort();
       cancelAnimationFrame(frame);
       clear();
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
+      screen.orientation?.removeEventListener("change", blur);
+      window.removeEventListener("orientationchange", blur);
       document.removeEventListener("visibilitychange", blur);
     };
   }, [answer, active, en, pick, save, resumeLoot, look, muneLook, tenLook, rioLook]);
-  const title = !active && mode !== "opening";
+  const title = mode === "title";
   return (
     <main
       style={
@@ -1505,6 +1542,8 @@ export default function Game({ en }: { en: boolean }) {
       className={[css.shell, arcadeClasses].join(" ")}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {guide && <SkillGuide en={en} initial={guide} describe={traitDescription}
+        current={mode === "pause" ? s : null} close={() => setGuide(undefined)} />}
       <div className={css.tools}>
         <button
           data-audio-toggle
@@ -1549,7 +1588,8 @@ export default function Game({ en }: { en: boolean }) {
             >
               {t("楽曲", "MUSIC")}
             </button>
-            <Ranking en={en} mixer={getAudio} />
+            <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("技図鑑", "SKILLS")}</button>
+            {!guide && <Ranking en={en} mixer={getAudio} />}
           </>
         )}
         {playing && (
@@ -1571,7 +1611,20 @@ export default function Game({ en }: { en: boolean }) {
           }}
         />
       )}
-      {mode === "opening" ? (
+      {mode === "error" ? (
+        <section className={css.overlay} role="alert">
+          <article className={css.loading}>
+            <h2>{t("読み込みエラー", "Loading failed")}</h2>
+            <p>{t("画像を読み込めませんでした。通信状況を確認して再試行してください。","Check your connection and retry loading the artwork.")}</p>
+            <button className={css.start} onClick={() => {setProgress(0);finishOpening();}}>
+              {t("再試行", "Retry")}
+            </button>
+            <button className={css.back} onClick={() => {game.current=null;setMode("title");}}>
+              {t("タイトルへ","Title")}
+            </button>
+          </article>
+        </section>
+      ) : mode === "opening" ? (
         <Opening
           hero={openingHero}
           bar={venue === "bar"}
@@ -1593,9 +1646,12 @@ export default function Game({ en }: { en: boolean }) {
             </div>
           )}
           {shop ? (
+            <div className={css.sheet}>
             <div className={css.overlay}>
+              <ScrollHint en={en} />
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
+                <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("キャラ別の技・組み合わせ", "Crew skills and combos")}<span>▶</span></button>
                 <GuestBook
                   en={en}
                   record={record}
@@ -1825,10 +1881,10 @@ export default function Game({ en }: { en: boolean }) {
                 </p>
                 <h3>
                   {t("裏メニュー図鑑", "Recipe book")}　·　
-                  {recipes.filter((_, i) => record.book & (1 << i)).length}/
-                  {recipes.length}
+                  {activeRecipes.filter(({index}) => record.book & (1 << index)).length}/
+                  {activeRecipes.length}
                 </h3>
-                {recipes.map((r, i) => (
+                {activeRecipes.map(({recipe: r, index: i}) => (
                   <p key={i}>
                     {record.book & (1 << i) ? "✦ " + r.name[+en] : "？？？"}
                     　·　
@@ -1851,6 +1907,9 @@ export default function Game({ en }: { en: boolean }) {
                     )}
                   </p>
                 )}
+              </article>
+            </div>
+            <div className={css.dock}>
                 <button
                   className={css.back}
                   onClick={() => {
@@ -1861,7 +1920,7 @@ export default function Game({ en }: { en: boolean }) {
                 >
                   {t("戻る", "BACK")}
                 </button>
-              </article>
+            </div>
             </div>
           ) : selection === "stage" ? (
             <StageSelect
@@ -1880,9 +1939,11 @@ export default function Game({ en }: { en: boolean }) {
               onConfirm={() => crewUnlocked ? setSelection("crew") : start()}
             />
           ) : (
+            <div className={choosing ? css.crewScreen : css.passThrough}>
             <div className={choosing ? css.selectCrew : css.copy}>
               {choosing ? (
                 <>
+                  <ScrollHint en={en} />
                   <h1>{t("キャラ選択", "SELECT CREW")}{hard && " · HARD"}</h1>
                   <div
                     className={css.roster}
@@ -1990,6 +2051,7 @@ export default function Game({ en }: { en: boolean }) {
                       className={css.fitting}
                       aria-label={t("復活方法", "Recovery")}
                     >
+                      <ScrollHint en={en} />
                       <header>
                         <span>
                           {t("一度だけ自動復活", "One automatic revive")}
@@ -2047,6 +2109,7 @@ export default function Game({ en }: { en: boolean }) {
                       className={css.fitting}
                       aria-label={t("Meguの衣装", "Megu outfits")}
                     >
+                      <ScrollHint en={en} />
                       <header>
                         <span>Megu / {t("衣装選択", "WARDROBE")}</span>
                         <button
@@ -2121,17 +2184,7 @@ export default function Game({ en }: { en: boolean }) {
                   en={en}
                 />
               )}
-              {choosing ? (
-                <div className={css.confirmCrew}>
-                  <button onClick={() => setSelection("stage")}>
-                    {t("戻る", "BACK")}
-                  </button>
-                  <button className={css.start} onClick={() => start()}>
-                    ▶ {crewNames[hero]}
-                    {t("で開始", " · START")}
-                  </button>
-                </div>
-              ) : (
+              {!choosing && (
                 <>
                   <button
                     className={css.start}
@@ -2151,13 +2204,18 @@ export default function Game({ en }: { en: boolean }) {
                   </small>
                 </>
               )}
-              {mode === "error" && (
-                <p role="alert">
-                  {t(
-                    "画像を読み込めませんでした。もう一度お試しください。",
-                    "Art failed to load. Please retry.",
-                  )}
-                </p>
+            </div>
+              {choosing && (
+                <div className={css.confirmCrew}>
+                  <button onClick={() => setSelection("stage")}>
+                    {t("戻る", "BACK")}
+                  </button>
+                  <button className={css.guideLink} aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("技図鑑", "SKILLS")}</button>
+                  <button className={css.start} onClick={() => start()}>
+                    ▶ {crewNames[hero]}
+                    {t("で開始", " · START")}
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -2180,7 +2238,7 @@ export default function Game({ en }: { en: boolean }) {
                 <b style={{ width: (hud.hp / hud.max) * 100 + "%" }} />
               </i>
             </div>
-            <strong>{game.current?.hard && <span className={css.hardBadge}>HARD</span>}{clock(hud.seconds)}</strong>
+            <strong>{hud.hard && <span className={css.hardBadge}>HARD</span>}{clock(hud.seconds)}</strong>
             <div>
               KO {hud.kills}{" "}
               <i>
@@ -2237,7 +2295,13 @@ export default function Game({ en }: { en: boolean }) {
                   : "LAST CALL"}
             </span>
           </div>
-          {mode === "loading" && <div className={css.overlay}>OPENING…</div>}
+          {mode === "loading" && <div className={css.overlay}>
+            <article className={css.loading}>
+              <label htmlFor="art-progress">{t("開店準備中", "Loading artwork")}　{progress}%</label>
+              <progress id="art-progress" max={100} value={progress} />
+              <button className={css.back} onClick={()=>{game.current=null;setMode("title")}}>{t("タイトルへ","Title")}</button>
+            </article>
+          </div>}
           {s && mode === "loot" && (
             <Treasure
               prizes={s.prizes}
@@ -2253,6 +2317,7 @@ export default function Game({ en }: { en: boolean }) {
               aria-labelledby="booking-title"
               className={css.overlay}
             >
+              <ScrollHint en={en} />
               <article className={css.booking}>
                 <label>☎　INCOMING CALL</label>
                 <h2 id="booking-title">
@@ -2290,10 +2355,13 @@ export default function Game({ en }: { en: boolean }) {
             </section>
           )}
           {s && menuOpen && (
-            <section className={css.overlay}>
-              <article>
+            <section className={css.sheet} key={mode + (s.paths ? "-path" : "")} role="dialog" aria-modal="true" aria-labelledby="shift-title">
+              <div className={css.overlay}>
+              <ScrollHint en={en} />
+              <article className={mode==="pause" ? css.pauseCard : undefined}>
                 <label>LAST CALL　 /　 LV {s.level}</label>
-                <h2>
+                {unsaved && <p role="alert">{t("この端末に記録を保存できませんでした。","Progress could not be saved on this device.")}</p>}
+                <h2 id="shift-title">
                   {mode === "pick"
                     ? s.paths
                       ? t(s.who + " の分岐進化", s.who + "’s evolution")
@@ -2308,6 +2376,7 @@ export default function Game({ en }: { en: boolean }) {
                 </h2>
                 {s.rioPath && <p>{s.rioPath.name[+en]}　{s.rioPath.effect[+en]}</p>}
                 {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
+                {s.chiPath && <p>{s.chiPath.name[+en]}　{s.chiPath.effect[+en]}</p>}
                 {s.muraPath && <p>{s.muraPath.name[+en]}　{s.muraPath.effect[+en]}</p>}
                 {s.pingPath && <p>{s.pingPath.name[+en]}　{s.pingPath.effect[+en]}</p>}
                 {s.tomoPath && <p>{s.tomoPath.name[+en]}　{s.tomoPath.effect[+en]}</p>}
@@ -2520,7 +2589,7 @@ export default function Game({ en }: { en: boolean }) {
                                           "一杯ごとに攻撃力＋25%。Tenはふらつかない",
                                           "Gain 25% power per drink without staggering",
                                         )
-                                      : s.who === "Rio" && id === 0 ? t("一度に投げるピックが1枚増える","Throw an extra pick") : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
+                                      : s.who === "Chi" && id === 0 ? t("一度に飛ばす笑い声が1つ増える","Fire one more voice shot") : s.who === "Rio" && id === 0 ? t("一度に投げるピックが1枚増える","Throw an extra pick") : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
                                         ? t(
                                             "直球のバスケボールが1つ増える",
                                             "Throw one more basketball",
@@ -2621,6 +2690,20 @@ export default function Game({ en }: { en: boolean }) {
                     </p>
                     {mode === "pause" ? (
                       <>
+                        <div className={css.shiftStats}>
+                          <strong>{s.who}</strong>
+                          <span>HP {s.hp} / {s.maxHp}</span>
+                          <span>¥{s.revenue.toLocaleString("ja-JP")}</span>
+                        </div>
+                        {s.target && <div className={css.goal}>
+                          <strong>★ {s.target.name[+en]}</strong>
+                          {[s.target.base,s.target.partner].map(id=><span key={id}>
+                            <SkillIcon id={id}/>{menu[id][+en]}　{Math.min(s.upgrades[id],s.target!.level)}/{s.target!.level}
+                          </span>)}
+                        </div>}
+                        <button className={css.guideLink} aria-haspopup="dialog" onClick={() => setGuide(s.hero)}>{t("技図鑑・組み合わせ", "Skills and combos")} ▶</button>
+                        <details>
+                          <summary>{t("キャラ特性・攻略のヒント","Character and tips")}</summary>
                         <p>
                           {s.who}　{traitDescription(s.who)}
                         </p>
@@ -2654,10 +2737,8 @@ export default function Game({ en }: { en: boolean }) {
                           </p>
                         )}
                         <p>
-                          {t(
-                            "40・75・120コンボで乾杯が連鎖。緑の宝石で強化。解放済みの監督は3分、女装は5分から。",
-                            "Chain cheers at 40, 75 and 120 hits. Collect gems. Unlocked looks: Director at 3 min, Showtime at 5 min.",
-                          )}
+                          {t("40・75・120コンボで乾杯が連鎖。緑の宝石で強化。", "Chain cheers at 40, 75 and 120 hits. Collect gems.")}
+                          {s.hero === "manager" && t("解放済みの監督は3分、女装は5分から。", " Unlocked looks: Director at 3 min, Showtime at 5 min.")}
                           {s.hasDjBooth && t("右上のDJサークルで全体攻撃。", " Enter the top-right DJ circle for a blast.")}
                         </p>
                         <p>
@@ -2678,6 +2759,9 @@ export default function Game({ en }: { en: boolean }) {
                             "Beat a special guest in 3s for ¥30,000 or a boss in 5s for ¥100,000. Golden guests leave after 8s!",
                           )}</p>
                         )}
+                        </details>
+                        <details>
+                          <summary>{t("注文伝票・組み合わせの目標設定","Tickets and combo targets")}</summary>
                         <section className={css.book}>
                           <label>
                             {t(
@@ -2766,9 +2850,7 @@ export default function Game({ en }: { en: boolean }) {
                             )}
                           </small>
                         </section>
-                        <button className={css.start} onClick={pause}>
-                          {t("再開", "RESUME")}
-                        </button>
+                        </details>
                       </>
                     ) : (
                       <>
@@ -2778,7 +2860,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Rio" ? "url(/arcade/rio-scenes.webp)" : s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
+                                  s.who === "Chi" ? "url(/arcade/chi-scenes.webp)" : s.who === "Rio" ? "url(/arcade/rio-scenes.webp)" : s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -2950,7 +3032,7 @@ export default function Game({ en }: { en: boolean }) {
                               <div key={i}>
                                 <span>
                                   {i === 0
-                                    ? s.who === "Rio" ? rioMenu[0][+en] : s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
+                                    ? s.who === "Chi" ? chiMenu[0][+en] : s.who === "Rio" ? rioMenu[0][+en] : s.who === "Nana" ? nanaMenu[0][+en] : s.who === "Mura" ? muraMenu[0][+en] : s.who === "Ping" ? pingMenu[0][+en] : s.who === "Tomo" ? tomoMenu[0][+en] : s.who === "Kai" ? t("イカ直送","Squid express") : s.who === "Fuji"
                                       ? t("直球", "Basketball")
                                       : s.who === "Ten"
                                         ? t("肉球", "Paw prints")
@@ -2966,7 +3048,7 @@ export default function Game({ en }: { en: boolean }) {
                                               : s.who === "Tai"
                                                 ? t("レコード", "Records")
                                                 : t("ボトル", "Bottle")
-                                    : i === rivalrySource ? rivalryCard[+en] : i >= pinSource ? pinMenu[i-pinSource][+en] : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
+                                    : i >= chiSource ? [...chiMenu, ...drunkMoves][i-chiSource][+en] : i === catSource ? catCard[+en] : i === rivalrySource ? rivalryCard[+en] : i >= pinSource ? pinMenu[i-pinSource][+en] : i >= rioSource ? rioMenu[i-rioSource][+en] : i >= nanaSource ? nanaMenu[i-nanaSource][+en] : i >= muraSource ? muraMenu[i-muraSource][+en] : i >= pingSource ? pingMenu[i-pingSource][+en] : i === setlogSource ? "Setlog" : i === fireSource ? t("焚き火", "Campfire") : i === 20
                                       ? "DJ"
                                       : i === 21
                                         ? "STAFF"
@@ -3116,28 +3198,31 @@ export default function Game({ en }: { en: boolean }) {
                         >
                           {t("店舗・図鑑", "SHOP")}
                         </button>
-                        <button
-                          className={css.start}
-                          onClick={() => {
-                            start(true);
-                          }}
-                        >
-                          {t("もう一度", "RETRY")}
-                        </button>
                       </>
                     )}
-                    <button
-                      className={css.back}
-                      onClick={() => {
-                        game.current = null;
-                        setMode("title");
-                      }}
-                    >
-                      {t("タイトルへ", "TITLE")}
-                    </button>
                   </>
                 )}
               </article>
+              </div>
+              {mode !== "pick" && (
+                <div className={css.dock}>
+                  <button className={css.back} onClick={()=>{
+                    if(mode==="pause") leaveDialog.current?.showModal();
+                    else {game.current=null;setMode("title");}
+                  }}>{t("タイトルへ","TITLE")}</button>
+                  {mode==="pause" ? (
+                    <button className={css.start} onClick={pause}>▶ {t("再開","RESUME")}</button>
+                  ) : <button className={css.start} onClick={()=>start(true)}>{t("もう一度","RETRY")}</button>}
+                </div>
+              )}
+              {mode==="pause" && (
+                <dialog className={css.leave} ref={leaveDialog} aria-labelledby="leave-title">
+                  <h3 id="leave-title">{t("営業を中断しますか？","Leave this shift?")}</h3>
+                  <p>{t("今回の売上とTIPSは加算されず、途中から再開できません。","Sales and tips from this shift will be lost. You cannot resume later.")}</p>
+                  <button className={css.guideLink} onClick={()=>leaveDialog.current?.close()}>{t("キャンセル","Cancel")}</button>
+                  <button className={css.back} onClick={()=>{game.current=null;setMode("title")}}>{t("終了する","Leave")}</button>
+                </dialog>
+              )}
             </section>
           )}
         </>
