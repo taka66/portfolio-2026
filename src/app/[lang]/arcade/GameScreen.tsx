@@ -1,5 +1,5 @@
-import { amount } from "@/lib/arcadeBonus";
 "use client";
+import { amount } from "@/lib/arcadeBonus";
 import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
 import { asaMenu, vinyl } from "./asa";
