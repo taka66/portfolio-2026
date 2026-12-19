@@ -4,6 +4,10 @@ import { equipped, type Secret } from "./secrets";
 import { heroes, releasedStages, type Hero, type ReleasedStage } from "@/lib/sales";
 export { releasedStages, type ReleasedStage };
 
+// Keep paused characters in heroes so their scores and saves survive.
+const pausedHeroes = new Set<Hero>(["nana", "rio"]);
+export const playableHeroes = heroes.filter(id => !pausedHeroes.has(id));
+
 export type BestKOs = Partial<Record<ReleasedStage, Partial<Record<Hero, number>>>>;
 
 export function mergeBestKOs(a?: BestKOs, b?: BestKOs): BestKOs {
