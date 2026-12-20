@@ -15,6 +15,7 @@ const photoEnd = 3.4;
 
 export class Setlog {
   private start = -Infinity;
+  private corner?: { left: boolean; bottom: boolean };
   private sent = false;
   private unanswered = false;
   private hits = 0;
@@ -37,6 +38,7 @@ export class Setlog {
       )
         return;
       this.start = t;
+      this.corner = undefined;
       this.unanswered = !this.unanswered && s.random() < 0.25;
       this.sent = false;
       this.hits = 0;
@@ -100,15 +102,21 @@ export class Setlog {
     font: string,
   ) {
     const age = s.time - this.start;
-    if (age >= reply + duration || s.encore.cut || s.spotlight.active) return;
+    if (age >= reply + duration || s.encore.cut) return;
     const compact = age >= photoEnd;
     if (compact && this.unanswered) return;
     const noReply = this.unanswered && age >= reply;
     const size = Math.floor(Math.min(112, w * 0.29, h * 0.22));
     const width = compact ? 148 : 2 * size + 24;
-    const x = px > w / 2 ? 12 : w - width - 12;
+    // Camera tracking can put the player a fraction of a pixel either side of center.
+    // Pick once per activation and keep the same edges when the photo collapses.
+    const corner = this.corner ??= {
+      left: px > w / 2 + 1,
+      bottom: py < h / 2 - 1,
+    };
+    const x = corner.left ? 12 : Math.round(w - width - 12);
     const height = compact ? 28 : size + 60;
-    const y = Math.round(py < h / 2 ? h - height - 52 : 54);
+    const y = corner.bottom ? Math.round(h - height - 52) : 54;
     const cyan = "#64f5e2",
       gold = "#ffcf70";
     c.save();

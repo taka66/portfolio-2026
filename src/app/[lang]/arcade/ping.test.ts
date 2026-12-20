@@ -1,3 +1,4 @@
+import { drawPing } from "./pingArt";
 import { tea } from "./drinks";
 import { houseCat, catCard } from "./pingCat";
 import { bowling, golf, pinfall, pinMenu, scatter } from "./pingPins";
@@ -376,4 +377,24 @@ it("extends the aroma and duration of coffee with Taiwanese tea", () => {
   advance(1.4);
   expect(s.ping.coffee?.radius).toBe(170);
   expect(s.ping.coffee!.until - s.time).toBeGreaterThan(7);
+});
+
+it("draws Mura's kick then Chi's mirrored thrust for Ping's triple strike", () => {
+  const { s, advance } = setup(friends);
+  const sheets = Array.from({ length: 16 }, () => ({ width: 768 } as HTMLImageElement));
+  const ping = { width: 768 } as HTMLImageElement;
+  const frames: number[][] = [];
+  let dir = 1;
+  const c = {
+    save() {}, restore() {}, translate() {},
+    scale(x: number) { dir = x; },
+    drawImage(sheet: HTMLImageElement, x: number, y: number) {
+      if (sheet !== ping) frames.push([sheets.indexOf(sheet), (y * 4 + x) / 192, dir]);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  advance(0.25);
+  drawPing(c, s, ping, ping, sheets, false);
+  advance(0.25);
+  drawPing(c, s, ping, ping, sheets, false);
+  expect(frames).toEqual([[14, 14, 1], [15, 4, -1], [14, 3, 1], [15, 5, -1]]);
 });

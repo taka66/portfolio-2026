@@ -84,3 +84,33 @@ it.each(["asa", "kawa"] as const)(
     expect(s.totals[setlogSource]).toBe(damage);
   },
 );
+
+it("anchors Setlog through camera jitter, Spotlight and the compact phase until the next cast", () => {
+  const s = new Shift(0, "asa");
+  s.random = () => 0.5;
+  s.upgrades[setlog] = 1;
+  s.add(0);
+  s.guests[0].hp = 5000;
+  const sheet = { width: 512 } as HTMLImageElement;
+  const positions: number[][] = [];
+  const c = {
+    save() {}, restore() {}, fillText() {}, fillRect() {}, drawImage() {},
+    translate(x: number, y: number) { positions.push([x, y]); },
+  } as unknown as CanvasRenderingContext2D;
+  function frame(time: number, x: number, y: number) {
+    s.time = time;
+    s.setlog.tick(s, setlogSource);
+    s.setlog.draw(c, s, sheet, 400, 800, x, y, false, false, "sans-serif");
+  }
+  frame(0, 200.00001, 399.99999);
+  frame(0.2, 199.99999, 400.00001);
+  s.spotlight.until = 7;
+  frame(2, 380, 50);
+  frame(4, 380, 50);
+  s.spotlight.until = 0;
+  frame(10, 380, 50);
+  frame(20, 380, 50);
+  expect(positions).toEqual([
+    [140, 54], [140, 54], [140, 54], [240, 54], [12, 576],
+  ]);
+});

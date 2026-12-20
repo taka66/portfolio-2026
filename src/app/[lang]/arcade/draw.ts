@@ -33,6 +33,7 @@ import {
 import { drawRio, drawRioPick } from "./rioArt";
 import { drawNana, drawVinyl } from "./nanaArt";
 import { drawChi } from "./chiArt";
+import { drawBarSkill, drawOrders } from "./barSkillArt";
 import { drawMura, drawGlass } from "./muraArt";
 import { drawPing } from "./pingArt";
 import { drawFuji, drawFujiDeployment, drawFujiShot } from "./fujiArt";
@@ -176,9 +177,10 @@ export async function art(
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
       ...(chiHero ? ["chi-base", "chi-extra", "mura", "ping-rivalry"] : []),
-      ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending", "ping-home", "ping-pins", "ping-sewing-pins", "ping-rivalry", "kawa", "ping-cat"] : []),
+      ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending", "ping-home", "ping-pins", "ping-sewing-pins", "ping-rivalry", "kawa", "ping-cat", "mura", "chi"] : []),
       ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
+      ...(tomoHero ? ["tomo-relief"] : staffLook ? [staffLook.replace("staff-", "megu-extra-")] : []),
       ...(staffLook ? ["megu-murmur"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
@@ -190,12 +192,13 @@ export async function art(
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
   const party = bossArt === "tomo" ? images.pop() : undefined;
   const murmurArt = staffLook ? images.pop() : undefined;
+  const barArt = tomoHero || staffLook ? images.pop() : undefined;
   const kawaAsa = kawa ? images.pop() : undefined;
   const setlog = asa || kawa ? images.pop() : undefined;
-  const pingTeam = pingHero ? images.splice(-14) : [];
+  const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-4) : [];
-  return { murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -219,6 +222,7 @@ export function draw(
   watchDj = false,
   viewport: { width: number; height: number } = c.canvas,
   light = false,
+  rings = { shots: false, feet: false },
 ) {
   const { images } = artSet;
   const p = s.p;
@@ -931,8 +935,6 @@ export function draw(
   else if (!s.isChi && !s.isRio && !s.isNana && !s.isMura && !s.isPing && !s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
-  circle(p.x, p.y + 1, 20, ink, 4);
-  circle(p.x, p.y + 1, 20, s.fever ? pink : mint, 2);
   const pose =
     s.throwing > 0 ? 3 : s.moving ? 1 + Number(Math.sin(s.stride) > 0) : 0;
   const morph = s.mune.transformFrame(s.time, reduce);
@@ -999,6 +1001,8 @@ export function draw(
       }
       c.restore();
     }
+  } else if (s.barSkills.action && artSet.barArt) {
+    drawBarSkill(c, s, artSet.barArt, reduce, en, arcadeFace);
   } else if (s.isChi) drawChi(c, s, images[images.length-2], artSet.chiTeam, images[2], reduce);
   else if (s.isRio) drawRio(c, s, images[images.length-2], reduce);
   else if (s.isNana) drawNana(c, s, images[images.length-2], reduce);
@@ -1509,6 +1513,7 @@ export function draw(
       14,
     );
   }
+  if (s.barSkills.flights.length) drawOrders(c, s, reduce);
   // Reassert danger boundaries above large friendly effects, in world coordinates.
   let inDanger = false;
   for (const h of s.hazards) {
@@ -1532,24 +1537,29 @@ export function draw(
           text("!", clamp(b.x,left+14,left+vw-14),clamp(b.y,top+62,top+vh-32),"#ff6378",20);
         continue;
       }
-      circle(b.x, b.y, radius, "#490e2b", 4);
-      circle(b.x, b.y, radius, "#ff5b68", 2);
+      if (rings.shots) {
+        circle(b.x, b.y, radius, "#490e2b", 4);
+        circle(b.x, b.y, radius, "#ff5b68", 2);
+      }
     }
   }
   const hit = s.lastDamage;
-  c.save();
-  c.translate(p.x,p.y+20);
-  c.scale(1,0.36);
-  circle(0,0,21,ink,6);
-  circle(0,0,21,inDanger ? gold : mint,2);
-  if (s.hurt > 0) {
-    c.beginPath();
-    c.arc(0,0,26,-Math.PI/2,Math.PI*(2*Math.min(1,s.hurt/(hit?.immunity || 1))-0.5));
-    c.strokeStyle = "#fff8c0";
-    c.lineWidth = 4;
-    c.stroke();
+  if (rings.feet) {
+    c.save();
+    c.translate(p.x, p.y + 20);
+    c.scale(1, 0.36);
+    circle(0, 0, 21, ink, 6);
+    circle(0, 0, 21, inDanger ? gold : s.fever ? pink : mint, 2);
+    if (s.hurt > 0) {
+      const remaining = Math.min(1, s.hurt / (hit?.immunity || 1));
+      c.beginPath();
+      c.arc(0, 0, 21, -Math.PI / 2, Math.PI * (2 * remaining - 0.5));
+      c.strokeStyle = "#fff8c0";
+      c.lineWidth = 4;
+      c.stroke();
+    }
+    c.restore();
   }
-  c.restore();
   if (hit && s.time-hit.at < 0.58) {
     text("−"+hit.amount+" HP",clamp(p.x,left+42,left+vw-42),Math.max(top+24,p.y-62),"#ff8394",15);
     if (hit.angle !== undefined) {

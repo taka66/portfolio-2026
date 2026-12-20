@@ -2,6 +2,7 @@ import { growth, personalSkill } from "./growth";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
 import { rotation, rifle } from "./ping";
 import { vintageWine, bottomlessSake } from "./mura";
+import { barDelay, squat, coverMegu } from "./barSkills";
 import { last500, jackpotRadius } from "./tomoDuel";
 import { cooldown, laugh } from "./chi";
 import type { Hero } from "@/lib/sales";
@@ -67,6 +68,8 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
     );
   };
   const seconds = en ? "s" : "秒";
+  if (id >= squat && id <= coverMegu)
+    return display("発動間隔", "Cooldown", n => barDelay(id, n), seconds);
   switch (id) {
     case last500:
       return display("大当たり半径", "Jackpot radius", jackpotRadius);

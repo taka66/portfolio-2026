@@ -128,7 +128,7 @@ export class TomoPlayer {
   visit(g: Shift, dt: number) {
     if (this.roomAge < 0) {
       if (
-        !g.upgrades[room] ||
+        !g.upgrades[room] || g.barSkills.action ||
         g.spotlight.active ||
         g.time < g.spotlight.cutUntil ||
         this.busy(g.time) ||
@@ -314,7 +314,7 @@ export class TomoPlayer {
       t = g.time;
     if (
       level &&
-      !this.busy(t) &&
+      !g.barSkills.action && !this.busy(t) &&
       moving &&
       t >= this.nextBike &&
       !g.hurt &&
@@ -401,18 +401,10 @@ export class TomoPlayer {
         g.floor.burst(g, g.p, 85, 2 + u[bikeRush], "!!", "#86ffee", source + 4);
       }
     }
-    if (
-      this.special(
-        g,
-        source,
-        age >= 1.6 &&
-          t >= this.thoughtEnd &&
-          !g.spotlight.active &&
-          !this.ball &&
-          t - Math.max(this.strum, this.lecture) >= 0.65,
-      )
-    )
-      return;
+    const ready = age >= 1.6 && t >= this.thoughtEnd && !g.spotlight.active &&
+      !this.ball && t - Math.max(this.strum, this.lecture) >= 0.65;
+    g.barSkills.tick(g, ready && !this.busy(t) && t - this.lostAt >= 2.65);
+    if (g.barSkills.action || this.special(g, source, ready)) return;
     const near: Guest[] = [];
     let far: Guest | undefined,
       distance = 0,

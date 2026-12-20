@@ -92,6 +92,7 @@ import {
   riff,
   stir,
 } from "./mune";
+import { BarSkills, barMenu, squat, outburst, kiss, coverMune, coverMegu } from "./barSkills";
 import { TomoDuel, last500, last500Card } from "./tomoDuel";
 import { Tomo, moves as tomoMoves } from "./tomo";
 import { Infusions, infusions } from "./infusions";
@@ -139,7 +140,8 @@ export const rivalrySource = pinSource + pinMenu.length;
 export const catSource = rivalrySource + 1;
 export const chiSource = catSource + 1;
 export const last500Source = chiSource + chiMenu.length + drunkMoves.length;
-export const linkSource = last500Source + 1;
+export const barSource = last500Source + 1;
+export const linkSource = barSource + barMenu.length;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
@@ -157,6 +159,7 @@ export const crew = {
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
 export function canEquip(hero: keyof typeof crew, i: number) {
+  if (i >= squat && i <= coverMegu) return i < coverMune ? hero === "staff" : hero === "tomo";
   if (i === last500) return hero === "tomo";
   if (i >= laugh) return hero === "chi";
   if (i >= dishShelf) return hero === "ping";
@@ -327,6 +330,7 @@ export const menu = [
   catCard,
   ...chiMenu,
   last500Card,
+  ...barMenu,
 ] as const;
 const basicRecipes = [
   {
@@ -433,6 +437,7 @@ export const caps = [
   5, // 猫の手も借りたい
   ...chiMenu.map(() => 5),
   5, // ラスト500円
+  ...barMenu.map(() => 5),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -628,6 +633,8 @@ export class Shift {
   mune = new MuneSkills();
   choosingPath = false;
   readonly tomoDuel?: TomoDuel;
+  barSkills = new BarSkills();
+  readonly barSource = barSource;
   tomoPlayer = new TomoPlayer();
   chi = new Chi();
   get isChi() { return this.id === "chi"; }
@@ -1586,6 +1593,9 @@ export class Shift {
       featured[6] = [pachinko, 0, 1];
       featured[7] = [boatRace, 2, 3];
       featured[8] = [murmur, 0, 1];
+      featured[9] = [squat, 2, 3];
+      featured[10] = [outburst, 0, 1];
+      featured[11] = [kiss, 2, 3];
     }
     this.choices = [];
     if (
@@ -1629,8 +1639,8 @@ export class Shift {
     }
     if (this.isChi && chiFeatured[this.level - 2] !== undefined)
       featured[this.level] = [chiFeatured[this.level - 2], ...(featured[this.level] ?? [])];
-    if (this.isTomo && this.level >= 9 && this.level <= 14) {
-      const skill = [host, wheel, climb, retort, room, last500][this.level - 9];
+    if (this.isTomo && this.level >= 9 && this.level <= 16) {
+      const skill = [host, wheel, climb, retort, room, last500, coverMune, coverMegu][this.level - 9];
       featured[this.level] = [skill, ...(featured[this.level] ?? [this.level % 4])];
     }
     if ((this.isAsa || this.isKawa) && this.level === 9)

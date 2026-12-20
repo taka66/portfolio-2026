@@ -57,8 +57,8 @@ export const pingMenu = [
   [
     "女子会、集合！",
     "Girls’ night",
-    "女友達2人と左右から挟んで3連撃",
-    "Two friends flank your target for a triple strike.",
+    "MuraとChiが左右から挟み、Pingと3連撃",
+    "Mura and Chi flank the target for a triple strike with Ping.",
   ],
   [
     "夫婦の呼吸",

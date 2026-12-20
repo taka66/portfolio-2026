@@ -138,6 +138,15 @@ export const chiFrames = [
   [28],
   [29],
 ];
+export function chiCell(frame: number) {
+  const sheet = frame >= 32 ? "chi-base" : frame >= 16 ? "chi-extra" : "chi";
+  const columns = sheet === "chi-base" ? 2 : 4;
+  return { sheet, columns, index: frame % 16 };
+}
+export function chiIcon(id: number) {
+  const frames = chiFrames[id - laugh];
+  return chiCell(frames[frames.length - 1]);
+}
 export const cooldown = [3, 4, 4, 5, 6, 9, 19, 14, 10, 14];
 const duration = [
   0.72, 0.58, 0.62, 0.64, 0.82, 1, 1.65, 2.3, 1, 1.1, 0.75, 0.65, 1.25, 1, 1,

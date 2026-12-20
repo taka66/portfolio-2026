@@ -12,6 +12,7 @@ import { catCard } from "./pingCat";
 import { rivalryCard } from "./rivalry";
 import { pinMenu } from "./pingPins";
 import { pingMenu } from "./ping";
+import { barMenu } from "./barSkills";
 import { last500Card } from "./tomoDuel";
 import { tomoMenu } from "./tomoPlayer";
 import { kaiMenu } from "./kaiPlayer";
@@ -20,7 +21,7 @@ import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
 import { personalLimit, sharedLimit, countSlots, slotRows, mealId } from "./slots";
-import { caps, combos, linkSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, combos, linkSource, barSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -125,6 +126,8 @@ import { activeRecipes, skillGrowth } from "./guideData";
 import { ScrollHint } from "./ScrollHint";
 import { SkillIcon } from "./SkillIcon";
 import css from "./game.module.css";
+const ringKey = "lastcall.rings";
+const defaultRings = { shots: false, feet: false };
 const muneLookKey = "lastcall.mune.look";
 const muneLooks = [
   ["ivory", "白シャツ", "White shirt"],
@@ -429,7 +432,7 @@ for (const [start, cards] of [
   [pingSource,pingMenu], [muraSource,muraMenu], [nanaSource,nanaMenu],
   [rioSource,rioMenu], [pinSource,pinMenu], [rivalrySource,[rivalryCard]],
   [catSource,[catCard]], [chiSource,[...chiMenu,...drunkMoves]],
-  [last500Source, [last500Card]],
+  [last500Source, [last500Card]], [barSource, barMenu],
 ] as const) {
   cards.forEach((card,i)=>skillLabels.set(start+i,[card[0],card[1]]));
 }
@@ -670,6 +673,16 @@ export default function Game({ en }: { en: boolean }) {
   const nextItem=fittings.find((_,i)=>!(record.owned & (1<<i)));
   const [lightMode,setLightMode] = useState(false);
   const lightRef = useRef(false);
+  const [rings, setRings] = useState(defaultRings);
+  const ringRef = useRef(defaultRings);
+  function toggleRing(key: keyof typeof defaultRings) {
+    const next = { ...ringRef.current, [key]: !ringRef.current[key] };
+    ringRef.current = next;
+    setRings(next);
+    try {
+      localStorage.setItem(ringKey, JSON.stringify(next));
+    } catch { /* Session only. */ }
+  }
   const [retryShop,setRetryShop] = useState(false);
   const openEquipment=()=>{
     setRetryShop(true);
@@ -1323,6 +1336,9 @@ export default function Game({ en }: { en: boolean }) {
         if (localStorage.getItem(tenLookKey) === "hoodie") setTenLook("hoodie");
         setShorts(localStorage.getItem(fujiLookKey) === "shorts");
         setLook(readLook(localStorage.getItem(lookKey)));
+        const saved = JSON.parse(localStorage.getItem(ringKey) || "{}");
+        ringRef.current = { shots: saved?.shots === true, feet: saved?.feet === true };
+        setRings(ringRef.current);
       } catch {
         // Private browsing can disable storage.
       }
@@ -1651,6 +1667,7 @@ export default function Game({ en }: { en: boolean }) {
             watchDj,
             { width: w, height: h },
             lightRef.current || budget.light,
+            ringRef.current,
           );
           c.restore();
           frame = requestAnimationFrame(run);
@@ -2868,6 +2885,16 @@ export default function Game({ en }: { en: boolean }) {
                           lightRef.current = !lightMode;
                           setLightMode(!lightMode);
                         }}>{t("軽量表示","Light effects")}　{lightMode ? "ON" : "AUTO"}</button>
+                        <details>
+                          <summary>{t("表示設定", "Display settings")}</summary>
+                          {(["shots", "feet"] as const).map(key => (
+                            <button key={key} className={css.guideLink}
+                              aria-pressed={rings[key]} onClick={() => toggleRing(key)}>
+                              {key === "shots" ? t("敵弾の判定リング", "Enemy shot rings") : t("自キャラの足元リング", "Player ring")}
+                             　{rings[key] ? "ON" : "OFF"}
+                            </button>
+                          ))}
+                        </details>
                         <div className={css.shiftStats}>
                           <strong>{s.who}</strong>
                           <span>HP {s.hp} / {s.maxHp}</span>

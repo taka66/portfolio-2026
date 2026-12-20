@@ -19,7 +19,7 @@ export function drawPing(
   s: Shift,
   sheet: HTMLImageElement,
   scenes: HTMLImageElement,
-  [team, asa, kawa, drums, guitar, vocal, bass, ending, home, pins, sewingPins, rivalrySheet, kawaWalk, catSheet]: HTMLImageElement[],
+  [team, asa, kawa, drums, guitar, vocal, bass, ending, home, pins, sewingPins, rivalrySheet, kawaWalk, catSheet, mura, chi]: HTMLImageElement[],
   reduce: boolean,
 ) {
   const { ping, p, time: t } = s;
@@ -222,8 +222,10 @@ export function drawPing(
       face = action.target.x < p.x ? -1 : 1;
     if (skill === friends) {
       const { x, y } = action.target;
-      sprite(team, age > 0.14 && age < 0.39 ? 13 : 12, x - 32, y - 6, 68);
-      sprite(team, age > 0.37 && age < 0.63 ? 15 : 14, x + 34, y - 6, 68, -1);
+      const kick = age > 0.14 && age < 0.39;
+      const thrust = age > 0.37 && age < 0.63;
+      sprite(mura, kick ? 14 : 3, x - (kick && !reduce ? 27 : 36), y - 9, 70);
+      sprite(chi, thrust ? 5 : 4, x + (thrust && !reduce ? 27 : 36), y - 9, 70, -1);
       frame = age < 0.56 ? 13 : 6;
     } else if (skill === quarrel) {
       sprite(kawa, step, p.x + 46, p.y - 10, 70, -1);

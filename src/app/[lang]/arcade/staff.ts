@@ -399,6 +399,7 @@ export class Staff {
       t = s.time;
     if (
       level &&
+      !s.barSkills.action &&
       !this.murmuring(t) &&
       !s.spotlight.superMove.live(t) &&
       moving &&
@@ -443,8 +444,10 @@ export class Staff {
         s.fx(g, 23, "#ffb042", "", 0.18);
       }
     }
-    if (u[murmur]) this.mutter(s, u[murmur]);
-    if (!this.riding && !this.murmuring(t) && t >= this.nextRound) {
+    s.barSkills.tick(s, !this.riding && !this.murmuring(t) && !this.invited.length &&
+      t >= this.drinkUntil && t >= this.cheersAt + 0.46 && t >= this.jackpotAt + 1.2);
+    if (!s.barSkills.action && u[murmur]) this.mutter(s, u[murmur]);
+    if (!s.barSkills.action && !this.riding && !this.murmuring(t) && t >= this.nextRound) {
       const radius =
         145 + u[toast] * 16 + (this.path?.key === "rounds" ? 32 : 0);
       this.invited = s.guests

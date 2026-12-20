@@ -1,3 +1,4 @@
+import { chiCell } from "./chi";
 import type { Shift } from "./game";
 
 export function drawChi(
@@ -117,7 +118,8 @@ export function drawChi(
     Math.sin(s.time * 38) > 0
   )
     c.globalAlpha = 0.55;
-  const sheet = frame >= 32 ? base : frame >= 16 ? extra : main;
+  const cell = chiCell(frame);
+  const sheet = cell.sheet === "chi-base" ? base : cell.sheet === "chi-extra" ? extra : main;
   const offset =
     frame === 5
       ? 13
@@ -130,7 +132,7 @@ export function drawChi(
             : 0;
   sprite(
     sheet,
-    frame % 16,
+    cell.index,
     offset,
     ride ? -26 : -10,
     ride ? 108 : 68,

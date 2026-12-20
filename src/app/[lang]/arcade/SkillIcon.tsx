@@ -1,7 +1,8 @@
+import { squat, coverMune, coverMegu } from "./barSkills";
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
-import { laugh, romance, chiFrames } from "./chi";
+import { laugh, romance, chiIcon } from "./chi";
 import { houseCat } from "./pingCat";
 import { rivalry } from "./rivalry";
 import { scatter, pinfall } from "./pingPins";
@@ -22,6 +23,15 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= squat && id <= coverMegu) {
+    const cell = [2, 6, 10, 2, 6][id - squat];
+    const sheet = id < coverMune ? "megu-extra-floor" : "tomo-relief";
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/" + sheet + ".webp)",
+      backgroundSize: "400% 300%",
+      backgroundPosition: (cell % 4) * 100 / 3 + "% " + Math.floor(cell / 4) * 50 + "%",
+    }} />;
+  }
   if (id === last500)
     return <i className={css.icon} aria-hidden="true" style={{
       backgroundImage: "url(/arcade/tomo-night.webp)",
@@ -29,12 +39,12 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       backgroundPosition: "28.57143% 40%",
     }} />;
   if (id >= laugh && id <= romance) {
-    const frames = chiFrames[id-laugh];
-    const frame = frames[frames.length-1] % 16;
+    const { sheet, columns, index } = chiIcon(id);
+    const step = 100 / (columns - 1);
     return <i className={css.icon} aria-hidden="true" style={{
-      backgroundImage: frames[frames.length-1] >= 16 ? "url(/arcade/chi-extra.webp)" : "url(/arcade/chi.webp)",
-      backgroundSize: "400% auto",
-      backgroundPosition: (frame%4)*100/3+"% "+Math.floor(frame/4)*100/3+"%",
+      backgroundImage: "url(/arcade/" + sheet + ".webp)",
+      backgroundSize: columns * 100 + "% auto",
+      backgroundPosition: (index % columns) * step + "% " + Math.floor(index / columns) * step + "%",
     }}/>;
   }
   if (id === houseCat) return <i className={css.icon} aria-hidden="true" style={{
@@ -92,7 +102,7 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
   if (id >= rifle && id <= wedding) {
     const icons = [
       ["ping",6],["ping-team",8],["ping-team",0],["ping-team",5],
-      ["ping",10],["ping-team",15],["select-asa",1],["select-kawa",2],
+      ["ping",10],["mura",14],["select-asa",1],["select-kawa",2],
       ["ping",12],["ping-team",11],["ping",11],
     ] as const satisfies readonly (readonly [string,number])[];
     const [asset, cell] = icons[id-rifle];
