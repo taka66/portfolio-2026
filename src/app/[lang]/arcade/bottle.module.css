@@ -75,3 +75,19 @@
   79%  { background-position-y: 87.5%; }
   90%, 100% { background-position-y: 100%; }
 }
+
+.modal .hint[role=alert] { color:#ffbd91; }
+.modal .primary[data-copied=true] {
+  background:#ffce72;
+  border-color:#fff0b9;
+  box-shadow:inset 0 -3px #d88736;
+}
+.success { display:inline-block; }
+@media (prefers-reduced-motion:no-preference) {
+  .success { animation: stamp 360ms ease-out; }
+}
+@keyframes stamp {
+  0% { transform:scale(.85); }
+  55% { transform:scale(1.06); }
+  100% { transform:scale(1); }
+}

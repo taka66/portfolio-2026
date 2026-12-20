@@ -19,6 +19,7 @@ export function KeepBottle({ en, record, close, load }: Props) {
   const [input, setInput] = useState("");
   const [next, setNext] = useState<Ledger>();
   const [message, setMessage] = useState("");
+  const [copying, setCopying] = useState(false);
   const [take, setTake] = useState(0);
   const [done, setDone] = useState(false);
   const t = (ja: string, english: string) => en ? english : ja;
@@ -43,15 +44,19 @@ export function KeepBottle({ en, record, close, load }: Props) {
     }
   }
   async function copy() {
-    setTake(n => n + 1);
+    if (copying) return;
+    setCopying(true);
+    setMessage("");
     try {
       await navigator.clipboard.writeText(code);
-      dialog.current?.scrollTo(0, 0);
-      setMessage(t("コピーしました。メモなどに貼り付けて保存してください。", "Copied. Paste the code into your notes to keep it."));
+      setTake(n => n + 1);
     } catch {
+      setTake(0);
       output.current?.focus();
       output.current?.select();
-      setMessage(t("選択したコードを手動でコピーしてください。", "Copy the selected code manually."));
+      setMessage(t("自動コピーできませんでした。選択したコードを手動でコピーしてください。", "Copy failed. Copy the selected code manually."));
+    } finally {
+      setCopying(false);
     }
   }
   function confirm() {
@@ -80,11 +85,9 @@ export function KeepBottle({ en, record, close, load }: Props) {
         <h2 id="keep-title">{t("キープボトル","KEEP BOTTLE")}</h2>
         <button onClick={close}>{t("閉じる","Close")} ×</button>
       </header>
-      {!reading && <div key={take} aria-hidden="true" className={take ? css.play : css.scene} />}
-      {!reading && <div role="status">{message}</div>}
       {load && !done && <nav>
         {[t("キープする","Back up"), t("取り出す","Restore")].map((label,i) =>
-          <button key={label} aria-pressed={reading === !!i} onClick={() => {
+          <button key={label} disabled={copying} aria-pressed={reading === !!i} onClick={() => {
             setReading(!!i); setNext(undefined); setMessage(""); setTake(0);
           }}>{label}</button>)}
       </nav>}
@@ -110,9 +113,21 @@ export function KeepBottle({ en, record, close, load }: Props) {
         </tbody>
       </table>}
       {!reading && <>
-        <p>{t("コードはメモなどに保存してください。別のブラウザでも、コピーした時点の記録に戻せます。","Keep this code outside your browser. Copy a new one after playing to keep your progress up to date.")}</p>
+        <p className={css.hint} role={message ? "alert" : undefined}>
+          {message || t("コピーしたコードはメモなどに貼り付けて保存してください。別のブラウザでも記録を復元できます。","Paste the code into your notes. You can use it to restore your progress in another browser.")}
+        </p>
         <textarea ref={output} readOnly aria-label={t("引き継ぎコード","Backup code")} value={code} onFocus={e=>e.target.select()} />
-        <button className={css.primary} onClick={copy}>{t("引き継ぎコードをコピー","Copy backup code")}</button>
+        <div key={take} aria-hidden="true" className={take ? css.play : css.scene} />
+        <button className={css.primary} data-copied={take > 0 && !copying}
+          aria-disabled={copying} onClick={copy}>
+          <span aria-live="polite" aria-atomic="true">
+            {copying ? t("コピー中…", "Copying…") : take > 0 ? (
+              <span key={take} className={css.success}>
+                <span aria-hidden="true">✓</span> {t("引き継ぎコードをコピーしました", "Backup code copied")}
+              </span>
+            ) : t("引き継ぎコードをコピー", "Copy backup code")}
+          </span>
+        </button>
       </>}
       {next && <>
         <p>{t("図鑑や技の習得状況も含めて上書きします。今の記録はこのブラウザに1件だけ残ります。","Replace all progress, including skills and collections. One previous save stays in this browser.")}</p>
