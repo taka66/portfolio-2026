@@ -19,7 +19,7 @@ export function ScrollHint({ en }: { en: boolean }) {
       if (!hint.hidden)
         hint.style.top =
           Math.floor(
-            panel.scrollTop + panel.clientHeight - hint.offsetHeight - 12,
+            panel.scrollTop + panel.clientHeight - hint.offsetHeight - 2,
           ) + "px";
     }
     function measure() {
@@ -64,7 +64,7 @@ export function ScrollHint({ en }: { en: boolean }) {
         });
       }}
     >
-      {en ? "More" : "続き"} <span aria-hidden="true">▼</span>
+      <span aria-hidden="true">▼</span>
     </button>
   );
 }

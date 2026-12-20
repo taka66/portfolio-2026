@@ -1,33 +1,27 @@
-/* Reserve a narrow rail, including on the last page, so the hint never covers a choice. */
 [data-scrollable]:has(> .more) {
-  padding-right: max(36px, calc(32px + env(safe-area-inset-right))) !important;
   overscroll-behavior: contain;
 }
+
+/* Overlay the arrow without reserving any of the panel's content width. */
 button.more[data-scroll-hint] {
   position: absolute;
   z-index: 8;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  right: max(3px, env(safe-area-inset-right));
-  width: 26px;
+  left: calc(50% - 16px);
+  display: grid;
+  place-items: center;
+  width: 32px;
   min-width: 0;
-  height: 78px;
-  padding: 4px 0;
-  border: 1px solid #58d1c0;
-  border-radius: 12px;
-  color: #96ffe9;
-  font: 12px/1.25 var(--hum);
-  background: #140e29;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
+  height: 32px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #ffda81;
+  font: 18px/1 sans-serif;
+  text-shadow: 0 1px 2px #100921, 0 0 5px #100921;
 }
 button.more[data-scroll-hint][hidden] {
   display: none;
-}
-.more span {
-  writing-mode: horizontal-tb;
-  color: #ffda81;
 }
