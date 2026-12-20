@@ -145,8 +145,8 @@ export function StageSelect({
             </button>
             <small>
               {en
-                ? "HARD · Tougher enemies, faster attacks, more damage"
-                : "HARDでは敵のHPと火力が上がり、固有敵とボスの攻撃間隔が短くなります"}
+                ? "HARD · HP ramps up from 2 min. Regulars attack faster and enemies hit harder."
+                : "HARDは敵の火力が上がり、2分からHPがさらに増加。固有敵の弾や突進も速くなります"}
             </small>
           </div>
         )}

@@ -620,6 +620,10 @@ export class Shift {
   encore = new Encore();
   costume = false;
   hard = false;
+  // Apply the ramp once at spawn. Existing guests never gain HP mid-fight.
+  private get hardProgress() { return clamp((this.time - 120) / 360, 0, 1); }
+  private get crowdHP() { return this.hard ? 1.75 + 0.5 * this.hardProgress : 1; }
+  private get regularHP() { return this.hard ? 2 + 0.85 * this.hardProgress : 1; }
   get bossHP() { return this.hard ? 1.6 : 1; }
   get attackInterval() { return this.hard ? 0.7 : 1; }
   anniversary = false;
@@ -895,7 +899,8 @@ export class Shift {
     g.role = firstExtra + index;
     g.skin = profiles[g.role].skin;
     g.special = new Regular(extraSkins.get(g.skin)!);
-    g.max = g.hp *= 2;
+    // These two mid-bosses already received bossHP, not crowdHP.
+    g.max = g.hp *= 2 * (this.regularHP / this.crowdHP);
     return profiles[g.role].name;
   }
   get heavyweightFighting() {
@@ -921,7 +926,7 @@ export class Shift {
     const type = extraSkins.get(profile.skin)!;
     this.nextRegular = this.time + 26;
     if (type !== "rio" && type !== "nana") this.night.announce(this, profile.name);
-    const g = this.createGuest(2);
+    const g = this.createGuest(2, undefined, true);
     g.hostileAt = this.time;
     g.special = new Regular(type, Math.floor(index / rotation) % 2 === 1);
     g.skin = profile.skin;
@@ -1121,7 +1126,7 @@ export class Shift {
       }
     }
   }
-  private createGuest(kind: number, angle = this.random() * Math.PI * 2): Guest {
+  private createGuest(kind: number, angle = this.random() * Math.PI * 2, regular = false): Guest {
     const elite = kind === 4;
     const baseHp = elite
       ? 600 + this.time * 7
@@ -1131,7 +1136,7 @@ export class Shift {
       : !elite && this.overtime?.index === 2
         ? baseHp * 1.35
         : baseHp;
-    const hp = scaledHp * (elite ? this.bossHP : this.hard ? 1.75 : 1);
+    const hp = scaledHp * (elite ? this.bossHP : regular ? this.regularHP : this.crowdHP);
     const x = this.p.x + Math.cos(angle) * 295,
       y = this.p.y + Math.sin(angle) * 295;
     const pos = { x: clamp(x, 12, W - 12), y: clamp(y, 12, H - 12) };

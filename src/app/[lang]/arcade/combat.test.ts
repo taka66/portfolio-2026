@@ -45,7 +45,7 @@ it("identifies a dish still in flight after Daisuke moves on to the next one",()
   expect(guestCause(g,true).name[0]).toBe("Daisuke・焼肉");
   expect(guestCause(g,false).name[0]).toBe("Daisuke・接触");
 });
-it("preserves Rio's cue and note speed in hard mode",()=>{
+it("preserves Rio's cue but accelerates notes by 25% in hard mode",()=>{
   for(const hard of [false,true]){
     const s=new Shift();
     s.hard=hard;
@@ -59,7 +59,7 @@ it("preserves Rio's cue and note speed in hard mode",()=>{
     r.tick(s,g,0.06);
     expect(r.shots).toHaveLength(3);
     r.tick(s,g,0.1);
-    expect(r.shots[1].x-g.x).toBeCloseTo(17.5);
+    expect(r.shots[1].x-g.x).toBeCloseTo(hard ? 21.875 : 17.5);
   }
 });
 it("reduces visuals only after sustained slow frames and waits before restoring them",()=>{

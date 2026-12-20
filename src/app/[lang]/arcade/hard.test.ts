@@ -24,7 +24,7 @@ it("scales hard enemies, bosses, damage and cooldowns", () => {
     normal.add(kind); hard.add(kind);
     expect(hard.guests.at(-1)!.hp).toBeCloseTo(normal.guests.at(-1)!.hp*(kind===4?1.6:1.75));
   }
-  expect(hard.guests[0].hp).toBeCloseTo(normal.guests[0].hp*1.75);
+  expect(hard.guests[0].hp).toBeCloseTo(normal.guests[0].hp*2);
   expect(hard.attackInterval).toBe(0.7);
   hard.takeHit(10,0.5,0);
   expect(hard.hp).toBe(hard.maxHp-15);
@@ -85,4 +85,55 @@ it.each([2,4])("continues from the meeting point without teleporting (slot %i)",
   }
   expect(s.guests).toContain(guest);
   expect(s.hp).toBe(s.maxHp);
+});
+
+it.each([
+  [120, 1.75, 2],
+  [300, 2, 2.425],
+  [480, 2.25, 2.85],
+  [540, 2.25, 2.85],
+])("scales newly spawned crowds and regulars at %is without buffing existing guests", (time, crowd, regular) => {
+  const spawn = (hard: boolean) => {
+    const s = new Shift();
+    s.hard = hard;
+    s.add(0);
+    const first = s.guests[0].max;
+    s.time = time - 1/60;
+    s.spawn = 0;
+    s.boss = 5;
+    s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+    s.tick(1/60,0,0,true);
+    expect(s.guests[0].max).toBe(first);
+    const hoodie = s.guests.find(g => g.special?.type === "hoodie")!;
+    s.add(2);
+    const mob = s.guests.at(-1)!;
+    s.add(4);
+    return [mob.max, hoodie.max, s.guests.at(-1)!.max];
+  };
+  const normal = spawn(false), hard = spawn(true);
+  expect(hard[0]).toBeCloseTo(normal[0] * crowd);
+  expect(hard[1]).toBeCloseTo(normal[1] * regular);
+  expect(hard[2]).toBeCloseTo(normal[2] * 1.6);
+});
+
+it("speeds up the charge without extending its reach or shortening the next windup cycle", () => {
+  const s = encounter(0, "manager", true);
+  const g = s.guests[0], r = g.special!;
+  g.x = 150;
+  g.y = s.p.y;
+  g.dazed = 0;
+  r.angle = 0;
+  r.enter("dash");
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i++) r.tick(s, g, 1/60);
+  };
+  run(6);
+  expect(g.x - 150).toBeCloseTo(52.8);
+  run(23);
+  expect(r.action).toBe("brake");
+  expect(g.x - 150).toBeCloseTo(246.4);
+  run(58);
+  expect(r.action).toBe("walk");
+  run(7);
+  expect(r.action).not.toBe("walk");
 });

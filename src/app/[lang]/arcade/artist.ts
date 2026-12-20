@@ -7,6 +7,11 @@ const reveal = 0.38,
   vanish = 1.88;
 const radius = 46;
 
+// Only the leap accelerates, after the figure has materialized.
+export function figureFlight(age: number) {
+  return age >= jump && age < kick;
+}
+
 export function tickArtist(r: Regular, s: Shift, g: Guest, dt: number) {
   const t = r.age;
   switch (r.action) {

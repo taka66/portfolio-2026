@@ -1,5 +1,5 @@
 import { beat, danceLength, tickDancer } from "./dancer";
-import { drawFigure, tickArtist } from "./artist";
+import { drawFigure, figureFlight, tickArtist } from "./artist";
 import { Maltese } from "./maltese";
 import type { RegularType } from "./guests";
 import type { Guest, Point, Shift } from "./game";
@@ -63,6 +63,8 @@ export class Regular {
   dishIndex = 0;
   radius(b: Shot) { return isBoomerang(this.type,b) ? 21 : 16; }
   get dish() { return dishes[this.dishIndex]; }
+  // Time saved in an attack is spent recovering before the next windup.
+  private recovery = 0;
   private alternate: boolean;
   private origin = { x: 0, y: 0 };
   aim = { x: 0, y: 0 };
@@ -97,8 +99,9 @@ export class Regular {
       } else {
         const speed = this.type === "daisuke" ? dishes[b.frame - 12].speed :
           this.type === "striker" ? 310 : 175;
-        b.x += speed * dt * Math.cos(b.angle);
-        b.y += speed * dt * Math.sin(b.angle);
+        const travel = speed * (s.hard ? Math.min(dt, 2.4 - b.age + dt) : dt);
+        b.x += travel * Math.cos(b.angle);
+        b.y += travel * Math.sin(b.angle);
       }
       if (b.hit) continue;
       if (s.isPing && s.ping.block(s, b)) {
@@ -124,12 +127,23 @@ export class Regular {
     this.impact = undefined;
     if (s.encore.cut) return 0;
     const p = s.p;
-    const shot = this.shots.length ? this.fly(g, s, dt) : 0;
+    // Advance flight and lifetime together to keep projectile range unchanged.
+    const shot = this.shots.length ? this.fly(g, s, s.hard ? dt * 1.25 : dt) : 0;
     if (s.isPing && s.ping.smelling(g, s.time)) return shot;
     if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
-    // Hasten recovery, never the windup or projectile flight.
+    const movingAttack = this.action === "dash" || this.action === "jump" ||
+      this.action === "dance" || this.action === "pounce" ||
+      (this.action === "summon" && figureFlight(this.age));
+    if (s.hard && movingAttack) {
+      this.recovery += dt * 0.2;
+      dt *= 1.2;
+    } else if (this.action === "walk" && this.recovery > 0) {
+      const wait = Math.min(dt, this.recovery);
+      this.recovery -= wait;
+      dt -= wait;
+    }
     this.age += this.action === "walk" || this.action === "brake" || this.action === "land"
       ? dt / s.attackInterval : dt;
     if (this.type === "dancer" || this.type === "nana") return tickDancer(this, s, g, dt);
@@ -230,11 +244,13 @@ export class Regular {
           s.sound("zing");
         }
         break;
-      case "dash":
-        g.x = clamp(g.x + Math.cos(this.angle) * 440 * dt, g.r, W - g.r);
-        g.y = clamp(g.y + Math.sin(this.angle) * 440 * dt, g.r, H - g.r);
+      case "dash": {
+        const travel = 440 * (s.hard ? Math.min(dt, 0.56 - t + dt) : dt);
+        g.x = clamp(g.x + Math.cos(this.angle) * travel, g.r, W - g.r);
+        g.y = clamp(g.y + Math.sin(this.angle) * travel, g.r, H - g.r);
         if (t >= 0.56) this.enter("brake");
         break;
+      }
       case "brake":
       case "land":
         if (t >= 0.65) this.enter("walk");
@@ -287,7 +303,11 @@ export class Regular {
         }
         break;
       case "throw":
-        if (this.type === "leopard" ? t >= 0.32 : !this.shots.length) this.enter("walk");
+        if (this.type === "leopard" ? t >= 0.32 : !this.shots.length) {
+          // The boomerang returns earlier, but its normal cycle lasts 1.6s.
+          if (s.hard && this.type === "mohawk") this.recovery += Math.min(0.32, Math.max(0, 1.6 - t));
+          this.enter("walk");
+        }
         break;
       case "chord":
         if (t >= 0.7 && t - dt < 0.7) {
