@@ -1,4 +1,6 @@
 "use client";
+import { KeepBottle } from "./KeepBottle";
+import { ledgerKey as key, milestone, replaceLedger } from "./bottle";
 import { amount } from "@/lib/arcadeBonus";
 import { fieldZoom, tomoDensity } from "./field";
 import { acoustic, kawaMenu } from "./kawa";
@@ -188,7 +190,7 @@ function OutfitPicker<T extends string>({
 }
 
 const lookKey = "lastcall.staff.look";
-const key = "lastcall.record.v1";
+
 const clock = (n: number) =>
   [Math.floor(n / 60), Math.floor(n % 60)]
     .map((v) => String(v).padStart(2, "0"))
@@ -579,6 +581,8 @@ export default function Game({ en }: { en: boolean }) {
                     "レコードが当たると周囲も攻撃。4拍ごとの音波に客3人かボスを巻き込むと、音波が強くなりレコードの攻撃範囲も広がる。",
                     "Records hit nearby guests too. Catch 3 guests or a boss in the four-beat pulse to boost its power and widen record blasts.",
                   );
+  const [bottle, setBottle] = useState(false);
+  const [suggestBackup, setSuggestBackup] = useState(false);
   const [guide, setGuide] = useState<Hero>();
   const [selection, setSelection] = useState<"title" | "stage" | "crew">("title");
   const choosing = selection === "crew";
@@ -655,6 +659,7 @@ export default function Game({ en }: { en: boolean }) {
     if (balance(a) < 0) {
       a.owned = persisted.owned;
     }
+    if (milestone(prev, a)) setSuggestBackup(true);
     session.current = a;
     setRecord(a);
     try {
@@ -739,6 +744,7 @@ export default function Game({ en }: { en: boolean }) {
     setSelection("title");
     setBlocked(false);
     setNewStage(0);
+    setSuggestBackup(false);
     setEarned(0);
     setRewards([]);
     setNewGuests(0);
@@ -1698,6 +1704,8 @@ export default function Game({ en }: { en: boolean }) {
     <main
       style={
         {
+          "--mune-bottle":
+            "url(/arcade/" + muneArt("keep-bottle", muneLook) + ".webp)",
           "--mune-skills":
             "url(/arcade/" + muneArt("mune-skills", muneLook) + ".webp)",
           "--mune-car":
@@ -1708,6 +1716,18 @@ export default function Game({ en }: { en: boolean }) {
       className={[css.shell, arcadeClasses].join(" ")}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {bottle && <KeepBottle en={en} record={record} close={() => setBottle(false)}
+        load={title ? next => {
+          replaceLedger(localStorage, record, next);
+          session.current = next;
+          setRecord(next);
+          setUnsaved(false);
+          firstRun.current = newPlayer(next);
+          setTutorial(firstRun.current);
+          if (!available(hero, next)) setHero("manager");
+          if (releasedStages.indexOf(venue) > next.unlocked) setVenue("bar");
+          setHard(false);
+        } : undefined} />}
       {guide && <SkillGuide en={en} initial={guide} describe={traitDescription}
         current={mode === "pause" ? s : null} close={() => setGuide(undefined)} />}
       <div className={css.tools}>
@@ -1755,6 +1775,9 @@ export default function Game({ en }: { en: boolean }) {
               {t("楽曲", "MUSIC")}
             </button>
             <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("技図鑑", "SKILLS")}</button>
+            <button className={css.bottleLink} aria-haspopup="dialog" onClick={() => setBottle(true)}>
+              {t("キープボトル", "BACKUP")}
+            </button>
             {!guide && <Ranking en={en} mixer={getAudio} />}
           </>
         )}
@@ -3292,6 +3315,11 @@ export default function Game({ en }: { en: boolean }) {
                         >
                           {t("レシートを画像で保存", "Save receipt")}
                         </button>
+                        {(suggestBackup || unsaved) && (
+                          <button className={css.back} aria-haspopup="dialog" onClick={() => setBottle(true)}>
+                            {t("キープボトルで記録を残す", "Back up this progress")}
+                          </button>
+                        )}
                         {run && <Ranking en={en} run={run} mixer={getAudio} />}
                         {mode === "win" &&
                           newStage === venues.indexOf("street") && (

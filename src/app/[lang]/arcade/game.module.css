@@ -2156,3 +2156,21 @@
   .boxRow[data-kind="shared"] { margin-top: 0; }
   .boxFooter { grid-column: 1 / -1; }
 }
+
+.tools .bottleLink {
+  color: #ffd182;
+  border-color: #e4a651;
+}
+@media (max-width: 600px) {
+  .tools:has(.bottleLink) {
+    right: 8px;
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .tools:has(.bottleLink) button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}

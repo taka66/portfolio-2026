@@ -1,0 +1,77 @@
+.modal {
+  margin: auto;
+  width: min(410px, 94vw);
+  max-height: 94dvh;
+  padding: 14px 18px;
+  background: #170e26;
+  color: #fff3da;
+  border: 2px solid #ffc570;
+  box-shadow: 0 0 0 4px #24102e, 0 16px 60px #0009;
+  font: 13px/1.45 var(--hum);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow-y: auto;
+}
+.modal::backdrop { background: #080315df; }
+.modal header, .modal nav { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px; }
+.modal h2 { font-size: 18px; color:#ffd182; font-weight:bold; }
+.modal button {
+  background:#35213f;
+  border:1px solid #795579;
+  padding:8px;
+  min-height:38px;
+  width:100%;
+  border-radius:4px;
+}
+.modal button + button { margin-top:6px; }
+.modal nav button { margin:0; }
+.modal header button { width:auto; }
+.modal button[aria-pressed=true] { color:#ffda8b; border-color:#ffbd60; background:#53283a; }
+.modal .primary { background:#55ffda; color:#170e26; font-weight:bold; border-color:#bbffed; }
+.modal button:disabled { opacity:.45; }
+.modal table { width:100%; font-variant-numeric:tabular-nums; margin:8px 0; }
+.modal tr { border-bottom:1px dashed #543049; }
+.modal th { text-align:left; font-weight:400; }
+.modal td, .modal th:not(:first-child) { text-align:right; overflow-wrap:anywhere; }
+.modal td:last-child, .modal [role=status] { color:#74ffdc; }
+.modal p, .modal [role=status]:not(:empty) { margin:9px 0; }
+.modal textarea {
+  user-select:text;
+  -webkit-user-select:text;
+  -webkit-touch-callout:default;
+  display:block;
+  width:100%;
+  margin:8px 0;
+  background:#090715;
+  color:#fff;
+  font:16px/1.25 monospace;
+  padding:6px;
+  border:1px solid #725775;
+  resize:none;
+  word-break:break-all;
+  touch-action:auto;
+}
+.modal textarea:not([readonly]) { height:130px; }
+.scene,.play {
+  width: min(100%, 48dvh);
+  aspect-ratio:176/76;
+  margin: 0 auto 10px;
+  background: var(--mune-bottle) center top / 100% 900% no-repeat;
+  image-rendering:pixelated;
+}
+.play { background-position-y:100%; }
+@media (prefers-reduced-motion:no-preference) {
+  .play { animation: keep 2.4s step-end forwards; }
+}
+/* Pause on the finished label, then lower the bottle and release it. */
+@keyframes keep {
+  0%   { background-position-y: 0; }
+  10%  { background-position-y: 12.5%; }
+  22%  { background-position-y: 25%; }
+  34%  { background-position-y: 37.5%; }
+  46%  { background-position-y: 50%; }
+  61%  { background-position-y: 62.5%; }
+  70%  { background-position-y: 75%; }
+  79%  { background-position-y: 87.5%; }
+  90%, 100% { background-position-y: 100%; }
+}
