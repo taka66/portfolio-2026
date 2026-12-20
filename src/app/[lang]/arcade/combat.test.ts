@@ -9,7 +9,7 @@ it("records only the HP actually lost and restored, with incoming direction",()=
   expect(s.report.healed).toBe(0);
   s.hard = true;
   s.takeHit(9,0.6,0,causes.decks,{x:s.p.x-10,y:s.p.y});
-  expect(s.lastDamage).toMatchObject({amount:14,angle:Math.PI,name:causes.decks.name});
+  expect(s.lastDamage).toMatchObject({amount:17,angle:Math.PI,name:causes.decks.name});
   s.hp += 5;
   expect(s.report.healed).toBe(5);
   s.takeHit(500,0.6,0,causes.fire);

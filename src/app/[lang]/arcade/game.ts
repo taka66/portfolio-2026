@@ -626,11 +626,11 @@ export class Shift {
   encore = new Encore();
   costume = false;
   hard = false;
-  // Apply the ramp once at spawn. Existing guests never gain HP mid-fight.
+  // HP is fixed at spawn. Damage and pursuit ramp live from minute 2 to 8.
   private get hardProgress() { return clamp((this.time - 120) / 360, 0, 1); }
-  private get crowdHP() { return this.hard ? 1.75 + 0.5 * this.hardProgress : 1; }
-  private get regularHP() { return this.hard ? 2 + 0.85 * this.hardProgress : 1; }
-  get bossHP() { return this.hard ? 1.6 : 1; }
+  private get crowdHP() { return this.hard ? 2 + 1.25 * this.hardProgress : 1; }
+  private get regularHP() { return this.hard ? 2.6 + 1.9 * this.hardProgress : 1; }
+  get bossHP() { return this.hard ? 1.8 : 1; }
   get attackInterval() { return this.hard ? 0.7 : 1; }
   anniversary = false;
   endless = false;
@@ -1810,7 +1810,7 @@ export class Shift {
     if (this.isTomo && this.tomoPlayer.guard(this)) { this.cast(tomoSource + 5); this.report.blocks++; return false; }
     this.cleanChain = 0;
     this.floor.chain = 0;
-    const loss = Math.min(this.hp, this.hard ? Math.ceil(amount * 1.5) : amount);
+    const loss = Math.min(this.hp, this.hard ? Math.ceil(amount * (1.8 + 0.45 * this.hardProgress)) : amount);
     this.report.hits++;
     this.report.lost += loss;
     this.hp -= loss;
@@ -2550,6 +2550,7 @@ export class Shift {
             ? 0.65 - 0.1 * u[spice]
             : 1) *
         (g.kind === 4 ? 1 : (this.overtime?.pace ?? 1)) *
+        (this.hard && g.special && g !== this.finale ? 1.3 + 0.3 * this.hardProgress : 1) *
         g.speed *
         dt *
         (g.kind === 4 && g.hp < g.max / 2 ? 1.8 : 1);

@@ -22,12 +22,12 @@ it("scales hard enemies, bosses, damage and cooldowns", () => {
   const normal = encounter(0), hard = encounter(0,"manager",true);
   for (const kind of [0,4]) {
     normal.add(kind); hard.add(kind);
-    expect(hard.guests.at(-1)!.hp).toBeCloseTo(normal.guests.at(-1)!.hp*(kind===4?1.6:1.75));
+    expect(hard.guests.at(-1)!.hp).toBeCloseTo(normal.guests.at(-1)!.hp*(kind===4?1.8:2));
   }
-  expect(hard.guests[0].hp).toBeCloseTo(normal.guests[0].hp*2);
+  expect(hard.guests[0].hp).toBeCloseTo(normal.guests[0].hp*2.6);
   expect(hard.attackInterval).toBe(0.7);
   hard.takeHit(10,0.5,0);
-  expect(hard.hp).toBe(hard.maxHp-15);
+  expect(hard.hp).toBe(hard.maxHp-18);
 });
 it("prevents burst KOs on entry and counts only damage actually dealt", () => {
   const s=encounter(0), g=s.guests[0];
@@ -88,10 +88,10 @@ it.each([2,4])("continues from the meeting point without teleporting (slot %i)",
 });
 
 it.each([
-  [120, 1.75, 2],
-  [300, 2, 2.425],
-  [480, 2.25, 2.85],
-  [540, 2.25, 2.85],
+  [120, 2, 2.6],
+  [300, 2.625, 3.55],
+  [480, 3.25, 4.5],
+  [540, 3.25, 4.5],
 ])("scales newly spawned crowds and regulars at %is without buffing existing guests", (time, crowd, regular) => {
   const spawn = (hard: boolean) => {
     const s = new Shift();
@@ -113,7 +113,7 @@ it.each([
   const normal = spawn(false), hard = spawn(true);
   expect(hard[0]).toBeCloseTo(normal[0] * crowd);
   expect(hard[1]).toBeCloseTo(normal[1] * regular);
-  expect(hard[2]).toBeCloseTo(normal[2] * 1.6);
+  expect(hard[2]).toBeCloseTo(normal[2] * 1.8);
 });
 
 it("speeds up the charge without extending its reach or shortening the next windup cycle", () => {
@@ -136,4 +136,28 @@ it("speeds up the charge without extending its reach or shortening the next wind
   expect(r.action).toBe("walk");
   run(7);
   expect(r.action).not.toBe("walk");
+});
+
+it.each([
+  [120, 18, 1.3],
+  [300, 21, 1.45],
+  [480, 23, 1.6],
+  [540, 23, 1.6],
+])("ramps contact damage and regular pursuit at %is without speeding up crowds", (time, loss, pace) => {
+  for (const hard of [false, true]) {
+    const s = encounter(0, "manager", hard);
+    s.time = time - 1/60;
+    s.boss = 5;
+    const g = s.guests[0];
+    Object.assign(g, { x: s.p.x - 100, y: s.p.y, dazed: 0 });
+    s.add(0);
+    const mob = s.guests.at(-1)!;
+    Object.assign(mob, { x: s.p.x + 100, y: s.p.y, skin: 0, dazed: 0 });
+    const start = g.x, other = mob.x;
+    s.tick(1/60, 0, 0, true);
+    expect(g.x - start).toBeCloseTo(g.speed * (hard ? pace : 1) / 60);
+    expect(other - mob.x).toBeCloseTo(mob.speed / 60);
+    s.takeHit(10, 0.5, 0);
+    expect(s.report.lost).toBe(hard ? loss : 10);
+  }
 });
