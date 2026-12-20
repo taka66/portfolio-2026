@@ -2178,7 +2178,10 @@ export class Shift {
       }
     }
     if (!this.encore.cut) for (const h of this.hazards) h.age += dt;
-    for (const h of this.hazards) {
+    // Retire warnings before a hit can interrupt the frame for recovery.
+    const hazards = this.hazards;
+    this.hazards = hazards.filter((h) => h.age < 1.1);
+    for (const h of hazards) {
       if (h.age < 1.1) continue;
       if (this.isPing && this.ping.shelf) {
         const dx = h.x - h.from.x, dy = h.y - h.from.y;
@@ -2192,7 +2195,7 @@ export class Shift {
         !this.hurt &&
         dist(p, h) >= h.r &&
         dist(p, h) < h.r + 14 &&
-        !this.hazards.some(
+        !hazards.some(
           (other) => other.age >= 1.1 && dist(p, other) < other.r,
         )
       )
@@ -2202,7 +2205,6 @@ export class Shift {
         if (this.takeHit(17, 0.78, 0.16, causes.mic, h.from)) return;
       }
     }
-    this.hazards = this.hazards.filter((h) => h.age < 1.1);
     this.traits.tick(this, clockStep);
     if (this.isStaff) this.staff.tick(this, dt);
     if (this.isAsa || this.isKawa) this.setlog.tick(this, setlogSource);

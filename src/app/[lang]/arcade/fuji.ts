@@ -138,7 +138,8 @@ export class Fuji {
     return this.building ? Math.max(0, (this.build - 2.08) / 1.92) : 0;
   }
   nextProgram(level: number) {
-    return this.program % level;
+    // Levels 4 and 5 add extra chain lightning casts to the cycle.
+    return Math.min(this.program % level, 2);
   }
   arcs: Arc[] = [];
   beam?: Point & { until: number };

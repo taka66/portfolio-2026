@@ -253,9 +253,9 @@ it("shows each release once, even at the screen edge and with reduced motion", (
   }
 });
 
-it("types the upcoming function before firing, pauses without a target and skips typing for reduced motion", () => {
+it.each([3, 4, 5])("previews and draws the full release cycle at Deploy Lv%d", (level) => {
   const { s, f, a } = setup();
-  s.upgrades[compile] = 3;
+  s.upgrades[compile] = level;
   const text: string[] = [];
   const c = {
     save() {},
@@ -290,7 +290,8 @@ it("types the upcoming function before firing, pauses without a target and skips
   expect(panel()).toContain("seek()追尾弾");
   for (const [body, result] of [
     ["spread(5);", "fork()拡散弾"],
-    ["zapNext(5);", "chain()連鎖電撃"],
+    ...Array.from({ length: level - 2 }, () => ["zapNext(5);", "chain()連鎖電撃"]),
+    ["track(nearest);", "seek()追尾弾"],
   ]) {
     advance(1.95);
     expect(panel()).toContain(body + "}");

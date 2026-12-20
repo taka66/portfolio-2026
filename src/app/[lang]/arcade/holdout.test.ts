@@ -1,8 +1,8 @@
 import { it, expect, vi } from "vitest";
 import { Shift } from "./game";
 import { drawBossScene } from "./holdout";
-function start(venue = "bar") {
-  const g = new Shift();
+function start(venue = "bar", hero: Shift["id"] = "manager") {
+  const g = new Shift(0, hero);
   g.street = venue === "street";
   g.floor.club = venue === "club";
   g.boss = 4;
@@ -136,4 +136,15 @@ it("loads Tomo for the final tour stop regardless of the opening venue", () => {
   const g = new Shift();
   g.floor.tour = true;
   expect(g.bossArt).toBe("tomo");
+});
+
+it("clears expired mic warnings even when the hit triggers recovery", () => {
+  const g = start("bar", "kawa");
+  g.hard = true;
+  g.intro = g.nextMic = g.hurt = 0;
+  g.hp = 40;
+  for (let i = 0; i < 66; i++) g.tick(1 / 60, 0, 0);
+  expect(g.kawa.rested).toBe(true);
+  expect(g.mode).toBe("play");
+  expect(g.hazards).toHaveLength(0);
 });
