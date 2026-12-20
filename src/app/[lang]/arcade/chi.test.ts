@@ -48,8 +48,8 @@ it("registers Chi and reserves every Chi upgrade for her", () => {
   s.equipStarter();
   expect(lead(s)).toBe("chi");
   expect(s.upgrades[laugh]).toBe(1);
-  expect(menu.slice(laugh)).toEqual(chiMenu);
-  expect(caps.slice(laugh)).toEqual(chiMenu.map(() => 5));
+  expect(menu.slice(laugh, romance + 1)).toEqual(chiMenu);
+  expect(caps.slice(laugh, romance + 1)).toEqual(chiMenu.map(() => 5));
   for (const id of heroes) {
     const pool = new Shift(0, id).available([]);
     for (let i = laugh; i <= romance; i++)

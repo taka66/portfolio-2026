@@ -2,6 +2,7 @@ import { growth, personalSkill } from "./growth";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
 import { rotation, rifle } from "./ping";
 import { vintageWine, bottomlessSake } from "./mura";
+import { last500, jackpotRadius } from "./tomoDuel";
 import { cooldown, laugh } from "./chi";
 import type { Hero } from "@/lib/sales";
 import {
@@ -67,6 +68,8 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
   };
   const seconds = en ? "s" : "秒";
   switch (id) {
+    case last500:
+      return display("大当たり半径", "Jackpot radius", jackpotRadius);
     case riff:
       return display("射程", "Reach", personalSkill.riff);
     case stir:

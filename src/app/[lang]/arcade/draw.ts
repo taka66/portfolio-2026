@@ -3,7 +3,7 @@ import { drawSales } from "./salesMeter";
 import { drawKaraokeEvent } from "./karaokeEvents";
 import { drawVenueCutIn, drawIzakayaEvent } from "./izakayaEvents";
 import { drawKaraokeParty } from "./karaokeParty";
-import {shot, lost, pachinko as drawPachinko, timeRoom} from "./tomoNightArt";
+import {shot, lost, pachinko as drawPachinko, lastCoin, timeRoom} from "./tomoNightArt";
 import { drawTomoProp } from "./tomoPixels";
 import { drawTomoService } from "./tomoService";
 import { fieldZoom, viewLeft, guestSize } from "./field";
@@ -2043,7 +2043,20 @@ export function draw(
   if (s.tomoDuel) {
     const tomo = s.tomoDuel.tomo.view(s.time);
     const megu = s.tomoDuel.megu.view(s.time);
-    if (tomo && megu) {
+    const retry = s.tomoDuel.lastSpin(s.time);
+    if (retry) {
+      const blocked = !!(boss && boss.hp > 0) || s.floor.receiptUntil > s.time;
+      const y = blocked ? 74 : 43;
+      const x = Math.round(vw / 2);
+      rect(x - 65, y - 18, 130, 18, ink + "f5");
+      text(en ? "Last ¥500" : "ラスト500円", x, y - 5, gold, 13);
+      drawReels(c, s.tomoDuel.tomo, s.time, vw, vh, blocked, reduce, en, text);
+      if (vw >= 280) {
+        lastCoin(c, x + 101, y + 31, retry.age, reduce);
+        drawPachinko(c, artSet.tomoNight!, x - 101, y + 63,
+          reduce ? 0 : retry.age, retry.done ? 7 : -1);
+      }
+    } else if (tomo && megu) {
       const digits = (roll: typeof tomo) => roll.digits.map((n, i) =>
         roll.rolling[i] ? (reduce ? "?" : Math.floor(roll.age * 24 + i) % 10) : n).join("");
       const y = boss && boss.hp > 0 ? 96 : 60;

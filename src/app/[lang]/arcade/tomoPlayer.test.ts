@@ -1,3 +1,4 @@
+import { last500 } from "./tomoDuel";
 import { roomFrame } from "./tomoNightArt";
 import { expect, it } from "vitest";
 import { heroes, isHero } from "@/lib/sales";
@@ -280,4 +281,59 @@ it("opens the door and plays two complete rallies and drinks before collapsing",
     ...rally,
     7,
   ]);
+});
+
+it("offers Last ¥500 only to playable Tomo", () => {
+  for (const hero of heroes)
+    expect(new Shift(0, hero).available([]).includes(last500)).toBe(hero === "tomo");
+});
+
+it.each([1, 5])("turns a loss into one guaranteed jackpot at level %i", (level) => {
+  const s = setup();
+  const near = guest(s, 100), far = guest(s, 210);
+  s.upgrades[last500] = level;
+  s.random = () => 0.9;
+  const duel = s.tomoDuel!;
+  const tick = (t: number) => {
+    s.time = t;
+    duel.tick(s);
+  };
+  tick(12);
+  tick(13.21);
+  expect(duel.tomo.view(s.time)?.digits).toEqual([7, 8, 7]);
+  expect(duel.lastSpin(s.time)).toBeUndefined();
+  tick(13.81);
+  expect(duel.lastSpin(s.time)?.done).toBe(false);
+  tick(14.4);
+  expect(duel.lastSpin(s.time)?.reach).toBe(true);
+  expect(duel.power(s.time)).toBe(1);
+  expect(near.hp).toBe(near.max);
+  tick(15.37);
+  expect(duel.lastSpin(s.time)?.digits).toEqual([7, 7, 7]);
+  expect(duel.power(s.time)).toBe(1.3);
+  expect(near.hp).toBeLessThan(near.max);
+  expect(far.hp < far.max).toBe(level === 5);
+  const hp = near.hp;
+  tick(15.5);
+  expect(near.hp).toBe(hp);
+  expect(s.report.bySkill.get(s.last500Source)?.uses).toBe(1);
+  tick(25.38);
+  expect(duel.power(s.time)).toBe(1);
+  expect(duel.lastSpin(s.time)).toBeUndefined();
+  tick(36);
+  expect(duel.tomo.view(s.time)?.done).toBe(false);
+  expect(duel.lastSpin(s.time)).toBeUndefined();
+});
+
+it("keeps an ordinary win intact with Last ¥500 equipped", () => {
+  const s = setup();
+  s.upgrades[last500] = 1;
+  s.random = () => 0.1;
+  for (const t of [12, 13.21, 13.85, 15.5]) {
+    s.time = t;
+    s.tomoDuel!.tick(s);
+    expect(s.tomoDuel!.lastSpin(t)).toBeUndefined();
+  }
+  expect(s.tomoDuel!.power(s.time)).toBe(1.3);
+  expect(s.report.bySkill.has(s.last500Source)).toBe(false);
 });

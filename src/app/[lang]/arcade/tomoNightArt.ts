@@ -295,3 +295,32 @@ export function timeRoom(
   text(caption[+en], 0, 105, "#fff6df", 12);
   c.restore();
 }
+
+// One 25px coin, drawn at 2× beside the final spin.
+const coinRows = [5, 8, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12];
+const fiveHundred = [0b11101110111, 0b10001010101, 0b11101010101, 0b00101010101, 0b11101110111];
+export function lastCoin(c: C, x: number, y: number, age: number, reduce: boolean) {
+  const lift = reduce ? 0 : Math.round(8 * Math.sin(Math.PI * Math.min(1, age / 0.38)));
+  c.save();
+  c.translate(Math.round(x), Math.round(y) - lift);
+  c.scale(2, 2);
+  for (let row = -12; row <= 12; row++) {
+    const half = coinRows[12 - Math.abs(row)];
+    c.fillStyle = "#522b26";
+    c.fillRect(-half, row, half * 2 + 1, 3);
+    c.fillStyle = row < -8 ? "#fff8b2" : row > 8 ? "#ba722a" : "#f9c657";
+    c.fillRect(1 - half, row, half * 2 - 1, 1);
+    if (Math.abs(row) <= 9) {
+      c.fillStyle = row < 0 ? "#b26f2c" : "#fff7af";
+      c.fillRect(3 - half, row, 2 * half - 5, 1);
+      c.fillStyle = "#ffda75";
+      c.fillRect(4 - half, row, 2 * half - 7, 1);
+    }
+  }
+  c.fillStyle = "#703320";
+  fiveHundred.forEach((bits, row) => {
+    for (let col = 0; col < 11; col++)
+      if (bits & (1 << (10 - col))) c.fillRect(col - 5, row - 2, 1, 1);
+  });
+  c.restore();
+}

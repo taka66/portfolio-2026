@@ -92,7 +92,7 @@ import {
   riff,
   stir,
 } from "./mune";
-import { TomoDuel } from "./tomoDuel";
+import { TomoDuel, last500, last500Card } from "./tomoDuel";
 import { Tomo, moves as tomoMoves } from "./tomo";
 import { Infusions, infusions } from "./infusions";
 import { equipment } from "./ledger";
@@ -138,7 +138,8 @@ export const pinSource = rioSource + rioMenu.length;
 export const rivalrySource = pinSource + pinMenu.length;
 export const catSource = rivalrySource + 1;
 export const chiSource = catSource + 1;
-export const linkSource = chiSource + chiMenu.length + drunkMoves.length;
+export const last500Source = chiSource + chiMenu.length + drunkMoves.length;
+export const linkSource = last500Source + 1;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
@@ -156,6 +157,7 @@ export const crew = {
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
 export function canEquip(hero: keyof typeof crew, i: number) {
+  if (i === last500) return hero === "tomo";
   if (i >= laugh) return hero === "chi";
   if (i >= dishShelf) return hero === "ping";
   if (i >= rioRiff) return hero === "rio";
@@ -324,6 +326,7 @@ export const menu = [
   rivalryCard,
   catCard,
   ...chiMenu,
+  last500Card,
 ] as const;
 const basicRecipes = [
   {
@@ -429,6 +432,7 @@ export const caps = [
   5, // 仁義なき争い
   5, // 猫の手も借りたい
   ...chiMenu.map(() => 5),
+  5, // ラスト500円
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -684,6 +688,7 @@ export class Shift {
   readonly pinSource = pinSource;
   readonly catSource = catSource;
   readonly tomoSource = tomoSource;
+  readonly last500Source = last500Source;
   readonly fujiSource = fujiSource;
   readonly report = {
     hits: 0, lost: 0, healed: 0, blocks: 0, walls: 0, pours: 0, pausedGuests: 0, specials: 0, biggest: 0, teams: 0,
@@ -1624,8 +1629,8 @@ export class Shift {
     }
     if (this.isChi && chiFeatured[this.level - 2] !== undefined)
       featured[this.level] = [chiFeatured[this.level - 2], ...(featured[this.level] ?? [])];
-    if (this.isTomo && this.level >= 9 && this.level <= 13) {
-      const skill = [host, wheel, climb, retort, room][this.level - 9];
+    if (this.isTomo && this.level >= 9 && this.level <= 14) {
+      const skill = [host, wheel, climb, retort, room, last500][this.level - 9];
       featured[this.level] = [skill, ...(featured[this.level] ?? [this.level % 4])];
     }
     if ((this.isAsa || this.isKawa) && this.level === 9)

@@ -7,6 +7,7 @@ import { rivalry } from "./rivalry";
 import { scatter, pinfall } from "./pingPins";
 import { rifle, wedding, couple, dishShelf, pourOver } from "./ping";
 import { setlog } from "./setlog";
+import { last500 } from "./tomoDuel";
 import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
@@ -21,6 +22,12 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === last500)
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/tomo-night.webp)",
+      backgroundSize: "800% 600%",
+      backgroundPosition: "28.57143% 40%",
+    }} />;
   if (id >= laugh && id <= romance) {
     const frames = chiFrames[id-laugh];
     const frame = frames[frames.length-1] % 16;

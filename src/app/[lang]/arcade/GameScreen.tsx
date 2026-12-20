@@ -12,6 +12,7 @@ import { catCard } from "./pingCat";
 import { rivalryCard } from "./rivalry";
 import { pinMenu } from "./pingPins";
 import { pingMenu } from "./ping";
+import { last500Card } from "./tomoDuel";
 import { tomoMenu } from "./tomoPlayer";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
@@ -19,7 +20,7 @@ import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
 import { personalLimit, sharedLimit, countSlots, slotRows, mealId } from "./slots";
-import { caps, combos, linkSource, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, combos, linkSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -428,6 +429,7 @@ for (const [start, cards] of [
   [pingSource,pingMenu], [muraSource,muraMenu], [nanaSource,nanaMenu],
   [rioSource,rioMenu], [pinSource,pinMenu], [rivalrySource,[rivalryCard]],
   [catSource,[catCard]], [chiSource,[...chiMenu,...drunkMoves]],
+  [last500Source, [last500Card]],
 ] as const) {
   cards.forEach((card,i)=>skillLabels.set(start+i,[card[0],card[1]]));
 }
