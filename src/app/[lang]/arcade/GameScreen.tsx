@@ -71,6 +71,7 @@ import {
   startingSkill,
   isPersonal,
   menu,
+  skillTitle,
   duration,
   remaining,
   finishes,
@@ -445,6 +446,7 @@ const basics: Record<string,readonly [string,string]> = {
   Megu: ["生ビール","Draft beer"], Tai: ["レコード","Records"], Mune: ["ボトル","Bottle"],
 };
 function skillName(s: ReturnType<typeof summary>, i: number, en: boolean) {
+  if (i === round) return skillTitle(i, s.hero, en);
   if (i === linkSource) return en ? "Skill chain" : "固有追撃";
   if (i === 0) return (basics[s.who] ?? basics.Mune)[+en];
   if (i === secretSource) return s.skill?.name[+en] ?? (en ? "Secret skill" : "隠しスキル");
@@ -461,7 +463,7 @@ function Loadout({ s, en }: { s: ReturnType<typeof summary>; en: boolean }) {
   const trained = held.filter(id => isPersonal(id) && s.upgrades[id] >= 2).length;
   function box(ids: number[] | undefined, index: number) {
     if (!ids) return <span key={"empty" + index} className={css.emptyBox} aria-hidden="true" />;
-    const label = ids.map(id => menu[id][+en] + " Lv." + s.upgrades[id]).join(" ＋ ");
+    const label = ids.map(id => skillTitle(id, s.hero, en) + " Lv." + s.upgrades[id]).join(" ＋ ");
     return (
       <span key={ids.join("-")} className={css.skillBox} data-pair={ids.length === 2}
         role="img" aria-label={label} title={label}>
@@ -499,7 +501,7 @@ function Loadout({ s, en }: { s: ReturnType<typeof summary>; en: boolean }) {
         <div key={String(kind)}>
           {held.filter(id => isPersonal(id) === kind).map(id => (
             <span key={id}><SkillIcon id={id} level={s.upgrades[id]} />
-              {menu[id][+en]} Lv.{s.upgrades[id]}{s.pathGift === id && (en ? " (free)" : "（枠外）")}
+              {skillTitle(id, s.hero, en)} Lv.{s.upgrades[id]}{s.pathGift === id && (en ? " (free)" : "（枠外）")}
             </span>
           ))}
         </div>
@@ -2482,6 +2484,7 @@ export default function Game({ en }: { en: boolean }) {
           </div>}
           {s && mode === "loot" && (
             <Treasure
+              hero={s.hero}
               prizes={s.prizes}
               en={en}
               resume={resumeLoot}
@@ -2585,7 +2588,7 @@ export default function Game({ en }: { en: boolean }) {
                         : ingredients
                             .map(
                               (id) =>
-                                (s.upgrades[id] ? "✓ " : "○ ") + menu[id][+en],
+                                (s.upgrades[id] ? "✓ " : "○ ") + skillTitle(id, s.hero, en),
                             )
                             .join(" · ")}
                   </p>
@@ -2653,7 +2656,7 @@ export default function Game({ en }: { en: boolean }) {
                           </strong>
                           <small>{effect[+en]}</small>
                           <small>
-                            {menu[id][+en]}{" "}
+                            {skillTitle(id, s.hero, en)}{" "}
                             {s.upgrades[id] < caps[id] ? "+1" : "MAX"}
                           </small>
                         </button>
@@ -2673,7 +2676,7 @@ export default function Game({ en }: { en: boolean }) {
                             const left = remaining(r, s.upgrades, id);
                             return (
                               <span key={id} data-done={!left}>
-                                <SkillIcon id={id} /> {menu[id][+en]}{" "}
+                                <SkillIcon id={id} /> {skillTitle(id, s.hero, en)}{" "}
                                 {left
                                   ? Math.min(s.upgrades[id], r.level) +
                                     "/" +
@@ -2751,7 +2754,7 @@ export default function Game({ en }: { en: boolean }) {
                                 ? s.upgrades[shirt]
                                   ? t("上裸になる", "Shirt off")
                                   : t("タンクトップ 66", "Tank top 66")
-                                : menu[id][en ? 1 : 0]}{" "}
+                                : skillTitle(id, s.hero, en)}{" "}
                               {id!==8 && (s.upgrades[id]?"Lv."+s.upgrades[id]+" → ":"NEW ")+"Lv."+nextLevel+(nextLevel===caps[id]?" MAX":"")}
                             </strong>
                             <small>
@@ -2857,7 +2860,7 @@ export default function Game({ en }: { en: boolean }) {
                                       {r.level > 1
                                         ? t("両方Lv.", "Both Lv.") + r.level
                                         : ""}{" "}
-                                      ＋{menu[other][+en]} → {r.name[+en]}
+                                      ＋{skillTitle(other, s.hero, en)} → {r.name[+en]}
                                     </b>
                                   );
                                 })
@@ -2903,7 +2906,7 @@ export default function Game({ en }: { en: boolean }) {
                         {s.target && <div className={css.goal}>
                           <strong>★ {s.target.name[+en]}</strong>
                           {[s.target.base,s.target.partner].map(id=><span key={id}>
-                            <SkillIcon id={id}/>{menu[id][+en]}　{Math.min(s.upgrades[id],s.target!.level)}/{s.target!.level}
+                            <SkillIcon id={id}/>{skillTitle(id, s.hero, en)}　{Math.min(s.upgrades[id],s.target!.level)}/{s.target!.level}
                           </span>)}
                         </div>}
                         <button className={css.guideLink} aria-haspopup="dialog" onClick={() => setGuide(s.hero)}>{t("技図鑑・組み合わせ", "Skills and combos")} ▶</button>
@@ -2984,7 +2987,7 @@ export default function Game({ en }: { en: boolean }) {
                                 {a.ids
                                   .map(
                                     (i) =>
-                                      (s.upgrades[i] ? "✓" : "") + menu[i][+en],
+                                      (s.upgrades[i] ? "✓" : "") + skillTitle(i, s.hero, en),
                                   )
                                   .join(" + ")}
                               </small>
@@ -3033,10 +3036,10 @@ export default function Game({ en }: { en: boolean }) {
                                 )}
                                 <span>
                                   {s.upgrades[base] >= level ? "✓ " : ""}
-                                  <SkillIcon id={base} /> {menu[base][+en]} ＋{" "}
+                                  <SkillIcon id={base} /> {skillTitle(base, s.hero, en)} ＋{" "}
                                   {s.upgrades[partner] >= level ? "✓ " : ""}
                                   <SkillIcon id={partner} />{" "}
-                                  {menu[partner][+en]}
+                                  {skillTitle(partner, s.hero, en)}
                                   {level > 1 ? " (Lv." + level + " × 2)" : ""}
                                 </span>
                                 <strong

@@ -1,7 +1,7 @@
 import { personalLimit, sharedLimit } from "./slots";
 import { useEffect, useRef, useState } from "react";
 import { crewNames, heroes, type Hero } from "@/lib/sales";
-import { pathsByHero, menu, caps, startingSkill } from "./game";
+import { pathsByHero, menu, skillTitle, caps, startingSkill } from "./game";
 import { playableHeroes } from "./ledger";
 import { drunkMoves } from "./chi";
 import { conditions, skillGuide, skillGrowth } from "./guideData";
@@ -49,7 +49,7 @@ export function SkillGuide({ initial, en, describe, close, current }: Props) {
     return (
       <span data-ready={!!levels && owned >= level}>
         <SkillIcon id={id} />
-        {menu[id][lang]}{" "}
+        {skillTitle(id, hero, en)}{" "}
         <b>
           {levels && owned >= level ? "✓ " : ""}Lv.{levels ? owned + "/" : ""}
           {level}
@@ -189,7 +189,7 @@ export function SkillGuide({ initial, en, describe, close, current }: Props) {
                     <SkillIcon id={id} level={levels?.[id] || 1} />
                     <div>
                       <div className={css.label}>
-                        <strong>{menu[id][lang]}</strong>
+                        <strong>{skillTitle(id, hero, en)}</strong>
                         {startingSkill[hero] === id && (
                           <em>{en ? "START" : "初期技"}</em>
                         )}

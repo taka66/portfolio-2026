@@ -332,6 +332,12 @@ export const menu = [
   last500Card,
   ...barMenu,
 ] as const;
+export function skillTitle(id: number, hero: keyof typeof crew, en: boolean) {
+  if (id === round && hero !== "manager")
+    return en ? "A drink from Mune" : "店長からの一杯";
+  return menu[id][en ? 1 : 0];
+}
+
 const basicRecipes = [
   {
     base: lemon,

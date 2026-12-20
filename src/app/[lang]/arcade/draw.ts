@@ -1584,10 +1584,6 @@ export function draw(
     const half = 8 - row * 2;
     rect(p.x - half, markerY + row * 2, half * 2, 2, accent);
   }
-  for (const side of [-1, 1]) {
-    rect(p.x + side * 23 - 4, p.y - 3, 8, 8, ink);
-    rect(p.x + side * 23 - 2, p.y - 1, 4, 4, accent);
-  }
   c.restore();
   c.save();
   c.scale(zoom, zoom);

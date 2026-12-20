@@ -2,16 +2,19 @@ import { ScrollHint } from "./ScrollHint";
 import { useEffect } from "react";
 import type { Mixer } from "./audio";
 import { rewardAt, type Prize } from "./vault";
-import { menu } from "./game";
+import type { Hero } from "@/lib/sales";
+import { skillTitle } from "./game";
 import { SkillIcon } from "./SkillIcon";
 import css from "./treasure.module.css";
 
 export function Treasure({
+  hero,
   prizes,
   en,
   resume,
   audio,
 }: {
+  hero: Hero;
   prizes: Prize[];
   en: boolean;
   resume: () => void;
@@ -157,7 +160,7 @@ export function Treasure({
             <div key={i} style={{ animationDelay: rewardAt(count, i) + "ms" }}>
               <span>{id < 0 ? "✦" : <SkillIcon id={id} />}</span>
               <strong>
-                {id < 0 ? (en ? "Reserve" : "秘蔵酒") : menu[id][+en]}
+                {id < 0 ? (en ? "Reserve" : "秘蔵酒") : skillTitle(id, hero, en)}
               </strong>
               <em>{id < 0 ? "+5%" : level === 1 ? "NEW!" : "Lv." + level}</em>
             </div>
