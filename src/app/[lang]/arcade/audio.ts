@@ -48,6 +48,7 @@ export class Mixer {
     fuji: new BattleLoop("fuji-band", (96 * 60) / 44.017583),
     shorts: new BattleLoop("fuji-hiphop", (64 * 60) / 40.942583),
     ten: new BattleLoop("ten", 102.69),
+    ping: new BattleLoop("ping", 196.16),
     asa: new BattleLoop("asa", 106.44),
     kawa: new BattleLoop("kawa", 130.26),
     manager: new BattleLoop("mune", 160),
@@ -570,7 +571,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "chi" || leadId === "mura" ? "ten" : leadId === "ping" ? "asa" : leadId === "kai" && s.izakaya ? "denim"
+    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "chi" || leadId === "mura" ? "ten" : leadId === "kai" && s.izakaya ? "denim"
       : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
@@ -580,11 +581,12 @@ export class Mixer {
     if (ctx && s.floor.club && s.time >= s.finaleAt - 10 && !s.finale)
       this.loops.tomoBoss.preload(ctx);
     const recipe = superRecipe(s);
-    const cue = this.supers[hero];
+    const superHero = hero === "ping" ? "asa" : hero;
+    const cue = this.supers[superHero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
       cue.preload(ctx);
     // The duet continues under normal play after the six-second attack.
-    const playingSuper = hero === "asa" ? move.age(s.time) < 16 : move.live(s.time);
+    const playingSuper = superHero === "asa" ? move.age(s.time) < 16 : move.live(s.time);
     // Keep the vocal continuous through character specials in Tomo’s fight.
     if (!tomoBattle && !reward && playingSuper && !s.intro && !s.staff.remaining) {
       if (this.active) {

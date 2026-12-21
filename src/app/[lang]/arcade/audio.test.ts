@@ -218,6 +218,7 @@ it.each([
   ["dj", "tai", 144, 144],
   ["kawa", "kawa", 130.26, 135.14],
   ["asa", "asa", 106.44, 120.67],
+  ["ping", "ping", 196.16, 120.67],
   ["kai", "kai-heat", 100, 120],
 ] as const)(
   "plays only %s's bar theme and seeks the super after a pick",
@@ -268,7 +269,7 @@ it.each([
       g.upgrades[superRecipe(g).base] = 1;
       mixer.music(g);
       expect(load.mock.calls.map(([url]) => url).sort()).toEqual([
-        hero === "kai" ? "/arcade/kai-thorn.mp3" : "/arcade/" + file + "-super.mp3",
+        hero === "kai" ? "/arcade/kai-thorn.mp3" : hero === "ping" ? "/arcade/asa-super.mp3" : "/arcade/" + file + "-super.mp3",
         "/arcade/" + file + ".mp3",
       ].sort());
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -298,7 +299,7 @@ it.each([
       g.time = 11;
       ctx.currentTime = 15;
       mixer.music(g);
-      if (hero === "asa") {
+      if (hero === "asa" || hero === "ping") {
         expect(g.spotlight.superMove.live(g.time)).toBe(false);
         expect(sources).toHaveLength(4);
         expect(mixer.beats).toBeCloseTo((6 * superBpm) / 60);

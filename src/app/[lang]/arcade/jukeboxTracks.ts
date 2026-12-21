@@ -167,6 +167,27 @@ export function jukeboxTracks(record: Ledger): Track[] {
       lock: !bar && afterBar,
     },
     {
+      file: "ping",
+      art: { image: "ping-scenes", panel: "top" },
+      title: ["雨ノ照準", "Rain in the Crosshairs"],
+      tag: "PING · 196",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "ping-riff",
+      art: { image: "ping-scenes", panel: "center" },
+      title: ["雨ノ照準（Riff）", "Rain in the Crosshairs (Riff)"],
+      tag: "PING · 190",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "ping-melody",
+      art: { image: "ping-scenes", panel: "bottom" },
+      title: ["雨ノ照準（Melody）", "Rain in the Crosshairs (Melody)"],
+      tag: "PING · 189",
+      lock: !bar && afterBar,
+    },
+    {
       file: "fever",
       art: { image: "team-acts", panel: "bottom", rows: 4 },
       title: ["フィーバー", "Fever"],
