@@ -1,3 +1,4 @@
+import { armor, toastMura, playDelay } from "./kaiPlays";
 import { growth, personalSkill } from "./growth";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
 import { rotation, rifle } from "./ping";
@@ -68,6 +69,8 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
     );
   };
   const seconds = en ? "s" : "秒";
+  if (id >= armor && id <= toastMura)
+    return display("発動間隔", "Cooldown", n => playDelay(id, n), seconds);
   if (id >= squat && id <= coverMegu)
     return display("発動間隔", "Cooldown", n => barDelay(id, n), seconds);
   switch (id) {

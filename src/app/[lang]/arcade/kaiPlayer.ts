@@ -122,7 +122,9 @@ export class KaiPlayer {
   }
   tick(s: Shift, source: number) {
     const { time: t, upgrades: u, p } = s;
-    const near = t >= this.until ? this.target(s) : undefined;
+    const target = t >= this.until ? this.target(s) : undefined;
+    s.kaiPlays.tick(s, s.playSource, target);
+    const near = s.kaiPlays.action ? undefined : target;
     const chef = this.path?.key === "grill" ? 1.3 : 1;
     const radius = (60 + 10 * u[squidSweep]) * chef;
     if (
@@ -223,13 +225,16 @@ export function drawKaiPlayer(
   s: Shift,
   img: HTMLImageElement,
   reduce: boolean,
+  plays: HTMLImageElement,
 ) {
   const k = s.kaiPlayer;
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
-  c.scale(s.face, 1);
-  drawKaiPose(c, img, k.frame(s, reduce));
+  c.scale(s.kaiPlays.action?.face ?? s.face, 1);
+  if (s.kaiPlays.action) s.kaiPlays.drawPose(c, plays, s.time, reduce);
+  else drawKaiPose(c, img, k.frame(s, reduce));
   c.restore();
+  s.kaiPlays.drawDrive(c, reduce);
   for (const a of k.leaps) {
     const u = Math.min(1, (s.time - a.start) / 0.36);
     const arc = reduce ? 0 : Math.sin(Math.PI * u) * (a.frame === 13 ? 38 : 30 + 12 * (a.frame - 14));

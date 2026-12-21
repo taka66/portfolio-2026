@@ -1,3 +1,4 @@
+import { armor, homer, toastMura } from "./kaiPlays";
 import { expect, it } from "vitest";
 import { Shift, kaiSource } from "./game";
 import { restore, kaiUnlocked, unlockAfter } from "./ledger";
@@ -102,4 +103,64 @@ it("unlocks the ten-doll super and cycles all five twice", () => {
   expect(s.kaiPlayer.leaps.map((a) => a.frame)).toEqual([
     14, 15, 16, 17, 18, 14, 15, 16, 17, 18,
   ]);
+});
+
+it.each([armor, homer, toastMura])("offers Kai's new skill %i only to Kai", id => {
+  for (const hero of heroes)
+    expect(new Shift(0, hero).available([]).includes(id)).toBe(hero === "kai");
+  const s = make();
+  s.level = 7 + id - armor;
+  s.kaiPlayer.path = kaiPaths[0];
+  s.offer();
+  expect(s.choices).toContain(id);
+});
+
+it("protects Kai through the transformation and hits once on the punch", () => {
+  const s = make(), front = guest(s, 80), back = guest(s, -65, 4), far = guest(s, 210);
+  s.upgrades[armor] = 1;
+  s.kaiPlayer.tick(s, kaiSource);
+  expect(s.hurt).toBeGreaterThan(0.55);
+  expect(front.hp).toBe(5000);
+  for (const t of [1.56, 1.75, 2]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+  }
+  expect(front.dazed).toBeGreaterThan(0);
+  expect(back.hp).toBeLessThan(5000);
+  expect(back.dazed).toBe(0);
+  expect(far.hp).toBe(5000);
+  expect(s.report.bySkill.get(s.playSource)).toMatchObject({uses: 1, hits: 2});
+  expect(s.kaiPlays.action).toBeUndefined();
+});
+
+it("sweeps the bat and the ball through each guest once even on long frames", () => {
+  const s = make(), close = guest(s, -28), near = guest(s, -105), far = guest(s, -240);
+  const off = guest(s, -180);
+  off.y += 75;
+  s.upgrades[homer] = 2;
+  for (const t of [1, 1.41, 1.42, 1.86, 2.3]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+  }
+  expect([close, near, far].every(g => g.hp < 5000)).toBe(true);
+  expect(off.hp).toBe(5000);
+  expect(s.report.bySkill.get(s.playSource + 1)).toMatchObject({uses: 1, hits: 3});
+  expect(s.kaiPlays.drive).toBeUndefined();
+});
+
+it("heals once on clinking glasses and expires the boost after six seconds", () => {
+  const s = make(), power = s.power;
+  guest(s, 100);
+  s.upgrades[toastMura] = 1;
+  s.hp = 50;
+  s.kaiPlayer.tick(s, kaiSource);
+  expect(s.hp).toBe(50);
+  for (const t of [1.47, 2, 3]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+  }
+  expect(s.hp).toBe(58);
+  expect(s.power).toBeCloseTo(power * 1.25);
+  s.time = 7.48;
+  expect(s.power).toBe(power);
 });

@@ -1,3 +1,4 @@
+import { armor, toastMura } from "./kaiPlays";
 import { squat, coverMune, coverMegu } from "./barSkills";
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
@@ -23,6 +24,12 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= armor && id <= toastMura)
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/kai-plays.webp)",
+      backgroundSize: "400% 400%",
+      backgroundPosition: (id === toastMura ? 1 : 2) * 100 / 3 + "% " + (id - armor) * 100 / 3 + "%",
+    }} />;
   if (id >= squat && id <= coverMegu) {
     const cell = [2, 6, 10, 2, 6][id - squat];
     const sheet = id < coverMune ? "megu-extra-floor" : "tomo-relief";
