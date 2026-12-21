@@ -18,6 +18,7 @@ import { barMenu } from "./barSkills";
 import { last500Card } from "./tomoDuel";
 import { tomoMenu } from "./tomoPlayer";
 import { comedyMenu } from "./comedy";
+import { golfMenu } from "./kaiGolf";
 import { kaiPlays } from "./kaiPlays";
 import { kaiMenu } from "./kaiPlayer";
 import { fujiMenu } from "./fuji";
@@ -25,7 +26,7 @@ import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
 import { personalLimit, sharedLimit, countSlots, slotRows, mealId } from "./slots";
-import { caps, combos, linkSource, comedySource, playSource, barSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, combos, linkSource, golfSource, comedySource, playSource, barSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -437,7 +438,7 @@ for (const [start, cards] of [
   [pingSource,pingMenu], [muraSource,muraMenu], [nanaSource,nanaMenu],
   [rioSource,rioMenu], [pinSource,pinMenu], [rivalrySource,[rivalryCard]],
   [catSource,[catCard]], [chiSource,[...chiMenu,...drunkMoves]],
-  [last500Source, [last500Card]], [barSource, barMenu], [playSource, kaiPlays], [comedySource, comedyMenu],
+  [last500Source, [last500Card]], [barSource, barMenu], [playSource, kaiPlays], [comedySource, comedyMenu], [golfSource, golfMenu],
 ] as const) {
   cards.forEach((card,i)=>skillLabels.set(start+i,[card[0],card[1]]));
 }

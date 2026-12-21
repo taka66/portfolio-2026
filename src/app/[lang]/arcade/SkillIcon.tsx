@@ -1,3 +1,4 @@
+import { driver, putter } from "./kaiGolf";
 import { bandComedy, soloComedy } from "./comedy";
 import { armor, toastMura } from "./kaiPlays";
 import { squat, coverMune, coverMegu } from "./barSkills";
@@ -25,6 +26,12 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id === driver || id === putter)
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/kai-golf.webp)",
+      backgroundSize: "300% 300%",
+      backgroundPosition: id === driver ? "50% 0%" : "100% 100%",
+    }} />;
   if (id >= bandComedy && id <= soloComedy) {
     const cell = [2, 8, 13][id - bandComedy];
     return <i className={css.icon} aria-hidden="true" style={{

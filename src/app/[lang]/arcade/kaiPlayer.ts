@@ -123,8 +123,9 @@ export class KaiPlayer {
   tick(s: Shift, source: number) {
     const { time: t, upgrades: u, p } = s;
     const target = t >= this.until ? this.target(s) : undefined;
-    s.kaiPlays.tick(s, s.playSource, target);
-    const near = s.kaiPlays.action ? undefined : target;
+    s.kaiPlays.tick(s, s.playSource, s.golf.swing ? undefined : target);
+    s.golf.tick(s, s.kaiPlays.action ? undefined : target, () => this.target(s, true));
+    const near = s.kaiPlays.action || s.golf.swing ? undefined : target;
     const chef = this.path?.key === "grill" ? 1.3 : 1;
     const radius = (60 + 10 * u[squidSweep]) * chef;
     if (
@@ -226,15 +227,18 @@ export function drawKaiPlayer(
   img: HTMLImageElement,
   reduce: boolean,
   plays: HTMLImageElement,
+  golf: HTMLImageElement,
 ) {
   const k = s.kaiPlayer;
   c.save();
   c.translate(Math.round(s.p.x), Math.round(s.p.y));
-  c.scale(s.kaiPlays.action?.face ?? s.face, 1);
+  c.scale(s.kaiPlays.action?.face ?? s.golf.swing?.face ?? s.face, 1);
   if (s.kaiPlays.action) s.kaiPlays.drawPose(c, plays, s.time, reduce);
+  else if (s.golf.swing) s.golf.drawPose(c, golf, s.time);
   else drawKaiPose(c, img, k.frame(s, reduce));
   c.restore();
   s.kaiPlays.drawDrive(c, reduce);
+  s.golf.drawBall(c, reduce);
   for (const a of k.leaps) {
     const u = Math.min(1, (s.time - a.start) / 0.36);
     const arc = reduce ? 0 : Math.sin(Math.PI * u) * (a.frame === 13 ? 38 : 30 + 12 * (a.frame - 14));

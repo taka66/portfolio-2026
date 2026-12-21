@@ -1,3 +1,4 @@
+import { KaiGolf, golfMenu, driver, putter } from "./kaiGolf";
 import { Comedy, comedyMenu, bandComedy, coupleComedy, soloComedy } from "./comedy";
 import { armor, homer, toastMura, KaiPlays, kaiPlays } from "./kaiPlays";
 import { countSlots, mealId, sharedLimit, personalLimit } from "./slots";
@@ -145,7 +146,8 @@ export const last500Source = chiSource + chiMenu.length + drunkMoves.length;
 export const barSource = last500Source + 1;
 export const playSource = barSource + barMenu.length;
 export const comedySource = playSource + kaiPlays.length;
-export const linkSource = comedySource + comedyMenu.length;
+export const golfSource = comedySource + comedyMenu.length;
+export const linkSource = golfSource + golfMenu.length;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
@@ -169,6 +171,7 @@ export function canEquip(hero: keyof typeof crew, i: number) {
   if (i === bandComedy) return hero === "asa" || hero === "kawa";
   if (i === coupleComedy) return hero === "asa";
   if (i === soloComedy) return hero === "manager";
+  if (i === driver || i === putter) return hero === "kai";
   if (i >= armor && i <= toastMura) return hero === "kai";
   if (i >= squat && i <= coverMegu) return i < coverMune ? hero === "staff" : hero === "tomo";
   if (i === last500) return hero === "tomo";
@@ -344,6 +347,7 @@ export const menu = [
   ...barMenu,
   ...kaiPlays,
   ...comedyMenu,
+  ...golfMenu,
 ] as const;
 export function skillTitle(id: number, hero: keyof typeof crew, en: boolean) {
   if (id === round && hero !== "manager")
@@ -459,6 +463,7 @@ export const caps = [
   ...barMenu.map(() => 5),
   ...kaiPlays.map(() => 5),
   ...comedyMenu.map(() => 5),
+  ...golfMenu.map(() => 5),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -674,6 +679,8 @@ export class Shift {
   get isPing() { return this.hero === crew.ping; }
   get isTomo() { return this.hero === crew.tomo; }
   kaiPlayer = new KaiPlayer();
+  golf = new KaiGolf();
+  readonly golfSource = golfSource;
   kaiPlays = new KaiPlays();
   get isKai() { return this.hero === crew.kai; }
   fuji = new Fuji();
@@ -1683,8 +1690,8 @@ export class Shift {
     }
     if (this.isChi && chiFeatured[this.level - 2] !== undefined)
       featured[this.level] = [chiFeatured[this.level - 2], ...(featured[this.level] ?? [])];
-    if (this.isKai && this.level >= 7 && this.level <= 9) {
-      const skill = [armor, homer, toastMura][this.level - 7];
+    if (this.isKai && this.level >= 7 && this.level <= 11) {
+      const skill = [armor, homer, toastMura, driver, putter][this.level - 7];
       featured[this.level] = [skill, ...(featured[this.level] ?? [])];
     }
     if (this.isTomo && this.level >= 9 && this.level <= 16) {

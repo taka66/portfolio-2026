@@ -1,6 +1,7 @@
+import { driver, putter, golfMenu, golfDelay } from "./kaiGolf";
 import { armor, homer, toastMura } from "./kaiPlays";
 import { expect, it } from "vitest";
-import { Shift, kaiSource } from "./game";
+import { Shift, kaiSource, menu, caps } from "./game";
 import { restore, kaiUnlocked, unlockAfter } from "./ledger";
 import {
   kaiPaths,
@@ -163,4 +164,69 @@ it("heals once on clinking glasses and expires the boost after six seconds", () 
   expect(s.power).toBeCloseTo(power * 1.25);
   s.time = 7.48;
   expect(s.power).toBe(power);
+});
+
+it.each([driver, putter])("offers golf skill %i only to Kai and shortens its cooldown", id => {
+  for (const hero of heroes)
+    expect(new Shift(0, hero).available([]).includes(id)).toBe(hero === "kai");
+  const s = make();
+  s.level = 10 + id - driver;
+  s.kaiPlayer.path = kaiPaths[0];
+  s.offer();
+  expect(s.choices).toContain(id);
+  expect(menu[id]).toEqual(golfMenu[id - driver]);
+  expect(caps[id]).toBe(5);
+  expect(golfDelay(id, 5)).toBeLessThan(golfDelay(id, 1));
+});
+
+it("lofts the driver over the front guest and hits only at the landing spot", () => {
+  const s = make(), near = guest(s, 42), far = guest(s, 280), side = guest(s, 250);
+  side.y += 65;
+  s.upgrades[driver] = 1;
+  for (const t of [1, 1.5, 2.1]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+    expect(far.hp).toBe(5000);
+  }
+  expect(s.golf.ball?.to.x).toBe(far.x);
+  for (const t of [2.17, 2.4, 3]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+  }
+  expect(near.hp).toBe(5000);
+  expect(far.hp).toBeLessThan(5000);
+  expect(side.hp).toBeLessThan(5000);
+  expect(s.golf.ball).toBeUndefined();
+  expect(s.report.bySkill.get(s.golfSource)).toMatchObject({uses: 1, hits: 2});
+});
+
+it("sweeps a putt through several guests once, sparing bosses from stun", () => {
+  const s = make(), near = guest(s, -35), boss = guest(s, -120, 4), far = guest(s, -225);
+  const off = guest(s, -100);
+  off.y += 60;
+  s.upgrades[putter] = 2;
+  for (const t of [1, 1.4, 1.41, 2.5]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+  }
+  expect(near.dazed).toBeGreaterThan(1);
+  expect(far.dazed).toBeGreaterThan(1);
+  expect(boss.hp).toBeLessThan(5000);
+  expect(boss.dazed).toBe(0);
+  expect(off.hp).toBe(5000);
+  expect(s.report.bySkill.get(s.golfSource + 1)).toMatchObject({uses: 1, hits: 3});
+  expect(s.golf.ball).toBeUndefined();
+});
+
+it("waits for Kai's other poses and the previous shot before switching clubs", () => {
+  const s = make();
+  guest(s, 90);
+  s.upgrades[homer] = s.upgrades[driver] = s.upgrades[putter] = 1;
+  for (const t of [1, 1.45, 1.9, 2, 2.5, 3.3, 3.4, 3.9]) {
+    s.time = t;
+    s.kaiPlayer.tick(s, kaiSource);
+    expect(s.kaiPlays.action && s.golf.swing).toBeFalsy();
+  }
+  expect(s.report.bySkill.get(s.golfSource)?.uses).toBe(1);
+  expect(s.report.bySkill.get(s.golfSource + 1)?.uses).toBe(1);
 });

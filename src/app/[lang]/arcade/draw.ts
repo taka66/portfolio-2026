@@ -184,7 +184,7 @@ export async function art(
       ...(kawa ? ["kawa-asa"] : []),
       ...(tomoHero ? ["tomo-relief"] : staffLook ? [staffLook.replace("staff-", "megu-extra-")] : []),
       ...(staffLook ? ["megu-murmur"] : []),
-      ...(kaiHero ? ["kai-plays"] : []),
+      ...(kaiHero ? ["kai-plays", "kai-golf"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
       ...(comic ? ["comedy"] : []),
@@ -196,6 +196,7 @@ export async function art(
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
   const party = bossArt === "tomo" ? images.pop() : undefined;
+  const kaiGolf = kaiHero ? images.pop() : undefined;
   const kaiPlays = kaiHero ? images.pop() : undefined;
   const murmurArt = staffLook ? images.pop() : undefined;
   const barArt = tomoHero || staffLook ? images.pop() : undefined;
@@ -204,7 +205,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-4) : [];
-  return { comedy, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -1017,7 +1018,7 @@ export function draw(
   else if (s.isMura) drawMura(c, s, images[images.length-2], artSet.hoodie, reduce);
   else if (s.isPing) drawPing(c, s, images[images.length-2], images[images.length-3], artSet.pingTeam, reduce);
   else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], artSet.tomoNight!, reduce);
-  else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce,artSet.kaiPlays!);
+  else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce,artSet.kaiPlays!,artSet.kaiGolf!);
   else if (s.isFuji)
     drawFuji(
       c,
