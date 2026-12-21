@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
 import { bestKO, mergeBestKOs, equipment, balance, buy, restore, fittings } from "./ledger";
-import { warnings } from "./fixtures";
+import { drawFixtures, warnings } from "./fixtures";
 import { booth } from "./night";
 
 it("preserves previous installations, charges once and restores all nine bits", () => {
@@ -118,4 +118,22 @@ it("keeps best KOs by stage and hero without attributing legacy totals", () => {
   expect(bestKO(saved, "bar")).toBe(70);
   expect(bestKO(saved, "club")).toBe(99);
   expect(bestKO(saved, "street")).toBe(0);
+});
+
+it("draws only the purchased sprites, with two cabinets for the speaker pair", () => {
+  const sheet = {} as HTMLImageElement;
+  const cells: number[] = [];
+  const c = {
+    drawImage(image: HTMLImageElement, x: number, y: number) {
+      expect(image).toBe(sheet);
+      cells.push(y / 72 * 3 + x / 72);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  drawFixtures(c, sheet, 0, 0);
+  expect(cells).toEqual([]);
+  for (const i of fittings.keys()) {
+    cells.length = 0;
+    drawFixtures(c, sheet, 1 << i, 0);
+    expect(cells).toEqual((1 << i) === equipment.speakers ? [i, i] : [i]);
+  }
 });

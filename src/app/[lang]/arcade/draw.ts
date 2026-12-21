@@ -100,7 +100,7 @@ export async function art(
   progress?: (percent: number) => void, signal?: AbortSignal,
 ) {
   loadSigns();
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, ...images] = await loadSheets(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
       "hoodie",
@@ -120,6 +120,7 @@ export async function art(
       "final-chord",
       "chai",
       "mune-levitation",
+      "fixtures",
       river ? "riverside" : bossArt === "kai" ? "izakaya" : "room",
       muneArt("mune-walk", muneLook),
       "stride",
@@ -198,7 +199,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-4) : [];
-  return { barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -371,7 +372,7 @@ export function draw(
       }
       c.restore();
     }
-    if (s.owned) drawFixtures(c, s.owned, reduce ? 0 : s.time);
+    if (s.owned) drawFixtures(c, artSet.fixtures, s.owned, reduce ? 0 : s.time);
     if (!s.isDj && !visitingTai) drawService(c, s.time, reduce);
     if (trip) drawDj(c, images[6], trip);
     drawFeedback(c, s, artSet.chord, reduce);
