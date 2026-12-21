@@ -1465,6 +1465,13 @@
   70% { background-position: 100% 0; }
 }
 
+/* Anchor the cards independently of the optional controls below them. */
+.selectCrew:has(.stages) {
+  scrollbar-gutter: stable both-edges;
+}
+.selectCrew:has(.stages) h1 {
+  margin-top: clamp(0px, 25svh - 190px, 140px);
+}
 .stages {
   display: grid;
   width: min(94%, 1060px);
@@ -1508,6 +1515,16 @@
   align-items: center;
   gap: 6px;
   font-size: clamp(12px, 1.2vw, 16px);
+}
+/* Reserve the larger label so switching stages cannot rewrap BEST KO. */
+.stageStatus {
+  display: grid;
+}
+.stageStatus > span {
+  grid-area: 1 / 1;
+}
+.stageStatus > [aria-hidden="true"] {
+  visibility: hidden;
 }
 .stages button[aria-pressed="true"] {
   border-color: var(--mint);

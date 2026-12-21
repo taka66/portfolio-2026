@@ -193,6 +193,7 @@ export class MuneSkills {
   private shoot(s: Shift, level: number) {
     const t = s.time;
     if (
+      !s.comedy.act &&
       !this.stage &&
       !this.levitation.active(t) &&
       t >= this.nextShoot &&

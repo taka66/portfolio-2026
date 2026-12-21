@@ -26,7 +26,7 @@ export class Reconciliation {
       s.sound("cheers");
       s.fx(s.p, 85, "#ffdb57", "", 0.6);
     }
-    if (t < this.next || t < s.spotlight.cutUntil) return;
+    if (s.comedy.act || t < this.next || t < s.spotlight.cutUntil) return;
     const radius = 115 + 20 * level;
     const targets = s.guests.filter(g => g.hp > 0 &&
       Math.hypot(g.x - s.p.x, g.y - s.p.y) <= radius + g.r);

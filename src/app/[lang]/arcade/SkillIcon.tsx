@@ -1,3 +1,4 @@
+import { bandComedy, soloComedy } from "./comedy";
 import { armor, toastMura } from "./kaiPlays";
 import { squat, coverMune, coverMegu } from "./barSkills";
 import { rioRiff, waterBreak } from "./rio";
@@ -24,6 +25,14 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= bandComedy && id <= soloComedy) {
+    const cell = [2, 8, 13][id - bandComedy];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: "url(/arcade/comedy.webp)",
+      backgroundSize: "400% 500%",
+      backgroundPosition: (cell % 4) * 100 / 3 + "% " + Math.floor(cell / 4) * 25 + "%",
+    }} />;
+  }
   if (id >= armor && id <= toastMura)
     return <i className={css.icon} aria-hidden="true" style={{
       backgroundImage: "url(/arcade/kai-plays.webp)",

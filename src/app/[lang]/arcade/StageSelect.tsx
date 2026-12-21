@@ -113,16 +113,11 @@ export function StageSelect({
                         </svg>
                         {en ? `Clear stage ${i}` : `ステージ${i}クリアで解放`}
                       </>
-                    ) : active ? (
-                      en ? (
-                        "▶ SELECTED"
-                      ) : (
-                        "▶ 選択中"
-                      )
-                    ) : en ? (
-                      "OPEN"
                     ) : (
-                      "解放済み"
+                      <span className={css.stageStatus}>
+                        <span aria-hidden={!active}>{en ? "▶ SELECTED" : "▶ 選択中"}</span>
+                        <span aria-hidden={active}>{en ? "OPEN" : "解放済み"}</span>
+                      </span>
                     )}
                     {!locked && <span>BEST KO {bestKO(bestKOs, stage)}</span>}
                   </small>

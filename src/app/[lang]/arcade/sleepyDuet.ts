@@ -24,6 +24,7 @@ export class SleepyDuet {
     const t = s.time;
     if (!this.live(t)) {
       if (
+        s.comedy.act ||
         t < this.ready ||
         s.spotlight.active ||
         t < s.spotlight.cutUntil ||

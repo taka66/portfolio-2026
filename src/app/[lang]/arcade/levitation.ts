@@ -18,6 +18,7 @@ export class Levitation {
         !level ||
         t < this.ready ||
         s.mune.car.riding ||
+        s.comedy.act ||
         s.mune.stage ||
         s.encore.cut ||
         s.drinks.show ||

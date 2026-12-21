@@ -1,3 +1,4 @@
+import { bandComedy, soloComedy, comedyDelay } from "./comedy";
 import { armor, toastMura, playDelay } from "./kaiPlays";
 import { growth, personalSkill } from "./growth";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
@@ -67,6 +68,8 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
     );
   };
   const seconds = en ? "s" : "秒";
+  if (id >= bandComedy && id <= soloComedy)
+    return display("発動間隔", "Cooldown", comedyDelay, seconds);
   if (id >= armor && id <= toastMura)
     return display("発動間隔", "Cooldown", n => playDelay(id, n), seconds);
   if (id >= squat && id <= coverMegu)

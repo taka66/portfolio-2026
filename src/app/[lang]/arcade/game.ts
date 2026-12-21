@@ -1,3 +1,4 @@
+import { Comedy, comedyMenu, bandComedy, coupleComedy, soloComedy } from "./comedy";
 import { armor, homer, toastMura, KaiPlays, kaiPlays } from "./kaiPlays";
 import { countSlots, mealId, sharedLimit, personalLimit } from "./slots";
 import { personalSkill, baseSkill, rankHp, rankPower } from "./growth";
@@ -143,7 +144,8 @@ export const chiSource = catSource + 1;
 export const last500Source = chiSource + chiMenu.length + drunkMoves.length;
 export const barSource = last500Source + 1;
 export const playSource = barSource + barMenu.length;
-export const linkSource = playSource + kaiPlays.length;
+export const comedySource = playSource + kaiPlays.length;
+export const linkSource = comedySource + comedyMenu.length;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
@@ -164,6 +166,9 @@ export const crew = {
 const isOutfit = (id: number) => id === shirt || id === diva || id === director;
 export function canEquip(hero: keyof typeof crew, i: number) {
   if (isOutfit(i)) return hero === "manager";
+  if (i === bandComedy) return hero === "asa" || hero === "kawa";
+  if (i === coupleComedy) return hero === "asa";
+  if (i === soloComedy) return hero === "manager";
   if (i >= armor && i <= toastMura) return hero === "kai";
   if (i >= squat && i <= coverMegu) return i < coverMune ? hero === "staff" : hero === "tomo";
   if (i === last500) return hero === "tomo";
@@ -338,6 +343,7 @@ export const menu = [
   last500Card,
   ...barMenu,
   ...kaiPlays,
+  ...comedyMenu,
 ] as const;
 export function skillTitle(id: number, hero: keyof typeof crew, en: boolean) {
   if (id === round && hero !== "manager")
@@ -452,6 +458,7 @@ export const caps = [
   5, // ラスト500円
   ...barMenu.map(() => 5),
   ...kaiPlays.map(() => 5),
+  ...comedyMenu.map(() => 5),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -680,6 +687,7 @@ export class Shift {
   get isTen() {
     return this.hero === crew.ten;
   }
+  comedy = new Comedy();
   setlog = new Setlog();
   asa = new Asa();
   get isAsa() {
@@ -1685,6 +1693,9 @@ export class Shift {
     }
     if ((this.isAsa || this.isKawa) && this.level === 9)
       featured[9] = [setlog, ...(featured[9] ?? [])];
+    if ((this.isAsa || this.isKawa) && this.level === 10) featured[10] = [bandComedy, ...(featured[10] ?? [])];
+    if (this.isAsa && this.level === 11) featured[11] = [coupleComedy, ...(featured[11] ?? [])];
+    if (this.id === "manager" && this.level === 9) featured[9] = [soloComedy, ...(featured[9] ?? [])];
     // A redraw excludes all previous cards. Respect story unlocks first.
     const scheduled = exclude.length ? [] : (featured[this.level] ?? []);
     const personal = pool.filter(isPersonal);
@@ -2239,6 +2250,7 @@ export class Shift {
     this.traits.tick(this, clockStep);
     if (this.isStaff) this.staff.tick(this, dt);
     if (this.isAsa || this.isKawa) this.setlog.tick(this, setlogSource);
+    if (this.isAsa || this.isKawa || this.id === "manager") this.comedy.tick(this, comedySource);
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
     this.infusions.tick(this, dt);

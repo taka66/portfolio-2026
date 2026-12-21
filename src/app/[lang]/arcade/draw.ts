@@ -100,6 +100,7 @@ export async function art(
   progress?: (percent: number) => void, signal?: AbortSignal,
 ) {
   loadSigns();
+  const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero);
   const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
@@ -186,9 +187,11 @@ export async function art(
       ...(kaiHero ? ["kai-plays"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
+      ...(comic ? ["comedy"] : []),
     ], progress, signal,
   );
   // Keep the established relative indexes for every hero and boss sheet.
+  const comedy = comic ? images.pop() : undefined;
   const izakayaEvents = bossArt === "kai" ? images.pop() : undefined;
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
@@ -201,7 +204,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-4) : [];
-  return { kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { comedy, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -955,7 +958,9 @@ export function draw(
       );
     }
   }
-  if (s.mune.levitation.active(s.time)) {
+  if (s.comedy.act && artSet.comedy) {
+    s.comedy.draw(c, s, artSet.comedy, reduce, artSet.muneLook === "plum");
+  } else if (s.mune.levitation.active(s.time)) {
     s.mune.levitation.draw(c, s, artSet.levitation, artSet.muneLook === "plum", reduce);
   } else if (morph !== undefined) {
     c.save();
@@ -2100,6 +2105,8 @@ export function draw(
     );
     c.restore();
   }
+  if (s.comedy.act && artSet.comedy)
+    s.comedy.caption(s, p.x - left, p.y - top, vw, en, text);
   if (artSet.setlog)
     s.setlog.draw(c, s, artSet.setlog, vw, vh, p.x - left, p.y - top, reduce, en, arcadeFace);
   const visit=s.tomoPlayer.roomAge;
