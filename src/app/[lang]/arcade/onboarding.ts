@@ -1,6 +1,7 @@
 import { crewNames, type Hero } from "@/lib/sales";
 import {
   playableHeroes,
+  recruitPrices,
   staffUnlocked,
   kaiUnlocked,
   djUnlocked,
@@ -13,6 +14,7 @@ export function newPlayer(r: Ledger) {
   return !r.best && !r.tips && !r.revenue && !r.owned && !staffUnlocked(r);
 }
 export function unlockStage(id: Hero) {
+  if (recruitPrices[id]) return undefined;
   if (id === "manager") return 0;
   if (id === "kai") return 2;
   if (id === "tomo" || id === "dj") return 3;
@@ -20,6 +22,7 @@ export function unlockStage(id: Hero) {
 }
 export function available(id: Hero, r: Ledger) {
   if (!playableHeroes.includes(id)) return false;
+  if (recruitPrices[id]) return staffUnlocked(r) && (!r.recruited || r.recruited.includes(id));
   switch (id) {
     case "manager":
       return true;

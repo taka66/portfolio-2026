@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Shift } from "./game";
-import { bestKO, mergeBestKOs, equipment, balance, buy, restore, fittings } from "./ledger";
+import { bestKO, mergeBestKOs, equipment, activeFittings, setFittings, balance, buy, restore, fittings } from "./ledger";
 import { drawFixtures, warnings } from "./fixtures";
 import { booth } from "./night";
 
@@ -136,4 +136,32 @@ it("draws only the purchased sprites, with two cabinets for the speaker pair", (
     drawFixtures(c, sheet, 1 << i, 0);
     expect(cells).toEqual((1 << i) === equipment.speakers ? [i, i] : [i]);
   }
+});
+
+it("toggles each fitting without changing ownership, spending, or the other switches", () => {
+  const all = restore({ owned: 511, tips: 525 });
+  for (const i of fittings.keys()) {
+    const bit = 1 << i;
+    const off = restore(setFittings(all, bit, false));
+    expect(activeFittings(off)).toBe(all.owned ^ bit);
+    expect(off.owned).toBe(all.owned);
+    expect(balance(off)).toBe(0);
+    expect(buy(off, i)).toBe(off);
+    expect(activeFittings(setFittings(off, bit, true))).toBe(all.owned);
+  }
+});
+
+it("only switches purchased fittings and applies them at the next start", () => {
+  const original = restore({ owned: 11, tips: 300, fittingsOff: equipment.camera });
+  const start = (a: typeof original) => new Shift(0, "manager", undefined, activeFittings(a));
+  const running = start(original);
+  const off = setFittings(original, original.owned, false);
+  const next = start(off);
+  expect(running.upgrades[0]).toBe(1);
+  expect(running.upgrades[4]).toBe(1);
+  expect(next.upgrades[0]).toBe(0);
+  expect(next.upgrades[4]).toBe(0);
+  expect(next.redraws).toBe(running.redraws - 2);
+  expect(activeFittings(setFittings(off, 511, true))).toBe(11);
+  expect(activeFittings(buy(off, 7))).toBe(equipment.camera);
 });

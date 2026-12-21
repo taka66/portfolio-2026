@@ -1982,8 +1982,76 @@
 .facilities[open] {
   padding-bottom: 10px;
 }
+.equipmentActions {
+  display: flex;
+  gap: 8px;
+  margin-block: 8px;
+}
+.ledger .equipmentActions button:not(.back) {
+  display: block;
+  text-align: center;
+  padding: 8px 4px;
+  margin: 0;
+}
+.equipmentActions button:disabled {
+  opacity: 0.55;
+}
+.ledger .facilities button[aria-pressed="false"] {
+  border-color: #877393;
+  background: #211a31;
+}
+.ledger .equipmentSwitch {
+  align-self: center;
+  min-width: 3.6em;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  text-align: center;
+  color: #161026;
+  background: var(--mint);
+}
+.ledger [aria-pressed="false"] .equipmentSwitch {
+  color: #d9cfe3;
+  background: transparent;
+}
 .facilities strong {
   color: #ffda80;
+}
+.roster [data-locked] i {
+  filter: grayscale(0.8) brightness(0.6);
+}
+.roster [data-locked][aria-pressed="true"] i {
+  filter: none;
+}
+.crewPrice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #19102e;
+  color: #ffe284;
+  font: 16px/1.25 var(--score);
+}
+.crewDock .start:disabled {
+  background: #37294b;
+  color: #ffdb97;
+  box-shadow: none;
+  cursor: default;
+}
+.joined {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .joined svg g path {
+    transform-origin: 13px 15px;
+    animation: clink 0.65s steps(5) 2;
+  }
+}
+@keyframes clink {
+  0%, 100% { transform: translateX(-3px); }
+  45%, 60% { transform: rotate(9deg); }
 }
 .crewDock {
   background: #120c24;

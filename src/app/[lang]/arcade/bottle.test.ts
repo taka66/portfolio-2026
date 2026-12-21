@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { bottleCode, ledgerKey, milestone, previousKey, replaceLedger, unpackBottle } from "./bottle";
-import { balance, restore } from "./ledger";
+import { activeFittings, balance, equipment, restore, setFittings } from "./ledger";
 
 const fresh = restore(null);
 const full = restore({
@@ -48,4 +48,23 @@ it("can recover even if the browser record was truncated", () => {
   const storage = { getItem: (k:string) => store.get(k), setItem: (k:string,v:string) => store.set(k,v) } as unknown as Storage;
   replaceLedger(storage, fresh, unpackBottle(bottleCode(full)));
   expect(restore(JSON.parse(store.get(ledgerKey)!))).toEqual(full);
+});
+
+it("preserves legacy VIP settings and individual switches in bottle codes", () => {
+  const legacy = restore({ owned: 511, tips: 600, vipOff: true });
+  expect(activeFittings(legacy)).toBe(255);
+  const off = setFittings(legacy, equipment.camera | 1, false);
+  const loaded = unpackBottle(bottleCode(off));
+  expect(activeFittings(loaded)).toBe(126);
+  expect(balance(loaded)).toBe(75);
+  expect(bottleCode(setFittings(loaded, 129, true))).toBe(bottleCode(legacy));
+});
+
+it("distinguishes free legacy unlocks from empty and paid crew lists in bottle codes", () => {
+  for (const recruited of [undefined, [], ["ten", "ping"]]) {
+    const a = restore({ unlocked: 1, tips: 400, recruited });
+    const b = unpackBottle(bottleCode(a));
+    expect(b.recruited).toEqual(recruited);
+    expect(balance(b)).toBe(recruited?.length ? 100 : 400);
+  }
 });

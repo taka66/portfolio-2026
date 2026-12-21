@@ -49,6 +49,26 @@ it.each([["manager","Megu"],["staff","Mune"],["asa","Mune"]] as const)("greets R
   for(let i=0;i<100;i++)g.special!.tick(s,g,1/60);
   expect(g.special!.shots.length).toBe(3);
 });
+it.each(["street", "club"])("starts Nana in combat without a toast in %s", stage => {
+  for (const hero of ["manager", "dj"] as const) {
+    const s = new Shift(0, hero);
+    s.street = stage === "street";
+    s.floor.club = stage === "club";
+    s.time = 35;
+    s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+    // The izakaya rotation starts one slot ahead of the karaoke bar.
+    Object.assign(s, { regularIndex: s.street ? 10 : 11, spawn: 0 });
+    s.tick(1 / 60, 0, 0, true);
+    expect(s.arrival).toBeUndefined();
+    const nana = s.guests.find(g => g.special?.type === "nana")!;
+    expect(nana.hostileAt).toBe(s.time);
+    const hp = s.hp;
+    nana.x = s.p.x;
+    nana.y = s.p.y;
+    s.tick(1 / 60, 0, 0, true);
+    expect(s.hp).toBeLessThan(hp);
+  }
+});
 it("holds Nana outside combat for five rounds with Tai",()=>{
   const s=encounter(4,"dj");
   expect(playableHeroes).not.toContain("nana");

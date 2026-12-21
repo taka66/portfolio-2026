@@ -7,11 +7,12 @@ export const previousKey = "lastcall.previous.v1";
 // Only omit defaults that can be reconstructed unambiguously. Keep named
 // mastery/score keys so adding a new character doesn't shift old records.
 function pack(record: Ledger) {
-  const { mastery, guestKOs, bestKOs, revenue, clears, ...rest } = restore(record);
+  const { mastery, guestKOs, bestKOs, revenue, clears, recruited, ...rest } = restore(record);
   const nonzero = (obj: object) => Object.fromEntries(Object.entries(obj).filter(([, n]) => n));
   const last = guestKOs.findLastIndex(n => n > 0);
   return JSON.stringify({
     revenue, clears, ...nonzero(rest),
+    recruited: staffUnlocked(record) ? recruited : undefined,
     mastery: nonzero(mastery),
     guestKOs: guestKOs.slice(0, last + 1),
     bestKOs,
@@ -62,7 +63,8 @@ export function replaceLedger(storage: Storage, current: Ledger, next: Ledger) {
 }
 
 export function milestone(before: Ledger, after: Ledger) {
-  return after.unlocked > before.unlocked ||
+  return (after.recruited?.length ?? 0) > (before.recruited?.length ?? 0) ||
+    after.unlocked > before.unlocked ||
     (!staffUnlocked(before) && staffUnlocked(after)) ||
     Math.floor(rankFromTips(after.tips) / 5) > Math.floor(rankFromTips(before.tips) / 5);
 }

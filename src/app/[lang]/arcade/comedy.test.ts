@@ -78,3 +78,29 @@ it("uses a single shared stand per duo and selects each solo outfit", () => {
   s.comedy.draw(c, s, {} as HTMLImageElement, false, true);
   expect(cells).toEqual([0,1,2,3,4,5,6,7,8,9,10,11,12,12,13,14,14,15,19]);
 });
+
+it.each([[0.2, 2, 6, 2], [0.5, 1.5, 5, 0], [0.9, 1, 0, 1]])(
+  "changes Asa’s fire rate and guard with Ping on roll %f", (roll, rate, duration, guard) => {
+    const s = new Shift(0, "asa");
+    s.upgrades[coupleComedy] = 1;
+    s.random = () => roll;
+    s.add(0, 0);
+    const g = Object.assign(s.guests[0], { x: s.p.x + 50, y: s.p.y, hp: 500 });
+    s.comedy.tick(s, comedySource);
+    s.time = 2.2;
+    s.comedy.tick(s, comedySource);
+    expect(g.hp).toBe(500);
+    expect(g.dazed).toBe(0);
+    expect(s.vault.magnet).toBe(0);
+    expect(s.comedy.fireRate(s.time)).toBe(rate);
+    expect(s.comedy.fireRate(s.time + duration)).toBe(1);
+    expect(s.hurt).toBe(guard);
+    s.cool = 1;
+    s.tick(1 / 60, 0, 0);
+    expect(s.cool).toBeCloseTo(1 - rate / 60, 6);
+    s.time = 5;
+    s.comedy.tick(s, comedySource);
+    expect(s.comedy.act).toBeUndefined();
+    expect(s.comedy.fireRate(s.time)).toBe(rate);
+  },
+);

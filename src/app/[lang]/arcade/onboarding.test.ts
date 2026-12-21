@@ -4,16 +4,16 @@ import { rifle } from "./ping";
 import { laugh } from "./chi";
 import { expect, it } from "vitest";
 import { available, unlockNames, firstMinute, newPlayer } from "./onboarding";
-import { restore, playableHeroes, buy, balance } from "./ledger";
+import { restore, playableHeroes, buy, balance, recruit, mergePurchases, recruitPrices } from "./ledger";
 import { growth, rankFromTips } from "./growth";
 import { Shift } from "./game";
 
 it("shows exactly the newly available heroes for each clear", () => {
   for (const stage of [1, 2, 3]) {
-    const before = restore({ unlocked: stage - 1 }),
-      after = restore({ unlocked: stage });
+    const before = restore({ unlocked: stage - 1, recruited: [] }),
+      after = restore({ unlocked: stage, recruited: [] });
     const names = unlockNames(stage, before, true);
-    expect(names.split(", ")).toHaveLength([0, 8, 1, 2][stage]);
+    expect(names.split(", ")).toHaveLength([0, 3, 1, 2][stage]);
     expect(
       playableHeroes.filter(
         (id) => available(id, after) && !available(id, before),
@@ -58,4 +58,38 @@ it("uses base skill values for character upgrades", () => {
   expect(skillGrowth(rifle, 1, 3, true)).toBe("Pellets 3 → 5");
   expect(skillGrowth(laugh, 1, 2, true)).toBe("Cooldown 3s → 2.64s");
   expect(skillGrowth(8, 0, 1, true)).toBeNull();
+});
+
+it("keeps old bar clears free while new players recruit from the crew screen", () => {
+  const old = restore({ unlocked: 1, tips: 20 });
+  const start = restore({ tips: 1000 });
+  const cleared = restore({ ...start, unlocked: 1, clears: 1 });
+  expect(unlockNames(1, start, true)).toBe("Megu, Kawa, Asa");
+  expect(balance(old)).toBe(20);
+  let next = cleared;
+  for (const id of ["ten", "fuji", "ping", "mura", "chi"] as const) {
+    expect(available(id, old)).toBe(true);
+    expect(recruit(old, id)).toBe(old);
+    expect(recruit(start, id)).toBe(start);
+    expect(available(id, next)).toBe(false);
+    const before = balance(next);
+    next = restore(recruit(next, id));
+    expect(balance(next)).toBe(before - recruitPrices[id]!);
+    expect(available(id, next)).toBe(true);
+    expect(recruit(next, id)).toBe(next);
+  }
+  expect(balance(next)).toBe(0);
+  expect(next.tips).toBe(1000);
+  expect(recruit(next, "kai")).toBe(next);
+});
+
+it("shares spending with equipment and prevents concurrent purchases from overdrawing tips", () => {
+  const a = restore({ unlocked: 1, recruited: [], tips: 100 });
+  const equipped = buy(a, 0);
+  expect(recruit(equipped, "ten")).toBe(equipped);
+  const joined = recruit(a, "ten");
+  expect(buy(joined, 0)).toBe(joined);
+  expect(mergePurchases(equipped, joined)).toEqual({owned: 1, recruited: []});
+  expect(mergePurchases(joined, equipped)).toEqual({owned: 0, recruited: ["ten"]});
+  expect(mergePurchases(joined, joined).recruited).toEqual(["ten"]);
 });

@@ -101,6 +101,8 @@ import {
   balance,
   buy,
   fittings,
+  activeFittings,
+  setFittings,
   equipment,
   wardrobe,
   wardrobeMask,
@@ -117,8 +119,9 @@ import {
   playableHeroes,
   staffUnlocked,
   djUnlocked,
-  kaiUnlocked,
-  tomoUnlocked,
+  recruit,
+  recruitPrices,
+  mergePurchases,
   type Ledger,
 } from "./ledger";
 import { Marquee } from "./Marquee";
@@ -607,6 +610,10 @@ export default function Game({ en }: { en: boolean }) {
     [sound, setSound] = useState(true),
     [blocked, setBlocked] = useState(false);
   const crewUnlocked = staffUnlocked(record);
+  const hireDialog = useRef<HTMLDialogElement>(null);
+  const [joined, setJoined] = useState<Hero>();
+  const hirePrice = available(hero, record) ? undefined : recruitPrices[hero];
+  const tipsLeft = balance(record);
   const muneLook = crewUnlocked ? preferredMuneLook : "ivory";
   const openGoal = (id: Goal | "staff-floor") =>
     staffPreview || unlockedGoal(record.mastery, id);
@@ -656,12 +663,12 @@ export default function Game({ en }: { en: boolean }) {
       badges: persisted.badges | a.badges,
       secret: a.secret,
       book: persisted.book | a.book,
-      owned: persisted.owned | a.owned,
+      owned: a.owned,
+      recruited: a.recruited,
       vipOff: a.vipOff,
+      fittingsOff: a.fittingsOff,
     };
-    if (balance(a) < 0) {
-      a.owned = persisted.owned;
-    }
+    a = { ...a, ...mergePurchases(persisted, a) };
     if (milestone(prev, a)) setSuggestBackup(true);
     session.current = a;
     setRecord(a);
@@ -680,6 +687,7 @@ export default function Game({ en }: { en: boolean }) {
   const moved=useRef(false);
   const [showEquipment,setShowEquipment]=useState(false);
   const hintText=coaching ? firstMinute(duration-hud.seconds,hud.moved,hud.kills,hud.level,en) : "";
+  const activeEquipment = activeFittings(record);
   const nextItem=fittings.find((_,i)=>!(record.owned & (1<<i)));
   const [lightMode,setLightMode] = useState(false);
   const lightRef = useRef(false);
@@ -741,6 +749,7 @@ export default function Game({ en }: { en: boolean }) {
   const [earned, setEarned] = useState(0);
   const [newStage, setNewStage] = useState(0);
   const start = (retry = false) => {
+    setJoined(undefined);
     const selected = releasedStages.indexOf(venue) <= record.unlocked ? venue : "bar";
     setRetryShop(false);
     setProgress(0);
@@ -759,27 +768,15 @@ export default function Game({ en }: { en: boolean }) {
     audio.current.toggle(sound);
     game.current = new Shift(
       daily ? 0 : rank,
-      hero === "chi" && staffUnlocked(record) && !daily && !demo() ? "chi" :
-      hero === "rio" && staffUnlocked(record) && !daily && !demo() ? "rio" :
-      hero === "nana" && staffUnlocked(record) && !daily && !demo() ? "nana" :
-      hero === "mura" && staffUnlocked(record) && !daily && !demo() ? "mura" :
-      hero === "ping" && staffUnlocked(record) && !daily && !demo() ? "ping" :
-      hero === "tomo" && tomoUnlocked(record) && !daily && !demo() ? "tomo" :
-      hero === "kai" && kaiUnlocked(record) && !daily && !demo() ? "kai" :
-      hero === "fuji" && staffUnlocked(record) && !daily && !demo()
-        ? "fuji"
-        : hero === "ten" && staffUnlocked(record) && !daily && !demo()
-          ? "ten"
-          : preview() === "asa" ||
+      !daily && !demo() && available(hero, record) && !staffPreview ? hero :
+            preview() === "asa" ||
               preview() === "super-asa" ||
-              preview() === "lost-asa" ||
-              (hero === "asa" && staffUnlocked(record) && !daily && !demo())
+              preview() === "lost-asa"
             ? "asa"
             : preview() === "super-kawa" ||
                 preview() === "kawa" ||
                 preview() === "kawa-rest" ||
-                preview() === "lost-kawa" ||
-                (hero === "kawa" && staffUnlocked(record) && !daily && !demo())
+                preview() === "lost-kawa"
               ? "kawa"
               : storyPreview() === "staff" ||
                   preview() === "lost-megu" ||
@@ -787,23 +784,18 @@ export default function Game({ en }: { en: boolean }) {
                   preview() === "super-megu" ||
                   preview() === "service" ||
                   isStaffPreview() ||
-                  preview() === "staff-skills" ||
-                  (hero === "staff" &&
-                    staffUnlocked(record) &&
-                    !daily &&
-                    !demo())
+                  preview() === "staff-skills"
                 ? "staff"
                 : storyPreview() === "dj" ||
                     preview() === "lost-tai" ||
                     preview() === "super-tai" ||
                     preview() === "service-tai" ||
                     preview() === "dj-skills" ||
-                    preview() === "dj-player" ||
-                    (hero === "dj" && djUnlocked(record) && !daily && !demo())
+                    preview() === "dj-player"
                   ? "dj"
                   : "manager",
       audio.current.fx,
-      daily ? 0 : record.vipOff ? record.owned & ~equipment.vip : record.owned,
+      daily ? 0 : activeFittings(record),
       selected === "street",
     );
     audio.current.stopBattle(true);
@@ -1846,42 +1838,41 @@ export default function Game({ en }: { en: boolean }) {
                 <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("キャラ別の技・組み合わせ", "Crew skills and combos")}<span>▶</span></button>
                 <details className={css.facilities} open={showEquipment} onToggle={e=>setShowEquipment(e.currentTarget.open)}>
                   <summary>{t("店舗設備","Equipment")}　·　{balance(record)} TIPS　/　RANK {rank}</summary>
-                  <p>{t("営業終了時に15 KOごと、30秒ごとに各1 TIPS。クリアでさらに40 TIPS。購入した設備は次の営業からずっと有効。","Earn 1 tip per 15 KOs and per 30 seconds, plus 40 per clear. Purchases apply permanently from your next shift.")}</p>
+                  <p>{t("営業終了時に15 KOごと、30秒ごとに各1 TIPS。クリアでさらに40 TIPS。購入済みの設備は何度でも無料で切り替えられます。変更は次の営業から反映されます。","Earn 1 tip per 15 KOs and per 30 seconds, plus 40 per clear. Toggle purchased equipment for free. Changes apply next shift.")}</p>
                   <p>{t("累計","Total ")} {record.tips} TIPS　·　HP +{rankHp(rank)}　{t("攻撃力","Power")} +{Math.round((rankPower(rank)-1)*100)}%</p>
                   <p>{t("累計30 TIPSごとに最大HP＋5、攻撃力＋4%。使ってもRANKは下がりません。","Every 30 lifetime tips adds 5 max HP and 4% power. Spending keeps your rank.")}</p>
                   <strong>{rank===maxRank?"MAX RANK":t("次のRANKまであと","Next rank in ")+((rank+1)*tipsPerRank-record.tips)+" TIPS"}</strong>
-                {fittings.map((f, i) => {
-                  const installed = !!(record.owned & (1 << i));
-                  const toggle = installed && 1 << i === equipment.vip;
-                  return (
-                    <button
-                      key={f.en}
-                      aria-pressed={toggle ? !record.vipOff : undefined}
-                      disabled={
-                        !toggle && (installed || balance(record) < f.price)
-                      }
-                      onClick={() =>
-                        save(
-                          toggle
-                            ? { ...record, vipOff: !record.vipOff }
-                            : buy(record, i),
-                        )
-                      }
-                    >
-                      <strong>{t(f.ja, f.en)}</strong>
-                      <span>
-                        {toggle
-                          ? record.vipOff
-                            ? "OFF"
-                            : "ON"
-                          : installed
-                            ? t("導入済", "INSTALLED")
-                            : f.price + " TIPS"}
-                      </span>
-                      <small>{f.detail[+en]}</small>
-                    </button>
-                  );
-                })}
+                  {record.owned !== 0 && (
+                    <div className={css.equipmentActions}>
+                      <button
+                        disabled={activeEquipment === record.owned}
+                        onClick={() => save(setFittings(record, record.owned, true))}
+                      >{t("すべてON", "All on")}</button>
+                      <button
+                        disabled={!activeEquipment}
+                        onClick={() => save(setFittings(record, record.owned, false))}
+                      >{t("すべてOFF", "All off")}</button>
+                    </div>
+                  )}
+                  {fittings.map((f, i) => {
+                    const bit = 1 << i;
+                    const installed = !!(record.owned & bit);
+                    const enabled = !!(activeEquipment & bit);
+                    return (
+                      <button
+                        key={f.en}
+                        aria-pressed={installed ? enabled : undefined}
+                        disabled={!installed && balance(record) < f.price}
+                        onClick={() => save(installed ? setFittings(record, bit, !enabled) : buy(record, i))}
+                      >
+                        <strong>{t(f.ja, f.en)}</strong>
+                        <span className={installed ? css.equipmentSwitch : undefined}>
+                          {installed ? (enabled ? "ON" : "OFF") : f.price + " TIPS"}
+                        </span>
+                        <small>{f.detail[+en]}</small>
+                      </button>
+                    );
+                  })}
                 </details>
                 <GuestBook
                   en={en}
@@ -2148,14 +2139,16 @@ export default function Game({ en }: { en: boolean }) {
                     aria-label={t("キャラ選択", "Character")}
                   >
                     {playableHeroes
-                      .filter(id=>available(id,record))
+                      .filter(id => available(id, record) || (crewUnlocked && recruitPrices[id]))
                       .map((id) => (
                         <button
                           key={id}
                           data-hero={id}
+                          data-locked={!available(id, record) || undefined}
                           aria-pressed={hero === id}
                           autoFocus={hero === id}
                           onClick={() => {
+                            setJoined(undefined);
                             setHero(id);
                             audio.current?.fx("xp");
                           }}
@@ -2184,10 +2177,18 @@ export default function Game({ en }: { en: boolean }) {
                             {id === "kawa" && <span />}
                           </i>
                           {crewNames[id]}
+                          {!available(id, record) && (
+                            <span className={css.crewPrice}>
+                              <svg aria-hidden="true" width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
+                                <path fillRule="evenodd" d="M2 5V1h1V0h4v1h1v4h2v7H0V5zm2 0h2V2H4zm0 2v3h2V7z"/>
+                              </svg>
+                              {recruitPrices[id]} TIPS
+                            </span>
+                          )}
                         </button>
                       ))}
                   </div>
-                  <p>{traitDescription(crewNames[hero])}　BEST KO {record.bestKOs?.[venue]?.[hero] ?? 0}</p>
+                  <p>{traitDescription(crewNames[hero])}{!hirePrice && `　BEST KO ${record.bestKOs?.[venue]?.[hero] ?? 0}`}</p>
                   {[2,3].map(stage=>{
                     const names=unlockNames(stage,record,en);
                     return names && <div key={stage} className={css.unlockNotice}>
@@ -2404,7 +2405,17 @@ export default function Game({ en }: { en: boolean }) {
               {choosing && (
                 <div className={css.crewDock}>
                 <div className={css.selectedStats} aria-live="polite">
+                  {joined === hero && <span className={css.joined}>
+                    <svg aria-hidden="true" viewBox="0 0 36 18" width="44" height="22" shapeRendering="crispEdges">
+                      {[0, 1].map(i => <g key={i} transform={i ? "translate(36 0) scale(-1 1)" : undefined}>
+                        <path fill="#fff8d7" fillRule="evenodd" d="M5 3h11v14H5v-3H1V6h4zm0 5H3v4h2z"/>
+                        <path fill="#ffb739" d="M7 7h7v8H7z"/><path fill="white" d="M8 8h1v5H8zM7 1h6v3H7z"/>
+                      </g>)}
+                    </svg>
+                    {t("仲間になった！", "Joined!")}
+                  </span>}
                   <strong>{crewNames[hero]}</strong> ★ {menu[startingSkill[hero]][+en]}
+                  {crewUnlocked && <small>{t("残高", "Balance")} {tipsLeft} TIPS</small>}
                   <small>HP {crew[hero].hp+rankHp(rank)}　{t("移動","SPD")} {crew[hero].speed}　{t("基礎攻撃","ATK")} {crew[hero].power}</small>
                 </div>
                 <div className={css.confirmCrew}>
@@ -2412,10 +2423,30 @@ export default function Game({ en }: { en: boolean }) {
                     {t("戻る", "BACK")}
                   </button>
                   <button className={css.guideLink} aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("技図鑑", "SKILLS")}</button>
-                  <button className={css.start} onClick={() => start()}>
+                  {hirePrice ? (
+                    <button className={css.start} disabled={tipsLeft < hirePrice}
+                      aria-haspopup="dialog" onClick={() => hireDialog.current?.showModal()}>
+                      {tipsLeft < hirePrice
+                        ? t(`あと${hirePrice - tipsLeft} TIPS`, `Need ${hirePrice - tipsLeft} more TIPS`)
+                        : t(`${hirePrice} TIPSで仲間にする`, `Recruit · ${hirePrice} TIPS`)}
+                    </button>
+                  ) : <button className={css.start} onClick={() => start()}>
                     ▶ {crewNames[hero]}
                     {t("で開始", " · START")}
-                  </button>
+                  </button>}
+                  {hirePrice && <dialog ref={hireDialog} className={css.leave} aria-labelledby="hire-title">
+                    <h3 id="hire-title">{t(`${crewNames[hero]}を仲間にしますか？`, `Recruit ${crewNames[hero]}?`)}</h3>
+                    <p>{tipsLeft} TIPS → {tipsLeft - hirePrice} TIPS</p>
+                    <button className={css.guideLink} onClick={() => hireDialog.current?.close()}>{t("キャンセル", "Cancel")}</button>
+                    <button className={css.start} onClick={() => {
+                      hireDialog.current?.close();
+                      save(recruit(record, hero));
+                      if (available(hero, session.current)) {
+                        setJoined(hero);
+                        audio.current?.fx("cheers");
+                      }
+                    }}>{t(`${hirePrice} TIPSで仲間にする`, `Recruit · ${hirePrice} TIPS`)}</button>
+                  </dialog>}
                 </div>
                 </div>
               )}
@@ -2424,7 +2455,7 @@ export default function Game({ en }: { en: boolean }) {
           {!selecting && (
             <footer>
               {labels[releasedStages.indexOf(venue)][+en]} BEST KO {bestKO(record.bestKOs, venue)}　 /　 TIPS　
-              {record.tips}　 /　 RANK　{rank}
+              {tipsLeft}　 /　 RANK　{rank}
             </footer>
           )}
         </section>
@@ -3328,8 +3359,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                `${firstCrew.join("、")}が参戦！ 営業開始後に選べます`,
-                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Choose after OPEN BAR.`,
+                                `${firstCrew.join("、")}が参戦！ キャラ選択でTIPSを使うと、さらに5人を仲間にできます`,
+                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Recruit five more with TIPS in Select Crew.`,
                               )}
                             </strong>
                           )}
@@ -3347,7 +3378,7 @@ export default function Game({ en }: { en: boolean }) {
                             <strong>
                               {t(
                                 "Tai参戦！ 営業開始後に選べます",
-                                "Tai unlocked! Choose after OPEN BAR.",
+                                "Tai unlocked! Recruit five more with TIPS in Select Crew.",
                               )}
                             </strong>
                             </>

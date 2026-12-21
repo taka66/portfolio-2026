@@ -66,7 +66,7 @@ import { Holdout, type Call } from "./holdout";
 import { Counter } from "./counter";
 import { causes, guestCause, hitAngle, type Cause, type Hit } from "./combat";
 import { Regular } from "./regulars";
-import { counts, firstExtra, profiles, extraSkins } from "./guests";
+import { counts, firstExtra, profiles, extraSkins, type RegularType } from "./guests";
 import { ultimates, superRecipe } from "./ultimate";
 import { Spotlight, signature } from "./spotlight";
 import { progress, unlockedGoal, goals, goalIds } from "./mastery";
@@ -959,6 +959,9 @@ export class Shift {
     const barOrder = [0, 1, 10, 3, 11, 5, 6, 7, 8, 9, 2, 4];
     return firstExtra + (this.hasTables ? barOrder[slot] ?? slot : slot);
   }
+  private greetingFor(type?: RegularType) {
+    return type === "rio" || (type === "nana" && this.hasTables) ? type : undefined;
+  }
   private spawnRegular() {
     const role = this.regularRole;
     const index = this.regularIndex++;
@@ -970,7 +973,8 @@ export class Shift {
     const slots = limit - this.regularCount;
     this.reinforcements = Math.min(this.reinforcements || slots, slots) - 1;
     this.nextRegular = this.time + (this.reinforcements ? 2 : 26 + 10 * (limit - 1));
-    if (type !== "rio" && type !== "nana") this.night.announce(this, profile.name);
+    const greeting = this.greetingFor(type);
+    if (!greeting) this.night.announce(this, profile.name);
     const g = this.createGuest(2, undefined, true);
     g.hostileAt = this.time;
     g.special = new Regular(type, Math.floor(index / rotation) % 2 === 1);
@@ -978,10 +982,10 @@ export class Shift {
     g.role = role;
     g.speed = type === "hoodie" ? 68 : 58;
     g.max = g.hp *= type === "hoodie" || type === "mohawk" ? 18 : 15;
-    if (type === "rio" || type === "nana") {
+    if (greeting) {
       g.r = 14;
       g.hostileAt = undefined;
-      this.arrival = new GuestArrival(g, type, this);
+      this.arrival = new GuestArrival(g, greeting, this);
       return;
     }
     if (type === "leopard" && this.hasTables) {
@@ -2261,7 +2265,7 @@ export class Shift {
     this.drinks.tick(this, dt);
     this.specials.tick(this, dt);
     this.infusions.tick(this, dt);
-    this.cool -= dt;
+    this.cool -= dt * this.comedy.fireRate(this.time);
     this.bell -= dt;
     if (
       this.night.rushUntil > this.time &&
@@ -2669,7 +2673,7 @@ export class Shift {
         !this.staff.riding &&
         !this.mune.car.riding &&
         !this.tomo?.rivals.includes(g) &&
-        !((g.special?.type === "nana" || g.special?.type === "rio") && this.entering(g)) &&
+        !(this.greetingFor(g.special?.type) && this.entering(g)) &&
         !(this.isKawa && this.kawa.held === g && g.dazed > 0) &&
         (specialHit ||
           (!smelling && (!acting || (g.special?.action === "dash" && g.dazed <= 0)) &&

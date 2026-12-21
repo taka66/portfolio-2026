@@ -208,7 +208,7 @@ export const profiles = [
   {
     name: ["Nana", "Nana"], skin: 29,
     quote: ["Tai、もう一杯！", "Another round, Tai!"],
-    tip: ["Taiと5杯飲むと、ダンスで突っ込んでくる。最後の一歩は大きく離れよう。", "After five rounds with Tai, sidestep her dance and keep clear of the finish."],
+    tip: ["店内ではTaiと5杯飲んでから、ほかのステージではすぐに踊り出す。最後の一歩は大きく離れよう。", "At the bar she drinks five rounds with Tai first. Elsewhere she attacks right away. Keep clear of her final step."],
   },
 ] as const;
 export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana";
