@@ -900,6 +900,16 @@ export class Shift {
   }
   private nextRegular = 35;
   private regularIndex = 0;
+  private reinforcements = 0;
+  private get regularLimit() {
+    if (!this.hard || this.time < 120 || this.finale) return 1;
+    return this.time < 240 ? 2 : 3;
+  }
+  private get regularCount() {
+    // Reserve a slot until the entrance animation hands its guest to the floor.
+    return this.guests.reduce((n, g) => n + Number(!!g.special && g.hp > 0),
+      Number(!!this.arrival) + Number(!!this.visit));
+  }
   private patronIndex = 0;
   private promoteRegular(g: Guest, index: 0 | 1) {
     g.role = firstExtra + index;
@@ -930,7 +940,11 @@ export class Shift {
     const rotation = this.regularRotation;
     const profile = profiles[role];
     const type = extraSkins.get(profile.skin)!;
-    this.nextRegular = this.time + 26;
+    // Stagger each group, then leave a longer break after larger groups.
+    const limit = this.regularLimit;
+    const slots = limit - this.regularCount;
+    this.reinforcements = Math.min(this.reinforcements || slots, slots) - 1;
+    this.nextRegular = this.time + (this.reinforcements ? 2 : 26 + 10 * (limit - 1));
     if (type !== "rio" && type !== "nana") this.night.announce(this, profile.name);
     const g = this.createGuest(2, undefined, true);
     g.hostileAt = this.time;
@@ -2007,7 +2021,7 @@ export class Shift {
         !((this.mura.helper || (this.izakaya && this.spotlight.izakaya.helper)) && extraSkins.get(profiles[this.regularRole].skin) === "hoodie") &&
         !this.encore.cut &&
         !this.night.waveRemaining &&
-        !this.guests.some((g) => g.special && g.hp > 0)
+        this.regularCount < this.regularLimit
       )
         this.spawnRegular();
       else {
@@ -2067,7 +2081,9 @@ export class Shift {
         this.nextMic = this.time + 0.65;
         return;
       }
-      if (this.hasTables && (this.boss === 2 || this.boss === 4)) {
+      // At capacity the scheduled mid-boss keeps its standard mic attack.
+      if (this.hasTables && (this.boss === 2 || this.boss === 4) &&
+          (!this.hard || this.regularCount < this.regularLimit)) {
         const guest = this.guests[this.guests.length - 1];
         if (this.boss === 4) this.mura.helper = undefined;
         this.night.announce(this, this.promoteRegular(guest, this.boss === 2 ? 1 : 0));

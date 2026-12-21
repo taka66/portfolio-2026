@@ -45,7 +45,7 @@ it("identifies a dish still in flight after Daisuke moves on to the next one",()
   expect(guestCause(g,true).name[0]).toBe("Daisuke・焼肉");
   expect(guestCause(g,false).name[0]).toBe("Daisuke・接触");
 });
-it("preserves Rio's cue but accelerates notes by 25% in hard mode",()=>{
+it("shortens Rio's cue by 30% and accelerates notes by 25% in hard mode",()=>{
   for(const hard of [false,true]){
     const s=new Shift();
     s.hard=hard;
@@ -54,9 +54,10 @@ it("preserves Rio's cue but accelerates notes by 25% in hard mode",()=>{
     const r=g.special=new Regular("rio");
     r.enter("chord");
     r.angle=0;
-    for(let i=0;i<39;i++)r.tick(s,g,1/60);
+    const cue = hard ? 0.49 : 0.7;
+    r.tick(s,g,cue - 0.01);
     expect(r.shots).toHaveLength(0);
-    r.tick(s,g,0.06);
+    r.tick(s,g,0.02);
     expect(r.shots).toHaveLength(3);
     r.tick(s,g,0.1);
     expect(r.shots[1].x-g.x).toBeCloseTo(hard ? 21.875 : 17.5);

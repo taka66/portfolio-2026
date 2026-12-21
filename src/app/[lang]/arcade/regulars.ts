@@ -1,5 +1,5 @@
 import { beat, danceLength, tickDancer } from "./dancer";
-import { drawFigure, figureFlight, tickArtist } from "./artist";
+import { drawFigure, figureFlight, figureJumpAt, tickArtist } from "./artist";
 import { Maltese } from "./maltese";
 import type { RegularType } from "./guests";
 import type { Guest, Point, Shift } from "./game";
@@ -54,6 +54,16 @@ const flipRadius = 86;
 const flipStart = 0.8;
 const flipHit = flipStart + 0.1;
 const flipEnd = flipStart + 0.4;
+const chordAt = 0.7;
+const hardWindupScale = 0.7;
+// Infinity denotes a dedicated preparation pose. Mixed poses stop speeding up
+// at the hit, projectile release or start of movement.
+const windupEnd: Partial<Record<Action, number>> = {
+  brace: Infinity, windup: Infinity, drink: Infinity, rage: Infinity,
+  shriek: Infinity, point: Infinity, sketch: Infinity,
+  summon: figureJumpAt, cook: serveAt, shoot: kickAt,
+  retort: retortAt, hairFlip: flipHit, chord: chordAt,
+};
 const delta = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Regular {
@@ -136,7 +146,13 @@ export class Regular {
     const movingAttack = this.action === "dash" || this.action === "jump" ||
       this.action === "dance" || this.action === "pounce" ||
       (this.action === "summon" && figureFlight(this.age));
-    if (s.hard && movingAttack) {
+    const end = windupEnd[this.action] ?? 0;
+    if (s.hard && this.age < end) {
+      // Only accelerate the fraction of this frame before the release.
+      const saved = Math.min(dt / hardWindupScale, end - this.age) * (1 - hardWindupScale);
+      this.recovery += saved;
+      dt += saved;
+    } else if (s.hard && movingAttack) {
       this.recovery += dt * 0.2;
       dt *= 1.2;
     } else if (this.action === "walk" && this.recovery > 0) {
@@ -144,6 +160,7 @@ export class Regular {
       this.recovery -= wait;
       dt -= wait;
     }
+    const previous = this.age;
     this.age += this.action === "walk" || this.action === "brake" || this.action === "land"
       ? dt / s.attackInterval : dt;
     if (this.type === "dancer" || this.type === "nana") return tickDancer(this, s, g, dt);
@@ -211,7 +228,7 @@ export class Regular {
         break;
       }
       case "cook":
-        if (t >= serveAt && t - dt < serveAt) {
+        if (t >= serveAt && previous < serveAt) {
           for (const offset of this.dish.angles)
             this.launch(12 + this.dishIndex, this.angle + offset, handAt(g, this.dir));
           s.sound("throw");
@@ -222,7 +239,7 @@ export class Regular {
         }
         break;
       case "retort":
-        if (t >= retortAt && t - dt < retortAt) {
+        if (t >= retortAt && previous < retortAt) {
           s.sound("slapEnd");
           const d = delta(g, p);
           const forward = (p.x - g.x) * Math.cos(this.angle) + (p.y - g.y) * Math.sin(this.angle);
@@ -231,7 +248,7 @@ export class Regular {
         if (t >= 2.4) this.enter("walk");
         break;
       case "hairFlip":
-        if (t >= flipHit && t - dt < flipHit) {
+        if (t >= flipHit && previous < flipHit) {
           s.sound("zing");
           s.fx(g, flipRadius, "#c8e8ff", "", 0.32);
           if (delta(g, p) < flipRadius) return 12;
@@ -289,7 +306,7 @@ export class Regular {
         break;
       }
       case "shoot":
-        if (t >= kickAt && t - dt < kickAt) {
+        if (t >= kickAt && previous < kickAt) {
           this.launch(15, this.angle, ballAt(g, this.dir));
           s.sound("slap");
         }
@@ -310,7 +327,7 @@ export class Regular {
         }
         break;
       case "chord":
-        if (t >= 0.7 && t - dt < 0.7) {
+        if (t >= chordAt && previous < chordAt) {
           for (let i = -1; i <= 1; i++)
             this.launch(14 + i, this.angle + i * 0.28, g);
           s.sound(this.type === "rio" ? "electric" : "strum");
@@ -323,7 +340,7 @@ export class Regular {
   frame(step: number, reduce: boolean) {
     const t = this.age;
     if (this.type === "rio" && this.action === "chord") {
-      if (reduce) return t < 0.7 ? 8 : 10;
+      if (reduce) return t < chordAt ? 8 : 10;
       return t < 0.35 ? 9 : t < 0.6 ? 8 : t < 0.76 ? 10 : t < 1 ? 11 : 10;
     }
     if (this.type === "nana" && this.action !== "walk") {
@@ -480,7 +497,7 @@ export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, red
     r.action === "shriek" ||
     r.action === "brace" ||
     r.action === "windup" ||
-    (r.action === "chord" && r.age < 0.7)
+    (r.action === "chord" && r.age < chordAt)
   ) {
     c.save();
     const origin = r.action === "cook" ? handAt(g, r.dir) : r.action === "shoot" ? ballAt(g, r.dir) : g;

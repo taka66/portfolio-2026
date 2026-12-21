@@ -323,3 +323,58 @@ it("Rio bows into the mic, then belts the chord before returning to a walk", () 
   rio.action = "walk";
   expect(rio.frame(2, false)).toBe(2);
 });
+
+it.each([
+  ["hoodie", "brace", 0.75, "dash"],
+  ["hoodie", "rage", 0.7, "jump"],
+  ["mohawk", "windup", 0.65, "throw"],
+  ["leopard", "windup", 0.65, "throw"],
+  ["maltese", "point", 0.72, "pounce"],
+  ["artist", "sketch", 1.32, "summon"],
+  ["artist", "summon", 0.78, "flight"],
+  ["dancer", "drink", 1.15, "shriek"],
+  ["nana", "shriek", 0.6, "dance"],
+  ["longhair", "hairFlip", 0.9, "hit"],
+  ["heckler", "retort", 0.9, "hit"],
+  ["striker", "shoot", 0.85, "shot"],
+  ["daisuke", "cook", 1.28, "shot"],
+  ["rio", "chord", 0.7, "shot"],
+] as const)("shortens %s %s by 30%% only on hard", (type, action, duration, event) => {
+  for (const hard of [false, true]) {
+    const { s, g, r } = encounter(type);
+    s.hard = hard;
+    g.x = s.p.x - 50;
+    r.enter(action);
+    const expected = duration * (hard ? 0.7 : 1);
+    let firedAt = Infinity;
+    for (let frame = 1; frame <= Math.ceil(expected * 60) + 1; frame++) {
+      const hit = r.tick(s, g, 1 / 60);
+      const fired = event === "hit" ? !!hit : event === "shot" ? !!r.shots.length :
+        event === "flight" ? r.age >= duration : r.action === event;
+      if (!fired) continue;
+      firedAt = frame / 60;
+      break;
+    }
+    expect(Math.abs(firedAt - expected)).toBeLessThanOrEqual(1 / 60 + 1e-9);
+  }
+});
+
+it("fires a hard chord once and keeps the original flight speed and attack cycle", () => {
+  const { s, g, r } = encounter("rio");
+  s.hard = true;
+  r.enter("chord");
+  const advance = (frames: number) => {
+    for (let i = 0; i < frames; i++) r.tick(s, g, 1 / 60);
+  };
+  advance(30);
+  expect(r.shots).toHaveLength(3);
+  expect(r.age).toBeCloseTo(0.71);
+  advance(6);
+  expect(r.shots).toHaveLength(3);
+  expect(r.shots[0].age).toBeCloseTo(0.125);
+  expect(r.age).toBeCloseTo(0.81);
+  advance(67);
+  expect(r.action).toBe("walk");
+  advance(6);
+  expect(r.action).toBe("chord");
+});

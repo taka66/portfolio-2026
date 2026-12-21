@@ -161,3 +161,43 @@ it.each([
     expect(s.report.lost).toBe(hard ? loss : 10);
   }
 });
+
+function runRegularGroup(time: number, hard: boolean, stage = "bar") {
+  const s = new Shift();
+  s.hard = hard;
+  s.street = stage === "street";
+  s.floor.club = stage === "club";
+  s.time = time;
+  s.boss = [90, 210, 360, 480].filter(t => t <= time).length;
+  s.hurt = s.cool = s.night.nextWave = s.encore.nextSpecial = s.floor.nextEvent = Infinity;
+  s.spawn = 0;
+  for (let frame = 0; frame < 900; frame++) s.tick(1 / 60, 0, 0, true);
+  return s;
+}
+
+it.each(["bar", "street", "club"])("ramps hard regular groups from one to three in %s", stage => {
+  for (const [time, count] of [[35, 1], [130, 2], [250, 3]]) {
+    const s = runRegularGroup(time, true, stage);
+    const enemies = s.guests.filter(g => g.special && g.hp > 0);
+    expect(enemies).toHaveLength(count);
+    expect(new Set(enemies.map(g => g.special!.type)).size).toBe(count);
+    expect(s.arrival).toBeUndefined();
+  }
+});
+
+it("keeps the solo rotation on normal even when the next guest is due", () => {
+  const s = runRegularGroup(250, false);
+  s.time = 280;
+  s.spawn = 0;
+  s.tick(1 / 60, 0, 0);
+  expect(s.guests.filter(g => g.special)).toHaveLength(1);
+});
+
+it("keeps the scheduled bar boss without adding a fourth special on hard", () => {
+  const s = runRegularGroup(450, true);
+  s.time = 480;
+  s.tick(1 / 60, 0, 0);
+  expect(s.boss).toBe(4);
+  expect(s.guests.some(g => g.kind === 4)).toBe(true);
+  expect(s.guests.filter(g => g.special)).toHaveLength(3);
+});
