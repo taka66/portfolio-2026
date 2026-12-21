@@ -29,9 +29,7 @@ export const conditions = new Map<number, readonly [string, string]>([
 
 export function skillGuide(hero: Hero) {
   // Mune alone can unlock wardrobe upgrades. Show them even before purchase.
-  const allowed = (id: number) =>
-    canEquip(hero, id) &&
-    (hero === "manager" || (id !== shirt && id !== director && id !== diva));
+  const allowed = (id: number) => canEquip(hero, id);
   const ids = menu.map((_, id) => id).filter(allowed);
   const first = startingSkill[hero];
   const recipes = combos.filter((r) => allowed(r.base) && allowed(r.partner));

@@ -4,6 +4,8 @@ type Theme =
   | "fuji-band"
   | "fuji-hiphop"
   | "ten"
+  | "mura"
+  | "chi"
   | "ping"
   | "asa"
   | "kawa"

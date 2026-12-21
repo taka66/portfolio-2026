@@ -160,7 +160,10 @@ export const crew = {
   dj: { hp: 90, speed: 154, power: 17, delay: 0.66 },
   manager: { hp: 100, speed: 145, power: 18, delay: 0.66 },
 };
+// Wardrobe IDs predate the contiguous block of personal skills.
+const isOutfit = (id: number) => id === shirt || id === diva || id === director;
 export function canEquip(hero: keyof typeof crew, i: number) {
+  if (isOutfit(i)) return hero === "manager";
   if (i >= armor && i <= toastMura) return hero === "kai";
   if (i >= squat && i <= coverMegu) return i < coverMune ? hero === "staff" : hero === "tomo";
   if (i === last500) return hero === "tomo";
@@ -206,7 +209,7 @@ export const startingSkill = {
   tomo: quickSake,
   dj: sway,
 } satisfies Record<keyof typeof crew, number>;
-export const isPersonal = (id: number) => id >= sway;
+export const isPersonal = (id: number) => id >= sway || isOutfit(id);
 export const menu = [
   [
     "連投",
@@ -1241,8 +1244,8 @@ export class Shift {
   get linkPower() { return this.linkStrength; }
   private refreshLink() {
     let trained = 0, extra = 0;
-    for (let i = sway; i < this.upgrades.length; i++) {
-      if (this.upgrades[i] >= 2) {
+    for (let i = 0; i < this.upgrades.length; i++) {
+      if (this.upgrades[i] >= 2 && isPersonal(i)) {
         trained++;
         extra += this.upgrades[i] - 1;
       }
@@ -1763,7 +1766,7 @@ export class Shift {
     if (this.level >= 5 && this.random() < 0.12) {
       const eligible = this.choices.filter(
         (id) =>
-          (isPersonal(id) ||
+          ((isPersonal(id) && !isOutfit(id)) ||
             id < 8 ||
             id === lemon ||
             id === fizz ||
@@ -2706,12 +2709,13 @@ export class Shift {
     )
       return;
     if (
+      this.id === "manager" &&
       this.canShow &&
       this.time >= 300 &&
       !this.debuted &&
       !u[diva] &&
       this.xp < this.need &&
-      this.slots.shared < sharedLimit
+      this.slots.personal < personalLimit
     ) {
       this.offer();
       return;

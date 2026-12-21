@@ -14,7 +14,7 @@ it.each(["manager", "staff", "dj"] as const)(
     expect(g.recipeBook).not.toContain(locked);
     g.wardrobe = 15;
     g.time = 320;
-    expect(g.recipeBook).toContain(locked);
+    expect(g.recipeBook.includes(locked)).toBe(hero === "manager");
     const available = g.available([]);
     expect(
       g.recipeBook.every(

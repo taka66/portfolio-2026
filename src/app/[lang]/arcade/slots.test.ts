@@ -1,3 +1,8 @@
+import { shirt, diva } from "./drinks";
+import { director } from "./encore";
+import { riff, stir, vintage, mv, chai, levitate } from "./mune";
+import { skillGuide } from "./guideData";
+import { heroes } from "@/lib/sales";
 import { expect, it } from "vitest";
 import { caps, isPersonal, linkSource, Shift } from "./game";
 import { playableHeroes } from "./ledger";
@@ -74,4 +79,39 @@ it("fills boxes in acquisition order and keeps both icons in the first fused box
   const counts = countSlots(levels, pairs, personal, 4);
   expect(rows.personal).toHaveLength(counts.personal);
   expect(rows.shared).toHaveLength(counts.shared);
+});
+
+it("lists and offers wardrobe skills only as Mune personal moves", () => {
+  for (const hero of heroes) {
+    const guide = skillGuide(hero);
+    const s = new Shift(0, hero);
+    s.wardrobe = 15;
+    s.time = 300;
+    for (const id of [shirt, director, diva]) {
+      expect(guide.shared).not.toContain(id);
+      expect(guide.personal.includes(id)).toBe(hero === "manager");
+      expect(s.available([]).includes(id)).toBe(hero === "manager");
+    }
+  }
+});
+
+it("counts both layers as one personal slot and links the second layer with another trained move", () => {
+  const s = new Shift();
+  for (const id of [shirt, director, diva, riff, riff, 0, 0]) s.upgrade(id);
+  expect(s.linkPower).toBe(0);
+  s.upgrade(shirt);
+  expect(s.slots).toEqual({personal:4, shared:1, fused:0});
+  expect(s.linkPower).toBe(2);
+});
+
+it.each([true, false])("checks the personal slot limit at Showtime (personal full = %s)", full => {
+  const s = new Shift();
+  s.time = 299.99;
+  s.boss = 2;
+  s.spawn = s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+  s.wardrobe = 15;
+  for (const id of full ? [riff, stir, vintage, mv, chai, levitate] : [0,1,2,3,4,5]) s.upgrade(id);
+  s.tick(1/60, 0, 0, true);
+  expect(s.mode).toBe(full ? "play" : "pick");
+  expect(s.choices.includes(diva)).toBe(!full);
 });

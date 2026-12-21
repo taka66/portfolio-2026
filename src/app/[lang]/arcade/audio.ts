@@ -48,6 +48,8 @@ export class Mixer {
     fuji: new BattleLoop("fuji-band", (96 * 60) / 44.017583),
     shorts: new BattleLoop("fuji-hiphop", (64 * 60) / 40.942583),
     ten: new BattleLoop("ten", 102.69),
+    mura: new BattleLoop("mura", 88),
+    chi: new BattleLoop("chi", 122.22),
     ping: new BattleLoop("ping", 196.16),
     asa: new BattleLoop("asa", 106.44),
     kawa: new BattleLoop("kawa", 130.26),
@@ -64,6 +66,8 @@ export class Mixer {
     denim: new BattleLoop("kai-heat", this.loops.kai.bpm),
     fuji: new BattleLoop("fuji-hiphop", this.loops.shorts.bpm),
     shorts: new BattleLoop("fuji-band", this.loops.fuji.bpm),
+    mura: new BattleLoop("mura-super", 96),
+    chi: new BattleLoop("chi-super", 124),
     ten: new BattleLoop("ten-super", 120),
     asa: new BattleLoop("asa-super", 120.67),
     kawa: new BattleLoop("kawa-super", 135.14),
@@ -571,7 +575,7 @@ export class Mixer {
     this.pitchStep = Math.min(7, Math.floor(s.chain / 5));
     const move = s.spotlight.superMove;
     const leadId = lead(s);
-    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "chi" || leadId === "mura" ? "ten" : leadId === "kai" && s.izakaya ? "denim"
+    const hero = leadId === "rio" ? "kawa" : leadId === "nana" ? "dj" : leadId === "kai" && s.izakaya ? "denim"
       : leadId === "fuji" && s.fuji.shorts ? "shorts" : leadId;
     const ctx =
       this.enabled && this.ctx?.state === "running" ? this.ctx : undefined;
