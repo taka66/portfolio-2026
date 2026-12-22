@@ -76,6 +76,8 @@ export class Mixer {
     dj: new BattleLoop("tai-super", this.loops.dj.bpm),
   };
   private cue?: BattleLoop;
+  private superStarted = -Infinity;
+  private cueFinished = false;
   private endCue(immediate = false) {
     this.cue?.stop(true, immediate);
     this.cue = undefined;
@@ -85,6 +87,10 @@ export class Mixer {
     this.rewardClock = undefined;
     this.ducked = false;
     this.endCue(immediate);
+    if (reset) {
+      this.superStarted = -Infinity;
+      this.cueFinished = false;
+    }
     this.superStep = -1;
     for (const loop of Object.values(this.loops)) loop.stop(reset, immediate);
     if (this.active && Object.values(this.supers).includes(this.active)) this.active.stop(reset, immediate);
@@ -589,12 +595,24 @@ export class Mixer {
     const cue = this.supers[superHero];
     if (ctx && (s.upgrades[recipe.base] || s.upgrades[recipe.partner]))
       cue.preload(ctx);
+    // Ping and Asa can trigger another super before the 16-second duet ends.
+    // A new attack needs its own playback even if it uses the same recording.
+    if (move.started !== this.superStarted) {
+      this.endCue();
+      this.superStarted = move.started;
+      this.superStep = -1;
+      this.cueFinished = false;
+    }
+    // The audio clock can outrun the game during long frames or hit stops.
+    // Once the recording ends, resume the main loop for the rest of this move.
+    if (this.cue && this.cue.phase() === undefined) this.cueFinished = true;
     // The duet continues under normal play after the six-second attack.
     const playingSuper = superHero === "asa" ? move.age(s.time) < 16 : move.live(s.time);
     // Keep the vocal continuous through character specials in Tomo’s fight.
-    if (!tomoBattle && !reward && playingSuper && !s.intro && !s.staff.remaining) {
+    if (!tomoBattle && !reward && playingSuper && !this.cueFinished && !s.intro && !s.staff.remaining) {
       if (this.active) {
         this.active.stop(false, false, 0.09);
+        this.active = undefined;
       }
       // Seek from the game clock after a pause. Keep the synth for the entire
       // phrase if its recording was not ready at the first beat.

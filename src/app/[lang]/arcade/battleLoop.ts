@@ -68,6 +68,8 @@ export class BattleLoop {
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + fade);
       source.onended = () => {
+        // A fading source can end after its replacement has started.
+        if (this.playing?.source === source) this.playing = undefined;
         source.disconnect();
         gain.disconnect();
       };

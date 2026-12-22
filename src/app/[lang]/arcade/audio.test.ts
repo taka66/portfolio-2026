@@ -357,17 +357,19 @@ function battleContext() {
   const start = vi.fn(),
     stop = vi.fn();
   const target = vi.fn();
+  const sources: AudioBufferSourceNode[] = [];
   const ctx = {
     currentTime: 1,
     state: "running",
     decodeAudioData: async () => ({ duration: 34.412 }),
-    createBufferSource: () => ({
-      start,
-      stop,
-      connect: (gain: GainNode) => gain,
-    }),
+    createBufferSource: () => {
+      const source = { start, stop, disconnect: vi.fn(), connect: (gain: GainNode) => gain };
+      sources.push(source as unknown as AudioBufferSourceNode);
+      return source;
+    },
     createGain: () => ({
       context: ctx,
+      disconnect: vi.fn(),
       connect: vi.fn(),
       gain: {
         setValueAtTime: vi.fn(),
@@ -377,7 +379,7 @@ function battleContext() {
       },
     }),
   };
-  return { ctx, start, stop, target };
+  return { ctx, start, stop, target, sources };
 }
 
 it("ducks the same loop only for the royal fanfare", async () => {
@@ -549,6 +551,54 @@ it("keeps SIGNAL playing through specials, Tomo’s encore and defeat until clos
     g.mode = "win";
     mixer.music(g);
     expect(stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["ping", "asa"] as const)("keeps %s audible across consecutive supers and a delayed game clock", async hero => {
+  const { Shift } = await import("./game");
+  const { superRecipe } = await import("./ultimate");
+  const g = new Shift(0, hero);
+  const mixer = new Mixer();
+  const { ctx, start, sources } = battleContext();
+  ctx.decodeAudioData = async () => ({ duration: 16 });
+  mixer.ctx = ctx as unknown as AudioContext;
+  mixer.enabled = true;
+  vi.spyOn(mixer, "note").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    ok: true, arrayBuffer: async () => new ArrayBuffer(1),
+  }));
+  try {
+    g.upgrades[superRecipe(g).base] = 1;
+    mixer.music(g);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    mixer.music(g);
+    const tick = (gameTime: number, audioTime: number, begin = false) => {
+      g.time = gameTime;
+      ctx.currentTime = audioTime;
+      if (begin) g.spotlight.superMove.begin(g);
+      mixer.music(g);
+    };
+    tick(4, 5, true);
+    tick(16, 17, true);
+    expect(sources).toHaveLength(3);
+    expect(start).toHaveBeenLastCalledWith(0, 0);
+    // A delayed ended event from the first source must not clear the new one.
+    sources[1].onended!(new Event("ended"));
+    tick(20, 21);
+    expect(sources).toHaveLength(3);
+    // The second recording ends after 16 real seconds, but only 14 in game.
+    ctx.currentTime = 33;
+    sources[2].onended!(new Event("ended"));
+    tick(30, 33);
+    expect(sources[3].loop).toBe(true);
+    expect(start).toHaveBeenLastCalledWith(0, 4);
+    tick(31, 34);
+    tick(32, 35);
+    expect(sources).toHaveLength(4);
+    tick(35, 38, true);
+    expect(sources[4].loop).toBe(false);
   } finally {
     vi.unstubAllGlobals();
   }
