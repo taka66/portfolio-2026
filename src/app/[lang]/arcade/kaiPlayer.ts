@@ -1,11 +1,11 @@
 import { drawKaiPose } from "./kaiPose";
 import type { Guest, Shift, Point } from "./game";
-import { bath } from "./fuji";
+import { bonfire } from "./fuji";
 
-export const squidThrow = bath + 1,
-  squidSweep = bath + 2,
-  strongPour = bath + 3,
-  dollCase = bath + 4;
+export const squidThrow = bonfire + 1,
+  squidSweep = bonfire + 2,
+  strongPour = bonfire + 3,
+  dollCase = bonfire + 4;
 export const kaiMenu = [
   [
     "イカ直送",

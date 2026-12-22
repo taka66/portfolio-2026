@@ -1926,8 +1926,7 @@
 }
 .selectCrew .unlockNotice,
 .teachToggle,
-.lesson,
-.facilities {
+.lesson {
   background: #1c122fee;
   border: 1px solid #594168;
   border-radius: 8px;
@@ -1964,57 +1963,12 @@
   margin: 10px auto;
   max-width: 480px;
 }
-.lesson .guideLink {
-  display: block;
-  min-height: 42px;
-  width: 100%;
-  margin: 0;
-}
-.facilities {
-  margin-block: 10px;
-  padding: 0 12px;
-}
-.facilities summary {
-  cursor: pointer;
-  color: var(--mint);
-  padding: 12px 0;
-}
-.facilities[open] {
-  padding-bottom: 10px;
-}
-.equipmentActions {
-  display: flex;
-  gap: 8px;
-  margin-block: 8px;
-}
-.ledger .equipmentActions button:not(.back) {
-  display: block;
-  text-align: center;
-  padding: 8px 4px;
-  margin: 0;
-}
-.equipmentActions button:disabled {
-  opacity: 0.55;
-}
-.ledger .facilities button[aria-pressed="false"] {
-  border-color: #877393;
-  background: #211a31;
-}
-.ledger .equipmentSwitch {
-  align-self: center;
-  min-width: 3.6em;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-  text-align: center;
-  color: #161026;
-  background: var(--mint);
-}
-.ledger [aria-pressed="false"] .equipmentSwitch {
-  color: #d9cfe3;
-  background: transparent;
-}
-.facilities strong {
-  color: #ffda80;
+.tools .storeLink {
+  background: #ffd16d;
+  color: #21132f;
+  border-color: #fff0aa;
+  box-shadow: 0 3px #a74263;
+  font-weight: 700;
 }
 .roster [data-locked] i {
   filter: grayscale(0.8) brightness(0.6);
@@ -2246,7 +2200,7 @@
   color: #ffd182;
   border-color: #e4a651;
 }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .tools:has(.bottleLink) {
     right: 8px;
     max-width: calc(100vw - 16px);

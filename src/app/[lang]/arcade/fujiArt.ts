@@ -1,5 +1,7 @@
 import {
   compile,
+  snacks,
+  unaju,
   impactAt,
   releaseAt,
   landingAt,
@@ -70,6 +72,7 @@ export function drawFuji(
   body: HTMLImageElement,
   items: HTMLImageElement,
   reduce: boolean,
+  camp?: HTMLImageElement,
 ) {
   const { p, time: t, fuji: f } = s;
   const releaseAge = f.deployment ? t - f.deployment.start : Infinity;
@@ -125,6 +128,30 @@ export function drawFuji(
     c.strokeStyle = "#52ffe0";
     c.stroke();
   }
+  if (camp && f.fire) {
+    const { start, radius, x, y } = f.fire;
+    const age = t - start;
+    const frame =
+      age < 0
+        ? 0
+        : age < 0.25 || age > 2.75
+          ? 1
+          : reduce
+            ? 2
+            : 2 + (Math.floor(age * 8) % 2);
+    const size = radius * 1.65;
+    c.drawImage(
+      camp,
+      frame * 128,
+      12 * 128,
+      128,
+      128,
+      x - size / 2,
+      y + 20 - size,
+      size,
+      size,
+    );
+  }
   c.translate(Math.round(p.x), Math.round(p.y));
   if (f.soaking) {
     prop(c, items, 7, 0, -10, 85);
@@ -141,6 +168,25 @@ export function drawFuji(
   } else if (t < f.taxiUntil) {
     c.scale(s.face, 1);
     prop(c, items, 5, 0, -5, 109);
+  } else if (camp && f.scene) {
+    const { start, id, face } = f.scene;
+    const age = t - start;
+    const variant = Number(f.shorts) + 2 * Number(f.hairDown);
+    const row = variant * 3 + id - snacks;
+    const frame =
+      id === unaju
+        ? age < 0.55
+          ? 0
+          : age < 0.9
+            ? 1
+            : age < 1.45
+              ? 2
+              : age < 1.87
+                ? 0
+                : 3
+        : Math.min(3, Math.floor(age * 4));
+    c.scale(id === unaju && age >= 1.45 ? -face : face, 1);
+    c.drawImage(camp, frame * 128, row * 128, 128, 128, -37, -48, 74, 74);
   } else {
     const bag = t < f.bagUntil,
       shot = f.lastShot;
@@ -207,20 +253,22 @@ export function drawFuji(
     }
     c.restore();
     const status =
-      t < f.drinkUntil && f.drink === "wine"
-        ? "WINE"
-        : t < f.sleepyUntil
-          ? "Zzz"
-          : t < f.happyUntil
-            ? "♪ ♪"
-            : t < f.tipsyUntil
-              ? "SPD ↑"
-              : f.phone &&
-                  s.upgrades[compile] &&
-                  releaseAge >= 1 &&
-                  (!f.typing || reduce)
-                ? "</>"
-                : "";
+      t < f.eelUntil
+        ? "POWER ↑"
+        : t < f.drinkUntil && f.drink === "wine"
+          ? "WINE"
+          : t < f.sleepyUntil
+            ? "Zzz"
+            : t < f.happyUntil
+              ? "♪ ♪"
+              : t < f.tipsyUntil
+                ? "SPD ↑"
+                : f.phone &&
+                    s.upgrades[compile] &&
+                    releaseAge >= 1 &&
+                    (!f.typing || reduce)
+                  ? "</>"
+                  : "";
     if (status) {
       c.fillStyle = "#fff5b4";
       c.font = "bold 12px monospace";
@@ -327,7 +375,7 @@ export function drawFujiDeployment(
   font: string,
 ) {
   const { deployment, soaking, taxiUntil } = s.fuji;
-  if (soaking || s.time < taxiUntil) return;
+  if (soaking || s.fuji.scene || s.time < taxiUntil) return;
   const typing = reduce ? 0 : s.fuji.typing;
   const age = deployment ? s.time - deployment.start : Infinity;
   if (!typing && (!deployment || age < 0 || age >= 1)) return;

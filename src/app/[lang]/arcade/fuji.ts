@@ -1,4 +1,5 @@
 import type { Guest, Point, Shift } from "./game";
+import { W, H } from "./field";
 import { petToast } from "./ten";
 
 export const ball = petToast + 1,
@@ -8,7 +9,13 @@ export const ball = petToast + 1,
   compile = ball + 4,
   taxi = ball + 5,
   projector = ball + 6,
-  bath = ball + 7;
+  bath = ball + 7,
+  snacks = ball + 8,
+  unaju = ball + 9,
+  bonfire = ball + 10;
+export const snackPercent = (level: number) => 8 + 4 * level;
+export const eelPercent = (level: number) => 20 + 10 * level;
+export const bonfireRadius = (level: number) => 59 + 7 * level;
 export const fujiMenu = [
   [
     "スリー決めます",
@@ -58,6 +65,24 @@ export const fujiMenu = [
     "HP30%以下で一度だけ銭湯へ。最大HPの半分を回復し髪を下ろす",
     "Once below 30% HP, heal half your max HP and let your hair down.",
   ],
+  [
+    "お菓子食べ尽くし",
+    "Snack raid",
+    "HP75％以下で家のお菓子を食べ尽くし、最大HPの12〜28％を回復。30秒ごと",
+    "At 75% HP or less, raid the pantry to heal 12–28% of max HP. 30s cooldown.",
+  ],
+  [
+    "放浪 with 鰻重",
+    "Eel escapade",
+    "酔い度70％で無敵のまま放浪。鰻重を食べて戻ると10秒間、攻撃力＋30〜70％",
+    "At 70% spirit, wander off invincibly for grilled eel. Return with +30–70% power for 10s.",
+  ],
+  [
+    "焚き火",
+    "Bonfire",
+    "薪をくべすぎて大炎上。3秒間、周囲の敵に連続ダメージと着火。強化で範囲と威力アップ",
+    "Overfeed the campfire. Scorch nearby guests repeatedly for 3s. Level up for size and damage.",
+  ],
 ] as const;
 export const fujiPaths = [
   {
@@ -72,14 +97,14 @@ export const fujiPaths = [
     id: compile,
     name: ["エンジニア", "Engineer"],
     effect: ["プログラムの開発速度が2倍", "Double build speed"],
-    skills: [compile, projector],
+    skills: [compile, projector, bonfire],
   },
   {
     key: "night",
     id: highball,
     name: ["はしご酒", "Bar crawl"],
     effect: ["乾杯するたびにHPを5回復", "Heal 5 HP per toast"],
-    skills: [highball, taxi, backpack, bath],
+    skills: [highball, taxi, backpack, bath, snacks, unaju],
   },
 ] as const;
 // Keep the original 620 ms to impact, including the shooting motion.
@@ -119,9 +144,108 @@ export class Fuji {
   get lastShot() {
     return this.arcs.at(-1);
   }
+  scene?: { id: number; start: number; face: number; origin: Point };
+  fire?: Point & { start: number; next: number; radius: number };
+  eelUntil = 0;
+  private lastTrip = -1;
+  get wandering() {
+    return this.scene?.id === unaju;
+  }
+  // Walk out and retrace the route even when the player holds the joystick.
+  wanderStep(g: Shift) {
+    const trip = this.scene;
+    if (!trip || trip.id !== unaju) return;
+    const age = g.time - trip.start;
+    const q = Math.max(0, Math.min(1, age / 0.55, (2 - age) / 0.55));
+    const dx = trip.face * q * 108;
+    const dy =
+      (trip.origin.y < H / 2 ? 1 : -1) * q * 48 +
+      10 * Math.sin(q * Math.PI * 2);
+    g.face = age < 1.45 ? trip.face : -trip.face;
+    g.hurt = Math.max(g.hurt, 0.35);
+    return { x: trip.origin.x + dx - g.p.x, y: trip.origin.y + dy - g.p.y };
+  }
+  wantsTrip(g: Shift) {
+    return (
+      !!g.upgrades[unaju] &&
+      g.spotlight.charge >= 70 &&
+      this.lastTrip !== g.spotlight.count
+    );
+  }
+  private sideSkills(g: Shift, near?: Guest) {
+    const t = g.time,
+      u = g.upgrades,
+      p = g.p;
+    const scene = this.scene;
+    if (scene) {
+      const age = t - scene.start;
+      if (scene.id === unaju && age >= 2) {
+        this.eelUntil = t + 10;
+        g.fx(p, 68, "#ffce52", "POWER +" + eelPercent(u[unaju]) + "%", 1);
+        g.sound("cheers");
+      }
+      if (age >= (scene.id === unaju ? 2 : 1)) this.scene = undefined;
+    }
+    const flame = this.fire;
+    if (flame && t >= flame.start + 3) this.fire = undefined;
+    else if (flame && t >= flame.next) {
+      flame.next += 0.5;
+      for (const a of g.guests) {
+        if (a.hp <= 0 || dist(a, flame) > flame.radius + a.r) continue;
+        const source = g.fujiSource + bonfire - ball;
+        g.ignite(a, source);
+        g.damage(a, g.power * (0.45 + 0.15 * u[bonfire]), source);
+      }
+    }
+    if (!this.handsFree(t) || t < this.taxiUntil || g.spotlight.active) return;
+    let face = g.face;
+    let id: number;
+    if (this.wantsTrip(g)) {
+      id = unaju;
+      this.lastTrip = g.spotlight.count;
+      face = p.x < W / 2 ? 1 : -1;
+      g.hurt = Math.max(g.hurt, 0.35);
+      g.night.announce(g, ["……鰻重食べてくる。", "Going out for eel…"]);
+    } else if (
+      u[snacks] &&
+      g.hp <= g.maxHp * 0.75 &&
+      t >= this.ready[snacks - ball]
+    ) {
+      id = snacks;
+      const old = g.hp;
+      g.hp = Math.min(
+        g.maxHp,
+        old + Math.ceil((g.maxHp * snackPercent(u[id])) / 100),
+      );
+      this.ready[id - ball] = t + 30;
+      g.fx(p, 46, "#7affb7", "+" + (g.hp - old) + " HP", 1);
+      g.sound("glass");
+    } else if (
+      u[bonfire] &&
+      near &&
+      dist(p, near) < 130 &&
+      t >= this.ready[bonfire - ball]
+    ) {
+      id = bonfire;
+      face = Math.sign(near.x - p.x) || g.face;
+      this.fire = {
+        x: p.x + face * 38,
+        y: p.y + 5,
+        radius: bonfireRadius(u[id]),
+        start: t + 0.5,
+        next: t + 0.5,
+      };
+      this.ready[id - ball] = t + 9;
+      g.sound("zing");
+    } else return;
+    this.scene = { id, start: t, face, origin: point(p) };
+    g.cast(g.fujiSource + id - ball);
+  }
   private handsFree(t: number) {
     return (
-      t >= this.bagUntil && t >= (this.lastShot?.born ?? -Infinity) + landingAt
+      !this.scene &&
+      t >= this.bagUntil &&
+      t >= (this.lastShot?.born ?? -Infinity) + landingAt
     );
   }
   taxiUntil = 0;
@@ -228,7 +352,12 @@ export class Fuji {
       p = g.p,
       u = g.upgrades;
     this.still = g.moving ? 0 : this.still + dt;
-    if (t >= this.nextToast && t >= this.taxiUntil && !g.spotlight.active) {
+    if (
+      !this.scene &&
+      t >= this.nextToast &&
+      t >= this.taxiUntil &&
+      !g.spotlight.active
+    ) {
       this.drink = (["highball", "sake", "wine"] as const)[this.glasses++ % 3];
       this.toast(g);
     }
@@ -270,6 +399,8 @@ export class Fuji {
       if (!near || d < dist(p, near)) near = a;
       if (!far || d > dist(p, far)) far = a;
     }
+    this.sideSkills(g, near);
+    if (this.wandering) return;
     this.building = !!u[compile] && !!near && t >= this.taxiUntil;
     if (!near || !far || t < this.taxiUntil) return;
     const shoot = (

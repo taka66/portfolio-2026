@@ -1,6 +1,9 @@
 import { chiCell } from "./chi";
 import type { Shift } from "./game";
 
+const characterSize = 68;
+const characterY = -10;
+
 export function drawChi(
   c: CanvasRenderingContext2D,
   s: Shift,
@@ -12,19 +15,19 @@ export function drawChi(
   function drawAlly(
     ally: { x: number; y: number; frame: number; face: number } | undefined,
     sheet: HTMLImageElement,
-    size: number,
   ) {
     if (!ally) return;
+    const size = characterSize;
     const f = reduce && ally.frame === 2 ? 1 : ally.frame;
     c.save();
     c.translate(Math.round(ally.x), Math.round(ally.y));
     c.scale(ally.face, 1);
     c.drawImage(sheet, (f % 3) * 192, Math.floor(f / 3) * 192, 192, 192,
-      -size / 2, 15 - size, size, size);
+      -size / 2, characterY - size / 2, size, size);
     c.restore();
   }
-  drawAlly(s.chi.ally, boxer, 54);
-  drawAlly(s.chi.tallFriend, stumbler, 64);
+  drawAlly(s.chi.ally, boxer);
+  drawAlly(s.chi.tallFriend, stumbler);
   const a = s.chi.action,
     age = a ? s.time - a.start : 0;
   const frame = reduce && !a ? 32 : s.chi.frame(s),
@@ -150,8 +153,8 @@ export function drawChi(
     sheet,
     cell.index,
     offset,
-    ride ? -26 : -10,
-    ride ? 108 : 68,
+    ride ? -26 : characterY,
+    ride ? 108 : characterSize,
     frame >= 32,
   );
   c.restore();

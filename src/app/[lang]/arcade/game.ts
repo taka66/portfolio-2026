@@ -21,7 +21,7 @@ import { Owner } from "./owner";
 import { addPatrons, type Patron } from "./izakaya";
 import { Kai } from "./kai";
 import type { Riverside } from "./riverside";
-import { Fuji, ball, fujiMenu, fujiPaths, bath } from "./fuji";
+import { Fuji, ball, fujiMenu, fujiPaths, bath, unaju, eelPercent } from "./fuji";
 import {
   Ten,
   tenPaths,
@@ -1082,6 +1082,7 @@ export class Shift {
       (this.isKawa && this.time < this.kawa.reconciliation.boostedUntil ? 1.3 : 1) *
       (this.river && this.time < this.river.fedUntil ? 1.2 : 1) *
       (this.time < this.counter.boostedUntil ? 1.2 : 1) *
+      (this.time < this.fuji.eelUntil ? 1 + eelPercent(this.upgrades[unaju]) / 100 : 1) *
       (this.time < this.fuji.happyUntil ? 1.3 : 1) *
       (this.time < this.staff.rageUntil ? 1.5 : 1) *
       (this.time < this.traits.until ? 1.24 : 1 + 0.06 * this.traits.cups) *
@@ -1605,7 +1606,7 @@ export class Shift {
     if (this.isTomo && this.level === 8) featured[8] = [rethink, 0];
     if (this.isKai && this.level >= 2 && this.level <= 10)
       featured[this.level] = [squidThrow + ((this.level - 1) % kaiMenu.length), this.level % 4];
-    if (this.isFuji && this.level >= 2 && this.level <= 10)
+    if (this.isFuji && this.level >= 2 && this.level <= fujiMenu.length + 1)
       featured[this.level] = [
         ball + ((this.level - 2) % fujiMenu.length),
         this.level % 4,
@@ -2007,7 +2008,7 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    const dash = this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
+    const dash = this.isFuji ? this.fuji.wanderStep(this) : this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
     const pull = locked ? this.tomo?.pull(this,dt) : undefined;
     const dx = pull ? pull.x : dash ? dash.x : (x * forward - y * side) * speed;
     const dy = pull ? pull.y : dash ? dash.y : (y * forward + x * side) * speed;
@@ -2019,7 +2020,7 @@ export class Shift {
     this.moving = !!dash || !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (dash && this.isAsa) this.face = this.asa.face;
-    else if (x) this.face = Math.sign(x);
+    else if (x && !this.fuji.wandering) this.face = Math.sign(x);
     if (
       carLevel &&
       this.mune.car.tick(this, p.x - oldX, p.y - oldY, carLevel, muneSource + 2)
@@ -2286,7 +2287,7 @@ export class Shift {
     if (
       this.cool <= 0 &&
       !this.ping.held && !skipping &&
-      this.time >= this.fuji.taxiUntil &&
+      !this.fuji.wandering && this.time >= this.fuji.taxiUntil &&
       this.time >= this.mura.lostUntil &&
       ((this.isPing && this.ping.lock(this)) || this.guests.some((g) => g.hp > 0 && dist(g, p) < 220))
     ) {

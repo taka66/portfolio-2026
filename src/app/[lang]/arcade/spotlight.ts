@@ -158,6 +158,7 @@ export class Spotlight {
       !this.active &&
       !this.relay.live(t) &&
       this.charge >= 100 &&
+      (!g.isFuji || (!g.fuji.scene && !g.fuji.wantsTrip(g))) &&
       t >= g.mura.lostUntil &&
       t >= this.rest &&
       (!move.unlocked || t >= g.encore.until) &&

@@ -1,3 +1,4 @@
+import { snacks, unaju, bonfire, snackPercent, eelPercent, bonfireRadius } from "./fuji";
 import { driver, putter, golfDelay } from "./kaiGolf";
 import { bandComedy, soloComedy, comedyDelay } from "./comedy";
 import { armor, toastMura, playDelay } from "./kaiPlays";
@@ -78,6 +79,12 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
   if (id >= squat && id <= coverMegu)
     return display("発動間隔", "Cooldown", n => barDelay(id, n), seconds);
   switch (id) {
+    case snacks:
+      return display("最大HPの回復率", "Max HP restored", snackPercent, "%");
+    case unaju:
+      return display("攻撃力アップ", "Power boost", eelPercent, "%");
+    case bonfire:
+      return display("炎の半径", "Fire radius", bonfireRadius);
     case last500:
       return display("大当たり半径", "Jackpot radius", jackpotRadius);
     case riff:

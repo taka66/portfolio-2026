@@ -4,6 +4,9 @@ import { Shift, fujiSource, caps, menu } from "./game";
 import {
   ball,
   bath,
+  snacks,
+  unaju,
+  bonfire,
   compile,
   projector,
   taxi,
@@ -40,7 +43,9 @@ it("keeps Fuji's cards and recipe exclusive", () => {
   );
   expect(s.recipeBook).toContain(superRecipe(s));
   for (const id of heroes.filter((h) => h !== "fuji"))
-    expect(new Shift(0, id).available([]).every((i) => i < ball || i >= squidThrow)).toBe(true);
+    expect(
+      new Shift(0, id).available([]).every((i) => i < ball || i >= squidThrow),
+    ).toBe(true);
 });
 it("shoots nearby and lands threes on distant guests after travel", () => {
   const { s, a, f } = setup();
@@ -253,49 +258,157 @@ it("shows each release once, even at the screen edge and with reduced motion", (
   }
 });
 
-it.each([3, 4, 5])("previews and draws the full release cycle at Deploy Lv%d", (level) => {
-  const { s, f, a } = setup();
-  s.upgrades[compile] = level;
-  const text: string[] = [];
+it.each([3, 4, 5])(
+  "previews and draws the full release cycle at Deploy Lv%d",
+  (level) => {
+    const { s, f, a } = setup();
+    s.upgrades[compile] = level;
+    const text: string[] = [];
+    const c = {
+      save() {},
+      restore() {},
+      translate() {},
+      fillRect() {},
+      fillText(label: string) {
+        text.push(label);
+      },
+    } as unknown as CanvasRenderingContext2D;
+    function panel(reduce = false) {
+      text.length = 0;
+      drawFujiDeployment(c, s, 150, 300, 300, 600, reduce, false, "sans-serif");
+      return text.join("");
+    }
+    function advance(dt: number) {
+      s.time += dt;
+      f.tick(s, dt, fujiSource);
+    }
+    advance(1.5);
+    expect(panel()).toContain("fn seek() {");
+    expect(panel()).not.toContain("}");
+    expect(panel(true)).toBe("");
+    a.x += 500;
+    advance(0.4);
+    expect(panel()).toBe("");
+    a.x -= 500;
+    advance(0.45);
+    expect(panel()).toContain("track(nearest);}");
+    expect(f.deployment).toBeUndefined();
+    advance(0.06);
+    expect(panel()).toContain("seek()追尾弾");
+    for (const [body, result] of [
+      ["spread(5);", "fork()拡散弾"],
+      ...Array.from({ length: level - 2 }, () => [
+        "zapNext(5);",
+        "chain()連鎖電撃",
+      ]),
+      ["track(nearest);", "seek()追尾弾"],
+    ]) {
+      advance(1.95);
+      expect(panel()).toContain(body + "}");
+      advance(0.06);
+      expect(panel()).toContain(result);
+    }
+  },
+);
+
+it("raids the pantry only below the threshold and waits 30s to restock", () => {
+  const { s, f } = setup();
+  s.upgrade(snacks);
+  f.nextToast = Infinity;
+  s.hp = 76;
+  f.tick(s, 0, fujiSource);
+  expect(s.hp).toBe(76);
+  s.hp = 75;
+  f.tick(s, 0, fujiSource);
+  expect(s.hp).toBe(87);
+  s.hp = 70;
+  s.time += 29;
+  f.tick(s, 0, fujiSource);
+  expect(s.hp).toBe(70);
+  s.time++;
+  f.tick(s, 0, fujiSource);
+  expect(s.hp).toBe(82);
+});
+
+it("wanders once per gauge, then returns powered up without spending charge", () => {
+  const { s, f } = setup();
+  s.upgrade(unaju);
+  const start = { ...s.p },
+    base = s.power;
+  s.spotlight.charge = 69;
+  f.tick(s, 0, fujiSource);
+  expect(f.wandering).toBe(false);
+  s.spotlight.charge = 70;
+  f.tick(s, 0, fujiSource);
+  for (let i = 0; i < 50; i++) s.tick(0.02, 1, 0);
+  expect(Math.abs(s.p.x - start.x)).toBeGreaterThan(70);
+  expect(s.hurt).toBeGreaterThan(0);
+  for (let i = 0; i < 50; i++) s.tick(0.02, 1, 0);
+  expect(s.p.x).toBeCloseTo(start.x);
+  expect(s.p.y).toBeCloseTo(start.y);
+  expect(f.wandering).toBe(false);
+  expect(s.spotlight.charge).toBeGreaterThanOrEqual(70);
+  expect(s.power).toBeCloseTo(base * 1.3);
+  s.time = f.eelUntil;
+  expect(s.power).toBeCloseTo(base);
+});
+
+it("queues a full gauge super until Fuji returns", () => {
+  const { s, f } = setup();
+  s.upgrade(unaju);
+  s.spotlight.charge = 100;
+  s.tick(0.02, 0, 0);
+  expect(f.wandering).toBe(true);
+  for (let i = 0; i < 105; i++) s.tick(0.02, 0, 0);
+  expect(f.wandering).toBe(false);
+  expect(s.spotlight.active).toBe(true);
+});
+
+it("lights the fire after throwing the logs and leaves it burning in place", () => {
+  const { s, a, f } = setup();
+  s.upgrade(bonfire);
+  f.tick(s, 0, fujiSource);
+  expect(a.burn).toBeUndefined();
+  s.p.x -= 150;
+  s.time += 0.5;
+  f.tick(s, 0, fujiSource);
+  expect(a.burn?.source).toBe(fujiSource + 10);
+  const after = a.hp;
+  s.time += 0.5;
+  f.tick(s, 0, fujiSource);
+  expect(a.hp).toBeLessThan(after);
+  s.time += 2.5;
+  f.tick(s, 0, fujiSource);
+  expect(f.fire).toBeUndefined();
+});
+
+it("uses the correct camp sheet row for each outfit, hairstyle and skill", () => {
+  const body = {} as HTMLImageElement,
+    camp = {} as HTMLImageElement;
+  const draws: number[][] = [];
   const c = {
     save() {},
     restore() {},
     translate() {},
-    fillRect() {},
-    fillText(label: string) {
-      text.push(label);
+    scale() {},
+    drawImage(sheet: HTMLImageElement, x: number, y: number) {
+      expect(sheet).toBe(camp);
+      draws.push([x / 128, y / 128]);
     },
   } as unknown as CanvasRenderingContext2D;
-  function panel(reduce = false) {
-    text.length = 0;
-    drawFujiDeployment(c, s, 150, 300, 300, 600, reduce, false, "sans-serif");
-    return text.join("");
-  }
-  function advance(dt: number) {
-    s.time += dt;
-    f.tick(s, dt, fujiSource);
-  }
-  advance(1.5);
-  expect(panel()).toContain("fn seek() {");
-  expect(panel()).not.toContain("}");
-  expect(panel(true)).toBe("");
-  a.x += 500;
-  advance(0.4);
-  expect(panel()).toBe("");
-  a.x -= 500;
-  advance(0.45);
-  expect(panel()).toContain("track(nearest);}");
-  expect(f.deployment).toBeUndefined();
-  advance(0.06);
-  expect(panel()).toContain("seek()追尾弾");
-  for (const [body, result] of [
-    ["spread(5);", "fork()拡散弾"],
-    ...Array.from({ length: level - 2 }, () => ["zapNext(5);", "chain()連鎖電撃"]),
-    ["track(nearest);", "seek()追尾弾"],
-  ]) {
-    advance(1.95);
-    expect(panel()).toContain(body + "}");
-    advance(0.06);
-    expect(panel()).toContain(result);
+  for (const id of [snacks, unaju, bonfire]) {
+    const { s, f } = setup();
+    s.upgrade(id);
+    s.hp = 60;
+    s.spotlight.charge = 75;
+    f.tick(s, 0, fujiSource);
+    for (let v = 0; v < 4; v++) {
+      f.shorts = !!(v & 1);
+      f.hairDown = !!(v & 2);
+      draws.length = 0;
+      drawFuji(c, s, body, body, body, false, camp);
+      expect(draws.at(-1)).toEqual([0, 3 * v + id - snacks]);
+      if (id === bonfire) expect(draws[0]).toEqual([0, 12]);
+    }
   }
 });

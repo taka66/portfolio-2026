@@ -189,11 +189,13 @@ export async function art(
       ...(kaiHero ? ["kai-plays", "kai-golf"] : []),
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
+      ...(fuji ? ["fuji-camp"] : []),
       ...(comic ? ["comedy"] : []),
     ], progress, signal,
   );
   // Keep the established relative indexes for every hero and boss sheet.
   const comedy = comic ? images.pop() : undefined;
+  const fujiCamp = fuji ? images.pop() : undefined;
   const izakayaEvents = bossArt === "kai" ? images.pop() : undefined;
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
   const karaokeEvents = bossArt === "tomo" ? images.pop() : undefined;
@@ -207,7 +209,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-6) : [];
-  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { fujiCamp, comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -1032,6 +1034,7 @@ export function draw(
       images[images.length - 2],
       images[images.length - 7],
       reduce,
+      artSet.fujiCamp,
     );
   else if (s.isTen)
     drawTen(

@@ -1,0 +1,120 @@
+.reward, .store, .confirm {
+  --gold: #ffd16d;
+  background: #18112c;
+  border: 2px solid var(--gold);
+  color: #fff5dd;
+  font: 14px/1.45 var(--hum);
+  box-shadow: 4px 4px #9d2058;
+}
+.reward {
+  width: min(100%, 440px);
+  margin: 0 auto 16px;
+  padding: 12px;
+}
+.reward div, .tabs, .switches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 8px;
+}
+.reward span + span { border-left: 1px solid #705779; }
+.reward strong, .balance strong {
+  display: block;
+  color: var(--gold);
+  font: clamp(24px, 6vw, 32px)/1.15 var(--score);
+}
+.reward span + span strong { color: var(--mint); }
+.reward.reward p { font-size: 13px; margin: 8px auto; }
+.reward button, .store button:not([data-scroll-hint]) {
+  border: 1px solid #846d98;
+  border-radius: 5px;
+  background: #302345;
+  min-height: 42px;
+  padding: 7px 12px;
+}
+.reward button, .tabs.tabs button[aria-pressed="true"], .confirm.confirm button:last-child {
+  background: var(--mint);
+  color: #100c22;
+  border-color: var(--mint);
+  font-weight: bold;
+}
+.reward button { width: 100%; }
+.reward small { display: inline-block; margin-left: 6px; font-weight: 400; }
+.store, .confirm {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 480px);
+  max-height: 92dvh;
+  padding: 0;
+  touch-action: pan-y;
+}
+.store[open] { display: flex; flex-direction: column; overflow: hidden; }
+.store::backdrop, .confirm::backdrop { background: #090617da; }
+.store header, .balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+}
+.store h2 {
+  color: var(--gold);
+  font: 32px/1 var(--score);
+  text-shadow: 2px 3px #ab2254;
+}
+.balance { background: #291c40; padding-block: 6px; }
+.tabs { padding: 10px 12px; }
+.store > p, .store footer {
+  text-align: center;
+  padding: 7px;
+  font-size: 13px;
+  background: #2b1c40;
+  color: var(--gold);
+}
+.items {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 12px 12px;
+  scrollbar-width: thin;
+}
+.items p { margin: 4px 0 10px; font-size: 13px; }
+.items details { margin-top: 14px; color: #ddcde8; }
+.items summary { cursor: pointer; padding-block: 8px; color: var(--mint); }
+.store .item:not([data-scroll-hint]) {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  margin-top: 7px;
+  padding: 9px 10px;
+  border-color: #705880;
+}
+.item i {
+  width: 48px;
+  height: 48px;
+  background: url(/arcade/fixtures.webp) no-repeat 0 0 / 300% auto;
+  image-rendering: pixelated;
+}
+.item small {
+  display: block;
+  font-size: 12px;
+  color: #e1d6ed;
+  font-weight: 400;
+}
+.item span { color: var(--gold); white-space: nowrap; text-align: right; }
+.item:not(:disabled) span { color: var(--mint); }
+.item[aria-pressed="false"] span { color: #c5b7d3; }
+.store button:disabled { cursor: default; }
+.switches button:disabled { opacity: .55; }
+.confirm { width: min(88vw, 380px); text-align: center; padding: 20px 10px; }
+.confirm h3 { font-size: 18px; }
+.confirm p { margin: 12px 0; color: var(--gold); }
+.confirm button { margin: 4px; }
+@media (max-height: 480px) {
+  .store header, .tabs, .balance { padding-block: 4px; }
+  .store h2, .balance strong { font-size: 22px; }
+  .store footer { display: none; }
+}

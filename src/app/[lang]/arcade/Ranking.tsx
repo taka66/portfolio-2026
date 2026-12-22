@@ -16,6 +16,7 @@ import {
 import type { Mixer } from "./audio";
 import { labels, releasedStages, type ReleasedStage } from "./ledger";
 import css from "./ranking.module.css";
+import { canRegisterRankingName, rankingNameDraft } from "./rankingName";
 const url = "/api/arcade/ranking";
 async function request(data?: unknown, stage: ReleasedStage = "bar") {
   const res = await fetch(data ? url : url + "?stage=" + stage, {
@@ -173,6 +174,8 @@ function Panel({
   entry: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const composingRef = useRef(false);
+  const [composing, setComposing] = useState(false);
   const [name, setName] = useState(""),
     [seconds, setSeconds] = useState(30),
     [busy, setBusy] = useState(false),
@@ -295,7 +298,7 @@ function Panel({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (busy || !seconds || name.length !== 3) return;
+            if (busy || !seconds || !canRegisterRankingName(name, composingRef.current)) return;
             setBusy(true);
             try {
               const data = await request({
@@ -341,21 +344,31 @@ function Panel({
               value={name}
               autoComplete="off"
               autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="text"
+              enterKeyHint="done"
               placeholder="AAA"
-              onChange={(e) =>
-                setName(
-                  e.target.value
-                    .toUpperCase()
-                    .replace(/[^A-Z0-9]/g, "")
-                    .slice(0, 3),
-                )
-              }
+              onCompositionStart={() => {
+                composingRef.current = true;
+                setComposing(true);
+              }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false;
+                setComposing(false);
+                setName(rankingNameDraft(e.currentTarget.value, false));
+              }}
+              onChange={(e) => {
+                const duringComposition = composingRef.current ||
+                  (e.nativeEvent as InputEvent).isComposing === true;
+                setName(rankingNameDraft(e.currentTarget.value, duringComposition));
+              }}
             />
           </label>
           <p>
             {en ? "3 letters or digits · Public" : "英数字3文字で公開されます"}
           </p>
-          <button disabled={busy || name.length !== 3}>
+          <button disabled={busy || !seconds || !canRegisterRankingName(name, composing)}>
             {busy ? "…" : en ? "REGISTER" : "登録する"}
           </button>
         </form>

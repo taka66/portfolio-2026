@@ -99,10 +99,7 @@ import { checkoutPreview, tap } from "./house";
 import { Mixer, isRewardScreen } from "./audio";
 import {
   balance,
-  buy,
-  fittings,
   activeFittings,
-  setFittings,
   equipment,
   wardrobe,
   wardrobeMask,
@@ -124,12 +121,13 @@ import {
   mergePurchases,
   type Ledger,
 } from "./ledger";
+import { TipReward, TipStore } from "./TipStore";
 import { Marquee } from "./Marquee";
 import { Treasure } from "./Treasure";
 import { arcadeClasses } from "./arcadeFonts";
 import { SkillGuide } from "./SkillGuide";
 import { available,firstMinute,introKey,newPlayer,unlockNames,unlockStage } from "./onboarding";
-import {rankFromTips,rankHp,rankPower,maxRank,tipsPerRank} from "./growth";
+import {rankFromTips,rankHp} from "./growth";
 import {crew} from "./game";
 import { activeRecipes, skillGrowth } from "./guideData";
 import { ScrollHint } from "./ScrollHint";
@@ -685,10 +683,8 @@ export default function Game({ en }: { en: boolean }) {
   const [firstLoss,setFirstLoss]=useState(false);
   const firstRun=useRef(false);
   const moved=useRef(false);
-  const [showEquipment,setShowEquipment]=useState(false);
+  const [storeOpen, setStoreOpen] = useState(false);
   const hintText=coaching ? firstMinute(duration-hud.seconds,hud.moved,hud.kills,hud.level,en) : "";
-  const activeEquipment = activeFittings(record);
-  const nextItem=fittings.find((_,i)=>!(record.owned & (1<<i)));
   const [lightMode,setLightMode] = useState(false);
   const lightRef = useRef(false);
   const [rings, setRings] = useState(defaultRings);
@@ -701,14 +697,6 @@ export default function Game({ en }: { en: boolean }) {
       localStorage.setItem(ringKey, JSON.stringify(next));
     } catch { /* Session only. */ }
   }
-  const [retryShop,setRetryShop] = useState(false);
-  const openEquipment=()=>{
-    setRetryShop(true);
-    game.current=null;
-    setShowEquipment(true);
-    setMode("title");
-    setShop(true);
-  };
   const playing = mode === "play";
   const menuOpen =
     !playing && mode !== "loot" && mode !== "loading" && mode !== "booking";
@@ -751,7 +739,6 @@ export default function Game({ en }: { en: boolean }) {
   const start = (retry = false) => {
     setJoined(undefined);
     const selected = releasedStages.indexOf(venue) <= record.unlocked ? venue : "bar";
-    setRetryShop(false);
     setProgress(0);
     setSelection("title");
     setBlocked(false);
@@ -1711,6 +1698,8 @@ export default function Game({ en }: { en: boolean }) {
       className={[css.shell, arcadeClasses].join(" ")}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {storeOpen && <TipStore en={en} record={record} save={save}
+        unsaved={unsaved} close={() => setStoreOpen(false)} />}
       {bottle && <KeepBottle en={en} record={record} close={() => setBottle(false)}
         load={title ? next => {
           replaceLedger(localStorage, record, next);
@@ -1749,13 +1738,19 @@ export default function Game({ en }: { en: boolean }) {
               : "♫ OFF"}
         </button>
         {title && !selecting && !shop && (
+          <button className={css.storeLink} aria-haspopup="dialog"
+            onClick={() => { playTheme(); setStoreOpen(true); }}>
+            {t("ストア", "STORE")}
+          </button>
+        )}
+        {title && !selecting && !shop && (
           <button
             onClick={() => {
               playTheme();
               setShop(true);
             }}
           >
-            {t("店舗・図鑑", "SHOP")}
+            {t("店舗・図鑑", "RECORDS")}
           </button>
         )}
         {mode === "title" && !selecting && !shop && !jukebox && (
@@ -1773,7 +1768,7 @@ export default function Game({ en }: { en: boolean }) {
             <button className={css.bottleLink} aria-haspopup="dialog" onClick={() => setBottle(true)}>
               {t("キープボトル", "BACKUP")}
             </button>
-            {!guide && <Ranking en={en} mixer={getAudio} />}
+            {!guide && !storeOpen && <Ranking en={en} mixer={getAudio} />}
           </>
         )}
         {playing && (
@@ -1836,44 +1831,9 @@ export default function Game({ en }: { en: boolean }) {
               <article className={css.ledger}>
                 <label>LAST CALL　/　BACK OFFICE</label>
                 <button aria-haspopup="dialog" onClick={() => setGuide(hero)}>{t("キャラ別の技・組み合わせ", "Crew skills and combos")}<span>▶</span></button>
-                <details className={css.facilities} open={showEquipment} onToggle={e=>setShowEquipment(e.currentTarget.open)}>
-                  <summary>{t("店舗設備","Equipment")}　·　{balance(record)} TIPS　/　RANK {rank}</summary>
-                  <p>{t("営業終了時に15 KOごと、30秒ごとに各1 TIPS。クリアでさらに40 TIPS。購入済みの設備は何度でも無料で切り替えられます。変更は次の営業から反映されます。","Earn 1 tip per 15 KOs and per 30 seconds, plus 40 per clear. Toggle purchased equipment for free. Changes apply next shift.")}</p>
-                  <p>{t("累計","Total ")} {record.tips} TIPS　·　HP +{rankHp(rank)}　{t("攻撃力","Power")} +{Math.round((rankPower(rank)-1)*100)}%</p>
-                  <p>{t("累計30 TIPSごとに最大HP＋5、攻撃力＋4%。使ってもRANKは下がりません。","Every 30 lifetime tips adds 5 max HP and 4% power. Spending keeps your rank.")}</p>
-                  <strong>{rank===maxRank?"MAX RANK":t("次のRANKまであと","Next rank in ")+((rank+1)*tipsPerRank-record.tips)+" TIPS"}</strong>
-                  {record.owned !== 0 && (
-                    <div className={css.equipmentActions}>
-                      <button
-                        disabled={activeEquipment === record.owned}
-                        onClick={() => save(setFittings(record, record.owned, true))}
-                      >{t("すべてON", "All on")}</button>
-                      <button
-                        disabled={!activeEquipment}
-                        onClick={() => save(setFittings(record, record.owned, false))}
-                      >{t("すべてOFF", "All off")}</button>
-                    </div>
-                  )}
-                  {fittings.map((f, i) => {
-                    const bit = 1 << i;
-                    const installed = !!(record.owned & bit);
-                    const enabled = !!(activeEquipment & bit);
-                    return (
-                      <button
-                        key={f.en}
-                        aria-pressed={installed ? enabled : undefined}
-                        disabled={!installed && balance(record) < f.price}
-                        onClick={() => save(installed ? setFittings(record, bit, !enabled) : buy(record, i))}
-                      >
-                        <strong>{t(f.ja, f.en)}</strong>
-                        <span className={installed ? css.equipmentSwitch : undefined}>
-                          {installed ? (enabled ? "ON" : "OFF") : f.price + " TIPS"}
-                        </span>
-                        <small>{f.detail[+en]}</small>
-                      </button>
-                    );
-                  })}
-                </details>
+                <button aria-haspopup="dialog" onClick={() => setStoreOpen(true)}>
+                  {t("ストア · 設備と仲間", "Store · Equipment & crew")}<span>{tipsLeft} TIPS ▶</span>
+                </button>
                 <GuestBook
                   en={en}
                   record={record}
@@ -2094,8 +2054,6 @@ export default function Game({ en }: { en: boolean }) {
                 <button
                   className={css.back}
                   onClick={() => {
-                    setRetryShop(false);
-                    setShowEquipment(false);
                     setShop(false);
                     setPreviewBook(false);
                     setNewGuests(0);
@@ -2103,7 +2061,6 @@ export default function Game({ en }: { en: boolean }) {
                 >
                   {t("戻る", "BACK")}
                 </button>
-                {retryShop && <button className={css.start} onClick={()=>{setShop(false);setShowEquipment(false);start(true)}}>{t("再挑戦","Retry")}</button>}
             </div>
             </div>
           ) : selection === "stage" ? (
@@ -2615,10 +2572,12 @@ export default function Game({ en }: { en: boolean }) {
                 {(mode === "pick" || mode === "pause") && <Loadout s={s} en={en} />}
                 {mode==="pick" && coaching && s.level===2 && !s.paths &&
                   <p className={css.lesson}>{t("宝石でレベルアップ！ 時間は止まっています。技を1つ選んで再開しよう。","Level up! The clock is paused. Pick one upgrade to continue.")}</p>}
+                {(mode === "win" || mode === "lost") && !demo() && (
+                  <TipReward en={en} earned={s.tips} record={record} open={() => setStoreOpen(true)} />
+                )}
                 {mode==="lost" && firstLoss && <section className={css.lesson}>
-                  <strong>{t("初営業おつかれさま！","First shift complete!")}　+{s.tips} TIPS</strong>
+                  <strong>{t("初営業おつかれさま！","First shift complete!")}</strong>
                   <p>{s.level===1?t("次は客を倒したら宝石に近づいて、最初のレベルアップを狙おう。","Move near the gems after a KO to reach level 2."):t("次はポーズ中の技図鑑で、手持ちの技と組み合わせられる技を探そう。","Pause and check the guide for combos with your current skills.")}</p>
-                  {nextItem && <button className={css.guideLink} onClick={openEquipment}>{t(nextItem.ja,nextItem.en)} · {balance(record)>=nextItem.price?t("購入可能","Affordable"):t("あと","Need ")+(nextItem.price-balance(record))+" TIPS"} ▶</button>}
                 </section>}
                 {s.rioPath && <p>{s.rioPath.name[+en]}　{s.rioPath.effect[+en]}</p>}
                 {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
@@ -3181,7 +3140,7 @@ export default function Game({ en }: { en: boolean }) {
                         )}
                         {mode==="lost" && !daily && !demo() && <div className={css.retryOptions}>
                           {crewUnlocked && <button className={css.back} onClick={()=>{game.current=null;setSelection("crew");setMode("title")}}>{t("キャラ変更","Change crew")}</button>}
-                          <button className={css.back} onClick={openEquipment}>{t("装備変更","Equipment")}</button>
+                          <button className={css.back} aria-haspopup="dialog" onClick={() => setStoreOpen(true)}>{t("ストア","Store")}</button>
                         </div>}
                         {!!newGuests && (
                           <div className={css.unlocks}>
@@ -3359,8 +3318,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                `${firstCrew.join("、")}が参戦！ キャラ選択でTIPSを使うと、さらに5人を仲間にできます`,
-                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Recruit five more with TIPS in Select Crew.`,
+                                `${firstCrew.join("、")}が参戦！ ストアでTIPSを使うと、さらに5人を仲間にできます`,
+                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Recruit five more with TIPS in the store.`,
                               )}
                             </strong>
                           )}
@@ -3378,7 +3337,7 @@ export default function Game({ en }: { en: boolean }) {
                             <strong>
                               {t(
                                 "Tai参戦！ 営業開始後に選べます",
-                                "Tai unlocked! Recruit five more with TIPS in Select Crew.",
+                                "Tai unlocked! Recruit five more with TIPS in the store.",
                               )}
                             </strong>
                             </>
@@ -3426,7 +3385,7 @@ export default function Game({ en }: { en: boolean }) {
                             setShop(true);
                           }}
                         >
-                          {t("店舗・図鑑", "SHOP")}
+                          {t("店舗・図鑑", "RECORDS")}
                         </button>
                       </>
                     )}

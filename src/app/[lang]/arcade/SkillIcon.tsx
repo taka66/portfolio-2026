@@ -14,7 +14,7 @@ import { setlog } from "./setlog";
 import { last500 } from "./tomoDuel";
 import { quickSake, striker, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
-import { ball, fujiMenu } from "./fuji";
+import { ball, fujiMenu, snacks, unaju, bonfire } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
 import { plush, tenIcons, petToast } from "./ten";
 import { vinyl, curry, biryani } from "./asa";
@@ -164,6 +164,13 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
   if (id >= squidThrow && id <= dollCase)
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/kai-skills.webp)", backgroundSize:"400% 100%",backgroundPosition: ((id-squidThrow)*100/3)+"% 0"}} />;
   if (id >= ball && id < ball + fujiMenu.length) {
+    if (id >= snacks) {
+      const frame = id === bonfire ? 50 : id === unaju ? 5 : 1;
+      return <i className={css.icon} aria-hidden="true" style={{
+        backgroundImage: "url(/arcade/fuji-camp.webp)", backgroundSize: "400% 1300%",
+        backgroundPosition: ((frame % 4) * 100 / 3) + "% " + (Math.floor(frame / 4) * 100 / 12) + "%",
+      }} />;
+    }
     const f = id - ball;
     return (
       <i
