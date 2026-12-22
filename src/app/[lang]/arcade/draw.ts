@@ -32,6 +32,7 @@ import {
 } from "./staff";
 import { drawRio, drawRioPick } from "./rioArt";
 import { drawNana, drawVinyl } from "./nanaArt";
+import { drawNaoto } from "./naotoArt";
 import { drawChi } from "./chiArt";
 import { drawBarSkill, drawOrders } from "./barSkillArt";
 import { drawMura, drawGlass } from "./muraArt";
@@ -96,11 +97,11 @@ export async function art(
   pingHero = false,
   muraHero = false,
   nanaHero = false,
-  rioHero = false, rioCap = false, chiHero = false,
+  rioHero = false, rioCap = false, chiHero = false, naotoHero = false,
   progress?: (percent: number) => void, signal?: AbortSignal,
 ) {
   loadSigns();
-  const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero);
+  const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero || naotoHero);
   const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
@@ -135,7 +136,7 @@ export async function art(
       "pat",
       ...(bossArt === "tomo" ? ["karaoke", "tomo-service"] : []),
       ...(withDjPlayer ? ["dj-floor", "dj-cap"] : []),
-      ...(chiHero || rioHero || nanaHero || muraHero || pingHero || kaiHero || tomoHero ? [] : fuji
+      ...(naotoHero || chiHero || rioHero || nanaHero || muraHero || pingHero || kaiHero || tomoHero ? [] : fuji
         ? ["fuji-actions", "fuji-items"]
         : ten
           ? ["ten-drag", "ten-summon", "ten-parade", tenHoodie ? "ten-hoodie" : "ten-wardrobe"]
@@ -156,7 +157,7 @@ export async function art(
       bossArt === "owner" ? "owner-boss" : bossArt,
       "team-acts",
       muneArt("mune-service", muneLook),
-      chiHero ? "chi-scenes" : rioHero ? "rio-scenes" : nanaHero ? "nana-scenes" : muraHero ? "mura-scenes" : pingHero ? "ping-scenes" : tomoHero ? "tomo-scenes" : kaiHero ? "kai-scenes" : fuji
+      naotoHero ? "naoto-scenes" : chiHero ? "chi-scenes" : rioHero ? "rio-scenes" : nanaHero ? "nana-scenes" : muraHero ? "mura-scenes" : pingHero ? "ping-scenes" : tomoHero ? "tomo-scenes" : kaiHero ? "kai-scenes" : fuji
         ? "fuji-scenes"
         : ten
           ? "ten-scenes"
@@ -165,7 +166,7 @@ export async function art(
             : kawa
               ? "kawa-scenes"
               : "awakening",
-      chiHero ? "chi" : rioHero ? (rioCap ? "rio-cap" : "rio") : nanaHero ? "nana" : muraHero ? "mura" : pingHero ? "ping" : tomoHero ? "tomo" : kaiHero ? "kai" : fuji
+      naotoHero ? "naoto" : chiHero ? "chi" : rioHero ? (rioCap ? "rio-cap" : "rio") : nanaHero ? "nana" : muraHero ? "mura" : pingHero ? "ping" : tomoHero ? "tomo" : kaiHero ? "kai" : fuji
         ? "fuji"
         : ten
           ? "ten"
@@ -308,7 +309,7 @@ export function draw(
   if (s.floor.club && !s.isTomo && s.time >= s.spotlight.karaoke.slowUntil) drawTomoService(c, s, images[10], reduce);
   if (s.izakaya && !s.finale)
     drawKitchen(c, s, bossSheet, reduce, en);
-  if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, !!s.spotlight.izakaya.helper || s.heavyweightFighting || !!s.mura.helper);
+  if (s.izakaya) drawDrinkers(c, bossSheet, artSet.hoodie, s.time, reduce, s.isNaoto || !!s.spotlight.izakaya.helper || s.heavyweightFighting || !!s.mura.helper);
   const visitingTai = s.arrival?.partner === "Tai";
   const trip = s.hasTables && !s.isDj && !visitingTai ? djTrip(s.time, reduce) : null;
   if (s.hasTables && top < -40) {
@@ -948,7 +949,7 @@ export function draw(
     );
   if (s.isStaff) drawLuck(c, s, images[images.length - 10], reduce);
   if (s.isAsa) grooves(c, s, reduce);
-  else if (!s.isChi && !s.isRio && !s.isNana && !s.isMura && !s.isPing && !s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
+  else if (!s.isNaoto && !s.isChi && !s.isRio && !s.isNana && !s.isMura && !s.isPing && !s.isTomo && !s.isKai && !s.isFuji && !s.isTen && !s.isDj && !s.isStaff && !s.isKawa)
     drawMuneSkills(c, s, reduce, artSet.stove);
   if (s.isDj) drawDjSkills(c, s.djSkills, props, reduce);
   const pose =
@@ -1021,7 +1022,8 @@ export function draw(
     }
   } else if (s.barSkills.action && artSet.barArt) {
     drawBarSkill(c, s, artSet.barArt, reduce, en, arcadeFace);
-  } else if (s.isChi) drawChi(c, s, images[images.length-2], artSet.chiTeam, images[2], reduce);
+  } else if (s.isNaoto) drawNaoto(c, s, artSet.hoodie, images[images.length-2], reduce);
+  else if (s.isChi) drawChi(c, s, images[images.length-2], artSet.chiTeam, images[2], reduce);
   else if (s.isRio) drawRio(c, s, images[images.length-2], reduce);
   else if (s.isNana) drawNana(c, s, images[images.length-2], reduce);
   else if (s.isMura) drawMura(c, s, images[images.length-2], artSet.hoodie, reduce, artSet.muraTrip!);

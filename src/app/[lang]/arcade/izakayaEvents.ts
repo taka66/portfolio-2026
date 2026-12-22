@@ -66,7 +66,7 @@ export class IzakayaEvents {
   }
 
   begin(s: Shift) {
-    if (!this.remaining.length) this.remaining = houseEvents.map((_, i) => i);
+    if (!this.remaining.length) this.remaining = houseEvents.map((_, i) => i).filter(i => !s.isNaoto || i !== 4);
     const available = s.heavyweightFighting || s.mura.helper
       ? this.remaining.filter(i => i !== 4) : this.remaining;
     if (!available.length) return;

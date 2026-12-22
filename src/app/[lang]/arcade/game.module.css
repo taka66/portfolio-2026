@@ -1256,6 +1256,7 @@
   50% { background-position: 100% 0; }
 }
 .roster [data-hero="nana"] {--accent:#ff78c3;}
+.roster [data-hero="naoto"] {--accent:#ffbc58;}
 .roster [data-hero="chi"] {--accent:#91dcff;}
 .roster [data-hero="mura"] {--accent:#ff91b0;}
 .roster [data-hero="ping"] {--accent:#b6ed82;}

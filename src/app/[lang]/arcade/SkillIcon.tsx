@@ -1,3 +1,4 @@
+import { rushNaoto } from "./naoto";
 import { driver, putter } from "./kaiGolf";
 import { bandComedy, soloComedy } from "./comedy";
 import { armor, toastMura } from "./kaiPlays";
@@ -26,6 +27,15 @@ import css from "./skillIcon.module.css";
 
 // Sprite cells follow menu IDs, five across and four down.
 export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
+  if (id >= rushNaoto) {
+    const offset = id - rushNaoto;
+    const cell = [5, 15, 9, 0, 6, 3, 9, 11, 13][offset];
+    return <i className={css.icon} aria-hidden="true" style={{
+      backgroundImage: offset < 3 ? "url(/arcade/hoodie.webp)" : "url(/arcade/naoto.webp)",
+      backgroundSize: "400% 400%",
+      backgroundPosition: `${cell % 4 * 100 / 3}% ${Math.floor(cell / 4) * 100 / 3}%`,
+    }} />;
+  }
   if (id === driver || id === putter)
     return <i className={css.icon} aria-hidden="true" style={{
       backgroundImage: "url(/arcade/kai-golf.webp)",

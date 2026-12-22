@@ -10,7 +10,7 @@ export const playableHeroes = heroes.filter(id => !pausedHeroes.has(id));
 
 // Prices are also the historical costs deducted from lifetime tips.
 export const recruitPrices: Partial<Record<Hero, number>> = {
-  ten: 100, fuji: 150, ping: 200, mura: 250, chi: 300,
+  ten: 100, fuji: 150, ping: 200, mura: 250, chi: 300, naoto: 5000,
 };
 const recruits = heroes.filter(id => recruitPrices[id] !== undefined);
 
@@ -124,6 +124,8 @@ export type Ledger = {
   tips: number;
   // Missing only on legacy saves that already unlocked the entire bar roster.
   recruited?: Hero[];
+  // Pre-store players keep their original five free even after buying Naoto.
+  legacyCrew?: boolean;
   owned: number;
   // VIP keeps its original key so existing bottle codes round-trip unchanged.
   vipOff?: boolean;
@@ -152,12 +154,13 @@ export function restore(value: unknown): Ledger {
     best: valid(a.best),
     bestKOs: mergeBestKOs(a.bestKOs),
     tips: valid(a.tips),
+    legacyCrew: cleared && a.legacyCrew === true && Array.isArray(a.recruited) ? true : undefined,
     recruited: cleared && a.recruited === undefined ? undefined :
       recruits.filter(id => cleared && Array.isArray(a.recruited) && a.recruited.includes(id)),
     owned,
     vipOff: a.vipOff === true,
     fittingsOff: valid(a.fittingsOff) & owned & ~equipment.vip,
-    book: valid(a.book) & 0x3fffffff,
+    book: valid(a.book) & 0x7fffffff,
     badges: valid(a.badges) & 31,
     secret: equipped(a.secret, valid(a.badges) & 31),
   };
@@ -193,22 +196,24 @@ export const staffUnlocked = (record: Ledger) =>
   record.unlocked >= venues.indexOf("street") || record.clears > 0;
 export function recruit(a: Ledger, id: Hero): Ledger {
   const price = recruitPrices[id];
-  if (!price || !staffUnlocked(a) || !a.recruited || a.recruited.includes(id) || balance(a) < price)
+  if (!price || !staffUnlocked(a) || ((!a.recruited || a.legacyCrew) && id !== "naoto") || a.recruited?.includes(id) || balance(a) < price)
     return a;
-  return { ...a, recruited: recruits.filter(hero => hero === id || a.recruited?.includes(hero)) };
+  return { ...a, legacyCrew: a.legacyCrew || !a.recruited || undefined, recruited: recruits.filter(hero => hero === id || a.recruited?.includes(hero)) };
 }
 
 // Two tabs can spend the same balance. Keep the already saved purchases if
 // combining both lists would overdraw it. Legacy unlocks never incur a fee.
 export function mergePurchases(saved: Ledger, next: Ledger) {
+  const legacy = !saved.recruited || !next.recruited || saved.legacyCrew || next.legacyCrew;
+  const paid = recruits.filter(id => (!legacy || id === "naoto") &&
+    (saved.recruited?.includes(id) || next.recruited?.includes(id)));
   const combined = {
     owned: saved.owned | next.owned,
-    recruited: saved.recruited && next.recruited
-      ? recruits.filter(id => saved.recruited?.includes(id) || next.recruited?.includes(id))
-      : undefined,
+    recruited: legacy && !paid.length ? undefined : paid,
+    legacyCrew: legacy && paid.length ? true : undefined,
   };
   return balance({ ...next, ...combined }) < 0
-    ? { owned: saved.owned, recruited: saved.recruited } : combined;
+    ? { owned: saved.owned, recruited: saved.recruited, legacyCrew: saved.legacyCrew } : combined;
 }
 export const kaiUnlocked = (record: Ledger) => record.unlocked >= venues.indexOf("club");
 export const tomoUnlocked = (record: Ledger) => record.unlocked >= venues.indexOf("tour");

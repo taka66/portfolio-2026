@@ -33,7 +33,7 @@ it("preserves old recipe flags and discovers advanced pairs in either order", ()
   }
   const g = new Shift();
   g.upgrades.fill(2);
-  expect(restore({ book: g.discoveries }).book).toBe((1 << recipes.length) - 1);
+  expect(restore({ book: g.discoveries }).book).toBe((2 ** recipes.length) - 1);
 });
 it("offers a last ingredient at level nine and respects redraw exclusions", () => {
   const g = new Shift();

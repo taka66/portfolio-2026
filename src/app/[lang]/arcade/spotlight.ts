@@ -134,7 +134,8 @@ export class Spotlight {
       const wasSuper = move.started + 6 === this.until;
       this.until = 0;
       this.rest = t + 2;
-      if (g.isChi) g.night.announce(g, ["……記憶がない。","I remember nothing."]);
+      if (g.isNaoto) g.night.announce(g, ["……もう一杯。","One more…"]);
+      else if (g.isChi) g.night.announce(g, ["……記憶がない。","I remember nothing."]);
       else if (g.isRio) g.night.announce(g, ["……床、揺れてない？", "Is the floor moving?"]);
       else if (g.isNana) g.night.announce(g, ["次の曲、何にする？", "What’s next?"]);
       else if (g.isMura) g.night.announce(g, ["もう終わりなん？", "We’re done already?"]);
@@ -179,7 +180,8 @@ export class Spotlight {
     if (move.live(t)) move.tick(g, spotlightSource);
     else if (this.active && t >= this.next) {
       this.next = t + (hero === 2 ? 0.625 : 1);
-      if (g.isChi) g.chi.beat(g, spotlightSource);
+      if (g.isNaoto) g.naoto.beat(g, spotlightSource);
+      else if (g.isChi) g.chi.beat(g, spotlightSource);
       else if (g.isRio) g.rio.beat(g, spotlightSource);
       else if (g.isNana) g.nana.beat(g, spotlightSource);
       else if (g.isMura) g.mura.toast(g, spotlightSource);
@@ -309,7 +311,7 @@ export function drawSpotlight(
     text(
       s.active
         ? (ultimate?.name ??
-            (g.isChi ? ["記憶なし！","Blackout!"] : g.isRio ? ["合唱！", "Sing!"] : g.isNana ? ["踊ろう！", "Dance!"] : g.isMura ? ["もう一杯！", "Refill!"] : g.isPing ? ["狩猟解禁", "Open season"] : g.isTomo ? ["弾き語り", "Acoustic solo"] : g.isKai ? ["人形行進","Doll parade"] : g.isFuji
+            (g.isNaoto ? ["暴走！","Rampage!"] : g.isChi ? ["記憶なし！","Blackout!"] : g.isRio ? ["合唱！", "Sing!"] : g.isNana ? ["踊ろう！", "Dance!"] : g.isMura ? ["もう一杯！", "Refill!"] : g.isPing ? ["狩猟解禁", "Open season"] : g.isTomo ? ["弾き語り", "Acoustic solo"] : g.isKai ? ["人形行進","Doll parade"] : g.isFuji
               ? ["絶好調", "On fire"]
               : g.isTen
                 ? ["酒豪覚醒", "Awake!"]
@@ -411,7 +413,7 @@ export function drawSpotlight(
       0,
       (g.isTen
         ? Number(!!ultimate)
-        : g.isChi || g.isRio || g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isAsa || g.isKawa
+        : g.isNaoto || g.isChi || g.isRio || g.isNana || g.isMura || g.isPing || g.isTomo || g.isKai || g.isFuji || g.isAsa || g.isKawa
           ? 1
           : s.cue) * 204,
       612,
@@ -430,7 +432,7 @@ export function drawSpotlight(
   }
   text(
     (ultimate?.name ??
-      (g.isChi && !team ? ["記憶なし","Blackout"] : g.isRio && !team ? ["フロアライブ","Floor show"] : g.isNana && !team ? ["DJ Nana","DJ Nana"] : g.isMura && !team ? ["おかわりや！","Another round!"] : g.isPing && !team ? ["狩猟解禁","Open season"] : g.isTomo && !team ? ["弾き語り","Acoustic solo"] : g.isKai && !team ? ["人形行進", "Doll parade"] : g.isFuji && !team
+      (g.isNaoto && !team ? ["巨漢暴走","Rampage"] : g.isChi && !team ? ["記憶なし","Blackout"] : g.isRio && !team ? ["フロアライブ","Floor show"] : g.isNana && !team ? ["DJ Nana","DJ Nana"] : g.isMura && !team ? ["おかわりや！","Another round!"] : g.isPing && !team ? ["狩猟解禁","Open season"] : g.isTomo && !team ? ["弾き語り","Acoustic solo"] : g.isKai && !team ? ["人形行進", "Doll parade"] : g.isFuji && !team
         ? ["絶好調", "On fire"]
         : g.isTen && !team
           ? ["底なしのTen", "Bottomless Ten"]
@@ -446,7 +448,7 @@ export function drawSpotlight(
   );
   text(
     (ultimate?.line ??
-      (g.isChi && !team ? ["ふざっけんなよ！","Back off!"] : g.isRio && !team ? ["マイク、そっちに向けるよ！","Your turn to sing!"] : g.isNana && !team ? ["みんなの分も私につけて！","Put it all on my tab!"] : g.isMura && !team ? ["誰が帰る言うたん？","Who said we’re leaving?"] : g.isPing && !team ? ["そこ、見えてるよ。","I see you."] : g.isTomo && !team ? ["まず飲もー！","First round!"] : g.isKai && !team ? ["出ておいで。", "Come on out."] : g.isFuji && !team
+      (g.isNaoto && !team ? ["俺がNaotoだ！","I’m Naoto!"] : g.isChi && !team ? ["ふざっけんなよ！","Back off!"] : g.isRio && !team ? ["マイク、そっちに向けるよ！","Your turn to sing!"] : g.isNana && !team ? ["みんなの分も私につけて！","Put it all on my tab!"] : g.isMura && !team ? ["誰が帰る言うたん？","Who said we’re leaving?"] : g.isPing && !team ? ["そこ、見えてるよ。","I see you."] : g.isTomo && !team ? ["まず飲もー！","First round!"] : g.isKai && !team ? ["出ておいで。", "Come on out."] : g.isFuji && !team
         ? ["もう一本！", "One more!"]
         : g.isTen && !team
           ? ["まだ一軒目だよ？", "This is only our first stop!"]

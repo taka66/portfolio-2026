@@ -1,3 +1,4 @@
+import { Naoto, rushNaoto, naotoMenu, naotoPaths } from "./naoto";
 import { KaiGolf, golfMenu, driver, putter } from "./kaiGolf";
 import { Comedy, comedyMenu, bandComedy, coupleComedy, soloComedy } from "./comedy";
 import { armor, homer, toastMura, KaiPlays, kaiPlays } from "./kaiPlays";
@@ -147,11 +148,13 @@ export const barSource = last500Source + 1;
 export const playSource = barSource + barMenu.length;
 export const comedySource = playSource + kaiPlays.length;
 export const golfSource = comedySource + comedyMenu.length;
-export const linkSource = golfSource + golfMenu.length;
+export const naotoSource = golfSource + golfMenu.length;
+export const linkSource = naotoSource + naotoMenu.length;
 export const crew = {
   chi: { hp: 102, speed: 152, power: 15, delay: 0.67 },
   rio: { hp: 100, speed: 163, power: 15, delay: 0.63 },
   nana: { hp: 100, speed: 155, power: 15, delay: 0.65 },
+  naoto: { hp: 155, speed: 116, power: 20, delay: 0.85 },
   mura: { hp: 100, speed: 148, power: 16, delay: 0.68 },
   ping: { hp: 96, speed: 149, power: 16, delay: 0.76 },
   tomo: { hp: 98, speed: 152, power: 15, delay: 0.62 },
@@ -167,6 +170,7 @@ export const crew = {
 // Wardrobe IDs predate the contiguous block of personal skills.
 const isOutfit = (id: number) => id === shirt || id === diva || id === director;
 export function canEquip(hero: keyof typeof crew, i: number) {
+  if (i >= rushNaoto) return hero === "naoto";
   if (isOutfit(i)) return hero === "manager";
   if (i === bandComedy) return hero === "asa" || hero === "kawa";
   if (i === coupleComedy) return hero === "asa";
@@ -198,7 +202,7 @@ export const pathsByHero = {
   manager: munePaths, staff: staffPaths, dj: [], kawa: kawaPaths,
   asa: asaPaths, ten: tenPaths, fuji: fujiPaths, kai: kaiPaths,
   tomo: tomoPaths, ping: pingPaths, mura: muraPaths, nana: nanaPaths,
-  rio: rioPaths, chi: chiPaths,
+  rio: rioPaths, chi: chiPaths, naoto: naotoPaths,
 } as const satisfies Record<keyof typeof crew, readonly unknown[]>;
 
 export const startingSkill = {
@@ -210,6 +214,7 @@ export const startingSkill = {
   fuji: ball,
   kai: squidThrow,
   chi: laugh,
+  naoto: rushNaoto,
   rio: rioRiff,
   nana: danceStep,
   mura: vintageWine,
@@ -348,6 +353,7 @@ export const menu = [
   ...kaiPlays,
   ...comedyMenu,
   ...golfMenu,
+  ...naotoMenu,
 ] as const;
 export function skillTitle(id: number, hero: keyof typeof crew, en: boolean) {
   if (id === round && hero !== "manager")
@@ -464,6 +470,7 @@ export const caps = [
   ...kaiPlays.map(() => 5),
   ...comedyMenu.map(() => 5),
   ...golfMenu.map(() => 5),
+  ...naotoMenu.map(() => 5),
 ];
 export const duration = 600;
 export const bottleEvolution = {
@@ -479,7 +486,7 @@ export const recipes = [
 ];
 export const combos = [
   ...recipes,
-  // Keep these outside the original 30-bit discovery ledger.
+  // These extra combos have no discovery bits.
   {
     base: pourOver, partner: tea, level: 2,
     name: ["珈琲と台湾茶", "Coffee and tea"] as const,
@@ -670,6 +677,8 @@ export class Shift {
   readonly playSource = playSource;
   tomoPlayer = new TomoPlayer();
   chi = new Chi();
+  naoto = new Naoto();
+  get isNaoto() { return this.id === "naoto"; }
   get isChi() { return this.id === "chi"; }
   rio = new Rio();
   get isRio() { return this.hero === crew.rio; }
@@ -718,7 +727,7 @@ export class Shift {
       (this.mode !== "win" && this.mode !== "lost")
     )
       return next;
-    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo || this.isPing || this.isMura || this.isNana || this.isRio || this.isChi) return next;
+    if (this.isKawa || this.isAsa || this.isTen || this.isFuji || this.isKai || this.isTomo || this.isPing || this.isMura || this.isNana || this.isRio || this.isChi || this.isNaoto) return next;
     const hero = this.isStaff ? "staff" : this.isDj ? "dj" : "manager";
     for (const id of goalIds)
       if (goals[id][0] === hero) next[id] += this.earned[id];
@@ -794,6 +803,7 @@ export class Shift {
     if (b.age >= 0.8) this.cap = undefined;
   }
   private basicAttack(): NonNullable<Bottle["basic"]> {
+    if (this.isNaoto) return "mug";
     if (this.isChi) return "voice";
     if (this.isRio) return "rioPick";
     if (this.isNana) return "vinyl";
@@ -951,12 +961,15 @@ export class Shift {
   }
   private get regularRotation() {
     // Keep side modes on their original rosters.
-    return this.hasTables || this.izakaya || (this.floor.club && !this.floor.tour)
-      ? extraSkins.size : 2;
+    return (this.hasTables || this.izakaya || (this.floor.club && !this.floor.tour)
+      ? extraSkins.size : 2) - Number(this.isNaoto);
   }
   private get regularRole() {
     // Kai's first visitor remains the guitarist. Each role appears once per cycle.
-    const slot = (this.regularIndex + (this.izakaya ? 1 : 0)) % this.regularRotation;
+    // The hoodie regular occupies slot zero in both lineups.
+    const slot = this.isNaoto
+      ? 1 + (this.regularIndex % this.regularRotation)
+      : (this.regularIndex + (this.izakaya ? 1 : 0)) % this.regularRotation;
     // Keep the bar lineup independent of save indices. The knitter precedes the drummer.
     const barOrder = [0, 1, 10, 3, 11, 5, 6, 7, 8, 9, 2, 4, 13, 12];
     return firstExtra + (this.hasTables ? barOrder[slot] ?? slot : slot);
@@ -1074,6 +1087,7 @@ export class Shift {
     return (
       this.hero.power *
       (this.time < this.kaiPlays.boostedUntil ? 1.25 : 1) *
+      (this.isNaoto && this.time < this.naoto.boostUntil ? 1.35 : 1) *
       (this.isChi ? this.chi.power(this) : 1) *
       (this.isPing && this.time < this.ping.sorrowUntil ? 1.5 : 1) *
       this.setlog.multiplier(this.time) *
@@ -1681,7 +1695,7 @@ export class Shift {
       this.kawa.path ??
       this.asa.path ??
       this.ten.path ??
-      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path ?? this.ping.path ?? this.mura.path ?? this.nana.path ?? this.rio.path ?? this.chi.path;
+      this.tomoPlayer.path ?? this.kaiPlayer.path ?? this.fuji.path ?? this.ping.path ?? this.mura.path ?? this.nana.path ?? this.rio.path ?? this.chi.path ?? this.naoto.path;
     if (path && this.level % 3 === 0) {
       const skill =
         path.skills.find(
@@ -1695,6 +1709,10 @@ export class Shift {
         featured[this.level] = [skill, ingredient].filter(
           (id): id is NonNullable<typeof id> => id !== undefined,
         );
+    }
+    if (this.isNaoto) {
+      const offset = [2,3,4,6,7,8,9,10].indexOf(this.level);
+      if (offset >= 0) featured[this.level] = [rushNaoto + offset + 1, ...(featured[this.level] ?? [])];
     }
     if (this.isChi && chiFeatured[this.level - 2] !== undefined)
       featured[this.level] = [chiFeatured[this.level - 2], ...(featured[this.level] ?? [])];
@@ -1815,6 +1833,7 @@ export class Shift {
       else if (this.isAsa) this.asa.path = asaPaths.find((p) => p.id === i);
       else if (this.isStaff)
         this.staff.path = staffPaths.find((p) => p.id === i);
+      else if (this.isNaoto) this.naoto.path = naotoPaths.find(p => p.id === i);
       else if (this.isChi) this.chi.path = chiPaths.find(p => p.id === i);
       else if (this.isRio) this.rio.path = rioPaths.find((p) => p.id === i);
       else if (this.isNana) this.nana.path = nanaPaths.find((p) => p.id === i);
@@ -2009,7 +2028,7 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    const dash = this.mura.flight ? this.mura.flightStep(this, clockStep) : this.isFuji ? this.fuji.wanderStep(this) : this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
+    const dash = this.isNaoto && !locked ? this.naoto.step(this, clockStep) : this.mura.flight ? this.mura.flightStep(this, clockStep) : this.isFuji ? this.fuji.wanderStep(this) : this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
     const pull = locked ? this.tomo?.pull(this,dt) : undefined;
     const dx = pull ? pull.x : dash ? dash.x : (x * forward - y * side) * speed;
     const dy = pull ? pull.y : dash ? dash.y : (y * forward + x * side) * speed;
@@ -2288,7 +2307,7 @@ export class Shift {
     }
     if (
       this.cool <= 0 &&
-      !this.ping.held && !skipping &&
+      !this.naoto.sleeping && !this.ping.held && !skipping &&
       !this.fuji.wandering && this.time >= this.fuji.taxiUntil &&
       !this.mura.flight && this.time >= this.mura.lostUntil &&
       ((this.isPing && this.ping.lock(this)) || this.guests.some((g) => g.hp > 0 && dist(g, p) < 220))
@@ -2393,7 +2412,8 @@ export class Shift {
     this.followUp();
     this.spinCap(dt);
     this.tomoDuel?.tick(this);
-    if (this.isChi) this.chi.tick(this, chiSource);
+    if (this.isNaoto) this.naoto.tick(this, naotoSource);
+    else if (this.isChi) this.chi.tick(this, chiSource);
     else if (this.isRio) this.rio.tick(this, rioSource);
     else if (this.isNana) this.nana.tick(this, nanaSource);
     else if (this.isMura) this.mura.tick(this, dt, muraSource);
@@ -2753,7 +2773,7 @@ export class Shift {
       this.level++;
       this.need += this.level >= 10 ? 15 : 8;
       if (
-        (this.isChi || this.isRio || this.isNana || this.isMura || this.isPing || this.isTomo || this.isKai || this.isFuji ||
+        (this.isNaoto || this.isChi || this.isRio || this.isNana || this.isMura || this.isPing || this.isTomo || this.isKai || this.isFuji ||
           this.isTen ||
           this.isStaff ||
           this.isAsa ||
@@ -2763,6 +2783,7 @@ export class Shift {
         !this.mune.path &&
         !this.kawa.path &&
         this.level === 5 &&
+        !this.naoto.path &&
         !this.chi.path &&
         !this.rio.path &&
         !this.nana.path &&

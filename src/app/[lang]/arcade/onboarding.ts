@@ -22,7 +22,7 @@ export function unlockStage(id: Hero) {
 }
 export function available(id: Hero, r: Ledger) {
   if (!playableHeroes.includes(id)) return false;
-  if (recruitPrices[id]) return staffUnlocked(r) && (!r.recruited || r.recruited.includes(id));
+  if (recruitPrices[id]) return staffUnlocked(r) && (!!r.recruited?.includes(id) || (id !== "naoto" && (!r.recruited || !!r.legacyCrew)));
   switch (id) {
     case "manager":
       return true;

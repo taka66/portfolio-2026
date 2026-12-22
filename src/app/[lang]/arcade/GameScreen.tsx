@@ -18,6 +18,7 @@ import { barMenu } from "./barSkills";
 import { last500Card } from "./tomoDuel";
 import { tomoMenu } from "./tomoPlayer";
 import { comedyMenu } from "./comedy";
+import { naotoMenu } from "./naoto";
 import { golfMenu } from "./kaiGolf";
 import { kaiPlays } from "./kaiPlays";
 import { kaiMenu } from "./kaiPlayer";
@@ -26,7 +27,7 @@ import { companions, plush, tenMenu, petToast, toastDuration } from "./ten";
 import { karaokeStart } from "./karaoke";
 import { StageSelect } from "./StageSelect";
 import { personalLimit, sharedLimit, countSlots, slotRows, mealId } from "./slots";
-import { caps, combos, linkSource, golfSource, comedySource, playSource, barSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
+import { caps, combos, linkSource, naotoSource, golfSource, comedySource, playSource, barSource, last500Source, chiSource, catSource, rivalrySource, pinSource, rioSource, nanaSource, muraSource, pingSource, setlogSource, fireSource, tomoSource, kaiSource, fujiSource, tenSource, asaSource, kawaSource } from "./game";
 import {
   goals,
   goalIds,
@@ -226,6 +227,7 @@ function bossPreview() {
   return ["owner", "holdout", "kai", "queen", "tomo"].includes(preview() ?? "");
 }
 const losses = {
+  naoto: [100, "……写真判定で頼む。", "Can we check the photo finish?"],
   chi: [100, "……昨日、私なにした？", "What did I do last night?"],
   rio: [100, "まだ、一杯目……", "That was my first drink…"],
   nana: [100, "……お弁当、詰めたっけ？", "Did I pack lunch…?"],
@@ -406,6 +408,7 @@ function summary(g: Shift) {
     rioPath: g.rio.path,
     nanaPath: g.nana.path,
     chiPath: g.chi.path,
+    naotoPath: g.naoto.path,
     muraPath: g.mura.path,
     pingPath: g.ping.path,
     fujiPath: g.fuji.path,
@@ -439,11 +442,12 @@ for (const [start, cards] of [
   [pingSource,pingMenu], [muraSource,muraMenu], [nanaSource,nanaMenu],
   [rioSource,rioMenu], [pinSource,pinMenu], [rivalrySource,[rivalryCard]],
   [catSource,[catCard]], [chiSource,[...chiMenu,...drunkMoves]],
-  [last500Source, [last500Card]], [barSource, barMenu], [playSource, kaiPlays], [comedySource, comedyMenu], [golfSource, golfMenu],
+  [last500Source, [last500Card]], [barSource, barMenu], [playSource, kaiPlays], [comedySource, comedyMenu], [golfSource, golfMenu], [naotoSource, naotoMenu],
 ] as const) {
   cards.forEach((card,i)=>skillLabels.set(start+i,[card[0],card[1]]));
 }
 const basics: Record<string,readonly [string,string]> = {
+  Naoto: ["ビールジョッキ","Beer mug"],
   Chi: [chiMenu[0][0],chiMenu[0][1]], Rio: [rioMenu[0][0],rioMenu[0][1]],
   Nana: [nanaMenu[0][0],nanaMenu[0][1]], Mura: [muraMenu[0][0],muraMenu[0][1]],
   Ping: [pingMenu[0][0],pingMenu[0][1]], Tomo: [tomoMenu[0][0],tomoMenu[0][1]],
@@ -537,6 +541,7 @@ export default function Game({ en }: { en: boolean }) {
   const [selectedHero, setHero] = useState<Hero>("manager");
   const hero = playableHeroes.includes(selectedHero) ? selectedHero : "manager";
   const traitDescription = (name: string) =>
+    name === "Naoto" ? t("高体力の巨漢。突進と地面叩きをLv.2にすると十番勝負が解禁。","A sturdy brawler. Raise Charge and Ground pound to Lv.2 for Ten seismic slams.") :
     name === "Chi"
       ? t("酔い度50％で記憶が飛び、攻撃力＋30％と酔った時の5技が解禁。高笑いとしょっ！をLv.2にすると10連撃。","At 50% spirit, black out for +30% power and five extra moves. Big laugh and Sho! Lv.2 unlock a ten-hit combo.")
       : name === "Rio"
@@ -663,6 +668,7 @@ export default function Game({ en }: { en: boolean }) {
       book: persisted.book | a.book,
       owned: a.owned,
       recruited: a.recruited,
+      legacyCrew: a.legacyCrew,
       vipOff: a.vipOff,
       fittingsOff: a.fittingsOff,
     };
@@ -809,7 +815,7 @@ export default function Game({ en }: { en: boolean }) {
       shift.isKawa ||
       shift.isAsa ||
       shift.isTen ||
-      shift.isChi || shift.isRio || shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
+      shift.isNaoto || shift.isChi || shift.isRio || shift.isNana || shift.isMura || shift.isPing || shift.isTomo || shift.isKai || shift.isFuji
         ? 0
         : demo()
           ? 15
@@ -1466,6 +1472,7 @@ export default function Game({ en }: { en: boolean }) {
       game.current?.isRio,
       rioLook === "cap",
       game.current?.isChi,
+      game.current?.isNaoto,
       setProgress, loading.signal,
     )
       .then((images) => {
@@ -2581,6 +2588,7 @@ export default function Game({ en }: { en: boolean }) {
                 </section>}
                 {s.rioPath && <p>{s.rioPath.name[+en]}　{s.rioPath.effect[+en]}</p>}
                 {s.nanaPath && <p>{s.nanaPath.name[+en]}　{s.nanaPath.effect[+en]}</p>}
+                {s.naotoPath && <p>{s.naotoPath.name[+en]}　{s.naotoPath.effect[+en]}</p>}
                 {s.chiPath && <p>{s.chiPath.name[+en]}　{s.chiPath.effect[+en]}</p>}
                 {s.muraPath && <p>{s.muraPath.name[+en]}　{s.muraPath.effect[+en]}</p>}
                 {s.pingPath && <p>{s.pingPath.name[+en]}　{s.pingPath.effect[+en]}</p>}
@@ -2795,6 +2803,7 @@ export default function Game({ en }: { en: boolean }) {
                                           "一杯ごとに攻撃力＋25%。Tenはふらつかない",
                                           "Gain 25% power per drink without staggering",
                                         )
+                                      : s.who === "Naoto" && id === 0 ? t("一度に投げるジョッキが1つ増える","Throw one more mug")
                                       : s.who === "Chi" && id === 0 ? t("一度に飛ばす笑い声が1つ増える","Fire one more voice shot") : s.who === "Rio" && id === 0 ? t("一度に投げるピックが1枚増える","Throw an extra pick") : s.who === "Nana" && id === 0 ? t("一度に投げるレコードが1つ増える","Throw an extra record") : s.who === "Mura" && id === 0 ? t("一度に投げるワイングラスが1つ増える","Throw an extra wine glass") : s.who === "Ping" && id === 0 ? t("散弾をもう1発同時に撃つ","Fire one more spread") : s.who === "Kai" && id === 0 ? t("一度に投げるイカが1杯増える","Throw one more squid") : s.who === "Fuji" && id === 0
                                         ? t(
                                             "直球のバスケボールが1つ増える",
@@ -3084,7 +3093,7 @@ export default function Game({ en }: { en: boolean }) {
                               className={css.dawn}
                               style={{
                                 backgroundImage:
-                                  s.who === "Chi" ? "url(/arcade/chi-scenes.webp)" : s.who === "Rio" ? "url(/arcade/rio-scenes.webp)" : s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
+                                  s.who === "Naoto" ? "url(/arcade/naoto-scenes.webp)" : s.who === "Chi" ? "url(/arcade/chi-scenes.webp)" : s.who === "Rio" ? "url(/arcade/rio-scenes.webp)" : s.who === "Nana" ? "url(/arcade/nana-scenes.webp)" : s.who === "Mura" ? "url(/arcade/mura-scenes.webp)" : s.who === "Ping" ? "url(/arcade/ping-scenes.webp)" : s.who === "Tomo" ? "url(/arcade/tomo-scenes.webp)" : s.who === "Kai" ? "url(/arcade/kai-scenes.webp)" : s.who === "Fuji"
                                     ? "url(/arcade/fuji-scenes.webp)"
                                     : s.who === "Ten"
                                       ? "url(/arcade/ten-scenes.webp)"
@@ -3318,8 +3327,8 @@ export default function Game({ en }: { en: boolean }) {
                           newStage === venues.indexOf("street") && (
                             <strong>
                               {t(
-                                `${firstCrew.join("、")}が参戦！ ストアでTIPSを使うと、さらに5人を仲間にできます`,
-                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Recruit five more with TIPS in the store.`,
+                                `${firstCrew.join("、")}が参戦！ ストアでTIPSを使うと、さらに6人を仲間にできます`,
+                                `${firstCrew.slice(0, -1).join(", ")} and ${firstCrew.at(-1)} unlocked! Recruit six more with TIPS in the store.`,
                               )}
                             </strong>
                           )}
@@ -3337,7 +3346,7 @@ export default function Game({ en }: { en: boolean }) {
                             <strong>
                               {t(
                                 "Tai参戦！ 営業開始後に選べます",
-                                "Tai unlocked! Recruit five more with TIPS in the store.",
+                                "Tai unlocked! Recruit six more with TIPS in the store.",
                               )}
                             </strong>
                             </>

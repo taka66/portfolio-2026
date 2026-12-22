@@ -5,6 +5,7 @@ type Theme =
   | "fuji-hiphop"
   | "ten"
   | "mura"
+  | "naoto"
   | "chi"
   | "ping"
   | "asa"

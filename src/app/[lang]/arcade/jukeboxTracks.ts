@@ -232,6 +232,28 @@ export function jukeboxTracks(record: Ledger): Track[] {
       lock: !bar && afterBar,
     },
     {
+      file: "naoto",
+      art: { image: "naoto-scenes", panel: "top" },
+      title: ["One More Beer", "One More Beer"],
+      tag: "NAOTO · 212",
+      lock: !bar && afterBar,
+    },
+    {
+      file: "naoto-super",
+      art: { image: "naoto-scenes", panel: "center" },
+      title: ["俺がNaotoだ", "I’m Naoto"],
+      tag: "NAOTO · SUPER",
+      short: true,
+      lock: !bar && afterBar,
+    },
+    {
+      file: "naoto-melody",
+      art: { image: "naoto-scenes", panel: "bottom" },
+      title: ["Melody", "Melody"],
+      tag: "NAOTO · 197",
+      lock: !bar && afterBar,
+    },
+    {
       file: "fever",
       art: { image: "team-acts", panel: "bottom", rows: 4 },
       title: ["フィーバー", "Fever"],
