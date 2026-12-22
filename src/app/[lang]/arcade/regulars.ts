@@ -30,6 +30,8 @@ type Action =
   | "point"
   | "pounce"
   | "fetch"
+  | "knit"
+  | "frogLeap"
   | "drums"
   | "chord";
 type Shot = Point & { frame: number; angle: number; age: number; hit: boolean; near?: boolean; grazed?: boolean };
@@ -55,6 +57,10 @@ const flipRadius = 86;
 const flipStart = 0.8;
 const flipHit = flipStart + 0.1;
 const flipEnd = flipStart + 0.4;
+const knitAt = 1.35;
+const frogFlight = 0.76;
+const frogRadius = 56;
+const bunnyAngles = [-0.32, 0.32];
 const drumBeats = [0.85, 1.35, 1.85];
 const drumRadius = [38, 38, 58];
 const chordAt = 0.7;
@@ -62,7 +68,7 @@ const hardWindupScale = 0.7;
 // Infinity denotes a dedicated preparation pose. Mixed poses stop speeding up
 // at the hit, projectile release or start of movement.
 const windupEnd: Partial<Record<Action, number>> = {
-  drums: drumBeats[0], brace: Infinity, windup: Infinity, drink: Infinity, rage: Infinity,
+  knit: knitAt, drums: drumBeats[0], brace: Infinity, windup: Infinity, drink: Infinity, rage: Infinity,
   shriek: Infinity, point: Infinity, sketch: Infinity,
   summon: figureJumpAt, cook: serveAt, shoot: kickAt,
   retort: retortAt, hairFlip: flipHit, chord: chordAt,
@@ -74,6 +80,8 @@ export class Regular {
   age = 0;
   dir = 1;
   dishIndex = 0;
+  yarnIndex = 0;
+  get yarnAngles() { return this.yarnIndex === 1 ? bunnyAngles : [0]; }
   radius(b: Shot) { return isBoomerang(this.type,b) ? 21 : 16; }
   get dish() { return dishes[this.dishIndex]; }
   // Time saved in an attack is spent recovering before the next windup.
@@ -111,6 +119,7 @@ export class Regular {
         b.y = g.y + along * Math.sin(b.angle) + across * Math.cos(b.angle);
       } else {
         const speed = this.type === "daisuke" ? dishes[b.frame - 12].speed :
+          this.type === "knitter" ? (b.frame === 12 ? 305 : 195) :
           this.type === "drummer" ? 255 : this.type === "striker" ? 310 : 175;
         const travel = speed * (s.hard ? Math.min(dt, 2.4 - b.age + dt) : dt);
         b.x += travel * Math.cos(b.angle);
@@ -143,9 +152,10 @@ export class Regular {
     // Advance flight and lifetime together to keep projectile range unchanged.
     const shot = this.shots.length ? this.fly(g, s, s.hard ? dt * 1.25 : dt) : 0;
     if (s.isPing && s.ping.smelling(g, s.time)) return shot;
-    if (g.dazed > 0 && this.action !== "jump" && this.action !== "throw" &&
+    if (g.dazed > 0 && this.action !== "jump" && this.action !== "frogLeap" && this.action !== "throw" &&
         this.action !== "pounce" && this.action !== "fetch" && this.action !== "summon")
       return shot;
+    if (this.action === "frogLeap" && s.hard) dt *= 1.25;
     const movingAttack = this.action === "dash" || this.action === "jump" ||
       this.action === "dance" || this.action === "pounce" ||
       (this.action === "summon" && figureFlight(this.age));
@@ -173,6 +183,14 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "knitter") {
+          if (t >= 1.1 && delta(g, p) <= 300) {
+            this.aim = { ...p };
+            this.angle = Math.atan2(p.y - g.y, p.x - g.x);
+            this.enter("knit");
+          }
+          break;
+        }
         if (this.type === "drummer") {
           if (t >= 1.1 && delta(g, p) <= 300) {
             this.aim = { ...p };
@@ -324,6 +342,30 @@ export class Regular {
         }
         if (t >= kickAt + 0.6) this.enter("walk");
         break;
+      case "knit":
+        if (t >= knitAt) {
+          if (this.yarnIndex === 2) {
+            this.enter("frogLeap");
+          } else {
+            for (const offset of this.yarnAngles)
+              this.launch(12 + this.yarnIndex, this.angle + offset, g);
+            this.enter("throw");
+          }
+          this.yarnIndex = (this.yarnIndex + 1) % 3;
+          s.sound("pop");
+        }
+        break;
+      case "frogLeap":
+        if (t >= frogFlight) {
+          this.enter("walk");
+          s.fx(this.aim, frogRadius, "#9effa8", "✦", 0.32);
+          s.sound("smash");
+          if (delta(this.aim, p) <= frogRadius) {
+            this.impact = { frame: 14, angle: this.angle };
+            return 14;
+          }
+        }
+        break;
       case "drums": {
         const i = drumBeats.findIndex(at => previous < at && t >= at);
         if (i >= 0) {
@@ -345,7 +387,7 @@ export class Regular {
         }
         break;
       case "throw":
-        if (this.type === "leopard" || this.type === "drummer" ? t >= 0.32 : !this.shots.length) {
+        if (this.type === "mohawk" ? !this.shots.length : t >= 0.32) {
           // The boomerang returns earlier, but its normal cycle lasts 1.6s.
           if (s.hard && this.type === "mohawk") this.recovery += Math.min(0.32, Math.max(0, 1.6 - t));
           this.enter("walk");
@@ -364,6 +406,11 @@ export class Regular {
   }
   frame(step: number, reduce: boolean) {
     const t = this.age;
+    if (this.type === "knitter") {
+      if (this.action === "throw") return 11;
+      // Frame 0 faces the viewer. Use the passing step between both strides.
+      if (this.action === "walk") return reduce ? 2 : [2, 1, 2, 3][Math.floor(step) % 4];
+    }
     if (this.type === "drummer") {
       if (this.action === "windup") return t < 0.27 ? 8 : 9;
       if (this.action === "throw") return 10;
@@ -384,6 +431,12 @@ export class Regular {
       return reduce ? 8 : 8 + Math.floor(step);
     }
     switch (this.action) {
+      case "knit":
+        if (t < 0.18) return 4;
+        if (t < 0.9) return reduce ? 5 : 5 + Math.floor((t - 0.18) / 0.12) % 3;
+        return 8 + this.yarnIndex;
+      case "frogLeap":
+        return 11;
       case "drums":
         if (t >= drumBeats[2]) return 6;
         return drumBeats.some(at => t >= at && t < at + 0.22) ? 5 : 4;
@@ -490,7 +543,8 @@ export function drawRegular(
     c.translate(0, -Math.abs(Math.sin(r.age * 15)) * 2);
   if (g.flash > 0) c.filter = "brightness(1.6)";
   sprite(
-    r.frame(g.step, reduce),
+    r.type === "knitter" && r.action === "walk" && (g.dazed > 0 || !g.speed)
+      ? 0 : r.frame(g.step, reduce),
     -size / 2,
     -size * 0.64 - lift - breath,
     size,
@@ -498,6 +552,15 @@ export function drawRegular(
   c.restore();
   if (r.action === "cook" && r.age >= windupAt && r.age < serveAt)
     sprite(12 + r.dishIndex, g.x - 10 * r.dir - 12, g.y - 27, 24);
+  if (r.action === "frogLeap") {
+    const f = r.age / frogFlight;
+    c.save();
+    c.translate(g.x + (r.aim.x - g.x) * f,
+      g.y + (r.aim.y - g.y) * f - (reduce ? 0 : 58 * Math.sin(Math.PI * f)));
+    c.scale(r.dir, 1);
+    sprite(14, -19, -19, 38);
+    c.restore();
+  }
   if (r.action === "summon") drawFigure(c, g, r, reduce, sprite);
   r.dog?.draw(c, r, g.step, reduce, sprite);
   if (r.action === "sleep") {
@@ -512,7 +575,11 @@ export function drawRegular(
     c.shadowColor = isBoomerang(r.type, b) ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
     const width = r.type === "drummer" ? 29 : r.type === "daisuke" ? dishes[b.frame - 12].size : r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
-    if (r.type === "rio") {
+    if (r.type === "knitter") {
+      if (b.frame === 13 && !reduce) c.translate(0, -10 * Math.abs(Math.sin(b.age * 10)));
+      c.scale(Math.cos(b.angle) < 0 ? -1 : 1, 1);
+      sprite(b.frame, -16, -16, 32);
+    } else if (r.type === "rio") {
       c.fillStyle = "#fff484";
       c.font = "bold 26px sans-serif";
       c.textAlign = "center";
@@ -526,6 +593,7 @@ export function drawRegular(
 export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, reduce: boolean) {
   c.save();
   if (
+    (r.action === "knit" && r.yarnIndex !== 2) ||
     (r.action === "cook" && r.age < serveAt) ||
     (r.action === "shoot" && r.age < kickAt) ||
     r.action === "shriek" ||
@@ -540,7 +608,10 @@ export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, red
     c.setLineDash([6, 5]);
     c.strokeStyle = "#ff4764";
     c.lineWidth = 2;
-    for (const a of r.action === "cook" ? r.dish.angles : r.action === "chord" ? [-0.28, 0, 0.28] : [0]) {
+    const angles = r.action === "knit" ? r.yarnAngles
+      : r.action === "cook" ? r.dish.angles
+      : r.action === "chord" ? [-0.28, 0, 0.28] : [0];
+    for (const a of angles) {
       c.beginPath();
       c.moveTo(0, 0);
       const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
@@ -553,6 +624,21 @@ export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, red
       c.stroke();
     }
     c.restore();
+  }
+  if ((r.action === "knit" && r.yarnIndex === 2) || r.action === "frogLeap") {
+    c.beginPath();
+    c.arc(r.aim.x, r.aim.y, frogRadius, 0, Math.PI * 2);
+    c.fillStyle = "#ff384735";
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = "#ff4764";
+    c.stroke();
+    if (r.action === "frogLeap" && !reduce) {
+      c.beginPath();
+      c.arc(r.aim.x, r.aim.y, frogRadius * (1 - r.age / frogFlight), 0, Math.PI * 2);
+      c.strokeStyle = "#dcff80";
+      c.stroke();
+    }
   }
   if (r.action === "drums") {
     const i = drumBeats.findIndex(at => r.age < at);

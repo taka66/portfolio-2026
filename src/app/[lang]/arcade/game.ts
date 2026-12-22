@@ -957,8 +957,8 @@ export class Shift {
   private get regularRole() {
     // Kai's first visitor remains the guitarist. Each role appears once per cycle.
     const slot = (this.regularIndex + (this.izakaya ? 1 : 0)) % this.regularRotation;
-    // Swap two early bar slots without changing existing save indices.
-    const barOrder = [0, 1, 10, 3, 11, 5, 6, 7, 8, 9, 2, 4];
+    // Keep the bar lineup independent of save indices. The knitter precedes the drummer.
+    const barOrder = [0, 1, 10, 3, 11, 5, 6, 7, 8, 9, 2, 4, 13, 12];
     return firstExtra + (this.hasTables ? barOrder[slot] ?? slot : slot);
   }
   private greetingFor(type?: RegularType) {

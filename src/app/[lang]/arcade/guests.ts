@@ -218,8 +218,16 @@ export const profiles = [
       "Keep moving for three beats. The crash hits a wider area! Sidestep the line when he raises the wine bottle.",
     ],
   },
+  {
+    name: ["あみぐるみ作家", "Yarn artist"], skin: 31,
+    quote: ["次はどの子を編もうかな？", "Who should I knit next?"],
+    tip: [
+      "ネコは一直線に突進。ウサギは左右に跳ねるので中央へ。カエルが跳んだら着地点から離れよう。",
+      "Sidestep the cat, slip between the two bunnies and leave the frog’s landing circle.",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana" | "drummer";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana" | "drummer" | "knitter";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -234,6 +242,7 @@ export const extraSkins = new Map<number, RegularType>([
   [28, "rio"],
   [29, "nana"],
   [30, "drummer"],
+  [31, "knitter"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -243,7 +252,8 @@ export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
   if (sheet) {
     const phase = Math.floor(step) % 4;
-    const frame = sheet === "drummer" ? [0, 4, 5, 6][phase] :
+    const frame = sheet === "knitter" ? [5, 8, 9, 10][phase] :
+      sheet === "drummer" ? [0, 4, 5, 6][phase] :
       sheet === "daisuke" ? [4, 8, 10, 11][phase] :
       sheet === "heckler" ? [6, 7, 9, 10][phase] :
       sheet === "striker" ? 4 + phase :

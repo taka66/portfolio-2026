@@ -26,6 +26,8 @@ export function guestCause(g: Guest, special: boolean): Cause {
   if (!name) return causes.contact;
   const type = g.special?.type;
   const move: Pair = !special ? (g.special?.action === "dash" ? ["突進","Charge"] : ["接触","Contact"])
+    : type === "knitter" ? (g.special?.impact?.frame === 14 ? ["カエルの着地", "Frog landing"]
+      : g.special?.impact?.frame === 13 ? ["跳ねるウサギ", "Bunny hop"] : ["ネコの突進", "Cat charge"])
     : type === "drummer" ? (g.special?.impact ? ["ワイン投げ", "Wine toss"] : ["ドラム連打", "Drum fill"])
     : type === "daisuke" ? dishes[(g.special?.impact?.frame ?? 12) - 12]
     : type === "rio" ? ["音符","Notes"] : type === "striker" ? ["シュート","Shot"]

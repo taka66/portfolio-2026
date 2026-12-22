@@ -156,7 +156,7 @@ type Action = {
   beat: number;
 };
 const older = new Set([10, 13, 15, 18, 19, 20, 23, 25, 26]);
-const women = new Set([7, 12, 14, 22]);
+const women = new Set([7, 12, 14, 22, 31]);
 const amber = "#ffc95c",
   green = "#b6ed82";
 export class Ping {

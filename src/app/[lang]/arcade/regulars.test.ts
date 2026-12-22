@@ -413,3 +413,53 @@ it.each([false, true])("locks the wine throw before release and allows a sideste
   for (let i = 0; i < 50; i++) expect(r.tick(s, g, 1 / 60)).toBe(0);
   expect(r.shots[0].x).toBeGreaterThan(s.p.x);
 });
+
+it.each([false, true])("knits a charging cat, two bunnies and a jumping frog in order (hard=%s)", hard => {
+  const { s, g, r } = encounter("knitter");
+  s.hard = hard;
+  const delay = 1.35 * (hard ? 0.7 : 1);
+  for (const i of [0, 1, 2]) {
+    for (let n = 0; n < 150 && r.action === "walk"; n++) r.tick(s, g, 1/60);
+    expect(r.action).toBe("knit");
+    r.tick(s, g, delay - 0.01);
+    expect(r.frame(0, false)).toBe(8 + i);
+    expect(r.shots).toHaveLength(0);
+    r.tick(s, g, 0.02);
+    expect(r.frame(0, false)).toBe(11);
+    if (i === 2) {
+      expect(r.action).toBe("frogLeap");
+      const flight = 0.76 / (hard ? 1.25 : 1);
+      expect(r.tick(s, g, flight - 0.01)).toBe(0);
+      expect(r.tick(s, g, 0.02)).toBe(14);
+      expect(r.impact?.frame).toBe(14);
+    } else {
+      expect(r.shots.map(b => b.frame)).toEqual(i ? [13, 13] : [12]);
+      let damage = 0;
+      for (let frame = 0; frame < 60; frame++) damage += r.tick(s, g, 1/60);
+      expect(damage).toBe(i ? 0 : 9);
+    }
+  }
+  expect(r.yarnIndex).toBe(0);
+});
+
+it("locks the knitted frog's landing point when knitting begins", () => {
+  const { s, g, r } = encounter("knitter");
+  r.yarnIndex = 2;
+  r.tick(s, g, 1.2);
+  const aim = { ...s.p };
+  s.p.y += 80;
+  r.tick(s, g, 1.36);
+  expect(r.aim).toEqual(aim);
+  expect(r.tick(s, g, 0.8)).toBe(0);
+  expect(r.action).toBe("walk");
+});
+
+it("keeps the knitter in profile throughout each stride and turns forward to knit", () => {
+  const { r } = encounter("knitter");
+  expect([0, 1, 2, 3, 0].map(step => r.frame(step, false))).toEqual([2, 1, 2, 3, 2]);
+  expect(r.frame(0, true)).toBe(2);
+  r.enter("knit");
+  expect(r.frame(1, false)).toBe(4);
+  r.enter("throw");
+  expect(r.frame(1, false)).toBe(11);
+});

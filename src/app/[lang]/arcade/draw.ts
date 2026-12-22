@@ -101,7 +101,7 @@ export async function art(
 ) {
   loadSigns();
   const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero);
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
       "hoodie",
@@ -117,6 +117,7 @@ export async function art(
       "rio",
       "nana",
       "drummer",
+      "knitter",
       "dj-floor",
       "backbar",
       "final-chord",
@@ -206,7 +207,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-6) : [];
-  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -650,12 +651,13 @@ export function draw(
     }
     const { frame, steps, sheet } = guestFrame(id, step);
     if (sheet) {
+      const img = artSet[sheet], cell = img.width / 4;
       c.drawImage(
-        artSet[sheet],
-        (frame % 4) * 96,
-        Math.floor(frame / 4) * 96,
-        96,
-        96,
+        img,
+        (frame % 4) * cell,
+        Math.floor(frame / 4) * cell,
+        cell,
+        cell,
         -size / 2,
         -size * 0.64,
         size,
@@ -689,8 +691,10 @@ export function draw(
       c.rotate(t * 12);
       c.translate(-f.x, -f.y);
       const sheet = extraSkins.get(f.skin);
-      if (sheet) c.drawImage(artSet[sheet], 0, 0, 96, 96, f.x - 30, f.y - 38, 60, 60);
-      else if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
+      if (sheet) {
+        const img = artSet[sheet], cell = img.width / 4;
+        c.drawImage(img, 0, 0, cell, cell, f.x - 30, f.y - 38, 60, 60);
+      } else if(f.patron!==undefined) drawPatron(c,bossSheet,f.patron,0,f.x,f.y,1,50);
       else person(f.skin, f.x, f.y, 1, 50, 0, false);
       c.restore();
     }
