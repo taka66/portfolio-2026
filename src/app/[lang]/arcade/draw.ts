@@ -190,11 +190,13 @@ export async function art(
       ...(bossArt === "kai" ? ["izakaya-events"] : []),
       ...(bossArt === "tomo" ? ["karaoke-party", "karaoke-events", "karaoke-guests"] : []),
       ...(fuji ? ["fuji-camp"] : []),
+      ...(muraHero ? ["mura-trip"] : []),
       ...(comic ? ["comedy"] : []),
     ], progress, signal,
   );
   // Keep the established relative indexes for every hero and boss sheet.
   const comedy = comic ? images.pop() : undefined;
+  const muraTrip = muraHero ? images.pop() : undefined;
   const fujiCamp = fuji ? images.pop() : undefined;
   const izakayaEvents = bossArt === "kai" ? images.pop() : undefined;
   const karaokeGuests = bossArt === "tomo" ? images.pop() : undefined;
@@ -209,7 +211,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-6) : [];
-  return { fujiCamp, comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { muraTrip, fujiCamp, comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -1022,7 +1024,7 @@ export function draw(
   } else if (s.isChi) drawChi(c, s, images[images.length-2], artSet.chiTeam, images[2], reduce);
   else if (s.isRio) drawRio(c, s, images[images.length-2], reduce);
   else if (s.isNana) drawNana(c, s, images[images.length-2], reduce);
-  else if (s.isMura) drawMura(c, s, images[images.length-2], artSet.hoodie, reduce);
+  else if (s.isMura) drawMura(c, s, images[images.length-2], artSet.hoodie, reduce, artSet.muraTrip!);
   else if (s.isPing) drawPing(c, s, images[images.length-2], images[images.length-3], artSet.pingTeam, reduce);
   else if (s.isTomo) s.tomoPlayer.draw(c, s, images[images.length-2], artSet.tomoNight!, reduce);
   else if (s.isKai) drawKaiPlayer(c,s,images[images.length-2],reduce,artSet.kaiPlays!,artSet.kaiGolf!);

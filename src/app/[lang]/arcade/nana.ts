@@ -1,6 +1,6 @@
 import type { Point, Shift, Guest } from "./game";
-import { kickOff, dawn } from "./mura";
-export const danceStep = kickOff + 1,
+import { nightcap, dawn } from "./mura";
+export const danceStep = nightcap + 1,
   mixDeck = danceStep + 1,
   onMe = danceStep + 2,
   smokeBreak = danceStep + 3,

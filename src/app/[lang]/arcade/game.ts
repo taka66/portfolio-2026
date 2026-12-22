@@ -6,7 +6,7 @@ import { personalSkill, baseSkill, rankHp, rankPower } from "./growth";
 import { cleanTier, luckyLifetime, luckyLimit, luckyTier, newBonuses, prices, speedTier, vipPrice } from "@/lib/arcadeBonus";
 import { Rio, rioMenu, rioPaths, rioRiff, leadVoice, oddMeter, feedback, singBack, waterBreak } from "./rio";
 import { Nana, nanaMenu, nanaPaths, danceStep, mixDeck, onMe, smokeBreak, bento, familyMeal, breakfast } from "./nana";
-import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake } from "./mura";
+import { Mura, muraMenu, muraPaths, vintageWine, cardamom, bigFriend, kickOff, bilingual, bottomlessSake, businessTrip, pralines, mealPrep, nightcap, nightPercent } from "./mura";
 import { Chi, chiMenu, chiPaths, chiFeatured, laugh, karaoke as forcedSong, drunkMoves } from "./chi";
 import { houseCat, catCard } from "./pingCat";
 import { rivalryCard, rivalry } from "./rivalry";
@@ -1082,6 +1082,7 @@ export class Shift {
       (this.isKawa && this.time < this.kawa.reconciliation.boostedUntil ? 1.3 : 1) *
       (this.river && this.time < this.river.fedUntil ? 1.2 : 1) *
       (this.time < this.counter.boostedUntil ? 1.2 : 1) *
+      (this.time < this.mura.boostedUntil ? 1 + nightPercent(this.upgrades[nightcap]) / 100 : 1) *
       (this.time < this.fuji.eelUntil ? 1 + eelPercent(this.upgrades[unaju]) / 100 : 1) *
       (this.time < this.fuji.happyUntil ? 1.3 : 1) *
       (this.time < this.staff.rageUntil ? 1.5 : 1) *
@@ -1589,8 +1590,8 @@ export class Shift {
       featured[this.level] = [[leadVoice,oddMeter,singBack,feedback,feedback,waterBreak,rioRiff,leadVoice][this.level-2], this.level % 4];
     if (this.isNana && this.level >= 2 && this.level <= 9)
       featured[this.level] = [[mixDeck,onMe,bento,smokeBreak,familyMeal,smokeBreak,breakfast,danceStep][this.level-2], this.level % 4];
-    if (this.isMura && this.level >= 2 && this.level <= 8)
-      featured[this.level] = [[bilingual,bottomlessSake,cardamom,bigFriend,kickOff,vintageWine,bigFriend][this.level-2], this.level % 4];
+    if (this.isMura && this.level >= 2 && this.level <= 12)
+      featured[this.level] = [[bilingual,bottomlessSake,cardamom,bigFriend,kickOff,vintageWine,bigFriend,businessTrip,pralines,mealPrep,nightcap][this.level-2], this.level % 4];
     if (this.isPing && this.level === 19) featured[19] = [houseCat, 3];
     if (this.isPing && this.level === 18) featured[18] = [rivalry, 2];
     if (this.isPing && this.level >= 14 && this.level < 14 + pinMenu.length)
@@ -2008,7 +2009,7 @@ export class Shift {
       Math.sin(this.time * 4.3);
     const forward = Math.cos(sway),
       side = Math.sin(sway);
-    const dash = this.isFuji ? this.fuji.wanderStep(this) : this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
+    const dash = this.mura.flight ? this.mura.flightStep(this, clockStep) : this.isFuji ? this.fuji.wanderStep(this) : this.isTomo ? this.tomoPlayer.wallStep(this) : this.isAsa && !locked ? this.asa.smashStep(this.time) : undefined;
     const pull = locked ? this.tomo?.pull(this,dt) : undefined;
     const dx = pull ? pull.x : dash ? dash.x : (x * forward - y * side) * speed;
     const dy = pull ? pull.y : dash ? dash.y : (y * forward + x * side) * speed;
@@ -2020,6 +2021,7 @@ export class Shift {
     this.moving = !!dash || !!(x || y);
     if (this.moving) this.stride += dt * 13;
     if (dash && this.isAsa) this.face = this.asa.face;
+    else if (this.mura.flight) this.mura.flyThrough(this, oldX, oldY);
     else if (x && !this.fuji.wandering) this.face = Math.sign(x);
     if (
       carLevel &&
@@ -2288,7 +2290,7 @@ export class Shift {
       this.cool <= 0 &&
       !this.ping.held && !skipping &&
       !this.fuji.wandering && this.time >= this.fuji.taxiUntil &&
-      this.time >= this.mura.lostUntil &&
+      !this.mura.flight && this.time >= this.mura.lostUntil &&
       ((this.isPing && this.ping.lock(this)) || this.guests.some((g) => g.hp > 0 && dist(g, p) < 220))
     ) {
       const targets = this.guests

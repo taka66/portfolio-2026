@@ -6,6 +6,10 @@ import {
   bilingual,
   bigFriend,
   kickOff,
+  pralines,
+  mealPrep,
+  fallTime,
+  flightTime,
 } from "./mura";
 
 export function drawGlass(c: CanvasRenderingContext2D, wine: boolean) {
@@ -34,6 +38,7 @@ export function drawMura(
   sheet: HTMLImageElement,
   hoodie: HTMLImageElement,
   reduce: boolean,
+  trip: HTMLImageElement,
 ) {
   const { mura: m, p, time: t } = s;
   const sprite = (
@@ -61,6 +66,19 @@ export function drawMura(
     );
     c.restore();
   };
+  for (const drop of m.chocolates) {
+    const q = 1 - (drop.land - t) / fallTime;
+    if (q < 0 || q >= 1) continue;
+    c.save();
+    c.fillStyle = "#38102e70";
+    c.beginPath();
+    c.ellipse(drop.x, drop.y + 6, 5 + 8 * q, 4, 0, 0, Math.PI * 2);
+    c.fill();
+    c.translate(drop.x, drop.y - (reduce ? 64 : 156) * (1 - q * q));
+    if (!reduce) c.rotate((q - 1) * (drop.frame === 6 ? 2 : -2));
+    sprite(trip, drop.frame, 0, 0, 1, 31);
+    c.restore();
+  }
   const h = m.helper;
   if (h) {
     const flying = t < h.dash;
@@ -85,7 +103,62 @@ export function drawMura(
     c.lineTo(h.x, h.y - lift - 42);
     c.fill();
   }
+  if (m.packed) sprite(trip, 11, p.x + 23, p.y - 27, 1, 20);
+  if (m.flight) {
+    const q = (t - m.flight.start) / flightTime;
+    const face = m.flight.dx < 0 ? -1 : 1;
+    if (q < 0) sprite(trip, 0, p.x, p.y - 10, face, 72);
+    else {
+      if (!reduce) {
+        c.fillStyle = "#c3faffbb";
+        for (let i = 1; i <= 6; i++) {
+          const d = i * 10 + ((t * 180) % 10);
+          c.fillRect(
+            p.x - m.flight.dx * d,
+            p.y - 12 - m.flight.dy * d,
+            7 - i,
+            7 - i,
+          );
+        }
+      }
+      c.save();
+      c.translate(p.x, p.y - 9);
+      c.rotate(Math.atan2(m.flight.dy * face, Math.abs(m.flight.dx)));
+      sprite(trip, q < 0.25 ? 1 : q < 0.77 ? 2 : 3, 0, 0, face, 96);
+      c.restore();
+    }
+    return;
+  }
+  if (m.service) {
+    const a = m.service,
+      elapsed = t - a.start;
+    if (a.skill === mealPrep) {
+      sprite(
+        trip,
+        a.eating ? 10 : elapsed < 0.44 ? 8 : 9,
+        p.x,
+        p.y - 10,
+        a.face,
+        72,
+      );
+    } else {
+      sprite(
+        trip,
+        elapsed < 0.57 ? 14 : 15,
+        p.x + a.face * 52,
+        p.y - 11,
+        -a.face,
+        72,
+      );
+      sprite(trip, a.served ? 13 : 12, p.x, p.y - 10, a.face, 72);
+    }
+    return;
+  }
   const age = t - m.started;
+  if (age < 0.72 && m.action === pralines) {
+    sprite(trip, age < 0.28 ? 4 : 5, p.x, p.y - 10, s.face, 72);
+    return;
+  }
   let frame =
     s.moving && !reduce
       ? Math.floor(s.stride * 0.65) % 4
@@ -123,7 +196,7 @@ export function drawMura(
   }
   const lost = t < m.lostUntil;
   if (lost && age > 0.55) frame = 13;
-  if (m.morning && !reduce) {
+  if ((m.morning || t < m.boostedUntil) && !reduce) {
     c.fillStyle = "#ffbc52";
     for (let i = 0; i < 6; i++)
       c.fillRect(

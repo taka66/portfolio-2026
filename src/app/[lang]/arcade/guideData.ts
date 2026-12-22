@@ -5,7 +5,7 @@ import { armor, toastMura, playDelay } from "./kaiPlays";
 import { growth, personalSkill } from "./growth";
 import { riff, stir, vintage, mv, chai, levitate } from "./mune";
 import { rotation, rifle } from "./ping";
-import { vintageWine, bottomlessSake } from "./mura";
+import { vintageWine, bottomlessSake, businessTrip, pralines, mealPrep, nightcap, flightPower, chocolateCount, mealPercent, nightPercent } from "./mura";
 import { barDelay, squat, coverMegu } from "./barSkills";
 import { last500, jackpotRadius } from "./tomoDuel";
 import { cooldown, laugh } from "./chi";
@@ -101,6 +101,14 @@ export function skillGrowth(id: number, from: number, to: number, en: boolean) {
       return display("散弾数", "Pellets", personalSkill.pellets);
     case levitate:
       return display("一撃の倍率", "Hit", personalSkill.levitate, "×");
+    case businessTrip:
+      return display("飛行中の威力", "Flight damage", flightPower, "×");
+    case pralines:
+      return display("チョコの数", "Chocolates", chocolateCount);
+    case mealPrep:
+      return display("最大HPの回復率", "Max HP restored", mealPercent, "%");
+    case nightcap:
+      return display("攻撃力アップ", "Power boost", nightPercent, "%");
     case vintageWine:
       return display("威力倍率", "Power", personalSkill.wine, "×");
     case bottomlessSake:

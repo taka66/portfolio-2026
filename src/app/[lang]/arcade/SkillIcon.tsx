@@ -4,7 +4,7 @@ import { armor, toastMura } from "./kaiPlays";
 import { squat, coverMune, coverMegu } from "./barSkills";
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
-import { vintageWine, kickOff } from "./mura";
+import { vintageWine, businessTrip, nightcap } from "./mura";
 import { laugh, stumbler, chiIcon } from "./chi";
 import { houseCat } from "./pingCat";
 import { rivalry } from "./rivalry";
@@ -109,10 +109,10 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
     }}/>;
   }
-  if (id >= vintageWine && id <= kickOff) {
-    const frame = [5, 7, 10, 12, 11, 14][id - vintageWine];
+  if (id >= vintageWine && id <= nightcap) {
+    const frame = [5, 7, 10, 12, 11, 14, 1, 6, 11, 13][id - vintageWine];
     return <i className={css.icon} aria-hidden="true" style={{
-      backgroundImage: "url(/arcade/mura.webp)",
+      backgroundImage: id >= businessTrip ? "url(/arcade/mura-trip.webp)" : "url(/arcade/mura.webp)",
       backgroundSize: "400% auto",
       backgroundPosition: (frame%4)*100/3+"% "+ Math.floor(frame/4)*100/3+"%",
     }}/>;

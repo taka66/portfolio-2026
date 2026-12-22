@@ -1,3 +1,4 @@
+import { clamp } from "./field";
 import { personalSkill } from "./growth";
 import type { Guest, Point, Shift } from "./game";
 import { wedding } from "./pingIds";
@@ -7,7 +8,21 @@ export const vintageWine = wedding + 1,
   cardamom = vintageWine + 2,
   bilingual = vintageWine + 3,
   bigFriend = vintageWine + 4,
-  kickOff = vintageWine + 5;
+  kickOff = vintageWine + 5,
+  businessTrip = vintageWine + 6,
+  pralines = vintageWine + 7,
+  mealPrep = vintageWine + 8,
+  nightcap = vintageWine + 9;
+
+export const midnight = (4 * 60) / 0.9;
+export const flightPower = (level: number) => 2.5 + level;
+export const chocolateCount = (level: number) => 3 + level;
+export const mealPercent = (level: number) => 20 + level * 5;
+export const nightPercent = (level: number) => 20 + level * 10;
+export const fallTime = 0.55;
+export const takeoff = 0.22,
+  flightTime = 0.58;
+
 export const muraMenu = [
   [
     "ワインは水です",
@@ -45,6 +60,30 @@ export const muraMenu = [
     "巨漢の男を蹴り出して貫通攻撃。呼び出し中なら威力アップ",
     "Kick the big guy through a crowd. Stronger while summoned.",
   ],
+  [
+    "飛行機出張",
+    "Business trip",
+    "急な出張で離陸！ 近くの敵に向かって高速で飛び、進路上の敵を貫く。飛行中は無敵",
+    "Fly through the nearest guest and everyone in your path. Invincible in flight.",
+  ],
+  [
+    "ベルギーチョコ",
+    "Belgian chocolates",
+    "ベルギー直輸入のチョコが敵の頭上から降り注ぎ、着地した周囲にもダメージ",
+    "Rain imported Belgian pralines on guests. Each landing deals splash damage.",
+  ],
+  [
+    "お弁当作り置き",
+    "Meal prep",
+    "お弁当を1食ストック。HP40％以下で食べて回復し、30秒後にまた作る",
+    "Pack one lunch. Eat at 40% HP or less to heal, then repack after 30 seconds.",
+  ],
+  [
+    "深夜に覚醒",
+    "Midnight second wind",
+    "午前0時から30秒ごとにMuneにもう一杯おねだり。飲むと12秒間攻撃力アップ",
+    "After midnight, ask Mune for a drink every 30s. Gain power for 12s per round.",
+  ],
 ] as const;
 export const muraPaths = [
   {
@@ -76,6 +115,8 @@ export const muraPaths = [
   },
 ] as const;
 export const dawn = (8 * 60) / 0.9; // Shift starts at 20:00, runs 0.9 in-game minutes per second.
+// Meal prep and midnight service run independently of the combat rotation.
+const delays = [3.6, 5, 8, 6, 17, 7, 13, 8];
 const red = "#ff87ad",
   gold = "#ffd074",
   mint = "#62ffda";
@@ -112,6 +153,139 @@ export class Mura {
   started = -Infinity;
   morning = false;
   private next = 1;
+  packed = false;
+  boostedUntil = 0;
+  private prepAt = 0;
+  private orderAt = midnight;
+  service?: {
+    skill: number;
+    start: number;
+    face: number;
+    eating: boolean;
+    served: boolean;
+  };
+  flight?: {
+    start: number;
+    dx: number;
+    dy: number;
+    hit: Set<Guest>;
+    source: number;
+  };
+  chocolates: (Point & { land: number; frame: number; source: number })[] = [];
+
+  flightStep(s: Shift, dt: number) {
+    const f = this.flight;
+    if (!f) return;
+    const elapsed = s.time - f.start;
+    const step =
+      540 *
+      (clamp(elapsed, 0, flightTime) - clamp(elapsed - dt, 0, flightTime));
+    if (elapsed >= 0) s.hurt = Math.max(s.hurt, 0.22);
+    return { x: f.dx * step, y: f.dy * step };
+  }
+
+  // Use the actual path after wall and furniture collisions.
+  flyThrough(s: Shift, x: number, y: number) {
+    const f = this.flight;
+    if (!f || s.time < f.start) return;
+    const dx = s.p.x - x,
+      dy = s.p.y - y;
+    for (const g of s.guests) {
+      if (g.hp <= 0 || f.hit.has(g)) continue;
+      const q = clamp(
+        ((g.x - x) * dx + (g.y - y) * dy) / (dx * dx + dy * dy || 1),
+        0,
+        1,
+      );
+      if (Math.hypot(g.x - x - q * dx, g.y - y - q * dy) > 27 + g.r) continue;
+      f.hit.add(g);
+      s.damage(g, s.power * flightPower(s.upgrades[businessTrip]), f.source);
+      s.fx(g, 26, mint, "", 0.22);
+    }
+    if (s.time >= f.start + flightTime) this.flight = undefined;
+  }
+
+  private rain(s: Shift, source: number, level: number) {
+    const distance = (a: Point) => Math.hypot(a.x - s.p.x, a.y - s.p.y);
+    const targets = s.guests
+      .filter((g) => g.hp > 0)
+      .sort((a, b) => distance(a) - distance(b));
+    const count = chocolateCount(level);
+    for (let i = 0; i < count; i++) {
+      const g = targets[i % targets.length];
+      const offset = i < targets.length ? 0 : 24;
+      this.chocolates.push({
+        x: g.x + offset * Math.cos(i * 2.4),
+        y: g.y + offset * Math.sin(i * 2.4),
+        land: s.time + 0.28 + fallTime + i * 0.1,
+        frame: 6 + (i % 2),
+        source,
+      });
+    }
+    s.sound("bell");
+  }
+
+  private serve(s: Shift, base: number) {
+    const t = s.time,
+      u = s.upgrades;
+    const a = this.service;
+    if (a) {
+      const age = t - a.start;
+      if (a.skill === nightcap && !a.served && age >= 0.95) {
+        this.drink(s);
+        a.served = true;
+        this.boostedUntil = t + 12;
+        s.fx(s.p, 60, gold, "POWER +" + nightPercent(u[nightcap]) + "%", 0.9);
+      }
+      if (age < (a.skill === nightcap ? 1.55 : 0.88)) return true;
+      if (a.skill === mealPrep && !a.eating) this.packed = true;
+      this.service = undefined;
+    }
+    if (t < this.lostUntil) return false;
+    const eating = this.packed && s.hp > 0 && s.hp <= s.maxHp * 0.4;
+    if (
+      !eating &&
+      (s.spotlight.active || this.refills || t - this.started < 0.72)
+    )
+      return false;
+    if (eating || (u[mealPrep] && !this.packed && t >= this.prepAt)) {
+      this.service = {
+        skill: mealPrep,
+        start: t,
+        face: s.face,
+        eating,
+        served: false,
+      };
+      if (eating) {
+        this.packed = false;
+        this.prepAt = t + 30;
+        const before = s.hp;
+        s.hp = Math.min(
+          s.maxHp,
+          before + Math.ceil((s.maxHp * mealPercent(u[mealPrep])) / 100),
+        );
+        s.fx(s.p, 46, mint, "+" + (s.hp - before) + " HP", 0.8);
+        s.sound("glass");
+      } else s.cast(base + mealPrep - vintageWine);
+      return true;
+    }
+    if (u[nightcap] && t >= this.orderAt) {
+      this.service = {
+        skill: nightcap,
+        start: t,
+        face: s.face,
+        eating: false,
+        served: false,
+      };
+      this.orderAt = t + 30;
+      s.cast(base + nightcap - vintageWine);
+      s.night.announce(s, ["もういっぱいいいですか？", "One more, Mune?"]);
+      s.sound("bell");
+      return true;
+    }
+    return false;
+  }
+
   private cursor = 0;
   private ready = new Map<number, number>();
   private refills = 0;
@@ -258,13 +432,23 @@ export class Mura {
     if (!this.morning && t >= dawn) {
       this.morning = true;
       this.next = t;
-      this.ready.clear();
+      for (let skill = vintageWine; skill < businessTrip; skill++)
+        this.ready.delete(skill);
       s.night.announce(s, [
         "朝4時！ ここからが本番や！",
         "4 AM! Now we’re talking!",
       ]);
     }
     this.moveFriend(s, dt, base);
+    if (this.chocolates.length) {
+      this.chocolates = this.chocolates.filter((drop) => {
+        if (t < drop.land) return true;
+        s.floor.burst(s, drop, 48, 1.1, "", "#ff9e76", drop.source);
+        s.sound("pop");
+        return false;
+      });
+    }
+    if (this.flight || this.serve(s, base)) return;
     if (t < this.lostUntil || s.spotlight.superMove.live(t)) return;
     if (this.refills) {
       if (t >= this.refillAt) this.refill(s, base + cardamom - vintageWine);
@@ -274,21 +458,25 @@ export class Mura {
     const g = nearest(s, s.p);
     if (!g) return;
     const pace = this.morning ? 0.5 : 1;
-    for (let i = 0; i < muraMenu.length; i++) {
+    for (let i = 0; i < delays.length; i++) {
       const index = this.cursor;
-      this.cursor = (index + 1) % muraMenu.length;
+      this.cursor = (index + 1) % delays.length;
       const skill = vintageWine + index,
         level = s.upgrades[skill],
         source = base + index;
       if (!level || t < (this.ready.get(skill) ?? 0)) continue;
       if (
-        skill >= bigFriend &&
+        (skill === bigFriend || skill === kickOff) &&
         (s.heavyweightFighting || s.spotlight.izakaya.helper)
       )
         continue;
+      if (skill >= businessTrip && s.spotlight.active) continue;
       this.next = t + 1.5 * pace;
       s.cast(source);
-      this.ready.set(skill, t + [3.6, 5, 8, 6, 17, 7][index] * pace);
+      this.ready.set(
+        skill,
+        t + delays[index] * (skill >= businessTrip ? 1 : pace),
+      );
       const range = this.path?.id === bottomlessSake ? 1.35 : 1;
       this.pose(s, skill);
       if (skill === vintageWine) {
@@ -335,7 +523,19 @@ export class Mura {
           source,
         );
         s.sound("bass");
-      } else this.call(s, skill, level, g);
+      } else if (skill === businessTrip) {
+        const angle = Math.atan2(g.y - s.p.y, g.x - s.p.x);
+        this.flight = {
+          start: t + takeoff,
+          dx: Math.cos(angle),
+          dy: Math.sin(angle),
+          source,
+          hit: new Set(),
+        };
+        s.face = g.x < s.p.x ? -1 : 1;
+        s.sound("zing");
+      } else if (skill === pralines) this.rain(s, source, level);
+      else this.call(s, skill, level, g);
       break;
     }
   }
