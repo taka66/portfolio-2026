@@ -101,7 +101,7 @@ export async function art(
 ) {
   loadSigns();
   const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero);
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
       "hoodie",
@@ -116,6 +116,7 @@ export async function art(
       "daisuke",
       "rio",
       "nana",
+      "drummer",
       "dj-floor",
       "backbar",
       "final-chord",
@@ -178,7 +179,7 @@ export async function art(
 
       ...(tomoHero ? ["tomo-night", "tomo-room"] : []),
       "throws",
-      ...(chiHero ? ["chi-base", "chi-extra", "mura", "ping-rivalry"] : []),
+      ...(chiHero ? ["chi-base", "chi-extra", "mura", "ping-rivalry", "chi-boxer", "chi-stumbler"] : []),
       ...(pingHero ? ["ping-team", "select-asa", "select-kawa", "ping-drums", "asa", "kawa-vocal", muneArt("mune-skills", muneLook), "ping-ending", "ping-home", "ping-pins", "ping-sewing-pins", "ping-rivalry", "kawa", "ping-cat", "mura", "chi"] : []),
       ...(asa || kawa ? ["setlog"] : []),
       ...(kawa ? ["kawa-asa"] : []),
@@ -204,8 +205,8 @@ export async function art(
   const setlog = asa || kawa ? images.pop() : undefined;
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
-  const chiTeam = chiHero ? images.splice(-4) : [];
-  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  const chiTeam = chiHero ? images.splice(-6) : [];
+  return { comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
@@ -651,8 +652,8 @@ export function draw(
     if (sheet) {
       c.drawImage(
         artSet[sheet],
-        frame * 96,
-        0,
+        (frame % 4) * 96,
+        Math.floor(frame / 4) * 96,
         96,
         96,
         -size / 2,

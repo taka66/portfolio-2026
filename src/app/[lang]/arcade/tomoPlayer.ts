@@ -8,14 +8,13 @@ import { drawTomoProp } from "./tomoPixels";
 export const quickSake = dollCase + 1;
 export const guitar = quickSake + 1;
 export const striker = quickSake + 2;
-export const sakeTalk = quickSake + 3;
-export const bikeRush = quickSake + 4;
-export const rethink = quickSake + 5;
-export const host = quickSake + 6;
-export const wheel = quickSake + 7;
-export const climb = quickSake + 8;
-export const retort = quickSake + 9;
-export const room = quickSake + 10;
+export const bikeRush = quickSake + 3;
+export const rethink = quickSake + 4;
+export const host = quickSake + 5;
+export const wheel = quickSake + 6;
+export const climb = quickSake + 7;
+export const retort = quickSake + 8;
+export const room = quickSake + 9;
 export const tomoMenu = [
   [
     "まず飲もー！",
@@ -34,12 +33,6 @@ export const tomoMenu = [
     "I’d have scored that!",
     "遠くの客にシュート。着弾時に周囲にもダメージ",
     "Kick a ball at a distant guest for splash damage.",
-  ],
-  [
-    "日本酒の蘊蓄",
-    "Sake lecture",
-    "近くの客を足止め。ボスには追加ダメージ",
-    "Stun nearby guests. Deal extra damage to bosses.",
   ],
   [
     "泥酔・自転車にしがみつく",
@@ -98,16 +91,6 @@ export const tomoPaths = [
     name: ["ストライカー", "Striker"],
     effect: ["シュートの間隔を30%短縮", "Shoot 30% sooner"],
     skills: [striker, quickSake],
-  },
-  {
-    key: "sake",
-    id: sakeTalk,
-    name: ["利き酒師", "Sake expert"],
-    effect: [
-      "蘊蓄が3人以上かボスに届くとHP＋4",
-      "Heal 4 HP for lecturing 3 guests or a boss",
-    ],
-    skills: [sakeTalk, guitar],
   },
 ] as const;
 
@@ -250,7 +233,7 @@ export class TomoPlayer {
       else wall.y = edge === p.y ? 15 : H - 15;
       this.jump = { start: { ...p }, wall, end: { x: target.x, y: target.y } };
       this.diveFace = Math.sign(target.x - wall.x) || g.face;
-      g.cast(source + 8);
+      g.cast(source + climb - quickSake);
       this.climbAt = t;
       g.hurt = Math.max(g.hurt, 1.35);
       g.sound("throw");
@@ -259,7 +242,7 @@ export class TomoPlayer {
       dist <= 44 + target.r &&
       t - this.slapAt >= 2.8 - 0.4 * u[retort]
     ) {
-      g.cast(source + 9);
+      g.cast(source + retort - quickSake);
       this.slapAt = t;
       this.slapFace = target.x < p.x ? -1 : 1;
       if (target.kind !== 4) target.dazed = Math.max(target.dazed, 0.55);
@@ -267,7 +250,7 @@ export class TomoPlayer {
       g.sound("slapEnd");
       g.night.announce(g, ["なにを四天王！？", "What the Four?!"]);
     } else if (u[host] && dist <= 145 && t - this.hostAt >= 11 - u[host]) {
-      g.cast(source + 6);
+      g.cast(source + host - quickSake);
       this.hostAt = t;
       this.popped = false;
       g.sound("bell");
@@ -276,7 +259,7 @@ export class TomoPlayer {
       t - this.wheelAt >= 10 - u[wheel] &&
       t >= g.spotlight.rest
     ) {
-      g.cast(source + 7);
+      g.cast(source + wheel - quickSake);
       this.wheelAt = t;
       this.served = false;
       g.sound("throw");
@@ -295,9 +278,7 @@ export class TomoPlayer {
   path?: (typeof tomoPaths)[number];
   private nextChord = 0;
   private nextKick = 0;
-  private nextTalk = 0;
   private strum = -Infinity;
-  private lecture = -Infinity;
   private ball?: { from: Point; to: Point; start: number };
   private radius = 0;
 
@@ -320,13 +301,13 @@ export class TomoPlayer {
       !g.hurt &&
       !g.spotlight.active &&
       !this.ball &&
-      t - Math.max(this.strum, this.lecture) >= 0.65 &&
+      t - this.strum >= 0.65 &&
       g.guests.some(
         (a) => a.hp > 0 && Math.hypot(a.x - g.p.x, a.y - g.p.y) < 120,
       )
     ) {
       this.bikeStart = t;
-      g.cast(g.tomoSource + 4);
+      g.cast(g.tomoSource + bikeRush - quickSake);
       this.nextBike = t + 15 - level;
       this.struck.clear();
       this.crashed = false;
@@ -392,20 +373,19 @@ export class TomoPlayer {
             continue;
           this.struck.add(a);
           if (a.kind !== 4) a.dazed = Math.max(a.dazed, 0.5);
-          g.damage(a, g.power * (2 + u[bikeRush]), source + 4);
+          g.damage(a, g.power * (2 + u[bikeRush]), source + bikeRush - quickSake);
         }
       } else {
         this.crashed = true;
         this.struck.clear();
         g.sound("smash");
-        g.floor.burst(g, g.p, 85, 2 + u[bikeRush], "!!", "#86ffee", source + 4);
+        g.floor.burst(g, g.p, 85, 2 + u[bikeRush], "!!", "#86ffee", source + bikeRush - quickSake);
       }
     }
     const ready = age >= 1.6 && t >= this.thoughtEnd && !g.spotlight.active &&
-      !this.ball && t - Math.max(this.strum, this.lecture) >= 0.65;
+      !this.ball && t - this.strum >= 0.65;
     g.barSkills.tick(g, ready && !this.busy(t) && t - this.lostAt >= 2.65);
     if (g.barSkills.action || this.special(g, source, ready)) return;
-    const near: Guest[] = [];
     let far: Guest | undefined,
       distance = 0,
       nearest = Infinity;
@@ -413,7 +393,6 @@ export class TomoPlayer {
       if (guest.hp <= 0) continue;
       const d = Math.hypot(guest.x - g.p.x, guest.y - g.p.y);
       nearest = Math.min(nearest, d);
-      if (d <= 155) near.push(guest);
       if (d <= 340 && d > distance) {
         distance = d;
         far = guest;
@@ -429,19 +408,6 @@ export class TomoPlayer {
       g.cast(source + 2);
       this.ball = { from: { ...g.p }, to: { x: far.x, y: far.y }, start: t };
       g.sound("throw");
-    } else if (u[sakeTalk] && near.length && t >= this.nextTalk) {
-      g.cast(source + 3);
-      this.nextTalk = t + 6 - 0.5 * u[sakeTalk];
-      this.lecture = t;
-      const boss = near.some((a) => a.kind === 4);
-      g.fx(g.p, 155, "#83ebff", "…", 0.55);
-      for (const a of near) {
-        if (a.kind !== 4)
-          a.dazed = Math.max(a.dazed, 0.65 + 0.25 * u[sakeTalk]);
-        g.damage(a, g.power * (a.kind === 4 ? 3 : 1) * u[sakeTalk], source + 3);
-      }
-      if (this.path?.key === "sake" && (boss || near.length >= 3))
-        g.hp = Math.min(g.maxHp, g.hp + 4);
     }
   }
 
@@ -453,8 +419,7 @@ export class TomoPlayer {
     reduce: boolean,
   ) {
     const t = g.time,
-      chord = t - this.strum,
-      talk = t - this.lecture;
+      chord = t - this.strum;
     const kick = this.ball ? t - this.ball.start : 0;
     const bike = t - this.bikeStart,
       riding = bike < 1.6;
@@ -481,15 +446,13 @@ export class TomoPlayer {
                   : 7
               : chord < 0.65
                 ? 72 + (reduce ? 1 : Math.floor(chord * 8) % 4)
-                : talk < 0.65
-                  ? 16 + Math.floor(talk * 6)
-                  : g.throwing > 0
-                    ? g.throwing > 0.08
-                      ? 78
-                      : 79
-                    : g.moving && !reduce
-                      ? 54 + (Math.floor(Math.abs(g.stride) * 4) % 8)
-                      : 76;
+                : g.throwing > 0
+                  ? g.throwing > 0.08
+                    ? 78
+                    : 79
+                  : g.moving && !reduce
+                    ? 54 + (Math.floor(Math.abs(g.stride) * 4) % 8)
+                    : 76;
     c.save();
     c.translate(Math.round(g.p.x), Math.round(g.p.y));
     if (this.jump)
@@ -565,6 +528,6 @@ export class TomoPlayer {
           g.p.x + Math.cos((i * Math.PI) / 5) * r,
           g.p.y + Math.sin((i * Math.PI) / 5) * r,
         );
-    } else if (talk < 0.65) drawTomoProp(c, "talk", g.p.x + 18, g.p.y - 48);
+    }
   }
 }

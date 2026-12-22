@@ -610,6 +610,8 @@ export type Sound =
   | "oldies"
   | "strum"
   | "slap"
+  | "drumTom"
+  | "drumCrash"
   | "slapEnd"
   | "mvLead"
   | "mvRhythm"
@@ -1597,7 +1599,7 @@ export class Shift {
     if (this.isPing && this.level >= 2 && this.level <= 11)
       featured[this.level] = [rifle + (this.level - 1) % pingMenu.length, this.level % 4];
     if (this.isTomo && this.level >= 2 && this.level <= 6)
-      featured[this.level] = [quickSake + ((this.level - 1) % tomoMenu.length), this.level % 4];
+      featured[this.level] = [quickSake + ((this.level - 1) % (bikeRush - quickSake)), this.level % 4];
     // Lv.5 and 6 are reserved for choosing and reinforcing a path.
     if (this.isTomo && this.level === 7) featured[7] = [bikeRush, 3];
     if (this.isTomo && this.level === 8) featured[8] = [rethink, 0];
@@ -1858,7 +1860,7 @@ export class Shift {
   }
   // Knockouts and recovery animations both interrupt the current frame.
   takeHit(amount: number, immunity: number, shake: number, cause: Cause = causes.contact, origin?: Point, angle = hitAngle(this.p,origin)) {
-    if (this.isTomo && this.tomoPlayer.guard(this)) { this.cast(tomoSource + 5); this.report.blocks++; return false; }
+    if (this.isTomo && this.tomoPlayer.guard(this)) { this.cast(tomoSource + rethink - quickSake); this.report.blocks++; return false; }
     this.cleanChain = 0;
     this.floor.chain = 0;
     const loss = Math.min(this.hp, this.hard ? Math.ceil(amount * (1.8 + 0.45 * this.hardProgress)) : amount);

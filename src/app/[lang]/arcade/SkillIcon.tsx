@@ -5,14 +5,14 @@ import { squat, coverMune, coverMegu } from "./barSkills";
 import { rioRiff, waterBreak } from "./rio";
 import { danceStep, breakfast } from "./nana";
 import { vintageWine, kickOff } from "./mura";
-import { laugh, romance, chiIcon } from "./chi";
+import { laugh, stumbler, chiIcon } from "./chi";
 import { houseCat } from "./pingCat";
 import { rivalry } from "./rivalry";
 import { scatter, pinfall } from "./pingPins";
 import { rifle, wedding, couple, dishShelf, pourOver } from "./ping";
 import { setlog } from "./setlog";
 import { last500 } from "./tomoDuel";
-import { quickSake, sakeTalk, bikeRush, rethink, host, room } from "./tomoPlayer";
+import { quickSake, striker, bikeRush, rethink, host, room } from "./tomoPlayer";
 import { squidThrow, dollCase } from "./kaiPlayer";
 import { ball, fujiMenu } from "./fuji";
 import { smoke, colors } from "./kitchenArt";
@@ -61,7 +61,7 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       backgroundSize: "800% 600%",
       backgroundPosition: "28.57143% 40%",
     }} />;
-  if (id >= laugh && id <= romance) {
+  if (id >= laugh && id <= stumbler) {
     const { sheet, columns, index } = chiIcon(id);
     const step = 100 / (columns - 1);
     return <i className={css.icon} aria-hidden="true" style={{
@@ -159,7 +159,7 @@ export function SkillIcon({ id, level = 1 }: { id: number; level?: number }) {
       backgroundPosition: ((frame % 8) * 100 / 7) + "% " + ((3 + Math.floor(frame / 8)) * 100 / 12) + "%",
     }} />;
   }
-  if (id >= quickSake && id <= sakeTalk)
+  if (id >= quickSake && id <= striker)
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/tomo-skills.webp)", backgroundSize:"400% 100%", backgroundPosition: ((id-quickSake)*100/3)+"% 0"}} />;
   if (id >= squidThrow && id <= dollCase)
     return <i className={css.icon} aria-hidden="true" style={{backgroundImage:"url(/arcade/kai-skills.webp)", backgroundSize:"400% 100%",backgroundPosition: ((id-squidThrow)*100/3)+"% 0"}} />;

@@ -210,8 +210,16 @@ export const profiles = [
     quote: ["Tai、もう一杯！", "Another round, Tai!"],
     tip: ["店内ではTaiと5杯飲んでから、ほかのステージではすぐに踊り出す。最後の一歩は大きく離れよう。", "At the bar she drinks five rounds with Tai first. Elsewhere she attacks right away. Keep clear of her final step."],
   },
+  {
+    name: ["ワイン好きのドラマー", "Wine-loving drummer"], skin: 30,
+    quote: ["一杯いく？ その前にワン、ツー！", "A glass? First, one, two!"],
+    tip: [
+      "ドラムは足元を狙う3連打。最後のシンバルは広範囲！ ボトルを振りかぶったら予告線の横へ。",
+      "Keep moving for three beats. The crash hits a wider area! Sidestep the line when he raises the wine bottle.",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana" | "drummer";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -225,6 +233,7 @@ export const extraSkins = new Map<number, RegularType>([
   [27, "daisuke"],
   [28, "rio"],
   [29, "nana"],
+  [30, "drummer"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -234,7 +243,8 @@ export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
   if (sheet) {
     const phase = Math.floor(step) % 4;
-    const frame = sheet === "daisuke" ? [4, 8, 10, 11][phase] :
+    const frame = sheet === "drummer" ? [0, 4, 5, 6][phase] :
+      sheet === "daisuke" ? [4, 8, 10, 11][phase] :
       sheet === "heckler" ? [6, 7, 9, 10][phase] :
       sheet === "striker" ? 4 + phase :
       sheet === "longhair" ? [0, 4, 5, 6][phase] :

@@ -61,7 +61,7 @@ it("matches every profile to its live sprite and keeps each pose in the sheet", 
     if (p.skin >= 18) {
       g.guests = [];
       // Test each saved profile independently of the order of the bar rotation.
-      Object.assign(g, { regularIndex: [0,1,10,3,11,5,6,7,8,9,2,4].indexOf(p.skin-18) });
+      Object.assign(g, { regularIndex: [0,1,10,3,11,5,6,7,8,9,2,4,12].indexOf(p.skin-18) });
       g.night.nextWave = Infinity;
       g.time = 35;
       g.spawn = 0;

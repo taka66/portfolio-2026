@@ -2,16 +2,16 @@ import { expect, it } from "vitest";
 import { Shift, barSource, caps, menu, tomoSource } from "./game";
 import { barMenu, coverMegu, coverMune, kiss, outburst, squat } from "./barSkills";
 import { skillGuide } from "./guideData";
-import { chiIcon, laugh } from "./chi";
+import { chiIcon, chiMenu, laugh } from "./chi";
 
-it("maps all ten Chi icons, including the two-column base poses", () => {
-  expect(Array.from({length:10}, (_,i) => {
+it("maps all Chi icons, including the two-column base poses", () => {
+  expect(Array.from({length:chiMenu.length}, (_,i) => {
     const {sheet, columns, index} = chiIcon(laugh+i);
     return [sheet, columns, index];
   })).toEqual([
     ["chi-extra",4,15], ["chi-base",2,3], ["chi",4,5], ["chi",4,7],
     ["chi",4,9], ["chi",4,11], ["chi-base",2,1], ["chi-extra",4,3],
-    ["chi-extra",4,5], ["chi-extra",4,7],
+    ["chi-extra",4,5], ["chi-extra",4,7], ["chi-boxer",3,0], ["chi-stumbler",3,0],
   ]);
 });
 

@@ -30,6 +30,7 @@ type Action =
   | "point"
   | "pounce"
   | "fetch"
+  | "drums"
   | "chord";
 type Shot = Point & { frame: number; angle: number; age: number; hit: boolean; near?: boolean; grazed?: boolean };
 const isBoomerang = (type: RegularType, b: Shot) => type === "mohawk" && b.frame === 12;
@@ -54,12 +55,14 @@ const flipRadius = 86;
 const flipStart = 0.8;
 const flipHit = flipStart + 0.1;
 const flipEnd = flipStart + 0.4;
+const drumBeats = [0.85, 1.35, 1.85];
+const drumRadius = [38, 38, 58];
 const chordAt = 0.7;
 const hardWindupScale = 0.7;
 // Infinity denotes a dedicated preparation pose. Mixed poses stop speeding up
 // at the hit, projectile release or start of movement.
 const windupEnd: Partial<Record<Action, number>> = {
-  brace: Infinity, windup: Infinity, drink: Infinity, rage: Infinity,
+  drums: drumBeats[0], brace: Infinity, windup: Infinity, drink: Infinity, rage: Infinity,
   shriek: Infinity, point: Infinity, sketch: Infinity,
   summon: figureJumpAt, cook: serveAt, shoot: kickAt,
   retort: retortAt, hairFlip: flipHit, chord: chordAt,
@@ -108,7 +111,7 @@ export class Regular {
         b.y = g.y + along * Math.sin(b.angle) + across * Math.cos(b.angle);
       } else {
         const speed = this.type === "daisuke" ? dishes[b.frame - 12].speed :
-          this.type === "striker" ? 310 : 175;
+          this.type === "drummer" ? 255 : this.type === "striker" ? 310 : 175;
         const travel = speed * (s.hard ? Math.min(dt, 2.4 - b.age + dt) : dt);
         b.x += travel * Math.cos(b.angle);
         b.y += travel * Math.sin(b.angle);
@@ -170,6 +173,15 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "drummer") {
+          if (t >= 1.1 && delta(g, p) <= 300) {
+            this.aim = { ...p };
+            this.angle = Math.atan2(p.y - g.y, p.x - g.x);
+            this.enter(this.alternate ? "windup" : "drums");
+            this.alternate = !this.alternate;
+          }
+          break;
+        }
         if (this.type === "daisuke") {
           if (t >= 1 && delta(g, p) <= 300) {
             const hand = handAt(g, this.dir);
@@ -312,6 +324,19 @@ export class Regular {
         }
         if (t >= kickAt + 0.6) this.enter("walk");
         break;
+      case "drums": {
+        const i = drumBeats.findIndex(at => previous < at && t >= at);
+        if (i >= 0) {
+          const crash = i === drumBeats.length - 1;
+          const hit = delta(this.aim, p) <= drumRadius[i];
+          s.fx(this.aim, drumRadius[i], crash ? "#ffe674" : "#ff7a66", crash ? "✦" : "♪", 0.28);
+          s.sound(crash ? "drumCrash" : "drumTom");
+          this.aim = { ...p };
+          if (hit) return crash ? 15 : 9;
+        }
+        if (t >= 2.35) this.enter("walk");
+        break;
+      }
       case "windup":
         if (t >= 0.65) {
           this.launch(this.type === "leopard" ? 15 : 12, this.angle, g);
@@ -320,7 +345,7 @@ export class Regular {
         }
         break;
       case "throw":
-        if (this.type === "leopard" ? t >= 0.32 : !this.shots.length) {
+        if (this.type === "leopard" || this.type === "drummer" ? t >= 0.32 : !this.shots.length) {
           // The boomerang returns earlier, but its normal cycle lasts 1.6s.
           if (s.hard && this.type === "mohawk") this.recovery += Math.min(0.32, Math.max(0, 1.6 - t));
           this.enter("walk");
@@ -339,6 +364,11 @@ export class Regular {
   }
   frame(step: number, reduce: boolean) {
     const t = this.age;
+    if (this.type === "drummer") {
+      if (this.action === "windup") return t < 0.27 ? 8 : 9;
+      if (this.action === "throw") return 10;
+      if (this.action === "walk") return reduce || t < 0.24 ? 0 : 1 + Math.floor(step) % 2;
+    }
     if (this.type === "rio" && this.action === "chord") {
       if (reduce) return t < chordAt ? 8 : 10;
       return t < 0.35 ? 9 : t < 0.6 ? 8 : t < 0.76 ? 10 : t < 1 ? 11 : 10;
@@ -354,6 +384,9 @@ export class Regular {
       return reduce ? 8 : 8 + Math.floor(step);
     }
     switch (this.action) {
+      case "drums":
+        if (t >= drumBeats[2]) return 6;
+        return drumBeats.some(at => t >= at && t < at + 0.22) ? 5 : 4;
       case "walk":
         if (this.type === "striker" && t >= 0.8)
           return reduce ? 4 : 4 + Math.floor(step) % 3;
@@ -419,6 +452,7 @@ export class Regular {
 }
 
 export function regularSize(g: Guest, r: Regular) {
+  if (r.type === "drummer") return r.action === "drums" ? 82 : 64;
   return (r.type === "hoodie" || r.type === "heckler" ? 86 : r.type === "striker" ? 76 : 70) * (g.kind === 4 ? 1.35 : 1);
 }
 export function drawRegular(
@@ -474,10 +508,10 @@ export function drawRegular(
   for (const b of r.shots) {
     c.save();
     c.translate(b.x, b.y);
-    if ((isBoomerang(r.type, b) || r.type === "leopard" || r.type === "striker") && !reduce) c.rotate(b.age * 16);
+    if ((isBoomerang(r.type, b) || r.type === "drummer" || r.type === "leopard" || r.type === "striker") && !reduce) c.rotate(b.age * 16);
     c.shadowColor = isBoomerang(r.type, b) ? "#ffc4ff" : "#ffffff";
     c.shadowBlur = 5;
-    const width = r.type === "daisuke" ? dishes[b.frame - 12].size : r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
+    const width = r.type === "drummer" ? 29 : r.type === "daisuke" ? dishes[b.frame - 12].size : r.type === "leopard" ? 60 : r.type === "striker" ? 23 : 40;
     if (r.type === "rio") {
       c.fillStyle = "#fff484";
       c.font = "bold 26px sans-serif";
@@ -519,6 +553,25 @@ export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, red
       c.stroke();
     }
     c.restore();
+  }
+  if (r.action === "drums") {
+    const i = drumBeats.findIndex(at => r.age < at);
+    if (i >= 0) {
+      const radius = drumRadius[i];
+      const start = i ? drumBeats[i - 1] : 0;
+      const progress = (r.age - start) / (drumBeats[i] - start);
+      c.beginPath();
+      c.arc(r.aim.x, r.aim.y, radius, 0, Math.PI * 2);
+      c.fillStyle = "#ff384735";
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = "#ff4764";
+      c.stroke();
+      c.beginPath();
+      c.arc(r.aim.x, r.aim.y, radius, -Math.PI / 2, Math.PI * (2 * progress - 0.5));
+      c.strokeStyle = "#ffe674";
+      c.stroke();
+    }
   }
   if (r.action === "retort" && r.age < retortAt + 0.28) {
     const hit = r.age >= retortAt;

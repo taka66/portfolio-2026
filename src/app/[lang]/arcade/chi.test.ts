@@ -13,6 +13,8 @@ import {
   race,
   pilates,
   romance,
+  boxer,
+  stumbler,
   chiMenu,
   chiPaths,
   drunkMoves,
@@ -48,11 +50,11 @@ it("registers Chi and reserves every Chi upgrade for her", () => {
   s.equipStarter();
   expect(lead(s)).toBe("chi");
   expect(s.upgrades[laugh]).toBe(1);
-  expect(menu.slice(laugh, romance + 1)).toEqual(chiMenu);
-  expect(caps.slice(laugh, romance + 1)).toEqual(chiMenu.map(() => 5));
+  expect(menu.slice(laugh, stumbler + 1)).toEqual(chiMenu);
+  expect(caps.slice(laugh, stumbler + 1)).toEqual(chiMenu.map(() => 5));
   for (const id of heroes) {
     const pool = new Shift(0, id).available([]);
-    for (let i = laugh; i <= romance; i++)
+    for (let i = laugh; i <= stumbler; i++)
       expect(pool.includes(i)).toBe(id === "chi");
   }
 });
@@ -138,7 +140,7 @@ it("triggers exactly ten beats on a full ultimate", () => {
 it("opens with shout and wine offers and reaches every Chi card", () => {
   const s = new Shift(0, "chi");
   s.equipStarter();
-  for (let level = 2; level <= 10; level++) {
+  for (let level = 2; level <= 12; level++) {
     s.level = level;
     s.offer();
     expect(s.choices).toContain(
@@ -152,6 +154,8 @@ it("opens with shout and wine offers and reaches every Chi card", () => {
         race,
         pilates,
         romance,
+        boxer,
+        stumbler,
       ][level - 2],
     );
   }
@@ -166,4 +170,86 @@ it("extends laughter with lemon and echoes it at the karaoke target", () => {
   song.s.upgrades[karaoke] = song.s.upgrades[laugh] = 2;
   song.run(3);
   expect(song.s.totals[chiSource + 5]).toBeGreaterThan(0);
+});
+
+it("keeps the jab and straight focused, then sweeps nearby enemies with the hook", () => {
+  const { s, g, run } = setup(boxer, 62);
+  const other = { ...g, y: g.y + 32 };
+  s.guests.push(other);
+  run(0.5);
+  expect(s.chi.ally?.frame).toBe(3);
+  const jab = g.max - g.hp;
+  expect(jab).toBeGreaterThan(0);
+  run(0.3);
+  expect(s.chi.ally?.frame).toBe(5);
+  expect(g.max - g.hp).toBeGreaterThan(2 * jab);
+  expect(other.hp).toBe(other.max);
+  run(0.35);
+  expect(s.chi.ally?.frame).toBe(7);
+  expect(other.hp).toBeLessThan(other.max);
+  expect(s.totals[chiSource + boxer - laugh]).toBeGreaterThan(0);
+  expect(s.totals[chiSource + chiMenu.length]).toBe(0);
+});
+
+it("waits for nearby enemies, retargets during Chi's own attacks and expires after eight seconds", () => {
+  const { s, g, run } = setup(boxer, 260);
+  run(1);
+  expect(s.chi.ally).toBeUndefined();
+  g.x = s.p.x + 68;
+  s.upgrades[laugh] = 1;
+  run(0.6);
+  expect(s.totals[chiSource]).toBeGreaterThan(0);
+  expect(s.chi.ally).toBeDefined();
+  g.hp = 0;
+  const other = { ...g, hp: g.max, x: s.p.x - 80 };
+  s.guests.push(other);
+  s.upgrades[laugh] = 0;
+  run(1.5);
+  expect(s.chi.ally?.face).toBe(-1);
+  expect(other.hp).toBeLessThan(other.max);
+  run(6);
+  expect(s.chi.ally).toBeUndefined();
+  const hp = other.hp;
+  run(5);
+  expect(other.hp).toBe(hp);
+  run(7.1);
+  expect(s.chi.ally).toBeDefined();
+});
+
+it("staggers into a crowd, hits each guest once per rush and gets back up", () => {
+  const { s, g, run } = setup(stumbler, 50);
+  const other = { ...g, x: g.x + 20 };
+  s.guests.push(other);
+  run(0.4);
+  expect(s.chi.tallFriend?.frame).toBe(2);
+  run(0.35);
+  expect(s.chi.tallFriend?.frame).toBe(1);
+  run(0.7);
+  expect(g.dazed).toBeGreaterThan(0);
+  expect(g.hp).toBeLessThan(g.max);
+  expect(other.hp).toBe(g.hp);
+  const hp = g.hp;
+  run(0.22);
+  expect(s.chi.tallFriend?.frame).toBe(7);
+  expect(g.hp).toBe(hp);
+  run(0.26);
+  expect(s.chi.tallFriend?.frame).toBe(8);
+  run(1.5);
+  expect(g.hp).toBeLessThan(hp);
+});
+
+it("summons both friends independently and scores each attack separately", () => {
+  const { s, run } = setup(stumbler, 60);
+  s.upgrades[boxer] = 1;
+  run(2);
+  expect(s.chi.ally).toBeDefined();
+  expect(s.chi.tallFriend).toBeDefined();
+  expect(s.totals[chiSource + stumbler - laugh]).toBeGreaterThan(0);
+  expect(s.totals[chiSource + boxer - laugh]).toBeGreaterThan(0);
+  expect(s.totals[chiSource + chiMenu.length]).toBe(0);
+  run(6.1);
+  expect(s.chi.tallFriend).toBeUndefined();
+  run(11);
+  expect(s.chi.tallFriend).toBeDefined();
+  expect(s.chi.ally).toBeUndefined();
 });

@@ -48,19 +48,10 @@ it.each(moves)("warns before %s", (move) => {
   expect(t.fired).toBe(false);
   expect(s.hp).toBe(s.maxHp);
 });
-it("lets a player leave the target area and blocks movement only briefly", () => {
-  const { s, t, fire } = setup();
+it("lets a player dodge hot sake", () => {
+  const { s, fire } = setup();
   fire("hot", true);
   expect(s.hp).toBe(s.maxHp);
-  fire("lecture");
-  expect(t.locked - s.time).toBeCloseTo(0.5);
-  expect(t.slowed - s.time).toBeCloseTo(1.1);
-  const x = s.p.x;
-  s.tick(1 / 60, 1, 0);
-  expect(s.p.x).toBe(x);
-  s.time += 0.6;
-  s.tick(1 / 60, 1, 0);
-  expect(s.p.x).toBeGreaterThan(x);
 });
 it("charges only available tips in this run", () => {
   const { s, fire } = setup();
@@ -97,7 +88,6 @@ it("only boosts damaging moves following a win", () => {
 
 it.each([
   ["toast", 12],
-  ["lecture", 16],
   ["bill", 20],
 ] as const)(
   "plays four dedicated %s poses before returning to the idle frame",

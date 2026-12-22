@@ -5,10 +5,26 @@ export function drawChi(
   c: CanvasRenderingContext2D,
   s: Shift,
   main: HTMLImageElement,
-  [base, extra, mura, ping]: HTMLImageElement[],
+  [base, extra, mura, ping, boxer, stumbler]: HTMLImageElement[],
   guests: HTMLImageElement,
   reduce: boolean,
 ) {
+  function drawAlly(
+    ally: { x: number; y: number; frame: number; face: number } | undefined,
+    sheet: HTMLImageElement,
+    size: number,
+  ) {
+    if (!ally) return;
+    const f = reduce && ally.frame === 2 ? 1 : ally.frame;
+    c.save();
+    c.translate(Math.round(ally.x), Math.round(ally.y));
+    c.scale(ally.face, 1);
+    c.drawImage(sheet, (f % 3) * 192, Math.floor(f / 3) * 192, 192, 192,
+      -size / 2, 15 - size, size, size);
+    c.restore();
+  }
+  drawAlly(s.chi.ally, boxer, 54);
+  drawAlly(s.chi.tallFriend, stumbler, 64);
   const a = s.chi.action,
     age = a ? s.time - a.start : 0;
   const frame = reduce && !a ? 32 : s.chi.frame(s),

@@ -415,6 +415,15 @@ export class Mixer {
       }
       return;
     }
+    if (id === "drumTom" || id === "drumCrash") {
+      const crash = id === "drumCrash";
+      this.note(crash ? 152 : 228, 0.24, 0.11, "sine", 0, crash ? 42 : 83);
+      this.note(620, 0.04, 0.034, "triangle", 0, 180);
+      if (crash)
+        for (const f of [2111, 3181, 4591, 5347])
+          this.note(f, 0.38, 0.012, "square", 0, f * 0.92);
+      return;
+    }
     if (id === "slap" || id === "slapEnd") {
       const f = id === "slap" ? 82.41 : 55;
       this.note(f * 1.3, 0.23, 0.12, "triangle", 0, f);

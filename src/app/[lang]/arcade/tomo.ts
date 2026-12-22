@@ -10,7 +10,6 @@ export const moves = [
   "toast",
   "sake",
   "flirt",
-  "lecture",
   "guitar",
   "kick",
   "poker",
@@ -30,7 +29,6 @@ const cues: Record<Move, [string, string]> = {
   toast: ["てか飲もー！", "Let's drink!"],
   sake: ["日本酒、いくよ！", "Sake incoming!"],
   flirt: ["隣、いい？", "Mind if I join you?"],
-  lecture: ["精米歩合って、実はね…", "Let me explain rice polishing…"],
   kick: ["俺だったら決めてたなー", "I’d have scored that!"],
   poker: ["オールイン！", "All in!"],
   hot: ["熱燗お待ち！", "Hot sake!"],
@@ -257,11 +255,9 @@ export class Tomo {
     const row =
       this.move === "toast"
         ? 12
-        : this.move === "lecture"
-          ? 16
-          : this.move === "bill"
-            ? 20
-            : 0;
+        : this.move === "bill"
+          ? 20
+          : 0;
     if (row) {
       if (this.move === "bill")
         return row + (age < 0.22 ? 0 : age < 0.44 ? 1 : age < 0.95 ? 2 : 3);
@@ -340,15 +336,13 @@ export class Tomo {
     if (this.move === "guitar") return 112;
     if (this.move === "farewell") return 72;
     if (this.move === "climb") return 60;
-    return this.move === "lecture"
-      ? 88
-      : this.move === "toast"
-        ? 75
-        : this.move === "hot"
-          ? 43
-          : this.move === "bill"
-            ? 36
-            : 30;
+    return this.move === "toast"
+      ? 75
+      : this.move === "hot"
+        ? 43
+        : this.move === "bill"
+          ? 36
+          : 30;
   }
   get cue() {
     return this.result ?? cues[this.move];
@@ -511,9 +505,6 @@ export class Tomo {
             cost ? `Thanks! -${cost} TIP` : "On the tab",
           ];
           this.charged = cost;
-        } else if (this.move === "lecture") {
-          this.locked = t + 0.5;
-          this.slowed = t + 1.1;
         } else if (this.move === "toast") {
           this.slowed = t + 1.3;
         } else {

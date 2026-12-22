@@ -1,3 +1,5 @@
+import { ChiStumbler } from "./chiStumbler";
+import { ChiBoxer } from "./chiBoxer";
 import { lemon } from "./specials";
 import { personalSkill } from "./growth";
 import type { Guest, Point, Shift } from "./game";
@@ -12,7 +14,11 @@ export const laugh = houseCat + 1,
   wineParty = laugh + 6,
   race = laugh + 7,
   pilates = laugh + 8,
-  romance = laugh + 9;
+  romance = laugh + 9,
+  boxer = laugh + 10,
+  stumbler = laugh + 11;
+// Summoned allies act independently of Chi’s own animation rotation.
+const soloCount = boxer - laugh;
 export const chiMenu = [
   [
     "高笑い",
@@ -74,6 +80,18 @@ export const chiMenu = [
     "もらい泣きで回復。周囲の敵も見入って足止め",
     "Heal through happy tears and distract the crowd.",
   ],
+  [
+    "助っ人ボクサー",
+    "Ringside buddy",
+    "8秒間、仲間が近くの敵にジャブ、ストレート、周囲を巻き込むフックを放つ",
+    "Call a boxer for 8 seconds to jab, throw a straight and sweep nearby foes with a hook.",
+  ],
+  [
+    "千鳥足の長身男子",
+    "Tipsy tall guy",
+    "8秒間、長身の仲間がふらつきながら体当たり。巻き込んだ雑魚敵をひるませる",
+    "A tall friend staggers through the crowd for 8 seconds, stunning regular foes with shoulder charges.",
+  ],
 ] as const;
 export const drunkMoves = [
   ["ふざっけんなよ", "Back off!"],
@@ -118,8 +136,8 @@ export const chiFeatured = [
   race,
   pilates,
   romance,
-  laugh,
-  shout,
+  boxer,
+  stumbler,
 ];
 export const chiFrames = [
   [34, 31],
@@ -144,10 +162,12 @@ export function chiCell(frame: number) {
   return { sheet, columns, index: frame % 16 };
 }
 export function chiIcon(id: number) {
+  if (id === stumbler) return { sheet: "chi-stumbler", columns: 3, index: 0 };
+  if (id === boxer) return { sheet: "chi-boxer", columns: 3, index: 0 };
   const frames = chiFrames[id - laugh];
   return chiCell(frames[frames.length - 1]);
 }
-export const cooldown = [3, 4, 4, 5, 6, 9, 19, 14, 10, 14];
+export const cooldown = [3, 4, 4, 5, 6, 9, 19, 14, 10, 14, 20, 19];
 const duration = [
   0.72, 0.58, 0.62, 0.64, 0.82, 1, 1.65, 2.3, 1, 1.1, 0.75, 0.65, 1.25, 1, 1,
 ];
@@ -165,6 +185,8 @@ type Action = {
 export class Chi {
   path?: (typeof chiPaths)[number];
   action?: Action;
+  ally?: ChiBoxer;
+  tallFriend?: ChiStumbler;
   boostUntil = 0;
   private nextDrunk = 0;
   private drunkIndex = 0;
@@ -205,12 +227,34 @@ export class Chi {
       source,
     );
   }
+  private scoreIndex(i: number) {
+    return i < soloCount ? i : chiMenu.length + i - soloCount;
+  }
   private voiceRadius(s: Shift, i: number, level: number) {
     const bonus = i === 0 && level >= 2 && s.upgrades[lemon] >= 2 ? 50 : 0;
     return ((i ? 150 : 140) + level * 10 + bonus) * (this.path?.key === "voice" ? 1.35 : 1);
   }
+  private summon(s: Shift, source: number, id: number) {
+    const i = id - laugh, level = s.upgrades[id];
+    if (!level || s.time < this.ready[i] ||
+        !s.guests.some((g) => g.hp > 0 && distance(s.p, g) <= 210)) return false;
+    this.ready[i] = s.time + personalSkill.chiDelay(cooldown[i], level);
+    s.cast(source + i);
+    return true;
+  }
   tick(s: Shift, source: number) {
     const t = s.time;
+    if (!this.ally && this.summon(s, source, boxer)) {
+      this.ally = new ChiBoxer(s);
+      s.sound("bell");
+    }
+    if (!this.tallFriend && this.summon(s, source, stumbler)) {
+      this.tallFriend = new ChiStumbler(s);
+      s.sound("glass");
+    }
+    if (this.ally && !this.ally.tick(s, source + boxer - laugh)) this.ally = undefined;
+    if (this.tallFriend && !this.tallFriend.tick(s, source + stumbler - laugh))
+      this.tallFriend = undefined;
     if (this.action && t - this.action.start >= duration[this.action.index])
       this.action = undefined;
     if (!this.action) {
@@ -228,12 +272,12 @@ export class Chi {
         t >= this.nextDrunk &&
         d <= [182, 90, 150, 230, 200][this.drunkIndex]
       ) {
-        index = chiMenu.length + this.drunkIndex;
+        index = soloCount + this.drunkIndex;
         this.drunkIndex = (this.drunkIndex + 1) % drunkMoves.length;
         this.nextDrunk = t + 2.6;
       } else {
-        for (let j = 0; j < chiMenu.length; j++) {
-          const i = (j + this.cursor) % chiMenu.length,
+        for (let j = 0; j < soloCount; j++) {
+          const i = (j + this.cursor) % soloCount,
             level = s.upgrades[laugh + i];
           if (
             !level ||
@@ -254,7 +298,7 @@ export class Chi {
           )
             continue;
           index = i;
-          this.cursor = (i + 1) % chiMenu.length;
+          this.cursor = (i + 1) % soloCount;
           this.ready[i] =
             t +
             personalSkill.chiDelay(cooldown[i],level) *
@@ -263,7 +307,7 @@ export class Chi {
         }
       }
       if (index < 0) return;
-      s.cast(source + index);
+      s.cast(source + this.scoreIndex(index));
       this.action = {
         index,
         start: t,
@@ -276,8 +320,8 @@ export class Chi {
     const a = this.action,
       i = a.index,
       age = t - a.start;
-    const level = i < chiMenu.length ? s.upgrades[laugh + i] : 1,
-      score = source + i;
+    const level = i < soloCount ? s.upgrades[laugh + i] : 1,
+      score = source + this.scoreIndex(i);
     const sport = this.path?.key === "sport" ? 1.4 : 1;
     if (i === 7) {
       s.hurt = Math.max(s.hurt, 0.12);

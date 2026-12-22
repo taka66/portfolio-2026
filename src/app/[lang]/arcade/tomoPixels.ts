@@ -206,9 +206,7 @@ const art = {
     "......#eeeeccc#......",
     ".......#######.......",
   ].join("/"),
-  rice: "..###./.#www#/#wwby#/#wby#./.###..",
   coin: ".####./#ywwy#/#ywyy#/#ywyb#/#yyyb#/.####.",
-  talk: ".########./#wwwwwwww#/#w#w#w#ww#/#wwwwwwww#/.##ww####./..#w#...../..##......",
   cross: "rr...rr/.rr.rr./..rrr../...r.../..rrr../.rr.rr./rr...rr",
   shield:
     ".....bb...../...bbwwbb.../.bbwwwwwwbb./bwwwbbbbwwwb/bwbb....bbwb/bwb......bwb/bwb......bwb/bwb......bwb/.bwb....bwb./.bwb....bwb./..bwb..bwb../...bwbbwb.../....bwwb..../.....bb.....",
@@ -344,8 +342,6 @@ export function accents(
     if (age > 0.5 && age < 1.22)
       sprite(c, Math.floor(t * 10) % 2 ? "glint" : "spark", x + 9, y - 6);
   }
-  if (a.move === "lecture" && age > 0.28)
-    sprite(c, "talk", 24, -45 + Math.sin(t * 8) * 2);
   if (a.move !== "poker") return;
   if (flipped) c.scale(-1, 1);
   const hand = a.won ? "AAAKK" : "A9752";
@@ -448,9 +444,7 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
         ? "#ff603e"
         : move === "bill"
           ? gold
-          : move === "lecture"
-            ? ice
-            : pink;
+          : pink;
     if (post >= 0) {
       if (post < 0.36)
         for (let j = 0; j < 8; j++) {
@@ -481,21 +475,20 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
         const radius = a.radius * (reduce ? 0.85 : f);
         sprite(c, "note", m.x + Math.cos(angle) * radius, m.y + Math.sin(angle) * radius);
       }
-    } else if (move === "toast" || move === "lecture") {
-      const toast = move === "toast";
+    } else if (move === "toast") {
       for (let j = 0; j < 3; j++) {
         const k = (age - 0.18 - j * 0.095) / 0.58;
         if (k < 0 || k > 1) continue;
         sprite(
           c,
-          toast ? "cup" : "rice",
+          "cup",
           a.from.x + dir * 24 + (dx - dir * 24) * k,
           a.from.y -
             25 +
             dy * k -
             (reduce ? 0 : Math.sin(k * Math.PI) * (16 + j * 11)),
           1,
-          toast ? 0 : t,
+          0,
         );
       }
     } else if (move === "bill") {
@@ -550,15 +543,6 @@ export function drawTomoMoves(c: Pen, s: Shift, reduce: boolean) {
   if (post >= 0 && a.applied) {
     const x = s.p.x,
       y = s.p.y - 48;
-    if (move === "lecture")
-      for (let j = 0; j < 3; j++)
-        sprite(
-          c,
-          "spark",
-          x + Math.cos(t * 9 + (j * tau) / 3) * 16,
-          y + Math.sin(t * 9 + (j * tau) / 3) * 6,
-          1,
-        );
     if (move === "toast") sprite(c, "cup", x, y - 3, 1);
     if (move === "bill")
       for (let j = 0; j < a.charged; j++)

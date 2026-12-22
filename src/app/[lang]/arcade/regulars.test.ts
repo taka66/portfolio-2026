@@ -378,3 +378,38 @@ it("fires a hard chord once and keeps the original flight speed and attack cycle
   advance(6);
   expect(r.action).toBe("chord");
 });
+
+it("marks each drum beat separately and finishes with a wider cymbal crash", () => {
+  const { s, g, r } = encounter("drummer");
+  r.tick(s, g, 1.12);
+  expect(r.action).toBe("drums");
+  expect(r.frame(0, false)).toBe(4);
+  s.p.y += 48;
+  expect(r.tick(s, g, 0.86)).toBe(0);
+  expect(r.frame(0, false)).toBe(5);
+  expect(r.aim.y).toBe(s.p.y);
+  expect(r.tick(s, g, 0.5)).toBe(9);
+  s.p.y -= 48;
+  expect(r.tick(s, g, 0.5)).toBe(15);
+  expect(r.frame(0, false)).toBe(6);
+  expect(r.tick(s, g, 0.1)).toBe(0);
+  r.tick(s, g, 0.5);
+  r.tick(s, g, 1.2);
+  expect(r.action).toBe("windup");
+});
+
+it.each([false, true])("locks the wine throw before release and allows a sidestep (hard=%s)", hard => {
+  const { s, g, r } = encounter("drummer", true);
+  s.hard = hard;
+  r.tick(s, g, 1.2);
+  const delay = 0.65 * (hard ? 0.7 : 1);
+  r.tick(s, g, delay - 0.01);
+  expect(r.frame(0, false)).toBe(9);
+  expect(r.shots).toHaveLength(0);
+  s.p.y += 60;
+  r.tick(s, g, 0.02);
+  expect(r.frame(0, false)).toBe(10);
+  expect(r.shots[0].angle).toBe(0);
+  for (let i = 0; i < 50; i++) expect(r.tick(s, g, 1 / 60)).toBe(0);
+  expect(r.shots[0].x).toBeGreaterThan(s.p.x);
+});

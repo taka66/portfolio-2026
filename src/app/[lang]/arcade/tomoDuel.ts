@@ -1,9 +1,9 @@
 import type { Shift } from "./game";
 import { Reels } from "./reels";
-import { romance } from "./chi";
+import { stumbler } from "./chi";
 
 // Append to the roster without renumbering previously discovered skills.
-export const last500 = romance + 1;
+export const last500 = stumbler + 1;
 export const last500Card = [
   "ラスト500円",
   "Last ¥500",

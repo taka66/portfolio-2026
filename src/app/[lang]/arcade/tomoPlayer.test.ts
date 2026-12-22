@@ -14,7 +14,6 @@ import {
   rethink,
   guitar,
   quickSake,
-  sakeTalk,
   striker,
   tomoPaths,
 } from "./tomoPlayer";
@@ -57,7 +56,7 @@ it("uses stage three progress including old saves, never a count of bar wins", (
   });
 });
 
-it("starts with quick sake, keeps skills exclusive and offers three paths", () => {
+it("starts with quick sake, keeps skills exclusive and offers the live and striker paths", () => {
   const s = setup();
   expect(s.upgrades[quickSake]).toBe(1);
   expect(s.recipeBook).toContain(superRecipe(s));
@@ -71,7 +70,7 @@ it("starts with quick sake, keeps skills exclusive and offers three paths", () =
   s.level = 4;
   s.xp = s.need;
   s.tick(1 / 60, 0, 0);
-  expect(s.choices).toEqual(tomoPaths.map((p) => p.id));
+  expect(s.choices).toEqual([guitar, striker]);
   s.pick(guitar);
   expect(s.tomoPlayer.path?.key).toBe("live");
   s.upgrade(quickSake);
@@ -79,11 +78,11 @@ it("starts with quick sake, keeps skills exclusive and offers three paths", () =
   expect(s.spotlight.superMove.ready(s)).toBe(true);
 });
 
-it("strums near Tomo, shoots at distance and stuns regulars with sake trivia", () => {
+it("strums near Tomo and shoots at distance", () => {
   const s = setup(),
     close = guest(s, 50),
     far = guest(s, 250);
-  for (const id of [guitar, striker, sakeTalk]) s.upgrade(id);
+  for (const id of [guitar, striker]) s.upgrade(id);
   const tick = () => s.tomoPlayer.tick(s, tomoSource);
   tick();
   expect(close.hp).toBeLessThan(5000);
@@ -93,7 +92,7 @@ it("strums near Tomo, shoots at distance and stuns regulars with sake trivia", (
   s.time += 0.51;
   tick();
   expect(far.hp).toBeLessThan(5000);
-  expect(close.dazed).toBeGreaterThan(0.55);
+  expect(close.dazed).toBe(0.55);
 });
 
 it("duels Megu on schedule and applies only the winning boost for ten seconds", () => {
@@ -151,7 +150,7 @@ it("only rushes in motion near guests, hits once per pass and crashes once", () 
   expect(crash).toBeLessThan(pass);
   player.tick(s, tomoSource);
   expect(a.hp).toBe(crash);
-  expect(s.totals[tomoSource + 4]).toBeGreaterThan(0);
+  expect(s.totals[tomoSource + bikeRush - quickSake]).toBeGreaterThan(0);
 });
 
 it("blocks the triggering hit, protects briefly, then recharges", () => {
