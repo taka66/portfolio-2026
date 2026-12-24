@@ -612,14 +612,6 @@
   background: radial-gradient(ellipse at right, #2bd9ff69, transparent 72%);
   animation: warm 3.4s ease-in-out infinite reverse;
 }
-.reflection {
-  left: 42%;
-  bottom: 0;
-  width: 22%;
-  height: 15%;
-  background: radial-gradient(ellipse at bottom, #ffbd5c77, transparent 68%);
-  animation: warm 5.3s ease-in-out infinite;
-}
 
 .scene svg {
   display: block;
@@ -644,71 +636,32 @@
   }
 }
 .dew {
-  animation: drip 3.8s steps(1, end) infinite;
+  animation: drip 3.8s ease-in-out infinite;
 }
+/* Follow the painted droplets from the bottle to the edge of the sleeve. */
 @keyframes drip {
   0%,
-  55%,
-  74%,
-  100% {
+  42% {
     opacity: 0;
-    transform: translateY(0);
-  }
-  56% {
-    opacity: 0.55;
-  }
-  61% {
-    opacity: 1;
-    transform: translateY(5px);
-  }
-  64% {
-    transform: translateY(12px);
+    transform: scale(0.2);
   }
   66% {
-    transform: translateY(21px);
+    opacity: 0.85;
+    transform: scale(1, 0.85);
   }
-  68% {
-    transform: translateY(34px);
+  69% {
+    transform: scale(0.85, 1.2);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
   }
-  70% {
-    transform: translateY(51px);
+  75% {
+    opacity: 0.75;
+    transform: translate(-4px, 106px) scale(0.75, 1.35);
+    animation-timing-function: linear;
   }
-  72% {
-    transform: translateY(73px);
-    opacity: 0.8;
-  }
-}
-.crystal {
-  animation: crystal 4.8s steps(5, end) infinite;
-}
-@keyframes crystal {
-  0%,
-  38%,
-  72%,
+  76%,
   100% {
-    opacity: 0.04;
-  }
-  54% {
-    opacity: 0.76;
-  }
-  63% {
-    opacity: 0.3;
-  }
-}
-.shimmer {
-  animation: glow 5.3s steps(6, end) infinite;
-}
-@keyframes glow {
-  0%,
-  100% {
-    opacity: 0.03;
-  }
-  44%,
-  65% {
-    opacity: 0.48;
-  }
-  51% {
-    opacity: 0.19;
+    opacity: 0;
+    transform: translate(-5px, 144px) scale(0.7, 1.4);
   }
 }
 @keyframes warm {
