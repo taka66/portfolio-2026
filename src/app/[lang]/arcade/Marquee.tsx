@@ -10,9 +10,9 @@ export function Marquee() {
         <image
           className={css.blink}
           href="/arcade/mune-blink.webp"
-          x="1120"
+          x="1125"
           y="230"
-          width="148"
+          width="160"
           height="60"
           preserveAspectRatio="none"
         />
