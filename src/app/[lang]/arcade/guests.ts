@@ -226,8 +226,16 @@ export const profiles = [
       "Sidestep the cat, slip between the two bunnies and leave the frog’s landing circle.",
     ],
   },
+  {
+    name: ["米大学アメフト部員", "College linebacker"], skin: 32,
+    quote: ["SET! HUT!", "SET! HUT!"],
+    tip: [
+      "SET! でタックルの方向が決まる。赤い線から横に逃げて、止まったところを狙おう。",
+      "He locks on at SET! Sidestep the red line and strike while he skids to a stop.",
+    ],
+  },
 ] as const;
-export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana" | "drummer" | "knitter";
+export type RegularType = "hoodie" | "mohawk" | "maltese" | "artist" | "dancer" | "leopard" | "longhair" | "striker" | "heckler" | "daisuke" | "rio" | "nana" | "drummer" | "knitter" | "linebacker";
 export const extraSkins = new Map<number, RegularType>([
   [18, "hoodie"],
   [19, "mohawk"],
@@ -243,6 +251,7 @@ export const extraSkins = new Map<number, RegularType>([
   [29, "nana"],
   [30, "drummer"],
   [31, "knitter"],
+  [32, "linebacker"],
 ]);
 export const djThief = 6;
 export const firstExtra = profiles.findIndex((p) => extraSkins.has(p.skin));
@@ -252,7 +261,8 @@ export function guestFrame(skin: number, step: number) {
   const sheet = extraSkins.get(skin);
   if (sheet) {
     const phase = Math.floor(step) % 4;
-    const frame = sheet === "knitter" ? [5, 8, 9, 10][phase] :
+    const frame = sheet === "linebacker" ? [0, 5, 7, 9][phase] :
+      sheet === "knitter" ? [5, 8, 9, 10][phase] :
       sheet === "drummer" ? [0, 4, 5, 6][phase] :
       sheet === "daisuke" ? [4, 8, 10, 11][phase] :
       sheet === "heckler" ? [6, 7, 9, 10][phase] :

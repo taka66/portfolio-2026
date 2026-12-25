@@ -644,6 +644,7 @@ export type Sound =
   | "engine"
   | "hurt"
   | "boss"
+  | "set" | "hut"
   | "zing"
   | "pop"
   | "shotgun"
@@ -971,7 +972,7 @@ export class Shift {
       ? 1 + (this.regularIndex % this.regularRotation)
       : (this.regularIndex + (this.izakaya ? 1 : 0)) % this.regularRotation;
     // Keep the bar lineup independent of save indices. The knitter precedes the drummer.
-    const barOrder = [0, 1, 10, 3, 11, 5, 6, 7, 8, 9, 2, 4, 13, 12];
+    const barOrder = [0, 1, 10, 3, 11, 5, 14, 6, 7, 8, 9, 2, 4, 13, 12];
     return firstExtra + (this.hasTables ? barOrder[slot] ?? slot : slot);
   }
   private greetingFor(type?: RegularType) {
@@ -1007,7 +1008,7 @@ export class Shift {
       this.visit = new BarVisit(g);
       return;
     }
-    g.r = type === "hoodie" || type === "heckler" ? 21 : 14;
+    g.r = type === "hoodie" || type === "heckler" ? 21 : type === "linebacker" ? 18 : 14;
     this.guests.push(g);
   }
   private updateVisit(dt: number, reduce: boolean) {
@@ -2707,8 +2708,8 @@ export class Shift {
         if (this.traits.counter(this)) { this.report.blocks++; continue; }
         if (
           this.takeHit(
-            specialHit ||
-              (g.kind === 4 ? 25 : g.special?.action === "dash" ? 16 : 10),
+            specialHit || (g.kind === 4 ? 25 : g.special?.action !== "dash" ? 10
+              : g.special.type === "linebacker" ? 24 : 16),
             0.78,
             0.15,
             g === this.finale ? (specialHit ? causes.owner : {

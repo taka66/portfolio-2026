@@ -463,3 +463,45 @@ it("keeps the knitter in profile throughout each stride and turns forward to kni
   r.enter("throw");
   expect(r.frame(1, false)).toBe(11);
 });
+
+it("locks the linebacker at SET and leaves an opening after a missed tackle", () => {
+  const { s, g, r, run } = encounter("linebacker", true);
+  s.street = true; // Measure the full run without table collisions.
+  const calls: string[] = [];
+  s.sound = id => calls.push(id);
+  const start = g.x;
+  run(55);
+  expect(r.action).toBe("brace");
+  expect(r.frame(0, false)).toBe(4);
+  s.p.y += 100;
+  run(60);
+  expect(r.action).toBe("dash");
+  expect(calls.filter(id => id === "set" || id === "hut")).toEqual(["set", "hut"]);
+  run(30);
+  expect(r.action).toBe("brake");
+  expect(g.x - start).toBeCloseTo(300);
+  expect(s.hp).toBe(s.maxHp);
+  run(55);
+  expect(r.action).toBe("walk");
+});
+
+it.each([false, true])("hits once with a heavy tackle (hard=%s)", hard => {
+  const { s, run } = encounter("linebacker");
+  s.hard = hard;
+  run(145);
+  expect(s.report.hits).toBe(1);
+  expect(s.hp).toBe(s.maxHp - (hard ? 44 : 24));
+});
+
+it("spawns the linebacker seventh in the bar and keeps normal contact damage", () => {
+  const s = new Shift();
+  s.time = 191;
+  s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+  Object.assign(s, { regularIndex: 6, spawn: 0 });
+  s.tick(1 / 60, 0, 0, true);
+  const g = s.guests.find(g => g.special?.type === "linebacker")!;
+  expect(g.skin).toBe(32);
+  Object.assign(g, { x: s.p.x, y: s.p.y });
+  s.tick(1 / 60, 0, 0, true);
+  expect(s.hp).toBe(s.maxHp - 10);
+});

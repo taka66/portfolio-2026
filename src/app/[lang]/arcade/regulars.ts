@@ -6,6 +6,11 @@ import type { Guest, Point, Shift } from "./game";
 import { W, H, clamp } from "./field";
 import { clearTables } from "./tables";
 
+const tackleRange = 300;
+const tackleDuration = 0.5;
+const tackleWindup = 0.9;
+const tackleRecovery = 0.9;
+
 type Action =
   | "walk"
   | "brace"
@@ -183,6 +188,14 @@ export class Regular {
     switch (this.action) {
       case "walk": {
         this.dir = g.x < p.x ? 1 : -1;
+        if (this.type === "linebacker") {
+          if (t >= 0.85 && delta(g, p) <= 260) {
+            this.angle = Math.atan2(p.y - g.y, p.x - g.x);
+            this.enter("brace");
+            s.sound("set");
+          }
+          break;
+        }
         if (this.type === "knitter") {
           if (t >= 1.1 && delta(g, p) <= 300) {
             this.aim = { ...p };
@@ -286,21 +299,23 @@ export class Regular {
         if (t >= flipEnd + 0.8) this.enter("walk");
         break;
       case "brace":
-        if (t >= 0.75) {
+        if (t >= (this.type === "linebacker" ? tackleWindup : 0.75)) {
           this.enter("dash");
-          s.sound("zing");
+          s.sound(this.type === "linebacker" ? "hut" : "zing");
         }
         break;
       case "dash": {
-        const travel = 440 * (s.hard ? Math.min(dt, 0.56 - t + dt) : dt);
+        const tackle = this.type === "linebacker";
+        const travel = tackle ? tackleRange / tackleDuration * Math.min(dt, tackleDuration - previous)
+          : 440 * (s.hard ? Math.min(dt, 0.56 - t + dt) : dt);
         g.x = clamp(g.x + Math.cos(this.angle) * travel, g.r, W - g.r);
         g.y = clamp(g.y + Math.sin(this.angle) * travel, g.r, H - g.r);
-        if (t >= 0.56) this.enter("brake");
+        if (t >= (tackle ? tackleDuration : 0.56)) this.enter("brake");
         break;
       }
       case "brake":
       case "land":
-        if (t >= 0.65) this.enter("walk");
+        if (t >= (this.type === "linebacker" ? tackleRecovery : 0.65)) this.enter("walk");
         break;
       case "drink":
         if (t >= 1.05) {
@@ -406,6 +421,13 @@ export class Regular {
   }
   frame(step: number, reduce: boolean) {
     const t = this.age;
+    if (this.type === "linebacker") {
+      const pose = (start: number, duration: number) => start + Math.min(3, Math.floor(4 * t / duration));
+      if (this.action === "brace") return reduce ? 7 : pose(4, tackleWindup);
+      if (this.action === "dash") return reduce ? 9 : pose(8, tackleDuration);
+      if (this.action === "brake") return reduce ? 13 : pose(12, tackleRecovery);
+      return reduce ? 0 : Math.floor(step) % 4;
+    }
     if (this.type === "knitter") {
       if (this.action === "throw") return 11;
       // Frame 0 faces the viewer. Use the passing step between both strides.
@@ -506,7 +528,7 @@ export class Regular {
 
 export function regularSize(g: Guest, r: Regular) {
   if (r.type === "drummer") return r.action === "drums" ? 82 : 64;
-  return (r.type === "hoodie" || r.type === "heckler" ? 86 : r.type === "striker" ? 76 : 70) * (g.kind === 4 ? 1.35 : 1);
+  return (r.type === "linebacker" ? 80 : r.type === "hoodie" || r.type === "heckler" ? 86 : r.type === "striker" ? 76 : 70) * (g.kind === 4 ? 1.35 : 1);
 }
 export function drawRegular(
   c: CanvasRenderingContext2D,
@@ -550,6 +572,22 @@ export function drawRegular(
     size,
   );
   c.restore();
+  if (r.type === "linebacker" && (r.action === "brace" || r.action === "dash")) {
+    c.save();
+    const hit = r.action === "dash";
+    const call = hit ? "HUT!" : "SET!";
+    const x = clamp(g.x, 30, W - 30);
+    const y = Math.max(19, g.y - size * 0.61);
+    c.font = "italic 900 17px sans-serif";
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.lineWidth = 4;
+    c.strokeStyle = "#190f23";
+    c.fillStyle = hit ? "#fff" : "#ffcf35";
+    c.strokeText(call, x, y);
+    c.fillText(call, x, y);
+    c.restore();
+  }
   if (r.action === "cook" && r.age >= windupAt && r.age < serveAt)
     sprite(12 + r.dishIndex, g.x - 10 * r.dir - 12, g.y - 27, 24);
   if (r.action === "frogLeap") {
@@ -614,7 +652,7 @@ export function telegraph(c: CanvasRenderingContext2D, g: Guest, r: Regular, red
     for (const a of angles) {
       c.beginPath();
       c.moveTo(0, 0);
-      const length = r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
+      const length = r.type === "linebacker" ? tackleRange : r.action === "shriek" ? danceLength : r.action === "brace" ? 246 : 300;
       c.lineTo(length * Math.cos(a), length * Math.sin(a));
       c.strokeStyle = "#490e2b";
       c.lineWidth = 5;

@@ -345,6 +345,25 @@ export class Mixer {
       this.streak =
         t - (this.last.get(id) ?? -1) < 0.32 ? Math.min(7, this.streak + 1) : 0;
     this.last.set(id, t);
+    if (id === "set" || id === "hut") {
+      // Never queue delayed calls or send them to a remote speech service.
+      const synth = typeof window !== "undefined" && window.speechSynthesis;
+      if (synth && !synth.speaking && !synth.pending && !synth.paused &&
+          typeof SpeechSynthesisUtterance !== "undefined") {
+        const voice = synth.getVoices().find(v => v.localService && /^en-US/i.test(v.lang));
+        if (voice) {
+          const call = new SpeechSynthesisUtterance(id === "set" ? "Set!" : "Hut!");
+          call.voice = voice;
+          call.lang = voice.lang;
+          call.rate = 1.25;
+          call.pitch = 0.88;
+          call.volume = 0.65;
+          synth.speak(call);
+        }
+      }
+      this.note(id === "set" ? 580 : 220, 0.13, 0.055, "triangle", 0, 95);
+      return;
+    }
     if (id === "ping") {
       this.note(1150, 0.065, 0.06, "sine", 0, 750);
       return;

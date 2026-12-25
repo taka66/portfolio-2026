@@ -102,7 +102,7 @@ export async function art(
 ) {
   loadSigns();
   const comic = asa || kawa || !(withDjPlayer || staffLook || ten || fuji || kaiHero || tomoHero || pingHero || muraHero || nanaHero || rioHero || chiHero || naotoHero);
-  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
+  const [luckyGuests, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, linebacker, taiToast, backbar, chord, stove, levitation, fixtures, ...images] = await loadSheets(
     [
       "lucky-guests",
       "hoodie",
@@ -119,6 +119,7 @@ export async function art(
       "nana",
       "drummer",
       "knitter",
+      "linebacker",
       "dj-floor",
       "backbar",
       "final-chord",
@@ -212,7 +213,7 @@ export async function art(
   const pingTeam = pingHero ? images.splice(-16) : [];
   const [tomoNight, tomoRoom] = tomoHero ? images.splice(-3, 2) : [];
   const chiTeam = chiHero ? images.splice(-6) : [];
-  return { muraTrip, fujiCamp, comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
+  return { muraTrip, fujiCamp, comedy, kaiGolf, kaiPlays, barArt, murmurArt, staffLook, chiTeam, pingTeam, luckyGuests, setlog, kawaAsa, hoodie, mohawk, maltese, artist, dancer, leopard, longhair, striker, heckler, daisuke, rio, nana, drummer, knitter, linebacker, taiToast, backbar, chord, stove, levitation, fixtures, images, muneLook, tomoNight, tomoRoom, party, izakayaEvents, karaokeEvents, karaokeGuests };
 }
 export type Stick = {
   id: number;
