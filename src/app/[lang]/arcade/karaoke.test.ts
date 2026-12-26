@@ -161,3 +161,32 @@ it("follows the sloping window wall and keeps the lower aisle open", () => {
   clearSeats(p, 13);
   expect(p.x).toBe(845);
 });
+
+it.each(["manager", "staff", "dj"] as const)(
+  "starts Rio and Nana in combat without a greeting or Tai toast in karaoke for %s",
+  hero => {
+    for (const [regularIndex, type] of [[10, "rio"], [11, "nana"]] as const) {
+      const s = new Shift(0, hero);
+      s.floor.club = true;
+      s.time = 35;
+      s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+      Object.assign(s, { regularIndex, spawn: 0 });
+      s.tick(1 / 60, 0, 0, true);
+      expect(s.arrival).toBeUndefined();
+      expect(s.guests.find(g => g.special?.type === type)?.hostileAt).toBe(s.time);
+    }
+  },
+);
+
+it("lets Tomo take Tai's last-train line only as an NPC in karaoke", () => {
+  for (const hero of ["staff", "dj"] as const) {
+    const s = new Shift(0, hero);
+    s.floor.club = true;
+    s.time = 210;
+    s.boss = 1;
+    s.spawn = s.cool = s.night.nextWave = s.encore.nextSpecial = Infinity;
+    s.tick(1 / 60, 0, 0, true);
+    if (hero === "dj") s.banter.tick(2.7);
+    expect(s.banter.line?.[0]).toBe(hero === "dj" ? "dj" : "tomo");
+  }
+});

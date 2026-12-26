@@ -3,17 +3,19 @@ import type { Mixer } from "./audio";
 import css from "./opening.module.css";
 
 import { crewNames, type Hero } from "@/lib/sales";
-import { kawaBarOpening, stories } from "./story";
+import { kawaBarOpening, stories, venueLine } from "./story";
 
 export function Opening({
   hero,
   bar,
+  karaoke,
   en,
   finish,
   audio,
 }: {
   hero: Hero;
   bar: boolean;
+  karaoke: boolean;
   en: boolean;
   finish: () => void;
   audio: () => Mixer | null;
@@ -23,7 +25,7 @@ export function Opening({
   const done = useRef(false);
   const kawaIntro = bar && hero === "kawa";
   const { opening: lines, shout: finalLine } = kawaIntro ? kawaBarOpening : stories[hero];
-  const [speaker, ja, english] = lines[beat];
+  const [speaker, ja, english] = venueLine(lines[beat], hero, karaoke);
   const duration = kawaIntro
     ? [3500, 3900, 1500, 3500][beat]
     : [bar ? 4800 : 2800, 2600, 2700, 2400, 3500][beat];
@@ -74,7 +76,7 @@ export function Opening({
 
   return (
     <section className={css.stage} data-speaker={speaker}>
-      <div className={css.scene} aria-hidden="true">
+      <div className={css.scene} data-karaoke={karaoke && hero !== "dj"} aria-hidden="true">
         {kawaIntro ? (
           lines.map((_, index) => (
             <div

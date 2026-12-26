@@ -89,3 +89,19 @@ it.each([
   expect(s.guests[0].hp).toBeLessThan(10000);
   expect(s.spotlight.karaoke.song(60)).toBeUndefined();
 });
+
+it("keeps guest Megu out of every karaoke rotation when playing as Megu", () => {
+  const s = new Shift(0, "staff");
+  s.floor.club = true;
+  const events = s.spotlight.karaoke;
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const played = new Set<number>();
+    for (let i = 0; i < 4; i++) {
+      s.time += 30;
+      events.begin(s);
+      played.add(events.id);
+      expect(events.megu).toBeUndefined();
+    }
+    expect(played).toEqual(new Set([0, 1, 2, 4]));
+  }
+});

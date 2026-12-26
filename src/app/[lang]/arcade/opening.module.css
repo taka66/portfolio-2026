@@ -144,6 +144,11 @@
   background: url(/arcade/crew.webp) center 34% / cover;
   opacity: 0;
 }
+.scene[data-karaoke="true"] .crew {
+  background-image: url(/arcade/tomo-scenes.webp);
+  background-position: center 50%;
+  background-size: auto max(300%, 100vw);
+}
 .advance {
   position: absolute;
   inset: 10% 0 12%;
@@ -162,7 +167,7 @@
   font-size: 12px;
 }
 @media (max-aspect-ratio: 1/1) {
-  .stage[data-speaker="staff"] .crew {
+  .stage[data-speaker="staff"] .scene:not([data-karaoke="true"]) .crew {
     background-position-x: 10%;
   }
   .stage[data-speaker="dj"] .crew {
@@ -186,9 +191,12 @@
   inset: 0;
   background:
     linear-gradient(#110822a1, #110822a1),
-    url(/arcade/crew.webp) center 35% / cover;
+    var(--crew-backdrop, url(/arcade/crew.webp) center 35% / cover);
   display: grid;
   place-items: center;
+}
+.scene[data-karaoke="true"] {
+  --crew-backdrop: url(/arcade/tomo-scenes.webp) center / auto max(300%, 100vw);
 }
 .cut[data-hero="rio"]::before,
 .cut[data-hero="nana"]::before,

@@ -91,7 +91,7 @@ import {
   type Hero,
 } from "@/lib/sales";
 import { events as barEvents } from "./happenings";
-import { lead, stories, voice } from "./story";
+import { lead, stories, venueLine, voice } from "./story";
 import { Opening } from "./Opening";
 import { tickets } from "./floor";
 import { Jukebox } from "./Jukebox";
@@ -361,7 +361,7 @@ function summary(g: Shift) {
     shots: g.spotlight.shots,
     awakenings: g.spotlight.count,
     teams: g.spotlight.team,
-    ending: stories[lead(g)].closing,
+    ending: stories[lead(g)].closing.map(line => venueLine(line, lead(g), g.floor.club)),
     earned: { ...g.earned },
     gains: goalIds.filter(
       (id) =>
@@ -1814,6 +1814,7 @@ export default function Game({ en }: { en: boolean }) {
         <Opening
           hero={openingHero}
           bar={venue === "bar"}
+          karaoke={venue === "club"}
           en={en}
           finish={finishOpening}
           audio={getAudio}

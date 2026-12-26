@@ -976,6 +976,7 @@ export class Shift {
     return firstExtra + (this.hasTables ? barOrder[slot] ?? slot : slot);
   }
   private greetingFor(type?: RegularType) {
+    if (this.floor.club) return undefined;
     return type === "rio" || (type === "nana" && this.hasTables) ? type : undefined;
   }
   private spawnRegular() {
@@ -2151,7 +2152,7 @@ export class Shift {
         this.night.announce(this, this.promoteRegular(guest, this.boss === 2 ? 1 : 0));
       } else {
         this.night.announce(this, regulars[this.boss - 1]);
-        this.banter.start(lead(this), this.boss - 1);
+        this.banter.start(lead(this), this.boss - 1, this.floor.club);
       }
       this.nextMic = this.time;
     }

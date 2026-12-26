@@ -102,7 +102,8 @@ export class KaraokeEvents {
       return (["asa", "fuji", "kawa"] as const)[this.pair];
   }
   begin(s: Shift) {
-    if (!this.remaining.length) this.remaining = [0, 1, 2, 3, 4];
+    // Exclude Megu from the whole draw, including the last-event fallback.
+    if (!this.remaining.length) this.remaining = s.isStaff ? [0, 1, 2, 4] : [0, 1, 2, 3, 4];
     const choices = this.remaining.filter(
       (i) =>
         i !== this.id &&

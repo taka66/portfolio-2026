@@ -548,11 +548,17 @@ export function lead(g: {
               : "manager";
 }
 
+// Tomo hosts the karaoke bar. Keep Tai's own lines when he is the player.
+export function venueLine(line: Line, hero: Hero, karaoke: boolean): Line {
+  return karaoke && hero !== "dj" && line[0] === "dj" ? ["tomo", line[1], line[2]] : line;
+}
+
 export class Banter {
   private pair?: Pair;
   private elapsed = 0;
-  start(hero: Hero, index: number) {
-    this.pair = stories[hero].encounters[index];
+  start(hero: Hero, index: number, karaoke = false) {
+    const [a, b] = stories[hero].encounters[index];
+    this.pair = [venueLine(a, hero, karaoke), venueLine(b, hero, karaoke)];
     this.elapsed = 0;
   }
   get line() {
